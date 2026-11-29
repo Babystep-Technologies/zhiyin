@@ -1,0 +1,475 @@
+# Zhiyin — Grammar and Core IR (Draft v0.1)
+
+Nov 18, 2026 · @Marshall
+
+## Purpose and scope
+
+This draft defines Zhiyin precisely enough to write the lexer, parser, checker and Core IR for versions **0.1 (playground) and 0.2 (pitch)**: notes, bars, blocks, staves, parts, key-signature scopes and accidentals. Rests (0.3), ties (0.4), chords (0.5) and everything later are sketched only as extensions. It turns the decisions in the white paper and the implementation plan into rules; where they leave a gap, the gap is listed as an open question rather than filled silently.
+
+**A note on the title.** Strictly, only source text has a grammar in the everyday sense. The Core IR is data, not text, so it is defined by an *abstract grammar*: a set of data types saying which shapes are valid. This document covers both, because they are designed together.
+
+**The four layers of a language definition.** Each layer is a different kind of rule, checked by a different part of the compiler.
+
+| Layer | Defines | Kind of rule (CS concept) | Implemented in |
+| --- | --- | --- | --- |
+| Lexical grammar | What the tokens are: a note, a name, a number, `{` | Regular: describable by patterns, no nesting | Lexer, crate `zy-syntax` |
+| Syntactic grammar | How tokens nest: a block holds staff lines, a line holds bars | Context-free: rules may nest inside themselves | Parser, `zy-syntax` |
+| Static semantics | Rules that depend on context: bars add up, names exist, `f` means F-sharp in G major | Context-sensitive checks over the tree | Resolver and checker, `zy-sema` |
+| Abstract grammar (Core IR) | The fully resolved piece, with no shorthand left | Algebraic data types and invariants | `zy-ir` |
+
+A fifth layer, the **dynamic semantics**, says what a valid piece *means*. For Zhiyin it is the two readings, score and sound, given in the section of that name. The pipeline runs left to right: text, tokens, syntax tree, checked tree, Core IR, then MusicXML and MIDI.
+
+&#91;embedded content: compiler pipeline · four layers, two readings\]
+
+Everything before the Core IR is about text; everything after it is about music, and the two readings never look back at the source.
+
+**The compiler's interface (decided November 29).** The whole pipeline is one function. The command line and the playground's WebAssembly build call the same function, so they cannot disagree:
+
+```rust
+pub struct Output {
+    pub musicxml: Option<String>,        // None when errors prevent a score
+    pub midi: Option<Vec<u8>>,           // a Standard MIDI File, or None
+    pub diagnostics: Vec<Diagnostic>,    // errors, warnings and hints, as data
+}
+
+pub fn compile(source: &str) -> Output
+```
+
+In the browser, `compile` is exported to JavaScript and returns the same three fields. The playground shows the diagnostics and keeps the last good score on screen while the text is broken.
+
+**Conventions.** Pitches use scientific pitch notation: C4 is middle C. Durations are exact fractions of a whole note. Every example is provisional syntax and will change before 1.0.
+
+## Lexical grammar
+
+The lexer turns characters into a flat list of tokens, and it decides one thing that everything else depends on: whether a word is a note or a name. It decides **by the first character**: a capital A to G starts a note, and a lowercase letter starts a name or keyword. Note letters are written in capitals, as musicians write them (`Bb`, `F#`, `C4`).
+
+**CS concepts.** A token's shape is a *regular language*: it can be matched by a pattern with no nesting, which is why a lexer can be a simple loop. The lexer always takes the longest run of characters that can form a token (*maximal munch*), so `C4/4.` is one token, not four. Keywords are *contextual*: `key` is special only where a statement begins, so adding a keyword in a later version never breaks a name someone already uses.
+
+**Notation.** The rules below are written in EBNF (Extended Backus–Naur Form): `=` defines, `|` means or, `[ x ]` means optional, `{ x }` means zero or more, quoted text is literal.
+
+```ebnf
+(* a note: capital letter, accidental, octave, length, in that order *)
+NOTE       = LETTER [ ACCIDENTAL ] [ OCTAVE ] [ LENGTH ] ;
+LETTER     = "A" | "B" | "C" | "D" | "E" | "F" | "G" ;   (* capitals only *)
+ACCIDENTAL = "##" | "#" | "bb" | "b" | "=" ;      (* double sharp, sharp, double flat, flat, natural *)
+OCTAVE     = digit ;                              (* 0 to 9; C4 is middle C *)
+LENGTH     = "/" BASE { "." } ;                    (* at most two dots *)
+BASE       = "1" | "2" | "4" | "8" | "16" | "32" | "64" ;
+
+(* everything else *)
+NAME       = lower { lower | digit } { "-" ( lower | digit ) { lower | digit } } ;   (* always starts lowercase *)
+INT        = digit { digit } ;
+FRACTION   = INT "/" INT ;                         (* only outside a note, e.g. time 3/4 *)
+STRING     = '"' { any character except '"' or newline } '"' ;
+PUNCT      = "{" | "}" | ":" | "|" | ".." | "." ;
+NEWLINE    = line feed ;
+COMMENT    = "//" { any character except newline } ;
+```
+
+**Classification rule.** A word that starts with a capital A to G is a note and must fit `NOTE` entirely. A word that starts with a lowercase letter is a name, or a keyword where a statement begins. Anything else is an error. Notes and names therefore never overlap: `b`, `eb` and `dim` are always names, and in `Bb` the small b can only be the flat sign.
+
+| Word | Token | Why |
+| --- | --- | --- |
+| `F` | NOTE | Letter only; octave and length are carried (static semantics) |
+| `Bb4/8` | NOTE | B-flat 4, eighth note: capital B is the note, small b the flat |
+| `D5/4.` | NOTE | Dotted quarter; the dot belongs to the length |
+| `F=` | NOTE | F-natural |
+| `bass`, `b`, `eb` | NAME | Lowercase, so always a name; even `b` can name a staff |
+| `block`, `dim`, `cresc` | NAME (keyword where a statement starts) | Lowercase |
+| `a-tempo` | NAME | Hyphen between letters |
+| `pno.rh` | NAME `.` NAME | The dot separates part and staff |
+| `1..8` | INT `..` INT | A bar range |
+| `bb4` where a note is expected | Error with a fix | "Notes use capital letters: write `Bb4`" |
+
+**Contextual keywords in 0.1–0.2:** `title`, `time`, `tempo`, `part`, `key`, `major`, `minor`, `block`.
+
+**Trivia.** Spaces, newlines and comments are *trivia*: they do not change the music, but the lexer keeps them. The parser builds a *lossless syntax tree* (the `rowan` design): the original text can be printed back exactly from it. The formatter, click-to-source and editor features all depend on that. Inside blocks, newlines are also *significant*: a newline ends a staff line.
+
+**Lexer errors** are reported with the exact span and keep going, so one typo does not hide the rest:
+
+```
+error: notes use capital letters
+  --> minuet.zy:4:11
+   |
+ 4 |   pno.rh: bb4/4 C5 D5
+   |           ^^^ write Bb4 (B-flat)
+
+error: `H` is not a note letter
+   = help: in German notation H means B; Zhiyin uses A to G
+
+error: `/3` is not a note length
+   = help: lengths are 1, 2, 4, 8, 16, 32 or 64; tuplets arrive in 1.1
+```
+
+One decision here departs from earlier examples, which used `#` for comments: `#` is the sharp sign, so comments use `//` (open question 1).
+
+## Syntactic grammar
+
+The parser turns tokens into a tree. In 0.1–0.2 a piece is a header followed by blocks, optionally grouped into key-signature scopes, and every choice can be made by looking at one token.
+
+```ebnf
+piece       = { NL } { header_item NL { NL } } ( { top_item { NL } } | { staff_line } ) EOF ;   (* blocks, or top-level staff lines forming one implicit block *)
+
+header_item = "title" STRING
+            | "time"  FRACTION                 (* time 3/4 *)
+            | "tempo" INT                      (* tempo 100, quarter notes per minute *)
+            | "part"  NAME NAME ;              (* part pno piano: a part name and an instrument *)
+
+top_item    = key_scope | block ;
+key_scope   = "key" NOTE MODE "{" { NL } { block { NL } } "}" ;   (* the NOTE is a tonic: no octave or length *)
+MODE        = "major" | "minor" ;
+
+block       = "block" [ range ] "{" { NL } { staff_line } "}" ;
+range       = INT [ ".." INT ] ;                  (* block 1..8, or block 9 *)
+staff_line  = staff_ref ":" bar { "|" bar } [ "|" ] NL { NL } ;
+staff_ref   = NAME [ "." NAME ] ;                 (* pno.rh, or vln for a one-staff part *)
+bar         = { NOTE } ;                          (* an empty bar is a checker error until rests arrive *)
+```
+
+A complete 0.2 piece, the opening of the Minuet in G with a simplified left hand:
+
+```
+title "Minuet in G (opening)"
+time 3/4
+tempo 100
+part pno piano
+
+key G major {
+  block 1..2 {
+    pno.rh: D5/4 G4/8 A B C5 | D5/4 G4 G |
+    pno.lh: G3/2.            | B3/2.     |
+  }
+}
+```
+
+**CS concept: LL(1) and recursive descent.** The grammar is *LL(1)*: reading left to right, the parser always knows which rule applies from the next token alone. `key` starts a key scope, `block` a block, a name a staff line, a note or `|` continues a bar. That allows a *recursive-descent parser*: one hand-written function per rule, each calling the others, with no parser generator. It is the simplest parser to write and gives the best error messages, which is why rust-analyzer and most modern compilers use one.
+
+```rust
+fn block(p: &mut Parser) {
+    let m = p.start();               // open a BLOCK node in the tree
+    p.expect(T![block]);
+    range(p);
+    p.expect(T!['{']);
+    p.skip_newlines();
+    while p.at(NAME) { staff_line(p); }
+    p.expect(T!['}']);
+    m.complete(p, BLOCK);            // close it
+}
+```
+
+**CS concept: concrete and abstract syntax.** The parser builds a *concrete syntax tree* that holds every token, including trivia. A typed layer over it (`Block`, `StaffLine`, `Note`) gives the rest of the compiler an *abstract* view without the punctuation, while the full text stays available for the formatter and editor.
+
+**CS concept: error recovery.** The playground compiles on every keystroke, so most of the text it sees is half-typed. The parser therefore never stops at the first error. It wraps the broken part in an `ERROR` node and resumes at the next *synchronising token*: a newline inside a block, or `}` at block level. The rest of the piece still produces a score. This is called *panic-mode recovery*.
+
+**What the grammar deliberately does not check.** Whether bars add up, whether `pno.rh` exists, whether a block's range matches its bar count, and what `f` means. Those depend on context and belong to the static semantics, next.
+
+## Static semantics
+
+The resolver and checker walk the tree and enforce the rules that a context-free grammar cannot express. A piece that passes them is guaranteed to produce a valid Core IR; a piece that fails gets a precise error and no output for the affected staff.
+
+**CS concept: attribute grammars.** Most rules here are values flowing through the tree. *Inherited attributes* flow down and left to right: the key in force, the carried octave and length, the accidentals already written in this bar. *Synthesized attributes* flow up: a bar's total length is computed from its notes and compared with the time signature. Thinking of each rule as "which way does the information flow" is how compilers keep context rules organised.
+
+**CS concept: symbol tables and scope.** Part names are entered in a *symbol table* when declared, and every staff reference is looked up in it. A key scope is a *lexical scope*: its meaning comes from the braces that enclose the text, never from what ran before.
+
+| # | Rule | Error when broken |
+| --- | --- | --- |
+| R1 | Each part is declared once, with a known instrument. With no `part` line at all, the piece has one default part, `melody`, with one treble staff, so a first piece can be one line: `melody: C4/4 D E F`. In 0.1–0.2 the instrument table is small: `piano` has staves `rh` (treble clef) and `lh` (bass clef); `violin`, `flute` and `cello` have one staff | Unknown instrument; duplicate part |
+| R2 | A staff reference names a declared staff: `pno.rh` for a piano, the bare part name for a one-staff part | Unknown staff, with the nearest correct name suggested |
+| R3 | Header defaults: `time 4/4` and `tempo 120` when omitted | None; the defaults are shown as hints in the editor |
+| R4 | Blocks cover bars 1, 2, 3… in order with no gap or overlap; a written range must match, and each staff line has as many bars as its block | "Block 2 starts at bar 4; the previous block ended at bar 2" |
+| R5 | Every staff of every part appears exactly once in every block | Missing staff; duplicate staff line. Rests arrive in 0.3, so until then a silent staff cannot be written |
+| R6 | Each bar's written lengths add up exactly to the time signature | "Bar 2 of pno.rh lasts 5/8; 3/4 needs 1/8 more" |
+| R7 | The first note of every staff line states its octave and its length; later notes may carry them | "The first note of a staff line needs an octave and a length" |
+| R8 | Key scopes do not nest, and a key's tonic has no octave or length (`key G major`, `key F# minor`) | Nested key scope; `key G4 major` |
+| R9 | Every pitch fits MIDI's range, C0 to G9 | "A9 is above the highest MIDI note, G9" |
+
+**What a part is.** A *part* is the music of one player on one instrument. It has one or more staves (a piano part has two), and the score lists parts in the order they are declared. This is the meaning the word has in notation: in MusicXML a `<part>` holds one player's music, with several staves where the instrument needs them, and an orchestral "violin I part" is the music one section plays. Other tools use different words for the same idea or a neighbouring one:
+
+| Where | Term | Relation to a Zhiyin part |
+| --- | --- | --- |
+| MusicXML | `part` (`score-part`) | The same: one Zhiyin part becomes one MusicXML part |
+| Orchestral and printed music | part | The same; a "printed part" is the sheet given to that player |
+| MIDI files and DAWs (Logic, Ableton, Pro Tools) | track | One Zhiyin part becomes one MIDI track; MusicXML notes that parts often correspond to MIDI tracks |
+| Dorico | player, holding instruments | A Dorico player can switch instruments (flute to piccolo). Zhiyin has no instrument changes within a part until a later version |
+| Sibelius, MuseScore | instrument, staff | One instrument entry, with its staves |
+
+Inside a part, a *staff* is one five-line system (`pno.rh`), and from 1.1 a *voice* is one independent line on a staff.
+
+**Carrying (R7).** Within one staff line, a note without an octave takes the octave *number* of the note before it, and a note without a length takes its whole length, dots included (in `D5/4. E`, the `E` is also a dotted quarter). Both reset at the start of every staff line, so a line can be moved or pasted without changing. One consequence surprises people: in `B4/8 C`, the `C` is C4, a seventh *below*, because the octave number changes between B and C. The checker therefore gives a hint, not an error, when a carried octave produces a leap larger than a fifth (open question 3).
+
+**Carrying is syntactic sugar (decided November 22).** *Syntactic sugar* is a shorthand that adds no meaning: it exists only to save typing, and the compiler rewrites it into the full form (it *desugars* it) before anything else happens. Carried octaves and carried lengths are sugar. The resolver fills them in, and the Core IR always holds every note with its octave and length written out. Two consequences: the formatter can switch a passage between the short form and the fully explicit form without changing the music, and no output step ever needs to know that carrying exists.
+
+**Pitch resolution.** This turns a written letter into a spelled pitch, following the decisions in the white paper: the key signature applies to plain letters, and a written accidental lasts until the barline, for the same letter in the same octave.
+
+```rust
+// for each staff line, for each bar:
+let mut in_bar: HashMap<(Letter, Octave), Alter> = HashMap::new();   // reset at every barline
+for note in bar {
+    let alter = match note.written_accidental {
+        Some(a) => { in_bar.insert((note.letter, note.octave), a); a }  // F= sets natural for this bar
+        None    => in_bar.get(&(note.letter, note.octave)).copied()
+                         .unwrap_or_else(|| key.alter_for(note.letter)), // else the key signature
+    };
+    emit(Pitch { letter: note.letter, alter, octave: note.octave });
+}
+```
+
+Outside any key scope there is no signature, so plain letters are naturals. In 0.4, a tie will also carry an accidental across the barline for the tied note only.
+
+**Accidental rules.** One rule, read in two directions: the resolver uses it to turn what is written into a pitch, and the engraver uses it to decide which signs to print. It follows modern engraving practice, standard since the early nineteenth century.
+
+| # | Rule |
+| --- | --- |
+| A1 | A plain letter takes its alteration from the key signature: in G major, `F` is F-sharp |
+| A2 | A written accidental (`#`, `##`, `b`, `bb`, `=`) applies to that note and to every later note of the same letter and octave on the same staff until the barline, unless another accidental replaces it: in G major, `F=/8 G A F` is F-natural twice, and `F=/8 F#` returns to F-sharp |
+| A3 | It does not apply in another octave or on another staff: a natural on the right hand's F4 leaves F5, and the left hand's F3, as F-sharp |
+| A4 | The barline cancels it, except that a tie carries it into the next bar for the tied note only (from 0.4) |
+| A5 | From 1.1, it applies to every voice on the same staff, as in printed scores |
+
+**Printing accidentals.** The engraving step prints a sign wherever a note's pitch differs from what A1–A4 would give a plain letter at that point, so a reader of the score always arrives at the same pitch as the compiler:
+
+1. **Required signs.** In G major an F-natural always gets a printed natural the first time it occurs in a bar, because F is sharp by default; an F-sharp needs no sign. The worked example below shows both.
+2. **No repeated signs.** A later note in the same bar, same letter and octave, gets no sign when it keeps the alteration already in force.
+3. **Courtesy signs** (reminders, in brackets or plain): in the bar after an alteration, on the first note of that letter and octave; on the same letter in another octave within the bar; and after a tie that carried an alteration across the barline. Publishers differ here, so these are defaults that a later version may let the author switch off.
+
+In MusicXML a printed sign is an explicit `<accidental>` element; the pitch itself is always given in full by `<step>`, `<alter>` and `<octave>`.
+
+**Diagnostics are data.** Every error has a stable code, a source span, a message and an optional help line, so the playground, the command line and an AI agent all read the same structure. The codes are grouped by layer: `E01xx` lexical, `E02xx` syntactic, `E03xx` names and structure, `E04xx` bar lengths, `E05xx` pitch.
+
+## Core IR
+
+The Core IR is the piece with every shorthand resolved: no carried octaves, no key-relative letters, no blocks. Both outputs are produced from it alone, so anything the score or the sound needs must be here, and nothing that only the source text needs may be.
+
+**CS concept: abstract grammar as algebraic data types.** A Rust `struct` says "all of these together" (a *product type*); an `enum` says "exactly one of these" (a *sum type*). Together they form an abstract grammar: the set of values the compiler can build is exactly the set of valid shapes. The design aim is to *make illegal states unrepresentable*: if a shape is wrong for music, the types should not allow it at all.
+
+```rust
+pub struct Piece {
+    pub title: Option<String>,
+    pub tempo: Tempo,                    // quarter notes per minute; a time map from 0.8
+    pub parts: Vec<Part>,
+}
+
+pub struct Part { pub id: PartId, pub instrument: Instrument, pub staves: Vec<Staff> }
+
+pub struct Staff {
+    pub id: StaffId,                     // "pno.rh"
+    pub clef: Clef,                      // from the instrument table in 0.1–0.2
+    pub bars: Vec<Bar>,                  // laid over the events, not containing them
+    pub keys: Vec<KeySpan>,              // the key-signature timeline, used for printing
+    pub voices: Vec<Voice>,              // exactly one voice per staff until 1.1
+}
+
+pub struct Bar { pub number: u32, pub start: Ratio, pub length: Ratio, pub time: TimeSig }
+pub struct TimeSig { pub beats: u8, pub unit: u8 }  // a pair, not a fraction: 3/4 and 6/8 differ
+pub struct KeySpan { pub from_bar: u32, pub key: Option<Key> }  // None = no signature
+pub struct Key { pub tonic: (Letter, Alter), pub mode: Mode }
+
+pub struct Voice { pub events: Vec<Event> }        // sorted by position
+
+pub struct Event {
+    pub id: EventId,                     // opaque; positional in 0.x
+    pub at: Position,
+    pub kind: EventKind,
+    pub src: Span,                       // where in the source it came from: errors, click-to-source
+}
+
+pub struct Position { pub time: Ratio, pub order: i16 }   // order < 0 is reserved for grace notes
+
+pub enum EventKind {
+    Note { pitch: Pitch, written: Duration },  // rests, chords and ties extend this enum
+}
+
+pub struct Pitch { pub letter: Letter, pub alter: Alter, pub octave: i8 }  // fully spelled
+pub struct Alter(i8);                      // -2..=2, checked when built
+pub struct Duration { pub base: Base, pub dots: u8 }       // Base: 1, 2, 4 … 64
+```
+
+**Decisions encoded in the types.**
+
+| Type choice | Why |
+| --- | --- |
+| `Ratio` (exact fractions) for all score time | Metrical time without rounding; triplets later stay exact |
+| `Pitch` stores letter, alteration and octave, never a MIDI number | Spelling is meaning: F-sharp and G-flat print differently |
+| `TimeSig` is a pair | 3/4 and 6/8 are equal as numbers but different meters |
+| `Bar` is a separate list, not a container of events | Events are identified by time; bars are laid over them, so free bars and pickups fit later |
+| `Position` has an `order` field from the start | Grace notes (0.6) need two events at one time, ordered |
+| `Alter` is a *newtype* that can only be built in range | A triple sharp cannot exist, so no later step has to handle one |
+| `Event.src` | Diagnostics and click-to-source always know their source |
+
+**Invariants** are properties every valid Core IR value has. Some are enforced by the types; the rest are checked once, when the IR is built, by a single `validate()` function that the tests also call:
+
+1. Events in a voice are sorted by position and do not overlap.
+2. Every event lies inside one bar; until ties arrive in 0.4, no note crosses a barline.
+3. A bar's events fill it exactly.
+4. Bars are contiguous: each starts where the previous one ends.
+5. Event ids are unique within the piece.
+
+**CS concept: immutability and pure functions.** Once built, a Core IR value is never changed; every transformation returns a new value. This is the coding rule taken from the study of Overtone and Leipzig, and it makes the two output steps independent and safe to test.
+
+## Worked example
+
+Two bars on one staff, chosen to exercise carrying, the key signature and the barline rule for accidentals. The notes are invented.
+
+```
+time 3/4
+tempo 100
+part vln violin
+
+key G major {
+  block 1..2 {
+    vln: G4/4 F A | F=/8 G A F G4/4 |
+  }
+}
+```
+
+**1. Tokens** (bar 2 only): `NOTE(F=/8)` `NOTE(G)` `NOTE(A)` `NOTE(F)` `NOTE(G4/4)` `PIPE` `NEWLINE`.
+
+**2. Syntax tree** (trivia omitted):
+
+```
+PIECE
+  HEADER_ITEM   time 3/4
+  HEADER_ITEM   tempo 100
+  HEADER_ITEM   part vln violin
+  KEY_SCOPE     G major
+    BLOCK       1..2
+      STAFF_LINE  vln
+        BAR       G4/4 F A
+        BAR       F=/8 G A F G4/4
+```
+
+**3. Static semantics.** `vln` resolves to the violin's one staff. Each bar sums to 3/4. Carrying fills in octave 4 and the lengths. Pitch resolution gives F-sharp in bar 1 from the key, and F-natural twice in bar 2: once written, once from the barline rule.
+
+**4. Core IR and both outputs.** Time is in fractions of a whole note. MIDI ticks use 480 per quarter note, so a whole note is 1,920 ticks.
+
+| Event | Time | Pitch | Length | Printed accidental | MIDI note | Start tick |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | 0 | G4 | 1/4 | none | 67 | 0 |
+| 2 | 1/4 | F-sharp 4 | 1/4 | none: in the key | 66 | 480 |
+| 3 | 1/2 | A4 | 1/4 | none | 69 | 960 |
+| 4 | 3/4 | F4 | 1/8 | natural | 65 | 1,440 |
+| 5 | 7/8 | G4 | 1/8 | none | 67 | 1,680 |
+| 6 | 1 | A4 | 1/8 | none | 69 | 1,920 |
+| 7 | 9/8 | F4 | 1/8 | none: natural still in force | 65 | 2,160 |
+| 8 | 5/4 | G4 | 1/4 | none | 67 | 2,400 |
+
+The Core IR stores only the spelled pitch. The *Printed accidental* column is not stored: the engraving step works it out from the key and the earlier notes of the bar, with the same rule the resolver used.
+
+**5. MusicXML** for events 2, 4 and 7, with 2 divisions per quarter note:
+
+```xml
+<attributes>
+  <divisions>2</divisions>
+  <key><fifths>1</fifths><mode>major</mode></key>
+  <time><beats>3</beats><beat-type>4</beat-type></time>
+  <clef><sign>G</sign><line>2</line></clef>
+</attributes>
+<!-- event 2: sounds F-sharp, no sign printed -->
+<note><pitch><step>F</step><alter>1</alter><octave>4</octave></pitch>
+  <duration>2</duration><type>quarter</type></note>
+<!-- event 4: F-natural, natural sign printed -->
+<note><pitch><step>F</step><octave>4</octave></pitch>
+  <duration>1</duration><type>eighth</type><accidental>natural</accidental></note>
+<!-- event 7: F-natural, no sign: the natural lasts the bar -->
+<note><pitch><step>F</step><octave>4</octave></pitch>
+  <duration>1</duration><type>eighth</type></note>
+```
+
+**6. MIDI.** A tempo event of 600,000 microseconds per quarter note (100 per minute), then a note-on and note-off pair for each event at the ticks above. The quarter note lasts 0.6 seconds, so event 4 sounds at 1.8 seconds.
+
+## The two readings
+
+A valid Core IR has two meanings, a score and a sound, defined as two functions from the Core IR. Defining them as functions, rather than as whatever the code happens to do, is what lets the paper state and test that they agree.
+
+**CS concept: denotational semantics.** A *denotational* definition gives a program's meaning as a mathematical object, built from the meanings of its parts. Zhiyin has two such meaning functions, one into scores and one into sound. The research claim of the white paper is that they can be designed together so that they always agree where they overlap.
+
+**The sound reading in 0.1–0.2.** Each note becomes a key number, an onset and a length in seconds, with a fixed loudness (velocity 80) until dynamics arrive in 0.8. With time t in whole notes and tempo T in quarter notes per minute:
+
+```latex
+\text{seconds}(t) = t \cdot 4 \cdot \frac{60}{T}
+```
+
+```latex
+\text{key}(\text{letter}, \text{alter}, \text{octave}) = 12 \cdot (\text{octave} + 1) + \text{step}(\text{letter}) + \text{alter}
+```
+
+where step is C 0, D 2, E 4, F 5, G 7, A 9, B 11. So F-sharp 4 is 12 × 5 + 5 + 1 = 66, and G9 is 127, the highest MIDI note.
+
+**MIDI ticks.** A MIDI file counts time in ticks per quarter note (PPQ). Exact fractions only survive if every event lands on a whole tick. With lengths down to a double-dotted 64th note, the smallest step is 1/256 of a whole note, which 480 ticks per quarter cannot hold exactly. The proposed default is **960** ticks per quarter (3,840 per whole note): every 0.x length lands on a whole tick, and so will triplets and quintuplets later. The worked example above uses 480 only for readability.
+
+**The score reading in 0.1–0.2.** A *lowering* to MusicXML: each `Duration` becomes a note type and dots, each `Pitch` a step, alteration and octave, each `KeySpan` a key signature given as a count of sharps or flats, each `Staff` its clef. MusicXML's `divisions` (units per quarter note) is computed from the shortest length used. Printed accidentals are computed here, not stored.
+
+**The agreement property.** Both readings must agree on which notes exist, when they start, how long they last and what pitch they sound. Drawn as a diagram, the two paths from a Core IR value to "a list of sounding notes" must give the same answer: directly through the sound reading, or through the score and a MusicXML reader. In CS terms this is a *commuting diagram*. It is also check 3 of the implementation plan: music21 reads Zhiyin's MusicXML, and its notes are compared with the MIDI dump and the hand-written expected list. Every fixture runs it.
+
+## How it extends
+
+Each later version should add rules and types without changing the meaning of anything already written. Before 1.0 that is a goal, not a promise; from 1.0 it becomes the compatibility rule.
+
+**Principles that keep extension additive.**
+
+1. **Contextual keywords.** New keywords are special only at the start of a statement, so a piece that already uses `grace` as a part name keeps working when `grace { }` arrives.
+2. **One general form for new marks.** Every mark beyond the commonest few is written `!name` (`!tr`, `!p`, `!arp`). Adding a mark adds a name, never new punctuation, so the lexer does not change.
+3. **Sum types that grow.** New kinds of event are new variants of `EventKind`, marked `#[non_exhaustive]` in Rust so that code outside the core must already handle "a kind I don't know".
+4. **Room reserved in advance.** `Position.order`, the separate `Bar` list and the per-staff key timeline exist before the features that need them, so grace notes, free bars and transposing instruments add data rather than reshape it.
+5. **Clear errors for the future.** A construct from a later version gets a specific message ("chords arrive in 0.5"), not a generic syntax error.
+6. **From 1.0, a version line.** `zhiyin 1.0` at the top of a file says which rules apply. Changes that would alter the meaning of old files wait for a new *edition*, the mechanism Rust uses.
+
+**Planned extensions.**
+
+| Version | Grammar adds | Core IR adds |
+| --- | --- | --- |
+| 0.3 Rests | `r`, `R`, `_` as events; an omitted staff may become a full-bar rest | `EventKind::Rest { written, style }` |
+| 0.4 Dots and ties | `~` after a note | `written: Vec<Duration>`: one sounding note, several written pieces; accidentals carried through ties |
+| 0.5 Chords | `[G3 B D4]/2.`, `q`, `let` for constant chords | `Note { pitches: Vec<Pitch>, … }`, ties per pitch; a symbol table for `let` names, scoped to key scopes |
+| 0.6 Grace notes | `grace { … }`, short and long | `EventKind::Grace`, `Position.order` below zero; the `ornaments` setting |
+| 0.7 Ornaments | `!tr`, `!mordent`, `!prall`, `!turn` | `Mark::Ornament`; the sound reading expands it using the key |
+| 0.8 Expression | Slurs `( )`, `!p`, `cresc { }`, articulations, tempo words | `Mark`, `Direction` (a position and a scope) and `Span` (two ends); a tempo map instead of one tempo |
+| 1.1 | `run 3/8 { }`, `block 32 free`, two voices, tuplets | Bars whose length differs from the time signature; several voices per staff |
+| 1.2 | Named phrases, `form`, `times`, `transpose` by interval | Phrase values; the laws of the composition algebra as property tests |
+| 1.3 and later | Several parts, chord symbols, drum staff, swing, lyrics | A harmony layer, unpitched events, a groove layer over the time map |
+
+**Imports (decided November 22, arriving with baos in 1.4).** Imports come first in a file, Python style, and bao names are always qualified:
+
+```ebnf
+piece       = { import_line } { NL } { header_item NL { NL } } ( { top_item { NL } } | { staff_line } ) EOF ;
+import_line = "import" NAME [ "as" NAME ] NL                       (* import lofi-kit as lk *)
+            | "from" NAME "import" alias { "," alias } NL ;      (* from lofi-kit import boom-bap *)
+alias       = NAME [ "as" NAME ] ;
+qualified   = NAME "." NAME ;                                      (* lk.drums *)
+```
+
+An import anywhere but the top is an error. Names brought in with `from … import` enter the file's symbol table directly, so a clash with a part, a `let` name or another import is an error; there is no `import *`, because a bao that adds a name later must never change a piece that did not ask for it. The dot means two things, part and staff (`pno.rh`) or bao and name (`lk.drums`); the resolver tells them apart through the symbol table, and a name used as both is an error.
+
+**CS concept: expression grammars and precedence.** From 1.2, operations make the grammar grow *expressions*: `verse then (chorus with bass) times 2`. An expression grammar needs *precedence* (which operator binds tighter) and *associativity* (how `a then b then c` groups). The usual tool is a *Pratt parser*, a small extension of recursive descent. Because `then` is associative and `with` is not commutative for the score, these choices are design questions, not only parsing ones; the white paper's composition laws should decide them.
+
+## Open questions
+
+Questions 1 to 5 must be settled before iteration 1; the rest can wait for the version named.
+
+**Decided (November 22).**
+
+- **Q1:** comments start with `//`.
+- **Q2:** a newline ends a staff line.
+- **Q4:** the first note of every staff line must state its octave and its length.
+- **Q5:** bar ranges on blocks are optional. Unnamed blocks are numbered in order, and a range that is written is checked. This also prepares for named blocks and `form` in 1.2: a named block can be played several times, so it cannot own fixed bar numbers, and its bars are numbered from the form instead.
+
+* **Q3:** a carried octave keeps the same octave number. In `A4/8 B C`, the `C` is C4; the checker hints when a carried octave makes a leap larger than a fifth.
+
+All questions needed before iteration 2 are now settled.
+
+| # | Question | Options | Recommendation | Needed by |
+| --- | --- | --- | --- | --- |
+| 1 | Comment syntax, since `#` is the sharp sign | `//`; `#` only after a space; `%` | `//`: no clash, and familiar to programmers | Iteration 1 |
+| 2 | Do newlines end staff lines? | Newline-terminated; free layout with `pno.rh:` as the only separator | Newline-terminated: keeps the grammar LL(1), the carry reset obvious and diffs readable. A long line could continue on the next if that line starts with \` | \` |
+| 3 | Carried octave: the same number, or the nearest note? | Same octave number, plus a hint on leaps over a fifth; nearest note, as LilyPond's relative mode does | Same number: simple and predictable for people and AI, at the cost of `B4 C` meaning C4 | Iteration 2 |
+| 4 | Must the first note of a staff line state octave and length? | Required; defaults (octave 4, quarter note) | Required: a missing octave is more often a mistake than a choice | Iteration 2 |
+| 5 | Are bar ranges on blocks required? | Required; optional and checked when present | Optional: the checker can number blocks itself, and ranges are a convenience | Iteration 2 |
+| 6 | Spelling of the natural sign and double accidentals | `=` or `n`; `##` or `x`; Unicode ♯ ♭ ♮ accepted as aliases | `=` and `##` as written in this draft; aliases later. To be tested with the playground testers | 0.2 |
+| 7 | Courtesy accidentals | Always computed; user control per note | Computed by rule in 0.2 (in the next bar, and in another octave in the same bar); a per-note override later | 0.2 |
+| 8 | Header defaults (`time 4/4`, `tempo 120`) | Defaults; required | Defaults, shown as hints, so a first piece in the playground is one line | 0.1 |
+| 9 | Order of staff lines in a block | Fixed, as declared; free, with the formatter sorting | Free in the source; the score always follows declaration order | 0.1 |
+| 10 | Can a silent staff be omitted from a block? | Error; full-bar rests implied | Error until 0.3, then full-bar rests, with a hint | 0.3 |
+| 11 | Clef changes, such as a left hand that climbs high | Automatic; written `clef` directive | A written directive in a later version; fixed by instrument until then | After 0.5 |
+| 12 | MIDI resolution | 480 or 960 ticks per quarter; computed per piece | 960 fixed: exact for every planned length | 0.1 |
+| 13 | What an event id is derived from | Position; content; stored identifiers | Positional behind an opaque type in 0.x; durable ids before timing files in 1.6 | Before 1.6 |
+| 14 | Do lyrics, chords and drums need changes to the lexer? | New tokens; reuse names and `!name` | Unknown until designed; noted so that no 0.x choice blocks them | 1.3 |
