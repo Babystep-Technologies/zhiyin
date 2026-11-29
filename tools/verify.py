@@ -1,0 +1,170 @@
+"""./verify: every verification layer in one command.
+
+Layers (see zhiyin-studio/loops/LOOP-DESIGN.md, section 6):
+  1 build hygiene   cargo build, clippy -D warnings, fmt --check
+  2 unit tests      cargo test (unit tests in each crate)
+  3 snapshots       cargo test (tests/snapshots, via insta; never updated here)
+  4 schema          MusicXML validates against the official XSD
+  5 reader          music21 and mido read the outputs; they must equal expected.notes
+  6 diagnostics     diagnostics.json equals expected.diagnostics
+  7 render          Verovio renders every score (skipped with --no-render)
+  8 playground      browser tests (from F13)
+  9 determinism     building twice gives byte-identical outputs
+
+Usage:
+  ./verify                 all layers
+  ./verify --no-render     skip layer 7 (CI on branches)
+  ./verify --fixture ID    only that fixture for layers 4-7 and 9
+  ./verify --selftest      run the deliberately broken fixtures and require each to FAIL
+
+Writes target/verify/report.md and target/verify/report.json. Exit code 0 means everything passed.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import filecmp
+import json
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+FIXTURES = ROOT / "tests" / "fixtures"
+OUT = ROOT / "target" / "verify"
+PY = ROOT / ".venv" / "bin" / "python"
+ZY = ROOT / "target" / "debug" / "zy"
+
+
+def run(cmd: list[str], env: dict | None = None) -> tuple[bool, str]:
+    proc = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, env={**os.environ, **(env or {})})
+    return proc.returncode == 0, (proc.stdout + proc.stderr)
+
+
+def tail(text: str, lines: int = 25) -> str:
+    return "\n".join(text.strip().splitlines()[-lines:])
+
+
+def ensure_environment() -> None:
+    if not PY.exists():
+        print("creating .venv for the checks (one time)...", flush=True)
+        subprocess.run([sys.executable, "-m", "venv", str(ROOT / ".venv")], check=True)
+        subprocess.run([str(PY), "-m", "pip", "install", "-q", "-r", str(ROOT / "tools" / "requirements.txt")], check=True)
+    # The commit-msg hook protects approved expectations; make sure git uses it.
+    current = subprocess.run(["git", "config", "core.hooksPath"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+    if current != "tools/hooks":
+        subprocess.run(["git", "config", "core.hooksPath", "tools/hooks"], cwd=ROOT, check=True)
+
+
+def fixture_dirs(selftest: bool, only: str | None) -> list[Path]:
+    dirs = sorted(p for p in FIXTURES.iterdir() if p.is_dir())
+    dirs = [d for d in dirs if (d / ".selftest").exists() == selftest]
+    if only:
+        dirs = [d for d in dirs if d.name == only]
+    return dirs
+
+
+def input_of(d: Path) -> Path | None:
+    for name in ("input.zy", "input.ir.json"):
+        if (d / name).exists():
+            return d / name
+    return None
+
+
+def check_fixture(d: Path, render: bool) -> list[dict]:
+    results = []
+    inp = input_of(d)
+    if inp is None:
+        return [{"layer": "fixture", "ok": False, "detail": "no input.zy or input.ir.json"}]
+    if not (d / "expected.notes").exists() and not (d / "expected.diagnostics").exists():
+        results.append({"layer": "fixture", "ok": False, "detail": "no expected.notes or expected.diagnostics: every fixture needs an approved expectation"})
+    out_a, out_b = OUT / "fixtures" / d.name, OUT / "fixtures-again" / d.name
+    for out in (out_a, out_b):
+        shutil.rmtree(out, ignore_errors=True)
+        proc = subprocess.run([str(ZY), "build", str(inp), "--out", str(out)], cwd=ROOT, capture_output=True, text=True)
+        if proc.returncode == 2:
+            return results + [{"layer": "build", "ok": False, "detail": tail(proc.stderr)}]
+    # Layer 9: determinism.
+    names = sorted(p.name for p in out_a.iterdir())
+    same = names == sorted(p.name for p in out_b.iterdir()) and all(filecmp.cmp(out_a / n, out_b / n, shallow=False) for n in names)
+    results.append({"layer": "9-determinism", "ok": same, "detail": "" if same else "two builds of the same input differ"})
+    # Layers 4-7.
+    cmd = [str(PY), str(ROOT / "tools" / "oracle.py"), str(d), str(out_a)] + (["--render"] if render else [])
+    proc = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
+    try:
+        results.extend(json.loads(proc.stdout))
+    except json.JSONDecodeError:
+        results.append({"layer": "oracle", "ok": False, "detail": tail(proc.stdout + proc.stderr)})
+    return results
+
+
+def main() -> int:
+    args = sys.argv[1:]
+    render = "--no-render" not in args
+    selftest = "--selftest" in args
+    only = args[args.index("--fixture") + 1] if "--fixture" in args else None
+    ensure_environment()
+    OUT.mkdir(parents=True, exist_ok=True)
+
+    report: list[dict] = []
+
+    def record(scope: str, layer: str, ok: bool, detail: str = "") -> None:
+        report.append({"scope": scope, "layer": layer, "ok": ok, "detail": detail})
+        mark = "PASS" if ok else "FAIL"
+        print(f"  {mark}  {scope:<28} {layer}", flush=True)
+        if not ok and detail:
+            print("        " + detail.replace("\n", "\n        "), flush=True)
+
+    print("Zhiyin verify", flush=True)
+    if not selftest:
+        ok, out = run(["cargo", "build", "--workspace", "--all-targets"])
+        record("workspace", "1-build", ok, "" if ok else tail(out))
+        if not ok:
+            return finish(report)
+        ok, out = run(["cargo", "clippy", "--workspace", "--all-targets", "--", "-D", "warnings"])
+        record("workspace", "1-clippy", ok, "" if ok else tail(out))
+        ok, out = run(["cargo", "fmt", "--all", "--check"])
+        record("workspace", "1-fmt", ok, "" if ok else tail(out))
+        ok, out = run(["cargo", "test", "--workspace"], env={"INSTA_UPDATE": "no", "CI": "true"})
+        record("workspace", "2/3-tests-and-snapshots", ok, "" if ok else tail(out, 40))
+    else:
+        ok, out = run(["cargo", "build", "--workspace"])
+        if not ok:
+            record("workspace", "1-build", ok, tail(out))
+            return finish(report)
+
+    dirs = fixture_dirs(selftest, only)
+    if not dirs:
+        record("fixtures", "fixture", False, "no fixtures found")
+    for d in dirs:
+        results = check_fixture(d, render)
+        if selftest:
+            # A self-test fixture is wrong on purpose: the check passes only if verify catches it.
+            caught = [r for r in results if not r["ok"]]
+            record(d.name, "selftest-must-fail", bool(caught), "caught by: " + ", ".join(r["layer"] for r in caught) if caught else "NOT caught: the harness missed a deliberate error")
+        else:
+            for r in results:
+                record(d.name, r["layer"], r["ok"], r.get("detail", "") if not r["ok"] else "")
+    return finish(report)
+
+
+def finish(report: list[dict]) -> int:
+    failed = [r for r in report if not r["ok"]]
+    stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip() or "uncommitted"
+    lines = [f"# Verify report", "", f"{stamp}, commit {commit}: **{'PASS' if not failed else 'FAIL'}**, {len(report) - len(failed)} of {len(report)} checks passed.", "", "| Scope | Layer | Result |", "| --- | --- | --- |"]
+    lines += [f"| {r['scope']} | {r['layer']} | {'pass' if r['ok'] else 'FAIL'} |" for r in report]
+    if failed:
+        lines += ["", "## Failures", ""]
+        for r in failed:
+            lines += [f"### {r['scope']}: {r['layer']}", "", "```", r["detail"] or "(no detail)", "```", ""]
+    (OUT / "report.md").write_text("\n".join(lines) + "\n")
+    (OUT / "report.json").write_text(json.dumps({"time": stamp, "commit": commit, "passed": not failed, "checks": report}, indent=2))
+    print(f"\n{'PASS' if not failed else 'FAIL'}: {len(report) - len(failed)}/{len(report)} checks. Report: target/verify/report.md", flush=True)
+    return 0 if not failed else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

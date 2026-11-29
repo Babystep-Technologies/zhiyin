@@ -1,0 +1,13 @@
+[package]
+name = "zy-ir"
+description = "Zhiyin Core IR: the fully resolved piece that both outputs are produced from"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+num-rational.workspace = true
+num-integer.workspace = true

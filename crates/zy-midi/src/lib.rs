@@ -1,0 +1,176 @@
+//! The sound reading: lowers a Core IR `Piece` to a Standard MIDI File (format 1).
+//!
+//! 960 ticks per quarter note, so every planned length lands on a whole tick.
+//! Track 0 holds the tempo and time signature; each part gets its own track,
+//! named after the part, on its own channel, with its General MIDI program.
+
+use zy_ir::{Piece, Time, midi_channel};
+
+pub const TICKS_PER_QUARTER: i64 = 960;
+const VELOCITY: u8 = 80;
+
+/// One sounding note, as the MIDI file will contain it. Used for snapshots and checks.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MidiNote {
+    pub track: String,
+    pub channel: u8,
+    pub key: u8,
+    pub start: i64,
+    pub length: i64,
+}
+
+fn to_ticks(t: Time) -> i64 {
+    let ticks = t * 4 * TICKS_PER_QUARTER;
+    assert!(ticks.is_integer(), "time {t} does not land on a whole tick");
+    ticks.to_integer()
+}
+
+/// The notes the MIDI file will contain, in track order, then time order.
+pub fn notes(piece: &Piece) -> Vec<MidiNote> {
+    let mut out = Vec::new();
+    for (i, part) in piece.parts.iter().enumerate() {
+        for staff in &part.staves {
+            for voice in &staff.voices {
+                for event in &voice.events {
+                    let Some((pitch, written)) = event.kind.as_note() else {
+                        continue;
+                    };
+                    out.push(MidiNote {
+                        track: part.id.clone(),
+                        channel: midi_channel(i),
+                        key: pitch.midi() as u8,
+                        start: to_ticks(event.at.time),
+                        length: to_ticks(written.value()),
+                    });
+                }
+            }
+        }
+    }
+    out
+}
+
+/// A readable dump of the file's musical content, for snapshots.
+pub fn dump(piece: &Piece) -> String {
+    let mut s = format!(
+        "ticks-per-quarter {TICKS_PER_QUARTER}\ntempo-us-per-quarter {}\n",
+        60_000_000 / piece.tempo
+    );
+    for (i, part) in piece.parts.iter().enumerate() {
+        s.push_str(&format!(
+            "track {} channel {} program {}\n",
+            part.id,
+            midi_channel(i) + 1,
+            part.instrument.midi_program
+        ));
+    }
+    for n in notes(piece) {
+        s.push_str(&format!(
+            "note {} key {} start {} length {}\n",
+            n.track, n.key, n.start, n.length
+        ));
+    }
+    s
+}
+
+/// Writes the Standard MIDI File.
+pub fn write(piece: &Piece) -> Vec<u8> {
+    let mut tracks: Vec<Vec<u8>> = Vec::new();
+
+    // Track 0: tempo and the first time signature.
+    let mut conductor = Vec::new();
+    let us = 60_000_000 / piece.tempo;
+    push_meta(
+        &mut conductor,
+        0,
+        0x51,
+        &[(us >> 16) as u8, (us >> 8) as u8, us as u8],
+    );
+    if let Some(bar) = piece
+        .parts
+        .first()
+        .and_then(|p| p.staves.first())
+        .and_then(|s| s.bars.first())
+    {
+        let dd = bar.time.unit.trailing_zeros() as u8;
+        push_meta(&mut conductor, 0, 0x58, &[bar.time.beats, dd, 24, 8]);
+    }
+    push_meta(&mut conductor, 0, 0x2F, &[]);
+    tracks.push(conductor);
+
+    let all = notes(piece);
+    for (i, part) in piece.parts.iter().enumerate() {
+        let channel = midi_channel(i);
+        let mut events: Vec<(i64, u8, u8, u8)> = Vec::new(); // (tick, order, status, key): note-offs sort before note-ons
+        for n in all.iter().filter(|n| n.track == part.id) {
+            events.push((n.start, 1, 0x90 | channel, n.key));
+            events.push((n.start + n.length, 0, 0x80 | channel, n.key));
+        }
+        events.sort();
+        let mut track = Vec::new();
+        push_meta(&mut track, 0, 0x03, part.id.as_bytes());
+        push_vlq(&mut track, 0);
+        track.extend_from_slice(&[
+            0xC0 | channel,
+            part.instrument.midi_program.saturating_sub(1),
+        ]);
+        let mut last = 0i64;
+        for (tick, _, status, key) in events {
+            push_vlq(&mut track, (tick - last) as u32);
+            let velocity = if status & 0xF0 == 0x90 { VELOCITY } else { 0 };
+            track.extend_from_slice(&[status, key, velocity]);
+            last = tick;
+        }
+        push_meta(&mut track, 0, 0x2F, &[]);
+        tracks.push(track);
+    }
+
+    let mut file = Vec::new();
+    file.extend_from_slice(b"MThd");
+    file.extend_from_slice(&6u32.to_be_bytes());
+    file.extend_from_slice(&1u16.to_be_bytes());
+    file.extend_from_slice(&(tracks.len() as u16).to_be_bytes());
+    file.extend_from_slice(&(TICKS_PER_QUARTER as u16).to_be_bytes());
+    for t in tracks {
+        file.extend_from_slice(b"MTrk");
+        file.extend_from_slice(&(t.len() as u32).to_be_bytes());
+        file.extend_from_slice(&t);
+    }
+    file
+}
+
+fn push_meta(track: &mut Vec<u8>, delta: u32, kind: u8, data: &[u8]) {
+    push_vlq(track, delta);
+    track.extend_from_slice(&[0xFF, kind]);
+    push_vlq(track, data.len() as u32);
+    track.extend_from_slice(data);
+}
+
+/// MIDI's variable-length quantity: 7 bits per byte, high bit set on all but the last.
+fn push_vlq(out: &mut Vec<u8>, mut value: u32) {
+    let mut bytes = vec![(value & 0x7F) as u8];
+    value >>= 7;
+    while value > 0 {
+        bytes.push(((value & 0x7F) as u8) | 0x80);
+        value >>= 7;
+    }
+    bytes.reverse();
+    out.extend_from_slice(&bytes);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn vlq() {
+        let enc = |v| {
+            let mut o = Vec::new();
+            push_vlq(&mut o, v);
+            o
+        };
+        assert_eq!(enc(0), vec![0x00]);
+        assert_eq!(enc(0x7F), vec![0x7F]);
+        assert_eq!(enc(0x80), vec![0x81, 0x00]);
+        assert_eq!(enc(3840), vec![0x9E, 0x00]);
+    }
+}

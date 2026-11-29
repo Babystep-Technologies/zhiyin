@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Blocks unapproved changes to protected files (see tools/protect.py).
+exec python3 "$(git rev-parse --show-toplevel)/tools/protect.py" commit-msg "$1"

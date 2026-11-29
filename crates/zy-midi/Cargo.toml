@@ -1,0 +1,10 @@
+[package]
+name = "zy-midi"
+description = "The sound reading: Core IR to a Standard MIDI File"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+zy-ir = { path = "../zy-ir" }

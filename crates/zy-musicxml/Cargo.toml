@@ -1,0 +1,12 @@
+[package]
+name = "zy-musicxml"
+description = "The score reading: Core IR to MusicXML 4.0"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+zy-ir = { path = "../zy-ir" }
+num-integer.workspace = true
+num-rational.workspace = true

@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Runs every verification layer. See tools/verify.py for the options.
+set -euo pipefail
+cd "$(dirname "$0")"
+exec python3 tools/verify.py "$@"

@@ -1,0 +1,4 @@
+# Pinned so a tool update can never silently change a verdict.
+music21==9.5.0
+verovio==6.4.1
+mido==1.3.3

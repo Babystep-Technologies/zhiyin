@@ -1,0 +1,428 @@
+//! Zhiyin Core IR.
+//!
+//! The Core IR is the piece with every shorthand resolved: no carried octaves,
+//! no key-relative letters, no blocks. Both readings (score and sound) are
+//! produced from it alone. Values are immutable once built; `validate` checks
+//! the invariants the types cannot express.
+//!
+//! Time is exact: every position and length is a fraction of a whole note.
+
+use num_rational::Ratio;
+use serde::{Deserialize, Serialize};
+
+/// An exact fraction of a whole note.
+pub type Time = Ratio<i64>;
+
+/// Serialises a `Time` as `"n/d"` (or `"n"` when whole), so IR files stay readable.
+pub mod time_serde {
+    use super::Time;
+    use serde::{Deserialize, Deserializer, Serializer, de::Error};
+
+    pub fn serialize<S: Serializer>(t: &Time, s: S) -> Result<S::Ok, S::Error> {
+        s.serialize_str(&super::fmt_time(*t))
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Time, D::Error> {
+        let text = String::deserialize(d)?;
+        super::parse_time(&text).ok_or_else(|| D::Error::custom(format!("not a fraction: {text}")))
+    }
+}
+
+/// Formats a time as `n/d`, or `n` when the denominator is 1.
+pub fn fmt_time(t: Time) -> String {
+    if *t.denom() == 1 {
+        t.numer().to_string()
+    } else {
+        format!("{}/{}", t.numer(), t.denom())
+    }
+}
+
+/// Parses `n/d` or `n`.
+pub fn parse_time(text: &str) -> Option<Time> {
+    match text.split_once('/') {
+        Some((n, d)) => {
+            let d: i64 = d.trim().parse().ok()?;
+            if d == 0 {
+                return None;
+            }
+            Some(Ratio::new(n.trim().parse().ok()?, d))
+        }
+        None => Some(Ratio::from_integer(text.trim().parse().ok()?)),
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Piece {
+    pub title: Option<String>,
+    /// Quarter notes per minute. A tempo map replaces this in 0.8.
+    pub tempo: u32,
+    pub parts: Vec<Part>,
+}
+
+/// The music of one player on one instrument: one or more staves.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Part {
+    /// The name used in the source, such as `melody` or `vc`.
+    pub id: String,
+    pub instrument: Instrument,
+    pub staves: Vec<Staff>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Instrument {
+    /// Display name, printed as the part name ("Cello").
+    pub name: String,
+    /// General MIDI program, 1 to 128 (1 = acoustic grand piano).
+    pub midi_program: u8,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Clef {
+    Treble,
+    Bass,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Staff {
+    /// `melody`, or `pno.rh` once two-staff instruments arrive.
+    pub id: String,
+    pub clef: Clef,
+    /// Bars are laid over the events; they do not contain them.
+    pub bars: Vec<Bar>,
+    /// The key-signature timeline, used for printing. Empty means no signature.
+    #[serde(default)]
+    pub keys: Vec<KeySpan>,
+    /// Exactly one voice per staff until 1.1.
+    pub voices: Vec<Voice>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Bar {
+    pub number: u32,
+    #[serde(with = "time_serde")]
+    pub start: Time,
+    #[serde(with = "time_serde")]
+    pub length: Time,
+    pub time: TimeSig,
+}
+
+/// A time signature is a pair, not a fraction: 3/4 and 6/8 are different meters.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TimeSig {
+    pub beats: u8,
+    pub unit: u8,
+}
+
+impl TimeSig {
+    /// The length of one full bar.
+    pub fn bar_length(self) -> Time {
+        Ratio::new(self.beats as i64, self.unit as i64)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct KeySpan {
+    pub from_bar: u32,
+    pub key: Option<Key>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Key {
+    pub tonic: Letter,
+    pub tonic_alter: i8,
+    pub mode: Mode,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Mode {
+    Major,
+    Minor,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Voice {
+    pub events: Vec<Event>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Event {
+    /// Opaque; positional in 0.x.
+    pub id: u32,
+    pub at: Position,
+    pub kind: EventKind,
+    /// Where in the source the event came from, as byte offsets. Absent for hand-built IR.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub src: Option<Span>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Span {
+    pub start: u32,
+    pub end: u32,
+}
+
+/// A position: exact time, then an order number. Order below zero is reserved for grace notes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub struct Position {
+    #[serde(with = "time_serde")]
+    pub time: Time,
+    #[serde(default)]
+    pub order: i16,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "lowercase")]
+#[non_exhaustive]
+pub enum EventKind {
+    /// Rests, chords and ties extend this enum in later versions.
+    Note { pitch: Pitch, written: Duration },
+}
+
+impl EventKind {
+    /// The pitch and written length, when the event is a note.
+    pub fn as_note(&self) -> Option<(Pitch, Duration)> {
+        match self {
+            EventKind::Note { pitch, written } => Some((*pitch, *written)),
+        }
+    }
+}
+
+/// A fully spelled pitch. Spelling is meaning: F-sharp and G-flat print differently.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Pitch {
+    pub letter: Letter,
+    /// -2 (double flat) to 2 (double sharp).
+    pub alter: i8,
+    /// Scientific pitch notation: C4 is middle C.
+    pub octave: i8,
+}
+
+impl Pitch {
+    /// The MIDI key number. The octave belongs to the letter, so Cb4 is 59 and B#3 is 60.
+    pub fn midi(self) -> i32 {
+        12 * (self.octave as i32 + 1) + self.letter.semitone() + self.alter as i32
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum Letter {
+    C,
+    D,
+    E,
+    F,
+    G,
+    A,
+    B,
+}
+
+impl Letter {
+    /// Semitones above C.
+    pub fn semitone(self) -> i32 {
+        match self {
+            Letter::C => 0,
+            Letter::D => 2,
+            Letter::E => 4,
+            Letter::F => 5,
+            Letter::G => 7,
+            Letter::A => 9,
+            Letter::B => 11,
+        }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Letter::C => "C",
+            Letter::D => "D",
+            Letter::E => "E",
+            Letter::F => "F",
+            Letter::G => "G",
+            Letter::A => "A",
+            Letter::B => "B",
+        }
+    }
+}
+
+/// A written note value: base 1, 2, 4 … 64 and up to two dots.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Duration {
+    pub base: u8,
+    #[serde(default)]
+    pub dots: u8,
+}
+
+impl Duration {
+    /// The length as a fraction of a whole note: a dot adds half the previous value.
+    pub fn value(self) -> Time {
+        let base = Ratio::new(1, self.base as i64);
+        let mut total = base;
+        let mut add = base;
+        for _ in 0..self.dots {
+            add /= 2;
+            total += add;
+        }
+        total
+    }
+}
+
+/// MIDI channel (0-based) for the n-th part, skipping channel 10, which General MIDI reserves for drums.
+/// Shared by both readings so the score's `<midi-channel>` and the MIDI file always agree.
+pub fn midi_channel(part_index: usize) -> u8 {
+    let c = (part_index % 15) as u8;
+    if c >= 9 { c + 1 } else { c }
+}
+
+/// A broken invariant: the IR is not a valid piece.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Invalid(pub String);
+
+impl std::fmt::Display for Invalid {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "invalid Core IR: {}", self.0)
+    }
+}
+
+impl std::error::Error for Invalid {}
+
+impl Piece {
+    pub fn from_json(text: &str) -> Result<Piece, serde_json::Error> {
+        serde_json::from_str(text)
+    }
+
+    pub fn to_json(&self) -> String {
+        serde_json::to_string_pretty(self).expect("Core IR always serialises")
+    }
+
+    /// Checks the invariants listed in the grammar draft's Core IR section.
+    pub fn validate(&self) -> Result<(), Invalid> {
+        let mut ids = std::collections::HashSet::new();
+        for part in &self.parts {
+            if part.staves.is_empty() {
+                return Err(Invalid(format!("part {} has no staves", part.id)));
+            }
+            for staff in &part.staves {
+                validate_staff(staff, &mut ids)?;
+            }
+        }
+        Ok(())
+    }
+}
+
+fn validate_staff(staff: &Staff, ids: &mut std::collections::HashSet<u32>) -> Result<(), Invalid> {
+    let err = |msg: String| Err(Invalid(format!("staff {}: {msg}", staff.id)));
+    // Invariant 4: bars are contiguous, numbered from 1, and each bar has its signature's length.
+    let mut expected_start = Ratio::from_integer(0);
+    for (i, bar) in staff.bars.iter().enumerate() {
+        if bar.number != i as u32 + 1 {
+            return err(format!("bar {} should be numbered {}", bar.number, i + 1));
+        }
+        if bar.start != expected_start {
+            return err(format!(
+                "bar {} starts at {}, expected {}",
+                bar.number,
+                fmt_time(bar.start),
+                fmt_time(expected_start)
+            ));
+        }
+        if bar.length != bar.time.bar_length() {
+            return err(format!(
+                "bar {} is {} long but its time signature needs {}",
+                bar.number,
+                fmt_time(bar.length),
+                fmt_time(bar.time.bar_length())
+            ));
+        }
+        expected_start += bar.length;
+    }
+    if staff.voices.len() != 1 {
+        return err(format!(
+            "has {} voices; exactly one is allowed until 1.1",
+            staff.voices.len()
+        ));
+    }
+    for voice in &staff.voices {
+        let mut cursor = Ratio::from_integer(0);
+        for event in &voice.events {
+            // Invariant 5: unique ids.
+            if !ids.insert(event.id) {
+                return err(format!("event id {} is used twice", event.id));
+            }
+            let EventKind::Note { pitch, written } = event.kind;
+            if !(-2..=2).contains(&pitch.alter) {
+                return err(format!("event {} has alteration {}", event.id, pitch.alter));
+            }
+            if !matches!(written.base, 1 | 2 | 4 | 8 | 16 | 32 | 64) || written.dots > 2 {
+                return err(format!("event {} has an unsupported length", event.id));
+            }
+            // Invariants 1 and 3: sorted, no overlap, no gaps within a single voice.
+            if event.at.time != cursor {
+                return err(format!(
+                    "event {} starts at {}, expected {}",
+                    event.id,
+                    fmt_time(event.at.time),
+                    fmt_time(cursor)
+                ));
+            }
+            let end = event.at.time + written.value();
+            // Invariant 2: every event lies inside one bar.
+            let bar = staff
+                .bars
+                .iter()
+                .find(|b| b.start <= event.at.time && event.at.time < b.start + b.length);
+            match bar {
+                Some(b) if end <= b.start + b.length => {}
+                _ => return err(format!("event {} does not fit inside one bar", event.id)),
+            }
+            cursor = end;
+        }
+        // Invariant 3: the bars are filled exactly.
+        if cursor != expected_start {
+            return err(format!(
+                "events end at {}, bars end at {}",
+                fmt_time(cursor),
+                fmt_time(expected_start)
+            ));
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn duration_values() {
+        assert_eq!(Duration { base: 4, dots: 0 }.value(), Ratio::new(1, 4));
+        assert_eq!(Duration { base: 4, dots: 1 }.value(), Ratio::new(3, 8));
+        assert_eq!(Duration { base: 4, dots: 2 }.value(), Ratio::new(7, 16));
+        assert_eq!(Duration { base: 64, dots: 2 }.value(), Ratio::new(7, 256));
+    }
+
+    #[test]
+    fn midi_numbers() {
+        let p = |letter, alter, octave| {
+            Pitch {
+                letter,
+                alter,
+                octave,
+            }
+            .midi()
+        };
+        assert_eq!(p(Letter::C, 0, 4), 60);
+        assert_eq!(p(Letter::F, 1, 4), 66);
+        assert_eq!(p(Letter::B, -1, 3), 58);
+        assert_eq!(p(Letter::C, -1, 4), 59);
+        assert_eq!(p(Letter::B, 1, 3), 60);
+        assert_eq!(p(Letter::G, 0, 9), 127);
+    }
+
+    #[test]
+    fn time_round_trip() {
+        for text in ["0", "1", "3/4", "15/16"] {
+            assert_eq!(fmt_time(parse_time(text).unwrap()), text);
+        }
+        assert_eq!(parse_time("1/0"), None);
+    }
+}
