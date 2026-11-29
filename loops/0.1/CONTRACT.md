@@ -36,6 +36,8 @@ Key signatures and key scopes (0.2); courtesy accidentals (0.2); rests (0.3); ti
 | D6 | Diagnostic codes and messages | As listed in section 6 |
 | D7 | Playground playback | A plain Web Audio synthesizer (sine-like tone per note); the SoundFont piano waits for 0.5 |
 
+**Answers so far (2026-11-29):** D1 approved (grammar amended); D3 approved; D6 approved; D4 approved except the default part's name, still open; D2, D5 and D7 under discussion.
+
 ## 5. Features
 
 | ID | Feature | Fixtures | Depends on |
