@@ -22,8 +22,8 @@
       "depends_on": [
         "F01"
       ],
-      "passes": false,
-      "evidence": null
+      "passes": true,
+      "evidence": "verify PASS 9/9 and selftest PASS 2/2 on 2026-11-29; harness_protection test proves the hook blocks unapproved expectation edits"
     },
     {
       "id": "F03",
