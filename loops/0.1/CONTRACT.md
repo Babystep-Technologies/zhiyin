@@ -1,6 +1,6 @@
 # Version 0.1 contract: notes, bars and the playground
 
-**Status:** draft for Gate A. Building starts only after Marshall approves this file.
+**Status:** approved by Marshall at Gate A on 2026-11-29.
 **Process:** `zhiyin-studio/loops/LOOP-DESIGN.md` (approved 2026-11-29).
 
 ## 1. Goal
@@ -13,7 +13,7 @@ A person opens the playground, types a short melody, sees it engraved and hears 
 - Carrying of octave and length within a staff line (syntactic sugar), reset at each line; the first note of a line states both.
 - Bars separated by `|`; the bar-length check.
 - Header items `title`, `time`, `tempo`, `part` (one-staff instruments only), with defaults 4/4 and tempo 120.
-- The default part `mel` (one treble staff) when no `part` line is written.
+- The default part `melody` (one treble staff) when no `part` line is written.
 - Blocks with optional bar ranges, and top-level staff lines (decision D1).
 - Accidental rules A2 and A3 without a key signature: a written accidental lasts to the barline, for the same letter, octave and staff (decision D2).
 - Diagnostics as data, with the codes and messages in section 6.
@@ -28,15 +28,15 @@ Key signatures and key scopes (0.2); courtesy accidentals (0.2); rests (0.3); ti
 
 | # | Decision | Proposal |
 | --- | --- | --- |
-| D1 | The one-line piece `mel: C4/4 D E F` has no `block`, but the grammar only allows staff lines inside blocks | Amend the grammar: a file may have top-level staff lines, which form one implicit block, *or* explicit blocks, not both |
+| D1 | The one-line piece `melody: C4/4 D E F` has no `block`, but the grammar only allows staff lines inside blocks | Amend the grammar: a file may have top-level staff lines, which form one implicit block, *or* explicit blocks, not both |
 | D2 | Accidentals without a key | Apply rules A2 and A3 in full now, so their meaning never changes later; print required signs (P1) and no repeated signs (P2); courtesy signs wait for 0.2 |
 | D3 | Iteration 4 (several bars, time signature) | Pull it into 0.1: the playground is not useful for one bar |
-| D4 | Instruments in 0.1 | Default `mel` (treble), `violin` and `flute` (treble), `cello` (bass). `piano` gives "two-staff instruments arrive in 0.5" |
+| D4 | Instruments in 0.1 | Default `melody` (treble), `violin` and `flute` (treble), `cello` (bass). `piano` gives "two-staff instruments arrive in 0.5" |
 | D5 | MIDI resolution | 960 ticks per quarter note; tempo 120 is 500,000 microseconds per quarter |
 | D6 | Diagnostic codes and messages | As listed in section 6 |
-| D7 | Playground playback | A plain Web Audio synthesizer (sine-like tone per note); the SoundFont piano waits for 0.5 |
+| D7 | Playground playback | A plain Web Audio tone for every part; each part's General MIDI instrument is written into the MIDI file; per-instrument sounds in the playground come later |
 
-**Answers so far (2026-11-29):** D1 approved (grammar amended); D3 approved; D6 approved; D4 approved except the default part's name, still open; D2, D5 and D7 under discussion.
+**Gate A answers (2026-11-29):** D1 approved (grammar amended). D2 approved: with no `key` line the piece is in C major, with no key signature, and the barline rule applies in full. D3 approved. D4 approved, with the default part named `melody`. D5 approved: 960 ticks per quarter. D6 approved. D7: option (a), a plain browser tone for every part in 0.1; the MIDI file carries each part's General MIDI instrument (violin, flute, cello; the default `melody` part uses program 1, acoustic grand piano); distinct instrument sounds in the playground are tracked for a later version.
 
 ## 5. Features
 
@@ -44,7 +44,7 @@ Key signatures and key scopes (0.2); courtesy accidentals (0.2); rests (0.3); ti
 | --- | --- | --- | --- |
 | F01 | Harness: Rust workspace, `./verify` with layers 1–6 and 9, CI, hooks; one hard-coded bar through every layer | `000-harness` | — |
 | F02 | Harness self-test: a wrong expected note fails layer 5; editing an approved expectation is blocked; Verovio layer 7 renders | `000-harness-broken` (kept out of the normal run) | F01 |
-| F03 | One note from source through `compile`: `mel: C4/1` | `001-one-note` | F02 |
+| F03 | One note from source through `compile`: `melody: C4/1` | `001-one-note` | F02 |
 | F04 | Accidentals and the barline rule without a key | `002-accidentals`, `002b-other-octave`, `002c-barline-cancels` | F03 |
 | F05 | Lexical errors: lowercase note, unknown letter, bad length | `003a`, `003b`, `003c` | F03 |
 | F06 | Lengths and dots | `004-lengths`, `004b-double-dot` | F03 |
@@ -66,17 +66,17 @@ Times and lengths are fractions of a whole note. MIDI note numbers use C4 = 60. 
 
 ### 001-one-note
 ```
-mel: C4/1
+melody: C4/1
 ```
 | staff | bar | start | length | pitch | MIDI | printed sign |
 | --- | --- | --- | --- | --- | --- | --- |
-| mel | 1 | 0 | 1 | C4 | 60 | — |
+| melody | 1 | 0 | 1 | C4 | 60 | — |
 
 Score: treble clef, 4/4, one whole note. MIDI tempo 500,000.
 
 ### 002-accidentals
 ```
-mel: F#4/4 F G Bb3/8 B
+melody: F#4/4 F G Bb3/8 B
 ```
 | bar | start | length | pitch | MIDI | printed sign |
 | --- | --- | --- | --- | --- | --- |
@@ -88,7 +88,7 @@ mel: F#4/4 F G Bb3/8 B
 
 ### 002b-other-octave
 ```
-mel: F#4/4 F5 F4 F=
+melody: F#4/4 F5 F4 F=
 ```
 | bar | start | length | pitch | MIDI | printed sign |
 | --- | --- | --- | --- | --- | --- |
@@ -99,7 +99,7 @@ mel: F#4/4 F5 F4 F=
 
 ### 002c-barline-cancels
 ```
-mel: F#4/2 F | F/1
+melody: F#4/2 F | F/1
 ```
 | bar | start | length | pitch | MIDI | printed sign |
 | --- | --- | --- | --- | --- | --- |
@@ -110,13 +110,13 @@ mel: F#4/2 F | F/1
 ### 003 lexical errors (no output, diagnostics only)
 | Fixture | Source | Code | Position | Message | Help |
 | --- | --- | --- | --- | --- | --- |
-| 003a | `mel: bb4/4 C5 D5 E5` | E0101 | 1:6 | notes use capital letters | write Bb4 (B-flat) |
-| 003b | `mel: H4/1` | E0102 | 1:6 | `H` is not a note letter | in German notation H means B; Zhiyin uses A to G |
-| 003c | `mel: C4/3` | E0103 | 1:8 | `/3` is not a note length | lengths are 1, 2, 4, 8, 16, 32 or 64; tuplets arrive in 1.1 |
+| 003a | `melody: bb4/4 C5 D5 E5` | E0101 | 1:9 | notes use capital letters | write Bb4 (B-flat) |
+| 003b | `melody: H4/1` | E0102 | 1:9 | `H` is not a note letter | in German notation H means B; Zhiyin uses A to G |
+| 003c | `melody: C4/3` | E0103 | 1:11 | `/3` is not a note length | lengths are 1, 2, 4, 8, 16, 32 or 64; tuplets arrive in 1.1 |
 
 ### 004-lengths
 ```
-mel: C4/2. D/8 E/16 F/16
+melody: C4/2. D/8 E/16 F/16
 ```
 | bar | start | length | pitch | MIDI |
 | --- | --- | --- | --- | --- |
@@ -127,7 +127,7 @@ mel: C4/2. D/8 E/16 F/16
 
 ### 004b-double-dot
 ```
-mel: C4/4.. D/16 E/2
+melody: C4/4.. D/16 E/2
 ```
 | bar | start | length | pitch | MIDI |
 | --- | --- | --- | --- | --- |
@@ -137,17 +137,17 @@ mel: C4/4.. D/16 E/2
 
 ### 005-carry
 ```
-mel: G4/8 A B C5 D E F G
+melody: G4/8 A B C5 D E F G
 ```
 Eight eighth notes starting at 0, 1/8, … 7/8: G4 67, A4 69, B4 71, C5 72, D5 74, E5 76, F5 77, G5 79.
 
 ### 005b-carry-reset
 ```
 block 1 {
-  mel: C5/2 D
+  melody: C5/2 D
 }
 block 2 {
-  mel: E5/2 F
+  melody: E5/2 F
 }
 ```
 | bar | start | length | pitch | MIDI |
@@ -158,22 +158,22 @@ block 2 {
 | 2 | 3/2 | 1/2 | F5 | 77 |
 
 ### 005c-first-note (error)
-`mel: C/4 D E F` → E0301 at 1:6, "the first note of a staff line needs an octave and a length".
+`melody: C/4 D E F` → E0301 at 1:9, "the first note of a staff line needs an octave and a length".
 
 ### 005d-leap-hint (compiles, with a hint)
-`mel: B4/2 C` → B4 (71) at 0, C4 (60) at 1/2, both 1/2; hint H0301 at 1:11, "the carried octave makes C4, a seventh below B4", help "write C5 for the step up".
+`melody: B4/2 C` → B4 (71) at 0, C4 (60) at 1/2, both 1/2; hint H0301 at 1:14, "the carried octave makes C4, a seventh below B4", help "write C5 for the step up".
 
 ### 006 bar check (errors)
 | Fixture | Source | Code | Message |
 | --- | --- | --- | --- |
-| 006a | `mel: C4/4 D E \| F G A B` | E0401 | bar 1 of mel lasts 3/4; 4/4 needs 1/4 more |
-| 006b | `mel: C4/4 D E F G` | E0402 | bar 1 of mel lasts 5/4; 4/4 is 1/4 shorter |
+| 006a | `melody: C4/4 D E \| F G A B` | E0401 | bar 1 of melody lasts 3/4; 4/4 needs 1/4 more |
+| 006b | `melody: C4/4 D E F G` | E0402 | bar 1 of melody lasts 5/4; 4/4 is 1/4 shorter |
 
 ### 007-bars-3-4 (the Minuet in G's opening melody)
 ```
 time 3/4
 tempo 100
-mel: D5/4 G4/8 A B C5 | D5/4 G4 G
+melody: D5/4 G4/8 A B C5 | D5/4 G4 G
 ```
 | bar | start | length | pitch | MIDI |
 | --- | --- | --- | --- | --- |
@@ -189,25 +189,25 @@ mel: D5/4 G4/8 A B C5 | D5/4 G4 G
 Score: time signature 3/4. MIDI tempo 600,000.
 
 ### 008-one-line
-`mel: C4/4 D E F` → C4 60, D4 62, E4 64, F4 65, quarters at 0, 1/4, 1/2, 3/4. Defaults: 4/4, tempo 120, treble clef.
+`melody: C4/4 D E F` → C4 60, D4 62, E4 64, F4 65, quarters at 0, 1/4, 1/2, 3/4. Defaults: 4/4, tempo 120, treble clef.
 
 ### 009 parts
 | Fixture | Source | Expected |
 | --- | --- | --- |
-| 009a | `part vc cello` then `vc: C3/1` | One whole note C3 (48), bass clef, part named "Cello" |
+| 009a | `part vc cello` then `vc: C3/1` | One whole note C3 (48), bass clef, part named "Cello", MIDI program 43 (cello) |
 | 009b | `part pno piano` then `pno.rh: C4/1` | E0302 "piano needs two staves; two-staff instruments arrive in 0.5" |
 
 ### 010 blocks
 | Fixture | Source | Expected |
 | --- | --- | --- |
-| 010a | `block 1..2 { mel: C4/1 \| D4/1 }` then `block 3 { mel: E4/1 }` (one staff line per block, on its own line) | C4 bar 1, D4 bar 2, E4 bar 3, whole notes; MIDI 60, 62, 64 |
-| 010b | `block 1..3 { mel: C4/1 }` | E0303 "block 1..3 has 3 bars; mel has 1" |
-| 010c | `block 2 { mel: C4/1 }` as the first block | E0304 "this block starts at bar 2; the piece starts at bar 1" |
+| 010a | `block 1..2 { melody: C4/1 \| D4/1 }` then `block 3 { melody: E4/1 }` (one staff line per block, on its own line) | C4 bar 1, D4 bar 2, E4 bar 3, whole notes; MIDI 60, 62, 64 |
+| 010b | `block 1..3 { melody: C4/1 }` | E0303 "block 1..3 has 3 bars; melody has 1" |
+| 010c | `block 2 { melody: C4/1 }` as the first block | E0304 "this block starts at bar 2; the piece starts at bar 1" |
 
 ### Playground browser tests
 | ID | Steps | Must happen |
 | --- | --- | --- |
-| P1 | Open the page; type `mel: C4/4 D E F` | Within 1 second a score with four quarter notes appears |
+| P1 | Open the page; type `melody: C4/4 D E F` | Within 1 second a score with four quarter notes appears |
 | P2 | Change the last note to `F/2` | The error panel shows E0402 with its line; the previous score stays visible |
 | P3 | Fix it back | The error clears; the score updates |
 | P4 | Press Play | Four notes are scheduled in Web Audio with frequencies for MIDI 60, 62, 64, 65, each 0.5 seconds apart at tempo 120 |
