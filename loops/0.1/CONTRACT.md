@@ -212,7 +212,7 @@ Score: time signature 3/4. MIDI tempo 600,000.
 | P3 | Fix it back | The error clears; the score updates |
 | P4 | Press Play | Four notes are scheduled in Web Audio with frequencies for MIDI 60, 62, 64, 65, each 0.5 seconds apart at tempo 120 |
 | P5 | Press Share; open the copied link in a new page | The editor shows the same source; the link contains `/v0.1/#` |
-| P6 | Press Feedback | The feedback form opens with the share link filled in (form address supplied by Marshall; a placeholder until then) |
+| P6 | Press Feedback | An email to the author's address opens (`mailto:`), with subject "Zhiyin playground feedback" and the share link filled in the body |
 | P7 | Open "What's new" | It lists 0.1's syntax with one example each |
 
 ## 7. Done means
