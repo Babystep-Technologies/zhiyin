@@ -1,0 +1,22 @@
+{
+  "version": "0.1",
+  "status": "awaiting-gate-a",
+  "rules": "Agents may change only `passes` and `evidence`. Everything else changes only in a commit marked approved-by: Marshall.",
+  "features": [
+    { "id": "F01", "title": "Harness: workspace, ./verify layers 1-6 and 9, CI, hooks, hard-coded bar", "fixtures": ["000-harness"], "depends_on": [], "passes": false, "evidence": null },
+    { "id": "F02", "title": "Harness self-test: wrong expectation fails, protected files blocked, Verovio renders", "fixtures": ["000-harness-broken"], "depends_on": ["F01"], "passes": false, "evidence": null },
+    { "id": "F03", "title": "One note through compile(source)", "fixtures": ["001-one-note"], "depends_on": ["F02"], "passes": false, "evidence": null },
+    { "id": "F04", "title": "Accidentals and the barline rule without a key", "fixtures": ["002-accidentals", "002b-other-octave", "002c-barline-cancels"], "depends_on": ["F03"], "passes": false, "evidence": null },
+    { "id": "F05", "title": "Lexical errors: lowercase note, unknown letter, bad length", "fixtures": ["003a", "003b", "003c"], "depends_on": ["F03"], "passes": false, "evidence": null },
+    { "id": "F06", "title": "Lengths and dots", "fixtures": ["004-lengths", "004b-double-dot"], "depends_on": ["F03"], "passes": false, "evidence": null },
+    { "id": "F07", "title": "Carrying, reset, first-note rule, leap hint", "fixtures": ["005-carry", "005b-carry-reset", "005c-first-note", "005d-leap-hint"], "depends_on": ["F06"], "passes": false, "evidence": null },
+    { "id": "F08", "title": "Bar-length check", "fixtures": ["006a-bar-short", "006b-bar-long"], "depends_on": ["F07"], "passes": false, "evidence": null },
+    { "id": "F09", "title": "Several bars, time and tempo", "fixtures": ["007-bars-3-4"], "depends_on": ["F08"], "passes": false, "evidence": null },
+    { "id": "F10", "title": "Header defaults, default part, one-staff parts", "fixtures": ["008-one-line", "009a-cello", "009b-piano-later"], "depends_on": ["F09"], "passes": false, "evidence": null },
+    { "id": "F11", "title": "Blocks and bar ranges", "fixtures": ["010a-blocks", "010b-range-mismatch", "010c-gap"], "depends_on": ["F10"], "passes": false, "evidence": null },
+    { "id": "F12", "title": "compile in WebAssembly, callable from JavaScript", "fixtures": ["all of the above, via Node"], "depends_on": ["F11"], "passes": false, "evidence": null },
+    { "id": "F13", "title": "Playground: editor, live score, error panel, keeps last good score", "fixtures": ["P1", "P2", "P3"], "depends_on": ["F12"], "passes": false, "evidence": null },
+    { "id": "F14", "title": "Playground: playback", "fixtures": ["P4"], "depends_on": ["F13"], "passes": false, "evidence": null },
+    { "id": "F15", "title": "Playground: share links, feedback button, what's new", "fixtures": ["P5", "P6", "P7"], "depends_on": ["F13"], "passes": false, "evidence": null }
+  ]
+}
