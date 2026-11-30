@@ -1,0 +1,133 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: ir.to_json()
+---
+{
+  "title": null,
+  "tempo": 120,
+  "parts": [
+    {
+      "id": "melody",
+      "instrument": {
+        "name": "Melody",
+        "midi_program": 1
+      },
+      "staves": [
+        {
+          "id": "melody",
+          "clef": "treble",
+          "bars": [
+            {
+              "number": 1,
+              "start": "0",
+              "length": "1",
+              "time": {
+                "beats": 4,
+                "unit": 4
+              }
+            }
+          ],
+          "keys": [],
+          "voices": [
+            {
+              "events": [
+                {
+                  "id": 1,
+                  "at": {
+                    "time": "0",
+                    "order": 0
+                  },
+                  "kind": {
+                    "type": "note",
+                    "pitch": {
+                      "letter": "C",
+                      "alter": 0,
+                      "octave": 4
+                    },
+                    "written": {
+                      "base": 2,
+                      "dots": 1
+                    }
+                  },
+                  "src": {
+                    "start": 8,
+                    "end": 13
+                  }
+                },
+                {
+                  "id": 2,
+                  "at": {
+                    "time": "3/4",
+                    "order": 0
+                  },
+                  "kind": {
+                    "type": "note",
+                    "pitch": {
+                      "letter": "D",
+                      "alter": 0,
+                      "octave": 4
+                    },
+                    "written": {
+                      "base": 8,
+                      "dots": 0
+                    }
+                  },
+                  "src": {
+                    "start": 14,
+                    "end": 17
+                  }
+                },
+                {
+                  "id": 3,
+                  "at": {
+                    "time": "7/8",
+                    "order": 0
+                  },
+                  "kind": {
+                    "type": "note",
+                    "pitch": {
+                      "letter": "E",
+                      "alter": 0,
+                      "octave": 4
+                    },
+                    "written": {
+                      "base": 16,
+                      "dots": 0
+                    }
+                  },
+                  "src": {
+                    "start": 18,
+                    "end": 22
+                  }
+                },
+                {
+                  "id": 4,
+                  "at": {
+                    "time": "15/16",
+                    "order": 0
+                  },
+                  "kind": {
+                    "type": "note",
+                    "pitch": {
+                      "letter": "F",
+                      "alter": 0,
+                      "octave": 4
+                    },
+                    "written": {
+                      "base": 16,
+                      "dots": 0
+                    }
+                  },
+                  "src": {
+                    "start": 23,
+                    "end": 27
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+# Contract 0.1, section 6, 004b-double-dot.
+# staff   bar  start  length  pitch
+melody    1    0      7/16    C4
+melody    1    7/16   1/16    D4
+melody    1    1/2    1/2     E4
