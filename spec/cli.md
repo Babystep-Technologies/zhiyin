@@ -1,0 +1,43 @@
+# The `zy` command (draft, decided 2026-11-29)
+
+Zhiyin ships as one binary named `zy`. Where a package registry needs a name, the package is `zhiyin` (`zy` is taken on crates.io); the command is always `zy`.
+
+## Commands
+
+| Command | Does | Arrives |
+| --- | --- | --- |
+| `zy piece.zy` | Same as `zy build piece.zy` | 0.x |
+| `zy build piece.zy` | Writes `piece.musicxml` and `piece.mid` next to the source | 0.x |
+| `zy build piece.zy --score` | MusicXML only | 0.x |
+| `zy build piece.zy --sound` | MIDI only | 0.x |
+| `zy build piece.zy -o <dir>` | Writes the outputs into `<dir>` | 0.x |
+| `zy check piece.zy` | Prints errors, warnings and hints; writes nothing | 0.x |
+| `zy --version`, `zy help [command]` | Version and help | 0.x |
+| `zy fmt`, `zy import song.musicxml` | Formatter; MusicXML import | 1.5 |
+| `zy init`, `zy add`, `zy install`, `zy update`, `zy vendor`, `zy bao build`, `zy bao push` | Baos (packages) | First bao release |
+| `zy play`, `zy render --pdf` / `--svg` | Playback through the speakers; a printed score | After 1.0 |
+
+## Rules
+
+1. **One binary, subcommands.** An argument ending in `.zy` is a file, never a subcommand, so `zy piece.zy` is unambiguous.
+2. **Outputs are named after the input** (`minuet.zy` → `minuet.musicxml`, `minuet.mid`) and never overwrite the source.
+3. **Diagnostics** print for people by default (code, position, message, help line). `--format json` prints the same data as JSON, matching `Output::diagnostics_json()` and what the playground shows.
+4. **Exit codes:** 0 compiled (warnings and hints allowed), 1 the piece has errors, 2 usage or file problems.
+5. **One compiler.** Every command that compiles calls `zhiyin::compile(source)`, the same function the playground's WebAssembly build calls.
+6. **Harness mode stays.** `zy build <input> --out <dir>` writes `diagnostics.json`, `score.musicxml`, `score.mid` and `ir.json`, and accepts `.ir.json` input. `./verify` depends on it, so it does not change without Marshall's approval.
+
+## Installing (from 1.0)
+
+```sh
+curl -fsSL https://<zhiyin site>/install.sh | sh    # macOS and Linux
+brew install zhiyin                                  # Homebrew
+cargo install zhiyin                                 # from source
+```
+
+Windows gets a one-line PowerShell installer. Prebuilt binaries cover macOS (Apple silicon, Intel), Linux (x86-64, ARM) and Windows (x86-64) and are attached to each GitHub Release.
+
+## Open
+
+- The site's address for the install script.
+- The release tool (`dist`, formerly cargo-dist, is the candidate; confirm it is maintained).
+- When `zy play` and `zy render` arrive, and whether they are built in or call installed tools.
