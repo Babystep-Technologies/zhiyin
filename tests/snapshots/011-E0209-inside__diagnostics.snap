@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0209",
+    "severity": "error",
+    "line": 2,
+    "column": 3,
+    "message": "inside a block, each line is a staff line",
+    "help": "such as `melody: C4/1`"
+  }
+]

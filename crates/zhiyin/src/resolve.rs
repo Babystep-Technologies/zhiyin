@@ -20,7 +20,12 @@ const DEFAULT_TIME: TimeSig = TimeSig { beats: 4, unit: 4 };
 const DEFAULT_TEMPO: u32 = 120;
 
 /// Builds the piece with its hints, or returns no piece and the errors that prevent it.
+/// A file with no music (empty, or header lines only) compiles to nothing, with no
+/// diagnostics at all (Q5), unless its header lines have errors.
 pub fn resolve(source: &str, file: &File) -> (Option<Piece>, Vec<Diagnostic>) {
+    if file.lines.is_empty() && file.blocks.is_empty() {
+        return (None, declare_parts(source, file).2);
+    }
     match build(source, file) {
         Ok((piece, hints)) => (Some(piece), hints),
         Err(diags) => (None, diags),
@@ -45,26 +50,17 @@ struct BlockView<'a> {
 }
 
 fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diagnostic>> {
-    let not_yet = |span: Span, message: String| error(source, "E0000", span, message, None);
     let time = file.time.unwrap_or(DEFAULT_TIME);
     let (parts, declared, mut diags) = declare_parts(source, file);
 
     let blocks: Vec<BlockView> = if file.blocks.is_empty() {
-        match file.lines.first() {
-            Some(first) => vec![BlockView {
-                anchor: first.staff_span,
-                range: None,
-                explicit: false,
-                lines: &file.lines,
-            }],
-            None => {
-                let whole = Span {
-                    start: 0,
-                    end: source.len() as u32,
-                };
-                return Err(vec![not_yet(whole, "the piece has no staff lines".into())]);
-            }
-        }
+        // `resolve` has already returned for a file with no music.
+        vec![BlockView {
+            anchor: file.lines[0].staff_span,
+            range: None,
+            explicit: false,
+            lines: &file.lines,
+        }]
     } else {
         file.blocks
             .iter()
@@ -122,11 +118,14 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
         };
 
         let mut seen: HashSet<usize> = HashSet::new();
+        // A line whose staff name is wrong may be the "missing" staff: no E0309 then.
+        let mut unknown_line = false;
         for line in block.lines {
-            let target = match line_part(source, line, &parts, &declared) {
+            let target = match line_part(source, line, &parts, &declared, file.parts.is_empty()) {
                 Ok(t) => t,
                 Err(d) => {
                     diags.push(d);
+                    unknown_line = true;
                     None
                 }
             };
@@ -170,9 +169,14 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
             for (j, written) in full.iter().enumerate() {
                 let number = start + j as u32;
                 if written.is_empty() {
-                    diags.push(not_yet(
-                        line.staff_span,
-                        "an empty bar needs rests, which arrive in 0.3".into(),
+                    // At the `|` that closes the bar, or the staff name if there is none.
+                    let at = line.pipes.get(j).copied().unwrap_or(line.staff_span);
+                    diags.push(error(
+                        source,
+                        "E0403",
+                        at,
+                        format!("bar {number} of {} is empty", line.staff),
+                        Some("rests arrive in 0.3".into()),
                     ));
                     continue;
                 }
@@ -189,6 +193,12 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                         // No key line: C major, no signature, so a plain letter is natural (A1).
                         None => in_bar.get(&(n.letter, *octave)).copied().unwrap_or(0),
                     };
+                    let pitch = Pitch {
+                        letter: n.letter,
+                        alter,
+                        octave: *octave,
+                    };
+                    diags.extend(midi_range(source, n.span, pitch));
                     let dur = Duration {
                         base: *base,
                         dots: *dots,
@@ -200,11 +210,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                             order: 0,
                         },
                         kind: EventKind::Note {
-                            pitch: Pitch {
-                                letter: n.letter,
-                                alter,
-                                octave: *octave,
-                            },
+                            pitch,
                             written: dur,
                         },
                         src: Some(n.span),
@@ -216,7 +222,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
         }
         // R5: every staff of every part appears in every block.
         for (k, part) in parts.iter().enumerate() {
-            if !seen.contains(&k) {
+            if !seen.contains(&k) && !unknown_line {
                 diags.push(error(
                     source,
                     "E0309",
@@ -241,7 +247,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
         })
         .collect();
     let piece = Piece {
-        title: None,
+        title: file.title.clone(),
         tempo: file.tempo.unwrap_or(DEFAULT_TEMPO),
         parts: parts
             .into_iter()
@@ -262,11 +268,53 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
     match piece.validate() {
         Ok(()) => Ok((piece, hints)),
         // The checks above should make this unreachable; if not, it is a compiler bug.
-        Err(e) => Err(vec![not_yet(
+        Err(e) => Err(vec![error(
+            source,
+            "E0000",
             blocks[0].anchor,
             format!("internal error: {e}"),
+            Some("this is a bug in Zhiyin; please report it with the source that caused it".into()),
         )]),
     }
+}
+
+/// R9: every pitch fits MIDI's range, C0 to G9 (E0501).
+fn midi_range(source: &str, span: Span, pitch: Pitch) -> Option<Diagnostic> {
+    let key = pitch.midi();
+    let sign = match pitch.alter {
+        2 => "##",
+        1 => "#",
+        -1 => "b",
+        -2 => "bb",
+        _ => "",
+    };
+    let name = format!("{}{sign}{}", pitch.letter.as_str(), pitch.octave);
+    let message = if key > 127 {
+        format!("{name} is above the highest MIDI note, G9")
+    } else if key < 0 {
+        format!("{name} is below the lowest MIDI note, C0")
+    } else {
+        return None;
+    };
+    Some(error(source, "E0501", span, message, None))
+}
+
+/// Edits (insertions, deletions, substitutions) to turn `a` into `b`.
+fn edit_distance(a: &str, b: &str) -> usize {
+    let b: Vec<char> = b.chars().collect();
+    let mut row: Vec<usize> = (0..=b.len()).collect();
+    for (i, ca) in a.chars().enumerate() {
+        let mut diagonal = row[0];
+        row[0] = i + 1;
+        for (j, cb) in b.iter().enumerate() {
+            let above = row[j + 1];
+            row[j + 1] = (above + 1)
+                .min(row[j] + 1)
+                .min(diagonal + usize::from(ca != *cb));
+            diagonal = above;
+        }
+    }
+    row[b.len()]
 }
 
 /// `3`, or `3..4`, for the bars a block covers.
@@ -292,7 +340,6 @@ fn instrument(name: &str) -> Option<(&'static str, u8, Clef)> {
 /// declaration order, every declared name (including failed ones, so their staff
 /// lines add no second error), and the errors. No `part` line: the default `melody`.
 fn declare_parts(source: &str, file: &File) -> (Vec<PartInfo>, HashSet<String>, Vec<Diagnostic>) {
-    let not_yet = |span: Span, message: String| error(source, "E0000", span, message, None);
     if file.parts.is_empty() {
         let melody = PartInfo {
             id: "melody".into(),
@@ -314,9 +361,12 @@ fn declare_parts(source: &str, file: &File) -> (Vec<PartInfo>, HashSet<String>, 
     let mut errors = Vec::new();
     for p in &file.parts {
         if !declared.insert(p.name.clone()) {
-            errors.push(not_yet(
+            errors.push(error(
+                source,
+                "E0306",
                 p.name_span,
                 format!("part `{}` is already declared", p.name),
+                None,
             ));
         } else if p.instrument == "piano" {
             errors.push(error(
@@ -337,12 +387,12 @@ fn declare_parts(source: &str, file: &File) -> (Vec<PartInfo>, HashSet<String>, 
                 clef,
             });
         } else {
-            errors.push(not_yet(
+            errors.push(error(
+                source,
+                "E0305",
                 p.instrument_span,
-                format!(
-                    "`{}` is not an instrument in 0.1: use violin, flute or cello",
-                    p.instrument
-                ),
+                format!("`{}` is not an instrument in 0.1", p.instrument),
+                Some("use violin, flute or cello".into()),
             ));
         }
     }
@@ -351,38 +401,60 @@ fn declare_parts(source: &str, file: &File) -> (Vec<PartInfo>, HashSet<String>, 
 
 /// R2: the part a staff line writes to, as an index into `parts`. `Ok(None)`
 /// when the part's declaration already failed, so the line adds no error.
+/// `default_part` is true when the file has no `part` line.
 fn line_part(
     source: &str,
     line: &StaffLine,
     parts: &[PartInfo],
     declared: &HashSet<String>,
+    default_part: bool,
 ) -> Result<Option<usize>, Diagnostic> {
-    let not_yet = |message: String| error(source, "E0000", line.staff_span, message, None);
+    let fail = |code: &str, message: String, help: String| {
+        error(source, code, line.staff_span, message, Some(help))
+    };
     let (part_name, staff_name) = match line.staff.split_once('.') {
         Some((part, staff)) => (part, Some(staff)),
         None => (line.staff.as_str(), None),
     };
     if let Some(k) = parts.iter().position(|p| p.id == part_name) {
         return match staff_name {
-            Some(staff) => Err(not_yet(format!(
-                "{} has one staff, so there is no `{part_name}.{staff}`: write `{part_name}:`",
-                parts[k].written
-            ))),
+            Some(staff) => Err(fail(
+                "E0308",
+                format!(
+                    "{} has one staff, so there is no `{part_name}.{staff}`",
+                    parts[k].written
+                ),
+                format!("write `{part_name}:`"),
+            )),
             None => Ok(Some(k)),
         };
     }
     if declared.contains(part_name) {
         return Ok(None);
     }
-    Err(not_yet(
-        if declared.contains("melody") && parts.len() == 1 && parts[0].written == "melody" {
-            format!(
-                "there is no staff `{}`: with no `part` line the piece has one staff, `melody`",
-                line.staff
-            )
-        } else {
-            format!("there is no part `{part_name}`; declare it with a `part` line")
-        },
+    if default_part {
+        return Err(fail(
+            "E0307",
+            format!("there is no staff `{}`", line.staff),
+            "with no `part` line, the piece has one staff, `melody`".into(),
+        ));
+    }
+    // The nearest declared name within two edits; ties go to the earlier name.
+    let mut names: Vec<&String> = declared.iter().collect();
+    names.sort();
+    let nearest = names
+        .into_iter()
+        .map(|n| (edit_distance(part_name, n), n))
+        .filter(|(d, _)| *d <= 2)
+        .min();
+    let help = match nearest {
+        Some((_, n)) => format!("did you mean `{n}`?"),
+        None => "declare it with a `part` line".into(),
+    };
+    Err(fail(
+        "E0307",
+        format!("there is no part `{part_name}`"),
+        help,
     ))
 }
 

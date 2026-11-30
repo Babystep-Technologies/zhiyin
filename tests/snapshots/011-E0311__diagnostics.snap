@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0311",
+    "severity": "error",
+    "line": 2,
+    "column": 1,
+    "message": "a piece uses blocks or top-level staff lines, not both",
+    "help": "put the first staff line in a block too"
+  }
+]

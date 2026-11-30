@@ -25,6 +25,8 @@ pub struct StaffLine {
     pub staff: String,
     pub staff_span: Span,
     pub bars: Vec<Vec<NoteSyntax>>,
+    /// Every `|` in the line, in order: bar k is closed by `pipes[k]`, if any.
+    pub pipes: Vec<Span>,
 }
 
 /// `block [range] { staff lines }`.
@@ -59,6 +61,8 @@ impl BarRange {
 /// The whole file: header items, then either top-level staff lines or blocks.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct File {
+    /// `title "Minuet in G"`.
+    pub title: Option<String>,
     /// `time 3/4`; None means the default, 4/4.
     pub time: Option<TimeSig>,
     /// `tempo 100`, quarter notes per minute; None means the default, 120.
@@ -90,10 +94,17 @@ enum Tok {
     Range(u32, u32),
     LBrace,
     RBrace,
+    /// `"text"`, without the quotes.
+    Str(String),
+    /// A `"` with no closing quote on its line.
+    BadStr,
     Colon,
     Pipe,
     Newline,
-    Other(String),
+    /// A word the lexer could not read, with the error to report if the parser
+    /// meets it where a note or a line start belongs. On a header line the
+    /// header's own error (E0202) replaces it.
+    Other(Box<Diagnostic>),
 }
 
 /// Lengths a time signature's lower number may take.
@@ -102,9 +113,11 @@ const UNITS: [u32; 7] = [1, 2, 4, 8, 16, 32, 64];
 /// Parses the source. Returns the tree and every error found.
 pub fn parse(source: &str) -> (File, Vec<Diagnostic>) {
     let mut diags = Vec::new();
-    let toks = lex(source, &mut diags);
+    let toks = lex(source);
     let mut file = File::default();
     let mut mixed_reported = false;
+    // `key … {` scopes arrive in 0.2; their closing braces are skipped quietly.
+    let mut open_keys = 0;
     let mut i = 0;
     while i < toks.len() {
         let (tok, span) = &toks[i];
@@ -112,15 +125,33 @@ pub fn parse(source: &str) -> (File, Vec<Diagnostic>) {
         match tok {
             Tok::Newline => i += 1,
             Tok::Name(word)
-                if matches!(word.as_str(), "time" | "tempo" | "part") && !colon_next =>
+                if matches!(word.as_str(), "title" | "time" | "tempo" | "part") && !colon_next =>
             {
                 let end = line_end(&toks, i);
                 if !file.lines.is_empty() || !file.blocks.is_empty() {
-                    diags.push(not_yet(source, *span, "header lines come before the music"));
+                    diags.push(err(
+                        source,
+                        "E0201",
+                        *span,
+                        "header lines come before the music",
+                        Some("move this line above the first staff line"),
+                    ));
                 } else {
                     diags.extend(header(source, &mut file, &toks[i..end]));
                 }
                 i = end;
+            }
+            Tok::Name(word) if word == "key" && !colon_next => {
+                diags.push(later(source, *span, "key signatures arrive in 0.2"));
+                let end = line_end(&toks, i);
+                if toks[i..end].iter().any(|(t, _)| *t == Tok::LBrace) {
+                    open_keys += 1;
+                }
+                i = end;
+            }
+            Tok::RBrace if open_keys > 0 => {
+                open_keys -= 1;
+                i = line_end(&toks, i);
             }
             Tok::Name(word) if word == "block" && !colon_next => {
                 if !file.lines.is_empty() && !mixed_reported {
@@ -138,11 +169,17 @@ pub fn parse(source: &str) -> (File, Vec<Diagnostic>) {
                 let line = staff_line(source, &toks, &mut i, &mut diags);
                 file.lines.push(line);
             }
+            Tok::Other(d) => {
+                diags.push((**d).clone());
+                i = line_end(&toks, i);
+            }
             _ => {
-                diags.push(not_yet(
+                diags.push(err(
                     source,
+                    "E0207",
                     *span,
                     "a line starts with a header item, `block` or a staff name",
+                    Some("such as `melody: C4/4 D E F`"),
                 ));
                 i = line_end(&toks, i);
             }
@@ -206,10 +243,12 @@ fn block(source: &str, toks: &[(Tok, Span)], i: &mut usize, diags: &mut Vec<Diag
     if has_brace {
         *i += 1;
     } else {
-        diags.push(not_yet(
+        diags.push(err(
             source,
+            "E0209",
             keyword_span,
-            "write a block as `block 1..2 {`, with its staff lines on the next lines",
+            "`block` needs `{` at the end of its line",
+            Some("such as `block 1..2 {`"),
         ));
         *i = line_end(toks, *i);
     }
@@ -217,10 +256,12 @@ fn block(source: &str, toks: &[(Tok, Span)], i: &mut usize, diags: &mut Vec<Diag
         match toks.get(*i) {
             None => {
                 if has_brace {
-                    diags.push(not_yet(
+                    diags.push(err(
                         source,
+                        "E0209",
                         keyword_span,
                         "this block has no closing `}`",
+                        Some("end the block with `}` on its own line"),
                     ));
                 }
                 return block;
@@ -234,11 +275,17 @@ fn block(source: &str, toks: &[(Tok, Span)], i: &mut usize, diags: &mut Vec<Diag
                 let line = staff_line(source, toks, i, diags);
                 block.lines.push(line);
             }
+            Some((Tok::Other(d), _)) => {
+                diags.push((**d).clone());
+                *i = line_end(toks, *i);
+            }
             Some((_, span)) => {
-                diags.push(not_yet(
+                diags.push(err(
                     source,
+                    "E0209",
                     *span,
-                    "inside a block, each line is a staff line, such as `melody: C4/1`",
+                    "inside a block, each line is a staff line",
+                    Some("such as `melody: C4/1`"),
                 ));
                 *i = line_end(toks, *i);
             }
@@ -248,10 +295,12 @@ fn block(source: &str, toks: &[(Tok, Span)], i: &mut usize, diags: &mut Vec<Diag
     if let Some((tok, span)) = toks.get(*i)
         && *tok != Tok::Newline
     {
-        diags.push(not_yet(
+        diags.push(err(
             source,
+            "E0209",
             *span,
             "a block's closing `}` ends its line",
+            None,
         ));
         *i = line_end(toks, *i);
     }
@@ -273,19 +322,34 @@ fn staff_line(
         staff: name.clone(),
         staff_span: *span,
         bars: vec![Vec::new()],
+        pipes: Vec::new(),
     };
     *i += 2;
     while let Some((tok, span)) = toks.get(*i) {
         match tok {
             Tok::Newline | Tok::RBrace => break,
             Tok::Note(n) => line.bars.last_mut().expect("one bar").push(n.clone()),
-            Tok::Pipe => line.bars.push(Vec::new()),
-            Tok::Name(word) => diags.push(
-                lowercase_note(source, word, *span)
-                    .unwrap_or_else(|| not_yet(source, *span, &format!("`{word}` is not a note"))),
-            ),
-            Tok::Other(_) => {} // already reported by the lexer
-            _ => diags.push(not_yet(source, *span, "this is not a note")),
+            Tok::Pipe => {
+                line.bars.push(Vec::new());
+                line.pipes.push(*span);
+            }
+            Tok::Name(word) => {
+                if let Some(message) = later_name(word) {
+                    // `grace { … }` and the like: one error, then skip the construct's line.
+                    diags.push(later(source, *span, message));
+                    *i = line_end(toks, *i);
+                    break;
+                }
+                diags.push(
+                    lowercase_note(source, word, *span)
+                        .unwrap_or_else(|| not_a_note(source, word, *span)),
+                );
+            }
+            Tok::Other(d) => diags.push((**d).clone()),
+            _ => {
+                let text = &source[span.start as usize..span.end as usize];
+                diags.push(not_a_note(source, text, *span));
+            }
         }
         *i += 1;
     }
@@ -305,7 +369,21 @@ fn header(source: &str, file: &mut File, line: &[(Tok, Span)]) -> Option<Diagnos
         start: key_span.start,
         end: line.last().map_or(key_span.end, |(_, s)| s.end),
     };
-    let err = |span: Span, message: String| Some(not_yet(source, span, &message));
+    let wrong = |message: &str, help: &str| Some(err(source, "E0202", whole, message, Some(help)));
+    let twice =
+        |message: &str, help: Option<&str>| Some(err(source, "E0203", whole, message, help));
+    if keyword == "title" {
+        return match line {
+            [_, (Tok::Str(_), _)] if file.title.is_some() => {
+                twice("the title is already set", None)
+            }
+            [_, (Tok::Str(text), _)] => {
+                file.title = Some(text.clone());
+                None
+            }
+            _ => wrong("`title` needs a string", "such as `title \"Minuet in G\"`"),
+        };
+    }
     if keyword == "part" {
         return match line {
             [
@@ -321,28 +399,45 @@ fn header(source: &str, file: &mut File, line: &[(Tok, Span)]) -> Option<Diagnos
                 });
                 None
             }
-            _ => err(
-                whole,
-                "write a part as its name and instrument, such as `part vc cello`".into(),
+            _ => wrong(
+                "`part` needs a name and an instrument",
+                "such as `part vc cello`",
             ),
         };
     }
+    let time_wrong = || {
+        wrong(
+            "`time` needs a time signature",
+            "write it as a fraction, such as `time 3/4`",
+        )
+    };
+    let tempo_wrong = || {
+        wrong(
+            "`tempo` needs a number",
+            "write quarter notes per minute, such as `tempo 100`",
+        )
+    };
     let value = line.get(1);
     if line.len() > 2 {
-        return err(line[2].1, format!("`{keyword}` takes one value"));
+        return if keyword == "time" {
+            time_wrong()
+        } else {
+            tempo_wrong()
+        };
     }
     match (keyword.as_str(), value) {
         ("time", Some((Tok::Fraction(beats, unit), span))) => {
             if file.time.is_some() {
-                return err(whole, "the time signature is already set".into());
+                return twice("the time signature is already set", None);
             }
             if !(1..=64).contains(beats) || !UNITS.contains(unit) {
-                return err(
+                return Some(err(
+                    source,
+                    "E0204",
                     *span,
-                    format!(
-                        "`{beats}/{unit}` is not a time signature: write 1 to 64 beats of 1, 2, 4, 8, 16, 32 or 64"
-                    ),
-                );
+                    &format!("`{beats}/{unit}` is not a time signature"),
+                    Some("write 1 to 64 beats of 1, 2, 4, 8, 16, 32 or 64"),
+                ));
             }
             file.time = Some(TimeSig {
                 beats: *beats as u8,
@@ -352,31 +447,102 @@ fn header(source: &str, file: &mut File, line: &[(Tok, Span)]) -> Option<Diagnos
         }
         ("tempo", Some((Tok::Int(bpm), span))) => {
             if file.tempo.is_some() {
-                return err(whole, "the tempo is already set".into());
+                return twice(
+                    "the tempo is already set",
+                    Some("tempo changes arrive in 0.8"),
+                );
             }
             // MIDI stores 60,000,000 / tempo in 24 bits, so 4 is the slowest it can hold.
             if !(4..=999).contains(bpm) {
-                return err(
+                return Some(err(
+                    source,
+                    "E0205",
                     *span,
-                    format!("tempo {bpm} is out of range: write 4 to 999 quarter notes per minute"),
-                );
+                    &format!("tempo {bpm} is out of range"),
+                    Some("write 4 to 999 quarter notes per minute"),
+                ));
             }
             file.tempo = Some(*bpm);
             None
         }
-        ("time", _) => err(
-            whole,
-            "write the time signature as a fraction, such as `time 3/4`".into(),
-        ),
-        _ => err(
-            whole,
-            "write the tempo as quarter notes per minute, such as `tempo 100`".into(),
-        ),
+        ("time", _) => time_wrong(),
+        _ => tempo_wrong(),
     }
 }
 
-fn not_yet(source: &str, span: Span, message: &str) -> Diagnostic {
-    crate::error(source, "E0000", span, message.to_string(), None)
+/// An error with its code and optional help.
+fn err(source: &str, code: &str, span: Span, message: &str, help: Option<&str>) -> Diagnostic {
+    crate::error(
+        source,
+        code,
+        span,
+        message.to_string(),
+        help.map(str::to_string),
+    )
+}
+
+/// E0206: something other than a note inside a bar.
+fn not_a_note(source: &str, text: &str, span: Span) -> Diagnostic {
+    err(
+        source,
+        "E0206",
+        span,
+        &format!("`{text}` is not a note"),
+        Some("notes start with a capital letter A to G"),
+    )
+}
+
+/// E0105: a word that is not a note, a name or a number.
+fn unknown_word(source: &str, word: &str, span: Span) -> Diagnostic {
+    err(
+        source,
+        "E0105",
+        span,
+        &format!("`{word}` is not a note, a name or a number"),
+        None,
+    )
+}
+
+/// E0208: a construct from a later version (contract section 3).
+fn later(source: &str, span: Span, message: &str) -> Diagnostic {
+    err(source, "E0208", span, message, None)
+}
+
+/// A name inside a bar that starts a construct from a later version.
+fn later_name(word: &str) -> Option<&'static str> {
+    match word {
+        "r" => Some("rests arrive in 0.3"),
+        "grace" => Some("grace notes arrive in 0.6"),
+        _ => None,
+    }
+}
+
+/// Where in `word` a construct from a later version starts, and its message.
+fn later_in_word(word: &str) -> Option<(usize, &'static str)> {
+    let base = word.split('/').next().unwrap_or(word);
+    if matches!(base, "r" | "R" | "_") {
+        return Some((0, "rests arrive in 0.3"));
+    }
+    if word.starts_with('[') {
+        return Some((0, "chords arrive in 0.5"));
+    }
+    if let Some(name) = word.strip_prefix('!') {
+        let ornament = matches!(name, "tr" | "mordent" | "prall" | "turn");
+        return Some((
+            0,
+            if ornament {
+                "ornaments arrive in 0.7"
+            } else {
+                "marks and slurs arrive in 0.8"
+            },
+        ));
+    }
+    word.char_indices().find_map(|(at, c)| match c {
+        '~' => Some((at, "ties arrive in 0.4")),
+        '[' | ']' => Some((at, "chords arrive in 0.5")),
+        '(' | ')' => Some((at, "marks and slurs arrive in 0.8")),
+        _ => None,
+    })
 }
 
 fn sub_span(span: Span, from: usize, to: usize) -> Span {
@@ -407,7 +573,7 @@ fn is_name(word: &str) -> bool {
             .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || *c == b'-')
 }
 
-fn lex(source: &str, diags: &mut Vec<Diagnostic>) -> Vec<(Tok, Span)> {
+fn lex(source: &str) -> Vec<(Tok, Span)> {
     let bytes = source.as_bytes();
     let mut toks = Vec::new();
     let mut i = 0;
@@ -445,6 +611,25 @@ fn lex(source: &str, diags: &mut Vec<Diagnostic>) -> Vec<(Tok, Span)> {
                 toks.push((Tok::RBrace, span(i + 1)));
                 i += 1;
             }
+            b'"' => {
+                // STRING: to the next `"` on the same line.
+                let close = source[i + 1..]
+                    .find(['"', '\n'])
+                    .map(|n| i + 1 + n)
+                    .filter(|&n| bytes[n] == b'"');
+                match close {
+                    Some(end) => {
+                        toks.push((Tok::Str(source[i + 1..end].to_string()), span(end + 1)));
+                        i = end + 1;
+                    }
+                    None => {
+                        while i < bytes.len() && bytes[i] != b'\n' {
+                            i += 1;
+                        }
+                        toks.push((Tok::BadStr, span(i)));
+                    }
+                }
+            }
             _ => {
                 while i < bytes.len() && in_word(bytes[i]) {
                     i += 1;
@@ -453,24 +638,14 @@ fn lex(source: &str, diags: &mut Vec<Diagnostic>) -> Vec<(Tok, Span)> {
                 let tok = if word.as_bytes()[0].is_ascii_digit() {
                     match number(word) {
                         Some(t) => t,
-                        None => {
-                            diags.push(not_yet(
-                                source,
-                                span(i),
-                                &format!("`{word}` is not a number"),
-                            ));
-                            Tok::Other(word.to_string())
-                        }
+                        None => Tok::Other(Box::new(unknown_word(source, word, span(i)))),
                     }
                 } else if is_name(word) || is_staff_ref(word) {
                     Tok::Name(word.to_string())
                 } else {
                     match note(word, span(i)) {
                         Ok(n) => Tok::Note(n),
-                        Err(e) => {
-                            diags.push(word_error(source, word, span(i), e));
-                            Tok::Other(word.to_string())
-                        }
+                        Err(e) => Tok::Other(Box::new(word_error(source, word, span(i), e))),
                     }
                 };
                 toks.push((tok, span(i)));
@@ -509,6 +684,10 @@ enum NoteError {
 
 /// The diagnostic for a word the lexer could not read.
 fn word_error(source: &str, word: &str, span: Span, e: NoteError) -> Diagnostic {
+    if let Some((at, message)) = later_in_word(word) {
+        let c = word[at..].chars().next().map_or(1, char::len_utf8);
+        return later(source, sub_span(span, at, at + c), message);
+    }
     let first = word.chars().next().unwrap_or(' ');
     match e {
         NoteError::Length { at, help } => crate::error(
@@ -529,9 +708,17 @@ fn word_error(source: &str, word: &str, span: Span, e: NoteError) -> Diagnostic 
                 "note letters are A to G".into()
             }),
         ),
-        NoteError::NotANote if first.is_ascii_lowercase() => lowercase_note(source, word, span)
-            .unwrap_or_else(|| not_yet(source, span, &format!("`{word}` is not a name or a note"))),
-        _ => not_yet(source, span, &format!("`{word}` is not a note")),
+        NoteError::NotANote if first.is_ascii_lowercase() => {
+            lowercase_note(source, word, span).unwrap_or_else(|| unknown_word(source, word, span))
+        }
+        NoteError::NotANote => unknown_word(source, word, span),
+        NoteError::Malformed => err(
+            source,
+            "E0104",
+            span,
+            &format!("`{word}` is not a note"),
+            Some("a note is a letter, then an accidental, an octave and a length, such as Bb4/8"),
+        ),
     }
 }
 

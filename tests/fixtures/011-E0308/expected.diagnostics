@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0308",
+    "severity": "error",
+    "line": 2,
+    "column": 1,
+    "message": "cello has one staff, so there is no `vc.lh`",
+    "help": "write `vc:`"
+  }
+]

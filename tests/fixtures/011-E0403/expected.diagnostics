@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0403",
+    "severity": "error",
+    "line": 1,
+    "column": 16,
+    "message": "bar 2 of melody is empty",
+    "help": "rests arrive in 0.3"
+  }
+]

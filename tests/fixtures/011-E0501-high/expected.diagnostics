@@ -1,0 +1,9 @@
+[
+  {
+    "code": "E0501",
+    "severity": "error",
+    "line": 1,
+    "column": 9,
+    "message": "A9 is above the highest MIDI note, G9"
+  }
+]

@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0209",
+    "severity": "error",
+    "line": 1,
+    "column": 1,
+    "message": "`block` needs `{` at the end of its line",
+    "help": "such as `block 1..2 {`"
+  }
+]

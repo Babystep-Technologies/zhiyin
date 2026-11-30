@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0206",
+    "severity": "error",
+    "line": 1,
+    "column": 14,
+    "message": "`hello` is not a note",
+    "help": "notes start with a capital letter A to G"
+  }
+]

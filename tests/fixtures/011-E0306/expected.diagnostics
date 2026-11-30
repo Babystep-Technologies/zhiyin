@@ -1,0 +1,9 @@
+[
+  {
+    "code": "E0306",
+    "severity": "error",
+    "line": 2,
+    "column": 6,
+    "message": "part `vc` is already declared"
+  }
+]

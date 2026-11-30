@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0202",
+    "severity": "error",
+    "line": 1,
+    "column": 1,
+    "message": "`part` needs a name and an instrument",
+    "help": "such as `part vc cello`"
+  }
+]

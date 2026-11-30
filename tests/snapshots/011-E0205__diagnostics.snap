@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0205",
+    "severity": "error",
+    "line": 1,
+    "column": 7,
+    "message": "tempo 3 is out of range",
+    "help": "write 4 to 999 quarter notes per minute"
+  }
+]

@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0209",
+    "severity": "error",
+    "line": 1,
+    "column": 1,
+    "message": "this block has no closing `}`",
+    "help": "end the block with `}` on its own line"
+  }
+]

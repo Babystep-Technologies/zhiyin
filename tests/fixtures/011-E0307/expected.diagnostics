@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0307",
+    "severity": "error",
+    "line": 2,
+    "column": 1,
+    "message": "there is no part `vn`",
+    "help": "did you mean `vc`?"
+  }
+]

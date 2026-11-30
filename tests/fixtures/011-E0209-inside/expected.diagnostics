@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0209",
+    "severity": "error",
+    "line": 2,
+    "column": 3,
+    "message": "inside a block, each line is a staff line",
+    "help": "such as `melody: C4/1`"
+  }
+]

@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0204",
+    "severity": "error",
+    "line": 1,
+    "column": 6,
+    "message": "`3/5` is not a time signature",
+    "help": "write 1 to 64 beats of 1, 2, 4, 8, 16, 32 or 64"
+  }
+]

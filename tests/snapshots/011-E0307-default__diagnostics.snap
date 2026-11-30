@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0307",
+    "severity": "error",
+    "line": 1,
+    "column": 1,
+    "message": "there is no staff `cello`",
+    "help": "with no `part` line, the piece has one staff, `melody`"
+  }
+]

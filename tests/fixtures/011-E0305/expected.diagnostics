@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0305",
+    "severity": "error",
+    "line": 1,
+    "column": 9,
+    "message": "`tuba` is not an instrument in 0.1",
+    "help": "use violin, flute or cello"
+  }
+]

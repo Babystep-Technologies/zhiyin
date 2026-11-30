@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0202",
+    "severity": "error",
+    "line": 1,
+    "column": 1,
+    "message": "`title` needs a string",
+    "help": "such as `title \"Minuet in G\"`"
+  }
+]

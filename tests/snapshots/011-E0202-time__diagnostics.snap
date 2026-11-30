@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0202",
+    "severity": "error",
+    "line": 1,
+    "column": 1,
+    "message": "`time` needs a time signature",
+    "help": "write it as a fraction, such as `time 3/4`"
+  }
+]

@@ -1,0 +1,13 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0306",
+    "severity": "error",
+    "line": 2,
+    "column": 6,
+    "message": "part `vc` is already declared"
+  }
+]

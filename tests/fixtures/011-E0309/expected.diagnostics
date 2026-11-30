@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0309",
+    "severity": "error",
+    "line": 3,
+    "column": 1,
+    "message": "block 1 has no line for vc",
+    "help": "every staff appears in every block; rests arrive in 0.3"
+  }
+]

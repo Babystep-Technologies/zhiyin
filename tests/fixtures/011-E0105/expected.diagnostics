@@ -1,0 +1,9 @@
+[
+  {
+    "code": "E0105",
+    "severity": "error",
+    "line": 1,
+    "column": 14,
+    "message": "`%` is not a note, a name or a number"
+  }
+]

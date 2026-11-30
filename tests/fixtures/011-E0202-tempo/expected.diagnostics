@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0202",
+    "severity": "error",
+    "line": 1,
+    "column": 1,
+    "message": "`tempo` needs a number",
+    "help": "write quarter notes per minute, such as `tempo 100`"
+  }
+]

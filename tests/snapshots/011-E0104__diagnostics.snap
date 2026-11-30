@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0104",
+    "severity": "error",
+    "line": 1,
+    "column": 9,
+    "message": "`C4x/4` is not a note",
+    "help": "a note is a letter, then an accidental, an octave and a length, such as Bb4/8"
+  }
+]
