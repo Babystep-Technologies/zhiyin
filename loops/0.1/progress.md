@@ -70,3 +70,11 @@ Append-only. One entry per session: feature, what changed, evidence, anything su
 - Fixtures 006a and 006b: messages from contract section 6, positions from Q3. Snapshots read and match.
 - Evidence: `./verify` PASS 79/79, `./verify --selftest` PASS 2/2 at 9dd9507.
 - Note: Q3's positions live in QUESTIONS.md, not in contract section 6. Marshall may want them copied into the contract.
+
+## 2026-11-29 F09: several bars, time and tempo
+
+- `syntax.rs`: INT and FRACTION tokens; header lines `time 3/4` and `tempo 100` before the music. They are contextual keywords: `time: C4/1` is still a staff line.
+- `resolve.rs`: bars use the header's time signature, and the piece its tempo; 4/4 and 120 when omitted.
+- Fixture 007-bars-3-4 from contract section 6. Snapshots read: 3/4, tempo 600000, keys and ticks match.
+- Evidence: `./verify` PASS 84/84, `./verify --selftest` PASS 2/2 at 424438c.
+- Choices where the contract is silent, all reported as E0000 for now and worth a code at Gate B: a time signature needs 1 to 64 beats and a unit of 1, 2, 4, 8, 16, 32 or 64; tempo must be 4 to 999 (below 4, MIDI's 24-bit tempo overflows; 0 would divide by zero); a repeated `time` or `tempo`, a header after the music, and a header without its value are errors.
