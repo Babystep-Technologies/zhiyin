@@ -143,8 +143,8 @@
       "depends_on": [
         "F10"
       ],
-      "passes": false,
-      "evidence": null
+      "passes": true,
+      "evidence": "verify PASS 119/119 and selftest PASS 2/2 at 8b12f10"
     },
     {
       "id": "F16",

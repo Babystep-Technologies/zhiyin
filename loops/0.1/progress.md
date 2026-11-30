@@ -87,3 +87,13 @@ Append-only. One entry per session: feature, what changed, evidence, anything su
 - Evidence: `./verify` PASS 99/99, `./verify --selftest` PASS 2/2 at 9f2f641.
 - E0000 for now, contract silent: an unknown instrument, a duplicate part, `vc.lh` on a one-staff part, an undeclared part, `melody:` when parts are declared, and a second part (it needs a second staff line, which comes with blocks in F11).
 - Not done anywhere yet: the `title` header (section 2 lists it, but no feature or fixture covers it). Several parts in one piece depend on F11's blocks lifting the one-line limit.
+
+## 2026-11-30 F11: blocks and bar ranges
+
+- Before this session: Q4 approved (every error gets a code; F16 added before F12) and the `title` header added to F16, both approved by Marshall.
+- `syntax.rs`: `{`, `}`, `1..8` tokens; `block [range] { … }` parsing. A missing `{` still reads the block's lines, so one mistake gives one error. E0311 when blocks and top-level lines are mixed.
+- `resolve.rs` restructured: `declare_parts` checks the part lines once; top-level lines are one implicit block; bars are numbered across blocks; E0304 (range start), E0303 (range or line bar count), E0309 (missing staff), E0310 (staff twice). Several parts now work. The old "second part arrives with F11" placeholder is gone.
+- Fixtures 010a, 010b, 010c, 005b. Snapshots read and match; no existing snapshot changed.
+- Evidence: `./verify` PASS 119/119, `./verify --selftest` PASS 2/2 at 8b12f10.
+- Checked by hand: a violin and cello piece whose blocks list the staves in different orders writes each part's notes to the right track and staff.
+- Wording where the contract is silent, for F16 to review: "this block starts at bar 4; the previous block ended at bar 2" (the spec's own example); "block 3..1 ends before it starts" (E0303); in an unnumbered block, "the lines of this block differ: vn has 2 bars, vc has 1" (E0303 at the line); E0309 in the implicit block reads "the music has no line for vc". Malformed blocks (no `{`, no `}`, text after `}`, a non-staff line inside) still give E0000. Q4 gave them no code, so F16 needs one, probably E0207 or a new E02xx.
