@@ -1,11 +1,14 @@
 //! Zhiyin's public entry point.
 //!
 //! `compile(source)` is the whole pipeline: the command line and the
-//! WebAssembly build both call it, so they cannot disagree. Until F03 adds
-//! the lexer and parser, only Core IR input (`lower_ir`) produces output.
+//! WebAssembly build both call it, so they cannot disagree. The pipeline:
+//! source text, syntax tree (`syntax`), Core IR (`resolve`), then both readings.
+
+mod resolve;
+mod syntax;
 
 use serde::Serialize;
-use zy_ir::Piece;
+use zy_ir::{Piece, Span};
 
 /// How serious a diagnostic is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -48,17 +51,41 @@ impl Output {
 }
 
 /// Compiles Zhiyin source text.
-pub fn compile(_source: &str) -> Output {
-    Output {
-        diagnostics: vec![Diagnostic {
-            code: "E0000".into(),
-            severity: Severity::Error,
-            line: 1,
-            column: 1,
-            message: "the parser arrives in feature F03".into(),
-            help: None,
-        }],
-        ..Output::default()
+pub fn compile(source: &str) -> Output {
+    let (file, diagnostics) = syntax::parse(source);
+    if !diagnostics.is_empty() {
+        return Output {
+            diagnostics,
+            ..Output::default()
+        };
+    }
+    match resolve::resolve(source, &file) {
+        Ok(piece) => lower(piece),
+        Err(diagnostics) => Output {
+            diagnostics,
+            ..Output::default()
+        },
+    }
+}
+
+/// An error diagnostic at the start of `span`, with a 1-based line and column (in characters).
+pub(crate) fn error(
+    source: &str,
+    code: &str,
+    span: Span,
+    message: String,
+    help: Option<String>,
+) -> Diagnostic {
+    let before = &source[..(span.start as usize).min(source.len())];
+    let line = before.matches('\n').count() as u32 + 1;
+    let column = before.rsplit('\n').next().map_or(0, |l| l.chars().count()) as u32 + 1;
+    Diagnostic {
+        code: code.into(),
+        severity: Severity::Error,
+        line,
+        column,
+        message,
+        help,
     }
 }
 
