@@ -2,6 +2,33 @@
 
 Newest first. Each question: date, feature, the question, what is blocked, and the answer once given.
 
+## Q5 · 2026-11-30 · F16 · open
+
+**Question.** Three errors are not covered by Q4, and F16 ("every error has a code") cannot pass without them. Do you approve the following?
+
+**1. Malformed blocks: a new code, E0209.** Since F11 these give E0000. The proposed fixtures each have exactly this one diagnostic:
+
+| Fixture | Source (⏎ = new line) | Position | Message | Help |
+| --- | --- | --- | --- | --- |
+| 011-E0209-open | `block 1` ⏎ `  melody: C4/1` ⏎ `}` | 1:1 | `block` needs `{` at the end of its line | such as `block 1..2 {` |
+| 011-E0209-close | `block 1 {` ⏎ `  melody: C4/1` | 1:1 | this block has no closing `}` | end the block with `}` on its own line |
+| 011-E0209-after | `block 1 {` ⏎ `  melody: C4/1` ⏎ `} x` | 3:3 | a block's closing `}` ends its line | — |
+| 011-E0209-inside | `block 1 {` ⏎ `  C4/1` ⏎ `}` | 2:3 | inside a block, each line is a staff line | such as `melody: C4/1` |
+
+**2. A file with no music: a hint, not an error.** Today an empty file gives E0000 "the piece has no staff lines". The playground's editor starts empty, so every visitor would first see an error. Proposed: **H0302**, severity hint, at 1:1, "the piece has no music yet", help "add a staff line, such as `melody: C4/4 D E F`". There is no score and no error, and the command line exits 0. This applies to an empty file and to a file with only header lines. Fixtures `011-H0302-empty` (empty `input.zy`) and `011-H0302-headers` (`time 3/4` only).
+
+**3. E0207's message mentions `block`.** Q4 approved "a line starts with a header item or a staff name", written before blocks existed. Proposed: "a line starts with a header item, `block` or a staff name" (help unchanged). Fixture 011-E0207 changes to match.
+
+**Options.**
+
+- **A (recommended).** Approve 1, 2 and 3 as written. They go into contract section 6 and F16's fixture list.
+- **B.** As A, but an empty file is an error (E0312, same message and help) instead of a hint.
+- **C.** Edit any rows.
+
+**Blocked.** F16.
+
+**Answer.** (pending)
+
 ## Q4 · 2026-11-30 · new feature: every error has a code · answered
 
 **Question.** Do you approve these error codes, messages and positions, and a new feature that implements them before F12?
