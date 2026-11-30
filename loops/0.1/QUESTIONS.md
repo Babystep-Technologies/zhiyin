@@ -2,7 +2,7 @@
 
 Newest first. Each question: date, feature, the question, what is blocked, and the answer once given.
 
-## Q7 · 2026-11-30 · F12 · open
+## Q7 · 2026-11-30 · F12 · answered
 
 **Question.** How should `compile` reach JavaScript, and how should `./verify` check it? The contract says only "Node test over all fixtures above". Two of the answers touch protected files (`tools/`, `.github/workflows/`), and one could add a dependency.
 
@@ -38,7 +38,7 @@ const out = zy.compile("melody: C4/4 D E F");
 
 **Blocked.** F12, and F13 to F15 after it.
 
-**Answer.** (pending)
+**Answer (2026-11-30, Marshall in the conversation).** "approve A, and add the swap condition to the spec". Points 1a, 2, 3 and 4 as written, including the protected changes (layer 10 in `tools/verify.py`, `tools/wasm_check.mjs`, the CI workflow). The spec now states the adapter design and the swap condition: switch to generated glue when the JavaScript interface grows beyond `compile`.
 
 ## Q6 · 2026-11-30 · F16 · answered
 

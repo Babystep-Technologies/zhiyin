@@ -37,6 +37,8 @@ pub fn compile(source: &str) -> Output
 
 In the browser, `compile` is exported to JavaScript and returns the same three fields. The playground shows the diagnostics and keeps the last good score on screen while the text is broken.
 
+**The WebAssembly adapter (decided November 30, Q7).** The browser build is a thin adapter crate, `zy-wasm`, outside the core: the core never depends on WebAssembly, so the language can grow without touching it. The adapter exports three plain functions (allocate, compile, free) with a small hand-written JavaScript wrapper, `zhiyin.mjs`: `load(wasm)` returns an object whose `compile(source)` gives `{ musicxml, midi, diagnostics }`. `./verify` requires its outputs to be byte-identical to `zy build` for every fixture, which also keeps the core compilable to WebAssembly (no files, threads or clock inside `compile`). **Swap condition:** switch the hand-written glue to generated glue (`wasm-bindgen`, or the WebAssembly Component Model) when the JavaScript interface grows beyond the single `compile` function, for example incremental compiling, cursor-to-note lookups or streaming. Only `zy-wasm` and `zhiyin.mjs` change; the core, the playground's use of `load` and `compile`, and the verify layer stay as they are.
+
 **Conventions.** Pitches use scientific pitch notation: C4 is middle C. Durations are exact fractions of a whole note. Every example is provisional syntax and will change before 1.0.
 
 ## Lexical grammar
