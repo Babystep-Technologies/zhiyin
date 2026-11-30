@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "H0301",
+    "severity": "hint",
+    "line": 1,
+    "column": 14,
+    "message": "the carried octave makes C4, a seventh below B4",
+    "help": "write C5 for the step up"
+  }
+]

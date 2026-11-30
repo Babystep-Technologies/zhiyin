@@ -1,0 +1,4 @@
+# Contract 0.1, section 6, 005d-leap-hint: the carried octave makes C4, not C5.
+# staff   bar  start  length  pitch
+melody    1    0      1/2     B4
+melody    1    1/2    1/2     C4

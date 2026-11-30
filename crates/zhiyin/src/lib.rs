@@ -59,9 +59,13 @@ pub fn compile(source: &str) -> Output {
             ..Output::default()
         };
     }
-    match resolve::resolve(source, &file) {
-        Ok(piece) => lower(piece),
-        Err(diagnostics) => Output {
+    let (piece, diagnostics) = resolve::resolve(source, &file);
+    match piece {
+        Some(piece) => Output {
+            diagnostics,
+            ..lower(piece)
+        },
+        None => Output {
             diagnostics,
             ..Output::default()
         },
@@ -76,12 +80,24 @@ pub(crate) fn error(
     message: String,
     help: Option<String>,
 ) -> Diagnostic {
+    diagnostic(source, Severity::Error, code, span, message, help)
+}
+
+/// A diagnostic of any severity at the start of `span`.
+pub(crate) fn diagnostic(
+    source: &str,
+    severity: Severity,
+    code: &str,
+    span: Span,
+    message: String,
+    help: Option<String>,
+) -> Diagnostic {
     let before = &source[..(span.start as usize).min(source.len())];
     let line = before.matches('\n').count() as u32 + 1;
     let column = before.rsplit('\n').next().map_or(0, |l| l.chars().count()) as u32 + 1;
     Diagnostic {
         code: code.into(),
-        severity: Severity::Error,
+        severity,
         line,
         column,
         message,

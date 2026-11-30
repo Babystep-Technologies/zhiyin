@@ -1,0 +1,13 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0301",
+    "severity": "error",
+    "line": 1,
+    "column": 9,
+    "message": "the first note of a staff line needs an octave and a length"
+  }
+]
