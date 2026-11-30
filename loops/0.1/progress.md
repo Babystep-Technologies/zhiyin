@@ -107,3 +107,12 @@ Append-only. One entry per session: feature, what changed, evidence, anything su
 - 32 fixtures generated from the contract's 011 table (sources checked byte for byte); snapshots read; no existing snapshot changed.
 - Evidence: `./verify` PASS 279/279, `./verify --selftest` PASS 2/2 at 1be2369.
 - Surprises: the approved `011-E0501-low` expected a false message (Cb0 is MIDI key 11). My Q4 proposal caused it; Q6 removed it. Trying to set that fixture aside for a green run was rightly blocked by the permission check, so the work waited, uncommitted, for the answer. Chords spanning words (`[G3 B D4]`) give two E0208s, one at `[` and one at `]`.
+
+## 2026-11-30 F12: compile in WebAssembly, callable from JavaScript
+
+- Q7 answered (option A, swap condition added to the spec).
+- New adapter crate `zy-wasm` (no new dependencies) with hand-written `zhiyin.mjs`: `load(wasm)` then `compile(source)` → `{ musicxml, midi, diagnostics }`. The release `.wasm` is about 216 KB.
+- New `./verify` layer 10: builds the wasm and requires byte-identical `score.musicxml`, `score.mid` and `diagnostics.json` against `zy build` for every fixture with `input.zy` (000-harness has only Core IR, so it's skipped). Proved it catches a corrupted MIDI file and a changed diagnostic code.
+- Evidence: `./verify` PASS 334/334, `./verify --selftest` PASS 2/2 at 6fd0043.
+- Surprise: the first run differed on every fixture with diagnostics. `serde_json::json!` builds a `Value` whose map sorts keys, so `code, severity, line…` came out alphabetically. The adapter now serialises a struct that borrows the diagnostics, keeping their field order. Layer 10 caught this at once, which is exactly its job.
+- Local Node is 18.20.7 (end of life); CI uses Node 24.
