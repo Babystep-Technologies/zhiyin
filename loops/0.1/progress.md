@@ -97,3 +97,13 @@ Append-only. One entry per session: feature, what changed, evidence, anything su
 - Evidence: `./verify` PASS 119/119, `./verify --selftest` PASS 2/2 at 8b12f10.
 - Checked by hand: a violin and cello piece whose blocks list the staves in different orders writes each part's notes to the right track and staff.
 - Wording where the contract is silent, for F16 to review: "this block starts at bar 4; the previous block ended at bar 2" (the spec's own example); "block 3..1 ends before it starts" (E0303); in an unnumbered block, "the lines of this block differ: vn has 2 bars, vc has 1" (E0303 at the line); E0309 in the implicit block reads "the music has no line for vc". Malformed blocks (no `{`, no `}`, text after `}`, a non-staff line inside) still give E0000. Q4 gave them no code, so F16 needs one, probably E0207 or a new E02xx.
+
+## 2026-11-30 F16: every error has a code; the title header
+
+- Approvals this session: Q4 (codes, F16), title added to F16, Q5 (E0209, an empty file is silent, E0207 wording), Q6 (E0501 top end only; spec R9 corrected).
+- `syntax.rs`: codes for every lexer and parser error; STRING tokens and `title`; E0208 for constructs from later versions (in words: `r`, `R`, `_`, `~`, `[`, `]`, `!name`, `(`, `)`; in bars: `r`, `grace`; at line start: `key`, whose closing brace is skipped quietly). Unreadable words travel to the parser as tokens carrying their error, so a header line written wrong gives only E0202.
+- `resolve.rs`: E0305–E0308 with the nearest-name suggestion (two edits or fewer), E0403 at the closing `|` (staff lines now keep their `|` positions), E0501 by resolved pitch, title, and no output and no diagnostics for a file with no music. No E0309 in a block where a line's staff name was wrong.
+- `tests/codes.rs`: no "arrives in feature" message; E0000 appears once, in the internal-error path.
+- 32 fixtures generated from the contract's 011 table (sources checked byte for byte); snapshots read; no existing snapshot changed.
+- Evidence: `./verify` PASS 279/279, `./verify --selftest` PASS 2/2 at 1be2369.
+- Surprises: the approved `011-E0501-low` expected a false message (Cb0 is MIDI key 11). My Q4 proposal caused it; Q6 removed it. Trying to set that fixture aside for a green run was rightly blocked by the permission check, so the work waited, uncommitted, for the answer. Chords spanning words (`[G3 B D4]`) give two E0208s, one at `[` and one at `]`.
