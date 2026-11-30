@@ -166,10 +166,10 @@ block 2 {
 `melody: B4/2 C` → B4 (71) at 0, C4 (60) at 1/2, both 1/2; hint H0301 at 1:14, "the carried octave makes C4, a seventh below B4", help "write C5 for the step up".
 
 ### 006 bar check (errors)
-| Fixture | Source | Code | Message |
-| --- | --- | --- | --- |
-| 006a | `melody: C4/4 D E \| F G A B` | E0401 | bar 1 of melody lasts 3/4; 4/4 needs 1/4 more |
-| 006b | `melody: C4/4 D E F G` | E0402 | bar 1 of melody lasts 5/4; 4/4 is 1/4 shorter |
+| Fixture | Source | Code | Position | Message |
+| --- | --- | --- | --- | --- |
+| 006a | `melody: C4/4 D E \| F G A B` | E0401 | 1:9 (the short bar's first note) | bar 1 of melody lasts 3/4; 4/4 needs 1/4 more |
+| 006b | `melody: C4/4 D E F G` | E0402 | 1:20 (`G`, the first note past the barline) | bar 1 of melody lasts 5/4; 4/4 is 1/4 shorter |
 
 ### 007-bars-3-4 (the Minuet in G's opening melody)
 ```
@@ -197,14 +197,16 @@ Score: time signature 3/4. MIDI tempo 600,000.
 | Fixture | Source | Expected |
 | --- | --- | --- |
 | 009a | `part vc cello` then `vc: C3/1` | One whole note C3 (48), bass clef, part named "Cello", MIDI program 43 (cello) |
-| 009b | `part pno piano` then `pno.rh: C4/1` | E0302 "piano needs two staves; two-staff instruments arrive in 0.5" |
+| 009b | `part pno piano` then `pno.rh: C4/1` | E0302 at 1:10 (`piano`) "piano needs two staves; two-staff instruments arrive in 0.5" |
 
 ### 010 blocks
 | Fixture | Source | Expected |
 | --- | --- | --- |
 | 010a | `block 1..2 { melody: C4/1 \| D4/1 }` then `block 3 { melody: E4/1 }` (one staff line per block, on its own line) | C4 bar 1, D4 bar 2, E4 bar 3, whole notes; MIDI 60, 62, 64 |
-| 010b | `block 1..3 { melody: C4/1 }` | E0303 "block 1..3 has 3 bars; melody has 1" |
-| 010c | `block 2 { melody: C4/1 }` as the first block | E0304 "this block starts at bar 2; the piece starts at bar 1" |
+| 010b | `block 1..3 { melody: C4/1 }` (staff line on its own line, as in 010a) | E0303 at 1:7 (`1..3`) "block 1..3 has 3 bars; melody has 1" |
+| 010c | `block 2 { melody: C4/1 }` as the first block (staff line on its own line, as in 010a) | E0304 at 1:7 (`2`) "this block starts at bar 2; the piece starts at bar 1" |
+
+Error fixtures that give no help line have none. Positions for 006a, 006b, 009b, 010b and 010c were added on 2026-11-29 (Q3, approved by Marshall).
 
 ### Playground browser tests
 | ID | Steps | Must happen |
