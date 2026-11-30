@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0101",
+    "severity": "error",
+    "line": 1,
+    "column": 9,
+    "message": "notes use capital letters",
+    "help": "write Bb4 (B-flat)"
+  }
+]

@@ -64,6 +64,12 @@ pub fn parse(source: &str) -> (File, Vec<Diagnostic>) {
                     match &toks[i].0 {
                         Tok::Note(n) => line.bars.last_mut().expect("one bar").push(n.clone()),
                         Tok::Pipe => line.bars.push(Vec::new()),
+                        Tok::Name(word) => {
+                            diags.push(lowercase_note(source, word, toks[i].1).unwrap_or_else(
+                                || not_yet(source, toks[i].1, &format!("`{word}` is not a note")),
+                            ))
+                        }
+                        Tok::Other(_) => {} // already reported by the lexer
                         _ => diags.push(not_yet(source, toks[i].1, "this is not a note")),
                     }
                     i += 1;
@@ -92,6 +98,28 @@ pub fn parse(source: &str) -> (File, Vec<Diagnostic>) {
 
 fn not_yet(source: &str, span: Span, message: &str) -> Diagnostic {
     crate::error(source, "E0000", span, message.to_string(), None)
+}
+
+fn sub_span(span: Span, from: usize, to: usize) -> Span {
+    Span {
+        start: span.start + from as u32,
+        end: span.start + to as u32,
+    }
+}
+
+/// True for `WORD` characters: everything but whitespace and punctuation tokens.
+fn in_word(b: u8) -> bool {
+    !matches!(b, b' ' | b'\t' | b'\r' | b'\n' | b':' | b'|')
+}
+
+/// `NAME = lower { lower | digit } { "-" ( lower | digit ) { lower | digit } }`.
+fn is_name(word: &str) -> bool {
+    let b = word.as_bytes();
+    b.first().is_some_and(u8::is_ascii_lowercase)
+        && !b.ends_with(b"-")
+        && !word.contains("--")
+        && b.iter()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || *c == b'-')
 }
 
 fn lex(source: &str, diags: &mut Vec<Diagnostic>) -> Vec<(Tok, Span)> {
@@ -124,49 +152,112 @@ fn lex(source: &str, diags: &mut Vec<Diagnostic>) -> Vec<(Tok, Span)> {
                 toks.push((Tok::Pipe, span(i + 1)));
                 i += 1;
             }
-            b'a'..=b'z' => {
-                while i < bytes.len()
-                    && (bytes[i].is_ascii_lowercase()
-                        || bytes[i].is_ascii_digit()
-                        || bytes[i] == b'-')
-                {
-                    i += 1;
-                }
-                toks.push((Tok::Name(source[start..i].to_string()), span(i)));
-            }
             _ => {
-                // A word: everything up to whitespace or punctuation.
-                while i < bytes.len()
-                    && !matches!(bytes[i], b' ' | b'\t' | b'\r' | b'\n' | b':' | b'|')
-                {
+                while i < bytes.len() && in_word(bytes[i]) {
                     i += 1;
                 }
                 let word = &source[start..i];
-                match note(word, span(i)) {
-                    Some(n) => toks.push((Tok::Note(n), span(i))),
-                    None => {
-                        diags.push(not_yet(source, span(i), &format!("`{word}` is not a note")));
-                        toks.push((Tok::Other(word.to_string()), span(i)));
+                let tok = if is_name(word) {
+                    Tok::Name(word.to_string())
+                } else {
+                    match note(word, span(i)) {
+                        Ok(n) => Tok::Note(n),
+                        Err(e) => {
+                            diags.push(word_error(source, word, span(i), e));
+                            Tok::Other(word.to_string())
+                        }
                     }
-                }
+                };
+                toks.push((tok, span(i)));
             }
         }
     }
     toks
 }
 
-/// Reads a whole word as `NOTE = LETTER [ACCIDENTAL] [OCTAVE] [LENGTH]`, or None.
-fn note(word: &str, span: Span) -> Option<NoteSyntax> {
+/// Why a word is not a note.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum NoteError {
+    /// The first character is not a capital A to G.
+    NotANote,
+    /// The length part, from byte `at` to the end of the word, is not a length.
+    Length { at: usize, help: &'static str },
+    /// Something else is wrong with a word that starts like a note.
+    Malformed,
+}
+
+/// The diagnostic for a word the lexer could not read.
+fn word_error(source: &str, word: &str, span: Span, e: NoteError) -> Diagnostic {
+    let first = word.chars().next().unwrap_or(' ');
+    match e {
+        NoteError::Length { at, help } => crate::error(
+            source,
+            "E0103",
+            sub_span(span, at, word.len()),
+            format!("`{}` is not a note length", &word[at..]),
+            Some(help.into()),
+        ),
+        NoteError::NotANote if first.is_ascii_uppercase() => crate::error(
+            source,
+            "E0102",
+            sub_span(span, 0, 1),
+            format!("`{first}` is not a note letter"),
+            Some(if first == 'H' {
+                "in German notation H means B; Zhiyin uses A to G".into()
+            } else {
+                "note letters are A to G".into()
+            }),
+        ),
+        NoteError::NotANote if first.is_ascii_lowercase() => lowercase_note(source, word, span)
+            .unwrap_or_else(|| not_yet(source, span, &format!("`{word}` is not a name or a note"))),
+        _ => not_yet(source, span, &format!("`{word}` is not a note")),
+    }
+}
+
+/// E0101 when `word` would be a note with a capital letter: `bb4/4` is `Bb4/4`.
+fn lowercase_note(source: &str, word: &str, span: Span) -> Option<Diagnostic> {
+    if !matches!(word.as_bytes().first(), Some(b'a'..=b'g')) {
+        return None;
+    }
+    let capital = word[..1].to_ascii_uppercase() + &word[1..];
+    let n = note(&capital, span).ok()?;
+    // Point at the pitch only (`bb4`), not the length.
+    let pitch_end = capital.find('/').unwrap_or(capital.len());
+    let shown = &capital[..pitch_end];
+    let help = match n.accidental {
+        Some(alter) => {
+            let name = match alter {
+                2 => "double-sharp",
+                1 => "sharp",
+                0 => "natural",
+                -1 => "flat",
+                _ => "double-flat",
+            };
+            format!("write {shown} ({}-{name})", n.letter.as_str())
+        }
+        None => format!("write {shown}"),
+    };
+    Some(crate::error(
+        source,
+        "E0101",
+        sub_span(span, 0, pitch_end),
+        "notes use capital letters".into(),
+        Some(help),
+    ))
+}
+
+/// Reads a whole word as `NOTE = LETTER [ACCIDENTAL] [OCTAVE] [LENGTH]`.
+fn note(word: &str, span: Span) -> Result<NoteSyntax, NoteError> {
     let mut rest = word;
-    let letter = match rest.as_bytes().first()? {
-        b'A' => Letter::A,
-        b'B' => Letter::B,
-        b'C' => Letter::C,
-        b'D' => Letter::D,
-        b'E' => Letter::E,
-        b'F' => Letter::F,
-        b'G' => Letter::G,
-        _ => return None,
+    let letter = match rest.as_bytes().first() {
+        Some(b'A') => Letter::A,
+        Some(b'B') => Letter::B,
+        Some(b'C') => Letter::C,
+        Some(b'D') => Letter::D,
+        Some(b'E') => Letter::E,
+        Some(b'F') => Letter::F,
+        Some(b'G') => Letter::G,
+        _ => return Err(NoteError::NotANote),
     };
     rest = &rest[1..];
     let accidental = [("##", 2), ("#", 1), ("bb", -2), ("b", -1), ("=", 0)]
@@ -185,21 +276,37 @@ fn note(word: &str, span: Span) -> Option<NoteSyntax> {
     };
     let length = match rest.strip_prefix('/') {
         Some(after) => {
+            let at = word.len() - rest.len();
             let digits = after.bytes().take_while(u8::is_ascii_digit).count();
-            let base: u8 = after[..digits].parse().ok()?;
-            if !matches!(base, 1 | 2 | 4 | 8 | 16 | 32 | 64) {
-                return None;
-            }
+            let base = after[..digits].parse::<u8>().ok();
             let dots = &after[digits..];
-            if dots.len() > 2 || dots.bytes().any(|b| b != b'.') {
-                return None;
+            if dots.bytes().any(|b| b != b'.') {
+                return Err(NoteError::Malformed);
+            }
+            let base = match base {
+                Some(b @ (1 | 2 | 4 | 8 | 16 | 32 | 64)) => b,
+                _ => {
+                    return Err(NoteError::Length {
+                        at,
+                        help: "lengths are 1, 2, 4, 8, 16, 32 or 64; tuplets arrive in 1.1",
+                    });
+                }
+            };
+            if dots.len() > 2 {
+                return Err(NoteError::Length {
+                    at,
+                    help: "a length takes at most two dots",
+                });
             }
             rest = "";
             Some((base, dots.len() as u8))
         }
         None => None,
     };
-    rest.is_empty().then_some(NoteSyntax {
+    if !rest.is_empty() {
+        return Err(NoteError::Malformed);
+    }
+    Ok(NoteSyntax {
         letter,
         accidental,
         octave,
@@ -224,9 +331,16 @@ mod tests {
     #[test]
     fn rejects_bad_notes() {
         let s = Span { start: 0, end: 0 };
-        assert!(note("C4/3", s).is_none());
-        assert!(note("C4/4...", s).is_none());
-        assert!(note("H4/1", s).is_none());
+        assert!(matches!(
+            note("C4/3", s),
+            Err(NoteError::Length { at: 2, .. })
+        ));
+        assert!(matches!(
+            note("C4/4...", s),
+            Err(NoteError::Length { at: 2, .. })
+        ));
+        assert_eq!(note("H4/1", s), Err(NoteError::NotANote));
+        assert_eq!(note("C4x", s), Err(NoteError::Malformed));
     }
 
     #[test]

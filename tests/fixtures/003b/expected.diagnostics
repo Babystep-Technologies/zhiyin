@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0102",
+    "severity": "error",
+    "line": 1,
+    "column": 9,
+    "message": "`H` is not a note letter",
+    "help": "in German notation H means B; Zhiyin uses A to G"
+  }
+]
