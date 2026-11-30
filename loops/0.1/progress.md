@@ -62,3 +62,11 @@ Append-only. One entry per session: feature, what changed, evidence, anything su
 - Fixtures 002, 002b, 002c from contract section 6 with the printed-sign column; layer 5 checks the signs through music21. Snapshots read and match the tables.
 - Evidence: `./verify` PASS 69/69, `./verify --selftest` PASS 2/2 at 1f9ebf5.
 - Known gap, contract silent: the leap hint (H0301) names a pitch with its written accidental only. A note that is sharp because of an earlier sign in the bar is named without the sharp. Worth fixing when keys arrive in 0.2.
+
+## 2026-11-29 F08: bar-length check
+
+- Q3 answered A (c8b56cd): error positions for 006a/b, 009b, 010b/c, and the three-line layout for 010b/c.
+- `resolve.rs`: `bar_check` sums each bar's written lengths. E0401 at the short bar's first note; E0402 at the first note whose end passes the barline, including a note that straddles it. Every bad bar is reported. The old "bar check arrives in F08" placeholder is now an internal-error guard around `validate`.
+- Fixtures 006a and 006b: messages from contract section 6, positions from Q3. Snapshots read and match.
+- Evidence: `./verify` PASS 79/79, `./verify --selftest` PASS 2/2 at 9dd9507.
+- Note: Q3's positions live in QUESTIONS.md, not in contract section 6. Marshall may want them copied into the contract.
