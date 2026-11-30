@@ -28,3 +28,12 @@ Append-only. One entry per session: feature, what changed, evidence, anything su
 - Fixture `001-one-note` from contract section 6; new snapshots read: treble clef, 4/4, one whole C4 (key 60, 3840 ticks), tempo 500000, no sign.
 - Evidence: `./verify` PASS 14/14, `./verify --selftest` PASS 2/2 at 55fa685.
 - Surprises: this Mac had no Rust toolchain at all (earlier sessions ran in a sandbox). With Marshall's go-ahead, rustup was installed into `~/.cargo`; `rust-toolchain.toml` (channel `stable`) then pulled rustc 1.100.1, newer than CI's pinned 1.97.0. Layer 6 compares diagnostics with `[]` even when a fixture has only `expected.notes`.
+
+## 2026-11-29 F05: lexical errors
+
+- Started with Q1 answered (A): F04 now depends on F07 (commit 456885f, approved-by: Marshall).
+- `syntax.rs`: the lexer reads a whole word, then classifies it. A valid NAME becomes a name; otherwise it is read as a NOTE, and a failure gives E0101 (lowercase note, with a capitalised fix such as "write Bb4 (B-flat)"), E0102 (letter outside A–G; the German H hint for H) or E0103 (bad length, pointing at the `/`). A lowercase name in a bar, such as `b4`, also gives E0101.
+- Fixtures 003a–c from contract section 6; new diagnostics snapshots read and match.
+- Evidence: `./verify` PASS 29/29, `./verify --selftest` PASS 2/2 at a347e4e.
+- Choices where the contract is silent (no fixture covers them): three or more dots give E0103 with the help "a length takes at most two dots"; letters other than H get the help "note letters are A to G"; E0101 for a plain letter has no parenthesis ("write B4"). Words such as `C4x` still get the E0000 placeholder.
+- Fixed in passing: F03 reported every bad word twice (lexer and parser).
