@@ -45,18 +45,20 @@ Key signatures and key scopes (0.2); courtesy accidentals (0.2); rests (0.3); ti
 | F01 | Harness: Rust workspace, `./verify` with layers 1–6 and 9, CI, hooks; one hard-coded bar through every layer | `000-harness` | — |
 | F02 | Harness self-test: a wrong expected note fails layer 5; editing an approved expectation is blocked; Verovio layer 7 renders | `000-harness-broken` (kept out of the normal run) | F01 |
 | F03 | One note from source through `compile`: `melody: C4/1` | `001-one-note` | F02 |
-| F04 | Accidentals and the barline rule without a key | `002-accidentals`, `002b-other-octave`, `002c-barline-cancels` | F03 |
+| F04 | Accidentals and the barline rule without a key | `002-accidentals`, `002b-other-octave`, `002c-barline-cancels` | F07 |
 | F05 | Lexical errors: lowercase note, unknown letter, bad length | `003a`, `003b`, `003c` | F03 |
-| F06 | Lengths and dots | `004-lengths`, `004b-double-dot` | F03 |
-| F07 | Carrying, reset, first-note rule, leap hint | `005-carry`, `005b-carry-reset`, `005c-first-note`, `005d-leap-hint` | F06 |
+| F06 | Lengths and dots | `004-lengths`, `004b-double-dot` | F07 |
+| F07 | Carrying, reset, first-note rule, leap hint | `005-carry`, `005c-first-note`, `005d-leap-hint` | F03 |
 | F08 | Bar-length check | `006a-bar-short`, `006b-bar-long` | F07 |
 | F09 | Several bars, `time` and `tempo` | `007-bars-3-4` | F08 |
 | F10 | Header defaults, default part, one-staff parts | `008-one-line`, `009a-cello`, `009b-piano-later` | F09 |
-| F11 | Blocks and bar ranges | `010a-blocks`, `010b-range-mismatch`, `010c-gap` | F10 |
+| F11 | Blocks and bar ranges | `010a-blocks`, `010b-range-mismatch`, `010c-gap`, `005b-carry-reset` | F10 |
 | F12 | `compile` in WebAssembly, callable from JavaScript | Node test over all fixtures above | F11 |
 | F13 | Playground: editor, live score, error panel, keeps last good score | Browser test P1–P3 | F12 |
 | F14 | Playground: playback | Browser test P4 | F13 |
 | F15 | Playground: share links, feedback button, "what's new" | Browser tests P5–P7 | F13 |
+
+**Order changes (2026-11-29, approved by Marshall):** F04 and F06 depend on F07, which depends on F03, because their fixtures use carried octaves and lengths (Q1, Q2). `005b-carry-reset` moved from F07 to F11 because it is written with blocks. The build order is F07, F06, F04, F08, F09, F10, F11.
 
 The Verovio browser spike runs alongside F01–F02 and must succeed before F13 starts.
 
