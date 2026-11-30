@@ -2,6 +2,38 @@
 
 Newest first. Each question: date, feature, the question, what is blocked, and the answer once given.
 
+## Q8 · 2026-11-30 · F13 · open
+
+**Question.** F13 (the playground: editor, live score, error panel, keeping the last good score) needs a score renderer in the browser, a browser test runner, and a new `./verify` layer. The contract names the tests (P1–P3) but not these. Each is a new dependency or a protected change, so I need your decision.
+
+**0. The Verovio browser spike has no record.** The contract says it "must succeed before F13 starts", but nothing in the repository shows it ran. The risk is low: layer 7 already renders every fixture with Verovio 6.4.1 (Python), and the JavaScript toolkit is the same C++ engine compiled to WebAssembly. I propose running it now as F13's first step: render `011-title`'s MusicXML with Verovio's JavaScript toolkit in Node and check that the notes appear, then record the result in `progress.md`.
+
+**1. Score renderer: `verovio` 6.4.1 from npm** (the same version as layer 7), pinned in `playground/package-lock.json`. Its licence is **LGPL-3.0-only**; the spec already flags this for `zy render`. Serving Verovio's own unmodified files from the playground is the usual way to meet LGPL, but you should be comfortable with it before the playground is public. Alternative: OpenSheetMusicDisplay (BSD-3), which renders differently from layer 7, so the score in the browser and the one `./verify` checks would come from different engines. I recommend Verovio.
+
+**2. Editor: a plain `<textarea>`** (no dependency). Syntax colouring and error underlines can come later with CodeMirror 6. P1–P3 need only text in and score out.
+
+**3. Where it lives: `playground/`** at the root: `index.html`, `app.mjs`, `style.css`, plus a build step that copies `zy_wasm.wasm`, `zhiyin.mjs` and Verovio into `playground/dist/` (ignored by git). It compiles on every edit, waiting 150 ms after the last keystroke. On errors it shows each diagnostic (code, line:column, message, help) and leaves the previous score on screen. Hosting and the `/v0.1/` path wait for F15.
+
+**4. Browser tests: Playwright** (npm `@playwright/test`), headless Chromium. `playground/tests/p1-p3.spec.mjs` checks:
+
+- **P1:** after typing `melody: C4/4 D E F`, within 1 second the score shows 4 notes, each a quarter note (read from Verovio's rendered SVG, where each note is a `g.note` element, and from its timemap durations).
+- **P2:** after changing the last note to `F/2`, the error panel shows `E0402` at line 1, and the score is unchanged (same SVG).
+- **P3:** after fixing it, the panel is empty and the score shows the 4 quarter notes again.
+
+**Node.** Current Playwright (1.65) needs Node 20 or later, and your Mac has Node 18.20.7 (end of life). Either upgrade Node to 24 (matches CI; `brew install node@24`), or pin an older Playwright that still supports Node 18. I recommend upgrading.
+
+**5. `./verify` layer 11, "browser"** (protected: `tools/verify.py`, CI). It builds the playground and runs the Playwright tests, recording P1, P2 and P3 as checks. It follows layer 7's pattern: it runs on `main` and locally, and `--no-render` skips it, since installing Chromium is slow in CI. CI adds `npm ci` and `npx playwright install --with-deps chromium`.
+
+**Options.**
+
+- **A (recommended).** 0 to 5 as written, with you upgrading Node to 24. Your approval covers the new dependencies (`verovio`, `@playwright/test`), layer 11 in `tools/verify.py`, and the CI change.
+- **B.** As A, but keep Node 18 and pin the last Playwright release that supports it.
+- **C.** Edit any part (for example OpenSheetMusicDisplay instead of Verovio, or CodeMirror now).
+
+**Blocked.** F13, and F14 and F15 after it.
+
+**Answer.** (pending)
+
 ## Q7 · 2026-11-30 · F12 · answered
 
 **Question.** How should `compile` reach JavaScript, and how should `./verify` check it? The contract says only "Node test over all fixtures above". Two of the answers touch protected files (`tools/`, `.github/workflows/`), and one could add a dependency.
