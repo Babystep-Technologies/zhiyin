@@ -2,7 +2,7 @@
 
 Newest first. Each question: date, feature, the question, what is blocked, and the answer once given.
 
-## Q4 · 2026-11-30 · new feature: every error has a code · open
+## Q4 · 2026-11-30 · new feature: every error has a code · answered
 
 **Question.** Do you approve these error codes, messages and positions, and a new feature that implements them before F12?
 
@@ -57,7 +57,7 @@ E0309 to E0311 are F11 situations that the contract gives no codes for. They are
 
 **Blocked.** Nothing yet. F11 can run first, and it would use E0309 to E0311 if those are approved by then.
 
-**Answer.** (pending)
+**Answer (2026-11-30, Marshall in the conversation).** "Approve Q4". Option A: the codes, messages and positions as written, and F16 before F12. Contract sections 5 and 6 and `features.json` updated; the variant rows (E0202 tempo and part, E0203 time, E0307 default, E0501 low) got exact fixture sources following the approved messages and positions.
 
 ## Q3 · 2026-11-29 · F08 (also F10, F11) · answered
 

@@ -53,7 +53,8 @@ Key signatures and key scopes (0.2); courtesy accidentals (0.2); rests (0.3); ti
 | F09 | Several bars, `time` and `tempo` | `007-bars-3-4` | F08 |
 | F10 | Header defaults, default part, one-staff parts | `008-one-line`, `009a-cello`, `009b-piano-later` | F09 |
 | F11 | Blocks and bar ranges | `010a-blocks`, `010b-range-mismatch`, `010c-gap`, `005b-carry-reset` | F10 |
-| F12 | `compile` in WebAssembly, callable from JavaScript | Node test over all fixtures above | F11 |
+| F16 | Every error has a code (Q4) | the `011-*` fixtures in section 6 | F11 |
+| F12 | `compile` in WebAssembly, callable from JavaScript | Node test over all fixtures above | F16 |
 | F13 | Playground: editor, live score, error panel, keeps last good score | Browser test P1–P3 | F12 |
 | F14 | Playground: playback | Browser test P4 | F13 |
 | F15 | Playground: share links, feedback button, "what's new" | Browser tests P5–P7 | F13 |
@@ -207,6 +208,39 @@ Score: time signature 3/4. MIDI tempo 600,000.
 | 010c | `block 2 { melody: C4/1 }` as the first block (staff line on its own line, as in 010a) | E0304 at 1:7 (`2`) "this block starts at bar 2; the piece starts at bar 1" |
 
 Error fixtures that give no help line have none. Positions for 006a, 006b, 009b, 010b and 010c were added on 2026-11-29 (Q3, approved by Marshall).
+
+### 011 error codes (Q4, approved by Marshall on 2026-11-30)
+
+Every error a user can cause has a code, in the ranges E01 lexical, E02 syntax, E03 names and structure, E04 bar lengths, E05 pitch. `E0000` means only an internal error (a compiler bug): message `internal error: …`, help "this is a bug in Zhiyin; please report it with the source that caused it". A code never changes meaning and is never reused. No compiler message says "arrives in feature" once F16 passes; a unit test checks it. Each fixture below has exactly this one diagnostic; "⏎" separates lines of `input.zy`.
+
+| Fixture | Source | Code | Position | Message | Help |
+| --- | --- | --- | --- | --- | --- |
+| 011-E0104 | `melody: C4x/4` | E0104 | 1:9 | `C4x/4` is not a note | a note is a letter, then an accidental, an octave and a length, such as Bb4/8 |
+| 011-E0105 | `melody: C4/1 %` | E0105 | 1:14 | `%` is not a note, a name or a number | — |
+| 011-E0201 | `melody: C4/1` ⏎ `tempo 90` | E0201 | 2:1 | header lines come before the music | move this line above the first staff line |
+| 011-E0202-time | `time 4` ⏎ `melody: C4/1` | E0202 | 1:1 | `time` needs a time signature | write it as a fraction, such as `time 3/4` |
+| 011-E0202-tempo | `tempo 3/4` ⏎ `melody: C4/1` | E0202 | 1:1 | `tempo` needs a number | write quarter notes per minute, such as `tempo 100` |
+| 011-E0202-part | `part vc` ⏎ `vc: C3/1` | E0202 | 1:1 | `part` needs a name and an instrument | such as `part vc cello` |
+| 011-E0203-tempo | `tempo 90` ⏎ `tempo 100` ⏎ `melody: C4/1` | E0203 | 2:1 | the tempo is already set | tempo changes arrive in 0.8 |
+| 011-E0203-time | `time 3/4` ⏎ `time 2/4` ⏎ `melody: C4/2.` | E0203 | 2:1 | the time signature is already set | — |
+| 011-E0204 | `time 3/5` ⏎ `melody: C4/1` | E0204 | 1:6 | `3/5` is not a time signature | write 1 to 64 beats of 1, 2, 4, 8, 16, 32 or 64 |
+| 011-E0205 | `tempo 3` ⏎ `melody: C4/1` | E0205 | 1:7 | tempo 3 is out of range | write 4 to 999 quarter notes per minute |
+| 011-E0206 | `melody: C4/2 hello` | E0206 | 1:14 | `hello` is not a note | notes start with a capital letter A to G |
+| 011-E0207 | `C4/1` | E0207 | 1:1 | a line starts with a header item or a staff name | such as `melody: C4/4 D E F` |
+| 011-E0208 | `melody: C4/2 r/2` | E0208 | 1:14 | rests arrive in 0.3 | — |
+| 011-E0305 | `part tb tuba` ⏎ `tb: C3/1` | E0305 | 1:9 | `tuba` is not an instrument in 0.1 | use violin, flute or cello |
+| 011-E0306 | `part vc cello` ⏎ `part vc cello` ⏎ `vc: C3/1` | E0306 | 2:6 | part `vc` is already declared | — |
+| 011-E0307 | `part vc cello` ⏎ `vn: C4/1` | E0307 | 2:1 | there is no part `vn` | did you mean `vc`? |
+| 011-E0307-default | `cello: C3/1` | E0307 | 1:1 | there is no staff `cello` | with no `part` line, the piece has one staff, `melody` |
+| 011-E0308 | `part vc cello` ⏎ `vc.lh: C3/1` | E0308 | 2:1 | cello has one staff, so there is no `vc.lh` | write `vc:` |
+| 011-E0309 | `part vn violin` ⏎ `part vc cello` ⏎ `block 1 {` ⏎ `  vn: C4/1` ⏎ `}` | E0309 | 3:1 | block 1 has no line for vc | every staff appears in every block; rests arrive in 0.3 |
+| 011-E0310 | `block 1 {` ⏎ `  melody: C4/1` ⏎ `  melody: D4/1` ⏎ `}` | E0310 | 3:3 | melody already has a line in this block | — |
+| 011-E0311 | `melody: C4/1` ⏎ `block 2 {` ⏎ `  melody: D4/1` ⏎ `}` | E0311 | 2:1 | a piece uses blocks or top-level staff lines, not both | put the first staff line in a block too |
+| 011-E0403 | `melody: C4/1 \| \| D4/1` | E0403 | 1:16 | bar 2 of melody is empty | rests arrive in 0.3 |
+| 011-E0501-high | `melody: A9/1` | E0501 | 1:9 | A9 is above the highest MIDI note, G9 | — |
+| 011-E0501-low | `melody: Cb0/1` | E0501 | 1:9 | Cb0 is below the lowest MIDI note, C0 | — |
+
+E0208 also covers the other constructs from later versions, at the construct: `key` → "key signatures arrive in 0.2"; `r`, `R`, `_` → "rests arrive in 0.3"; `~` → "ties arrive in 0.4"; `[` → "chords arrive in 0.5"; `grace` → "grace notes arrive in 0.6"; `!tr`, `!mordent`, `!prall`, `!turn` → "ornaments arrive in 0.7"; any other `!name`, `(`, `)` → "marks and slurs arrive in 0.8". E0307's help suggests a declared name within two edits, otherwise "declare it with a `part` line". E0403 points at the `|` that closes the empty bar, or at the staff name if the line has no notes. With top-level staff lines, E0309 and E0310 point at the first staff line.
 
 ### Playground browser tests
 | ID | Steps | Must happen |
