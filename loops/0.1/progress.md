@@ -78,3 +78,12 @@ Append-only. One entry per session: feature, what changed, evidence, anything su
 - Fixture 007-bars-3-4 from contract section 6. Snapshots read: 3/4, tempo 600000, keys and ticks match.
 - Evidence: `./verify` PASS 84/84, `./verify --selftest` PASS 2/2 at 424438c.
 - Choices where the contract is silent, all reported as E0000 for now and worth a code at Gate B: a time signature needs 1 to 64 beats and a unit of 1, 2, 4, 8, 16, 32 or 64; tempo must be 4 to 999 (below 4, MIDI's 24-bit tempo overflows; 0 would divide by zero); a repeated `time` or `tempo`, a header after the music, and a header without its value are errors.
+
+## 2026-11-29 F10: header defaults, default part, one-staff parts
+
+- `syntax.rs`: `part NAME NAME` header lines; `pno.rh` lexes as one staff reference (NAME "." NAME).
+- `resolve.rs`: `staff_target` applies R1 and R2. Violin (Violin, 41) and flute (Flute, 74) are treble; cello (Cello, 43) is bass; piano gives E0302 at the instrument; no `part` line means the default `melody`. A staff line on a part whose declaration failed adds no second error, so 009b reports exactly one.
+- Fixtures 008, 009a, 009b from contract section 6 (009b position from Q3). 008 already passed through F07. Snapshots read: bass clef F4, "Cello", program 43, key 48; E0302 at 1:10.
+- Evidence: `./verify` PASS 99/99, `./verify --selftest` PASS 2/2 at 9f2f641.
+- E0000 for now, contract silent: an unknown instrument, a duplicate part, `vc.lh` on a one-staff part, an undeclared part, `melody:` when parts are declared, and a second part (it needs a second staff line, which comes with blocks in F11).
+- Not done anywhere yet: the `title` header (section 2 lists it, but no feature or fixture covers it). Several parts in one piece depend on F11's blocks lifting the one-line limit.
