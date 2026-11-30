@@ -2,7 +2,7 @@
 
 Newest first. Each question: date, feature, the question, what is blocked, and the answer once given.
 
-## Q3 · 2026-11-29 · F08 (also F10, F11) · open
+## Q3 · 2026-11-29 · F08 (also F10, F11) · answered
 
 **Question.** Five error fixtures in contract section 6 give a code and a message but no position (line:column), and layer 6 compares diagnostics exactly. Which positions should they use? And do they have no help line, as the contract implies?
 
@@ -26,7 +26,7 @@ Layout for 010b and 010c: the contract writes them on one line (`block 1..3 { me
 
 **Blocked.** F08 now. F10 and F11 later, for 009b, 010b and 010c.
 
-**Answer.** (pending)
+**Answer (2026-11-29, Marshall in the conversation).** "yes, let's go with option A". The positions and three-line layout in the table above are the approved expected results for 006a, 006b, 009b, 010b and 010c, with no help line.
 
 ## Q2 · 2026-11-29 · F06 · answered
 
