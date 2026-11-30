@@ -2,7 +2,7 @@
 
 Newest first. Each question: date, feature, the question, what is blocked, and the answer once given.
 
-## Q2 · 2026-11-29 · F06 · open
+## Q2 · 2026-11-29 · F06 · answered
 
 **Question.** F06's fixtures need carrying (F07), and F07's fixtures need blocks (F11), which in turn need carrying. How should the order change?
 
@@ -26,7 +26,7 @@ So moving F06 after F07 alone would create a cycle: F07 → F11 → … → F07.
 
 **Blocked.** F06, and with it everything else: CLAUDE.md step 3 picks F06 again.
 
-**Answer.** (pending)
+**Answer (2026-11-29, Marshall in the conversation).** "Yes, let's go with A". F07 depends on F03 and no longer lists 005b-carry-reset; F06 depends on F07; F11 gains 005b-carry-reset. Order: F07, F06, F04, F08, F09, F10, F11.
 
 ## Q1 · 2026-11-29 · F04 · answered
 

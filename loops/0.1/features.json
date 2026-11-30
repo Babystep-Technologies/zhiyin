@@ -73,7 +73,7 @@
         "004b-double-dot"
       ],
       "depends_on": [
-        "F03"
+        "F07"
       ],
       "passes": false,
       "evidence": null
@@ -83,12 +83,11 @@
       "title": "Carrying, reset, first-note rule, leap hint",
       "fixtures": [
         "005-carry",
-        "005b-carry-reset",
         "005c-first-note",
         "005d-leap-hint"
       ],
       "depends_on": [
-        "F06"
+        "F03"
       ],
       "passes": false,
       "evidence": null
@@ -138,7 +137,8 @@
       "fixtures": [
         "010a-blocks",
         "010b-range-mismatch",
-        "010c-gap"
+        "010c-gap",
+        "005b-carry-reset"
       ],
       "depends_on": [
         "F10"
