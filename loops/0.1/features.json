@@ -148,7 +148,7 @@
     },
     {
       "id": "F16",
-      "title": "Every error has a code (Q4)",
+      "title": "Every error has a code (Q4); the title header",
       "fixtures": [
         "011-E0104",
         "011-E0105",
@@ -156,8 +156,10 @@
         "011-E0202-time",
         "011-E0202-tempo",
         "011-E0202-part",
+        "011-E0202-title",
         "011-E0203-tempo",
         "011-E0203-time",
+        "011-E0203-title",
         "011-E0204",
         "011-E0205",
         "011-E0206",
@@ -173,7 +175,8 @@
         "011-E0311",
         "011-E0403",
         "011-E0501-high",
-        "011-E0501-low"
+        "011-E0501-low",
+        "011-title"
       ],
       "depends_on": [
         "F11"

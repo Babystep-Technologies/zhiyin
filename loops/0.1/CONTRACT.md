@@ -53,7 +53,7 @@ Key signatures and key scopes (0.2); courtesy accidentals (0.2); rests (0.3); ti
 | F09 | Several bars, `time` and `tempo` | `007-bars-3-4` | F08 |
 | F10 | Header defaults, default part, one-staff parts | `008-one-line`, `009a-cello`, `009b-piano-later` | F09 |
 | F11 | Blocks and bar ranges | `010a-blocks`, `010b-range-mismatch`, `010c-gap`, `005b-carry-reset` | F10 |
-| F16 | Every error has a code (Q4) | the `011-*` fixtures in section 6 | F11 |
+| F16 | Every error has a code (Q4); the `title` header | the `011-*` fixtures in section 6 | F11 |
 | F12 | `compile` in WebAssembly, callable from JavaScript | Node test over all fixtures above | F16 |
 | F13 | Playground: editor, live score, error panel, keeps last good score | Browser test P1–P3 | F12 |
 | F14 | Playground: playback | Browser test P4 | F13 |
@@ -221,8 +221,10 @@ Every error a user can cause has a code, in the ranges E01 lexical, E02 syntax, 
 | 011-E0202-time | `time 4` ⏎ `melody: C4/1` | E0202 | 1:1 | `time` needs a time signature | write it as a fraction, such as `time 3/4` |
 | 011-E0202-tempo | `tempo 3/4` ⏎ `melody: C4/1` | E0202 | 1:1 | `tempo` needs a number | write quarter notes per minute, such as `tempo 100` |
 | 011-E0202-part | `part vc` ⏎ `vc: C3/1` | E0202 | 1:1 | `part` needs a name and an instrument | such as `part vc cello` |
+| 011-E0202-title | `title Minuet` ⏎ `melody: C4/1` | E0202 | 1:1 | `title` needs a string | such as `title "Minuet in G"` |
 | 011-E0203-tempo | `tempo 90` ⏎ `tempo 100` ⏎ `melody: C4/1` | E0203 | 2:1 | the tempo is already set | tempo changes arrive in 0.8 |
 | 011-E0203-time | `time 3/4` ⏎ `time 2/4` ⏎ `melody: C4/2.` | E0203 | 2:1 | the time signature is already set | — |
+| 011-E0203-title | `title "A"` ⏎ `title "B"` ⏎ `melody: C4/1` | E0203 | 2:1 | the title is already set | — |
 | 011-E0204 | `time 3/5` ⏎ `melody: C4/1` | E0204 | 1:6 | `3/5` is not a time signature | write 1 to 64 beats of 1, 2, 4, 8, 16, 32 or 64 |
 | 011-E0205 | `tempo 3` ⏎ `melody: C4/1` | E0205 | 1:7 | tempo 3 is out of range | write 4 to 999 quarter notes per minute |
 | 011-E0206 | `melody: C4/2 hello` | E0206 | 1:14 | `hello` is not a note | notes start with a capital letter A to G |
@@ -239,6 +241,8 @@ Every error a user can cause has a code, in the ranges E01 lexical, E02 syntax, 
 | 011-E0403 | `melody: C4/1 \| \| D4/1` | E0403 | 1:16 | bar 2 of melody is empty | rests arrive in 0.3 |
 | 011-E0501-high | `melody: A9/1` | E0501 | 1:9 | A9 is above the highest MIDI note, G9 | — |
 | 011-E0501-low | `melody: Cb0/1` | E0501 | 1:9 | Cb0 is below the lowest MIDI note, C0 | — |
+
+**011-title** (compiles; added to F16 on 2026-11-30, approved by Marshall): `title "Minuet in G"` ⏎ `melody: C4/1` → one whole C4 (60) in bar 1, no diagnostics; the score's `<work-title>` is "Minuet in G". A string is `"` to the next `"` on the same line; a `title` line whose value is not a closed string gets E0202.
 
 E0208 also covers the other constructs from later versions, at the construct: `key` → "key signatures arrive in 0.2"; `r`, `R`, `_` → "rests arrive in 0.3"; `~` → "ties arrive in 0.4"; `[` → "chords arrive in 0.5"; `grace` → "grace notes arrive in 0.6"; `!tr`, `!mordent`, `!prall`, `!turn` → "ornaments arrive in 0.7"; any other `!name`, `(`, `)` → "marks and slurs arrive in 0.8". E0307's help suggests a declared name within two edits, otherwise "declare it with a `part` line". E0403 points at the `|` that closes the empty bar, or at the staff name if the line has no notes. With top-level staff lines, E0309 and E0310 point at the first staff line.
 
