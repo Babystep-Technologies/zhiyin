@@ -19,3 +19,12 @@ Append-only. One entry per session: feature, what changed, evidence, anything su
 - Added `crates/zhiyin/tests/harness_protection.rs`: in a throwaway git repo it proves the commit-msg hook blocks an unapproved expectation change, allows it with `approved-by: Marshall`, and allows only passes/evidence changes in features.json. It runs in layer 2 every time.
 - Layer 7 (Verovio) renders 000-harness to score.svg.
 - Evidence: `./verify` PASS 9/9, `./verify --selftest` PASS 2/2.
+
+## 2026-11-29 F03: one note through compile(source)
+
+- `crates/zhiyin/src/syntax.rs`: lexer (notes by `NOTE = LETTER [ACCIDENTAL] [OCTAVE] [LENGTH]`, names, `:`, `|`, newlines, `//` comments) and a parser for top-level staff lines split into bars.
+- `crates/zhiyin/src/resolve.rs`: the default part `melody` (treble, program 1), 4/4, tempo 120, fully written notes to Core IR, then `validate`.
+- Anything owned by a later feature (accidentals F04, carrying F07, bar check F08, parts F10, blocks F11, lexical codes F05) gives an `E0000` "arrives in feature Fxx" error instead of a guess. Those placeholders are replaced as each feature lands.
+- Fixture `001-one-note` from contract section 6; new snapshots read: treble clef, 4/4, one whole C4 (key 60, 3840 ticks), tempo 500000, no sign.
+- Evidence: `./verify` PASS 14/14, `./verify --selftest` PASS 2/2 at 55fa685.
+- Surprises: this Mac had no Rust toolchain at all (earlier sessions ran in a sandbox). With Marshall's go-ahead, rustup was installed into `~/.cargo`; `rust-toolchain.toml` (channel `stable`) then pulled rustc 1.100.1, newer than CI's pinned 1.97.0. Layer 6 compares diagnostics with `[]` even when a fixture has only `expected.notes`.
