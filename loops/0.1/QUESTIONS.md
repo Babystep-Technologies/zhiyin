@@ -2,6 +2,24 @@
 
 Newest first. Each question: date, feature, the question, what is blocked, and the answer once given.
 
+## Q6 · 2026-11-30 · F16 · open
+
+**Question.** The approved fixture `011-E0501-low` (`melody: Cb0/1` → E0501 "Cb0 is below the lowest MIDI note, C0") is wrong. What should replace it?
+
+**Why it is wrong.** MIDI keys run 0 to 127, and key 0 is C−1, not C0 (C4 = 60, so C0 = 12). `Cb0` is key 11, a valid MIDI note. Zhiyin's octave is one digit, 0 to 9, so the lowest pitch anyone can write is `Cbb0`, key 10, still inside MIDI's range. Nothing can fall below it. The mistake was mine: proposing Q4, I said "`Cb0` would go below 0". The spec's R9 has the same slip ("MIDI's range, C0 to G9"). Only the top end is real: `A9` is key 129, and `G#9` is 128.
+
+**Where F16 stands.** Everything else is implemented and matches: 32 of the 33 `011-*` fixtures give exactly their approved diagnostics. `011-E0501-high` (A9) works; `011-E0501-low` compiles with no error, so `./verify` fails on it. The work is uncommitted in the working tree, because committing it would turn `main` red.
+
+**Options.**
+
+- **A (recommended).** E0501 covers only the top end, "above the highest MIDI note, G9". Remove fixture `011-E0501-low` from the contract and F16. Correct spec R9 to "every pitch fits MIDI's range: at most G9 (key 127); the lowest note Zhiyin can write, Cbb0, is key 10".
+- **B.** Keep a lower bound at C0 as a Zhiyin rule (no MIDI reason), with a truthful message: `Cb0/1` → E0501 at 1:9, "Cb0 is below C0, the lowest note Zhiyin allows". The fixture's message changes.
+- **C.** Keep the fixture as approved. Not recommended: the message is false.
+
+**Blocked.** F16, and F12 after it.
+
+**Answer.** (pending)
+
 ## Q5 · 2026-11-30 · F16 · answered
 
 **Question.** Three errors are not covered by Q4, and F16 ("every error has a code") cannot pass without them. Do you approve the following?
