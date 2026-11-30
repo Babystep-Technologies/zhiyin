@@ -37,3 +37,12 @@ Append-only. One entry per session: feature, what changed, evidence, anything su
 - Evidence: `./verify` PASS 29/29, `./verify --selftest` PASS 2/2 at a347e4e.
 - Choices where the contract is silent (no fixture covers them): three or more dots give E0103 with the help "a length takes at most two dots"; letters other than H get the help "note letters are A to G"; E0101 for a plain letter has no parenthesis ("write B4"). Words such as `C4x` still get the E0000 placeholder.
 - Fixed in passing: F03 reported every bad word twice (lexer and parser).
+
+## 2026-11-29 F07: carrying, first-note rule, leap hint
+
+- Q2 answered A (commit 5541bc7, approved-by: Marshall): F07 first, F06 after it, `005b-carry-reset` moved to F11.
+- `resolve.rs`: `carry` desugars each staff line before anything else, so the Core IR and both readings never see carrying. E0301 when the first note lacks an octave or a length (stand-ins keep the rest of the line from producing more errors). H0301 when a carried octave makes a leap larger than a fifth, suggesting the other octave ("write C5 for the step up").
+- `compile` now returns hints and warnings along with a score; only errors stop the output.
+- Evidence: `./verify` PASS 44/44, `./verify --selftest` PASS 2/2 at 3577d92.
+- Choices where the contract is silent: the hint's other forms read "a seventh above C5" / "write B4 for the step down" and "a sixth above C4" / "write A3 for the third down". Only a carried octave triggers the hint; a written octave never does.
+- Not yet: line reset across several lines needs blocks (F11, fixture 005b).
