@@ -54,3 +54,11 @@ Append-only. One entry per session: feature, what changed, evidence, anything su
 - Snapshots read: dotted half 2880 ticks with one `<dot/>`, double-dotted quarter 1680 ticks with two, divisions 4.
 - Evidence: `./verify` PASS 54/54, `./verify --selftest` PASS 2/2 at 533fd4a.
 - Surprise: with the order fixed, the fixtures passed on first run except for their missing snapshots. They were never red on layers 4–6.
+
+## 2026-11-29 F04: accidentals and the barline rule
+
+- `resolve.rs`: per bar, a map from (letter, octave) to the written alteration; a plain letter takes what is in force, else natural (no key line). The E0000 "accidentals arrive in F04" placeholder is gone.
+- `zy-musicxml`: the same rule read the other way. A sign is printed when a note's alteration differs from the one in force for its letter and octave in the bar, so naturals print and repeats do not. It replaces F01's "a sign on every altered note".
+- Fixtures 002, 002b, 002c from contract section 6 with the printed-sign column; layer 5 checks the signs through music21. Snapshots read and match the tables.
+- Evidence: `./verify` PASS 69/69, `./verify --selftest` PASS 2/2 at 1f9ebf5.
+- Known gap, contract silent: the leap hint (H0301) names a pitch with its written accidental only. A note that is sharp because of an earlier sign in the bar is named without the sharp. Worth fixing when keys arrive in 0.2.
