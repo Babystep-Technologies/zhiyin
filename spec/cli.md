@@ -28,8 +28,10 @@ Zhiyin ships as one binary named `zy`. Where a package registry needs a name, th
 
 ## Installing (from 1.0)
 
+The install script and the public pages live at zhiyin-lang.org.
+
 ```sh
-curl -fsSL https://<zhiyin site>/install.sh | sh    # macOS and Linux
+curl -fsSL https://zhiyin-lang.org/install.sh | sh    # macOS and Linux
 brew install zhiyin                                  # Homebrew
 cargo install zhiyin                                 # from source
 ```
@@ -38,6 +40,5 @@ Windows gets a one-line PowerShell installer. Prebuilt binaries cover macOS (App
 
 ## Open
 
-- The site's address for the install script.
 - The release tool (`dist`, formerly cargo-dist, is the candidate; confirm it is maintained).
 - When `zy play` and `zy render` arrive, and whether they are built in or call installed tools.
