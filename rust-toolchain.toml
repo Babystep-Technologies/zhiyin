@@ -3,3 +3,5 @@
 # Cargo.toml sets the minimum (rust-version = "1.97"); CI pins 1.97.0.
 channel = "stable"
 components = ["clippy", "rustfmt"]
+# The playground build of compile() (zy-wasm, F12).
+targets = ["wasm32-unknown-unknown"]

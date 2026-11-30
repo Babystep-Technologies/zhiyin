@@ -16,6 +16,12 @@ jobs:
         with:
           toolchain: "1.97.0"
           components: clippy, rustfmt
+          targets: wasm32-unknown-unknown
+
+      # Layer 10 runs the WebAssembly build of compile() in Node (Q7).
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
 
       - uses: actions/setup-python@v5
         with:

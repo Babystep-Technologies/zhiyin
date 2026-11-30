@@ -10,6 +10,8 @@ Layers (see zhiyin-studio/loops/LOOP-DESIGN.md, section 6):
   7 render          Verovio renders every score (skipped with --no-render)
   8 playground      browser tests (from F13)
   9 determinism     building twice gives byte-identical outputs
+ 10 wasm            compile() built for WebAssembly, run in Node, gives byte-identical
+                    outputs to `zy build` for every fixture with input.zy (Q7)
 
 Usage:
   ./verify                 all layers
@@ -36,6 +38,7 @@ FIXTURES = ROOT / "tests" / "fixtures"
 OUT = ROOT / "target" / "verify"
 PY = ROOT / ".venv" / "bin" / "python"
 ZY = ROOT / "target" / "debug" / "zy"
+WASM = ROOT / "target" / "wasm32-unknown-unknown" / "release" / "zy_wasm.wasm"
 
 
 def run(cmd: list[str], env: dict | None = None) -> tuple[bool, str]:
@@ -138,6 +141,11 @@ def main() -> int:
     dirs = fixture_dirs(selftest, only)
     if not dirs:
         record("fixtures", "fixture", False, "no fixtures found")
+    wasm_built = False
+    if not selftest:
+        ok, out = run(["cargo", "build", "-p", "zy-wasm", "--target", "wasm32-unknown-unknown", "--release"])
+        record("workspace", "10-wasm-build", ok, "" if ok else tail(out))
+        wasm_built = ok
     for d in dirs:
         results = check_fixture(d, render)
         if selftest:
@@ -147,6 +155,18 @@ def main() -> int:
         else:
             for r in results:
                 record(d.name, r["layer"], r["ok"], r.get("detail", "") if not r["ok"] else "")
+    # Layer 10: needs the `zy build` outputs the fixture loop just wrote.
+    if wasm_built:
+        cmd = ["node", str(ROOT / "tools" / "wasm_check.mjs"), str(WASM), str(FIXTURES), str(OUT / "fixtures")] + ([only] if only else [])
+        try:
+            proc = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
+            checks = json.loads(proc.stdout)
+        except FileNotFoundError:
+            checks = [{"fixture": "wasm", "ok": False, "detail": "node is not installed"}]
+        except json.JSONDecodeError:
+            checks = [{"fixture": "wasm", "ok": False, "detail": tail(proc.stdout + proc.stderr)}]
+        for r in checks:
+            record(r["fixture"], "10-wasm", r["ok"], r.get("detail", ""))
     return finish(report)
 
 

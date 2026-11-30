@@ -1,0 +1,46 @@
+// Zhiyin in JavaScript: the hand-written wrapper around zy_wasm.wasm (Q7).
+//
+//   import { load } from "./zhiyin.mjs";
+//   const zy = await load(wasmBytesOrUrl);
+//   const out = zy.compile("melody: C4/4 D E F");
+//   out.musicxml     string | null      (null when errors prevent a score)
+//   out.midi         Uint8Array | null  (a Standard MIDI File)
+//   out.diagnostics  [{ code, severity, line, column, message, help? }]
+//
+// The same compile() as the command line: ./verify layer 10 requires
+// byte-identical outputs for every fixture. Works in browsers and in Node.
+
+/**
+ * Loads the WebAssembly module.
+ * @param {BufferSource | URL | string | Response} wasm the module's bytes, or where to fetch them
+ * @returns {Promise<{ compile(source: string): { musicxml: string | null, midi: Uint8Array | null, diagnostics: object[] } }>}
+ */
+export async function load(wasm) {
+  let bytes = wasm;
+  if (typeof wasm === "string" || wasm instanceof URL) bytes = await fetch(wasm);
+  if (typeof Response !== "undefined" && bytes instanceof Response) bytes = await bytes.arrayBuffer();
+  const { instance } = await WebAssembly.instantiate(bytes, {});
+  const x = instance.exports;
+  const encoder = new TextEncoder();
+  const decoder = new TextDecoder();
+
+  // The memory can grow during any call, so take a fresh view each time.
+  const view = (ptr, len) => new Uint8Array(x.memory.buffer, ptr, len);
+
+  function compile(source) {
+    const input = encoder.encode(String(source));
+    const ptr = x.zy_alloc(input.length);
+    try {
+      view(ptr, input.length).set(input);
+      x.zy_compile(ptr, input.length);
+    } finally {
+      x.zy_free(ptr, input.length);
+    }
+    const result = JSON.parse(decoder.decode(view(x.zy_result_json_ptr(), x.zy_result_json_len())));
+    // slice() copies the bytes out, because the next compile reuses the buffer.
+    const midi = result.midi ? view(x.zy_result_midi_ptr(), x.zy_result_midi_len()).slice() : null;
+    return { musicxml: result.musicxml, midi, diagnostics: result.diagnostics };
+  }
+
+  return { compile };
+}

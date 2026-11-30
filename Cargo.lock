@@ -326,3 +326,12 @@ dependencies = [
  "num-rational",
  "zy-ir",
 ]
+
+[[package]]
+name = "zy-wasm"
+version = "0.1.0-dev"
+dependencies = [
+ "serde",
+ "serde_json",
+ "zhiyin",
+]

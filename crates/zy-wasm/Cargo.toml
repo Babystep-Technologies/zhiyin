@@ -1,0 +1,15 @@
+[package]
+name = "zy-wasm"
+description = "The browser build of compile(): plain WebAssembly exports, wrapped by zhiyin.mjs"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+zhiyin = { path = "../zhiyin" }
+serde.workspace = true
+serde_json.workspace = true
