@@ -1,6 +1,7 @@
 //! Resolver: the syntax tree to Core IR.
 //!
-//! Handles the default part `melody` in 4/4 at tempo 120. Carrying (rule R7)
+//! Handles the default part `melody`, with the header's time and tempo (R3:
+//! 4/4 and 120 when omitted). Carrying (rule R7)
 //! is desugared first, line by line, so nothing after it knows carrying exists.
 //! Pitches follow the accidental rules A1-A4 with no key signature, and every bar
 //! must fill its time signature (R6). Declared parts (F10) arrive later; until
@@ -35,6 +36,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
         };
         return Err(vec![not_yet(whole, "the piece has no staff lines")]);
     };
+    let time = file.time.unwrap_or(DEFAULT_TIME);
     let (full, mut diags) = carry(source, line);
     let hints: Vec<Diagnostic> = diags
         .extract_if(.., |d| d.severity != Severity::Error)
@@ -63,21 +65,15 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                 "an empty bar needs rests, which arrive in 0.3",
             ));
         }
-        let length = DEFAULT_TIME.bar_length();
+        let length = time.bar_length();
         bars.push(Bar {
             number: i as u32 + 1,
             start: Time::from_integer(i as i64) * length,
             length,
-            time: DEFAULT_TIME,
+            time,
         });
         if !written.is_empty() {
-            diags.extend(bar_check(
-                source,
-                &line.staff,
-                i as u32 + 1,
-                DEFAULT_TIME,
-                written,
-            ));
+            diags.extend(bar_check(source, &line.staff, i as u32 + 1, time, written));
         }
         // A2-A4: a written accidental lasts to the barline, for the same letter and octave.
         let mut in_bar: HashMap<(Letter, i8), i8> = HashMap::new();
@@ -119,7 +115,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
 
     let piece = Piece {
         title: None,
-        tempo: DEFAULT_TEMPO,
+        tempo: file.tempo.unwrap_or(DEFAULT_TEMPO),
         parts: vec![Part {
             id: "melody".into(),
             instrument: Instrument {

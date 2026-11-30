@@ -1,11 +1,11 @@
 //! Lexer and parser: source text to a small syntax tree.
 //!
-//! F03 covers the smallest piece, top-level staff lines such as `melody: C4/1`.
-//! Headers, blocks and the lexical error codes arrive with later features; until
+//! So far: the header items `time` and `tempo`, then top-level staff lines such
+//! as `melody: C4/1`. Other headers and blocks arrive with later features; until
 //! then anything outside the subset gets an "arrives later" error, never a guess.
 
 use crate::Diagnostic;
-use zy_ir::{Letter, Span};
+use zy_ir::{Letter, Span, TimeSig};
 
 /// A note exactly as written: carried parts stay `None` here.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -27,9 +27,13 @@ pub struct StaffLine {
     pub bars: Vec<Vec<NoteSyntax>>,
 }
 
-/// The whole file. Only top-level staff lines exist so far.
+/// The whole file: header items, then top-level staff lines.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct File {
+    /// `time 3/4`; None means the default, 4/4.
+    pub time: Option<TimeSig>,
+    /// `tempo 100`, quarter notes per minute; None means the default, 120.
+    pub tempo: Option<u32>,
     pub lines: Vec<StaffLine>,
 }
 
@@ -37,11 +41,16 @@ pub struct File {
 enum Tok {
     Note(NoteSyntax),
     Name(String),
+    Int(u32),
+    Fraction(u32, u32),
     Colon,
     Pipe,
     Newline,
     Other(String),
 }
+
+/// Lengths a time signature's lower number may take.
+const UNITS: [u32; 7] = [1, 2, 4, 8, 16, 32, 64];
 
 /// Parses the source. Returns the tree and every error found.
 pub fn parse(source: &str) -> (File, Vec<Diagnostic>) {
@@ -53,6 +62,21 @@ pub fn parse(source: &str) -> (File, Vec<Diagnostic>) {
         let (tok, span) = &toks[i];
         match tok {
             Tok::Newline => i += 1,
+            Tok::Name(word)
+                if matches!(word.as_str(), "time" | "tempo")
+                    && !matches!(toks.get(i + 1), Some((Tok::Colon, _))) =>
+            {
+                let line_end = toks[i..]
+                    .iter()
+                    .position(|(t, _)| *t == Tok::Newline)
+                    .map_or(toks.len(), |n| i + n);
+                if !file.lines.is_empty() {
+                    diags.push(not_yet(source, *span, "header lines come before the music"));
+                } else {
+                    diags.extend(header(source, &mut file, &toks[i..line_end]));
+                }
+                i = line_end;
+            }
             Tok::Name(name) if matches!(toks.get(i + 1), Some((Tok::Colon, _))) => {
                 let mut line = StaffLine {
                     staff: name.clone(),
@@ -94,6 +118,64 @@ pub fn parse(source: &str) -> (File, Vec<Diagnostic>) {
         }
     }
     (file, diags)
+}
+
+/// One header line, `time 3/4` or `tempo 100`, whose tokens start with the keyword.
+fn header(source: &str, file: &mut File, line: &[(Tok, Span)]) -> Option<Diagnostic> {
+    let (Tok::Name(keyword), key_span) = &line[0] else {
+        unreachable!("called on a keyword")
+    };
+    let whole = Span {
+        start: key_span.start,
+        end: line.last().map_or(key_span.end, |(_, s)| s.end),
+    };
+    let err = |span: Span, message: String| Some(not_yet(source, span, &message));
+    let value = line.get(1);
+    if line.len() > 2 {
+        return err(line[2].1, format!("`{keyword}` takes one value"));
+    }
+    match (keyword.as_str(), value) {
+        ("time", Some((Tok::Fraction(beats, unit), span))) => {
+            if file.time.is_some() {
+                return err(whole, "the time signature is already set".into());
+            }
+            if !(1..=64).contains(beats) || !UNITS.contains(unit) {
+                return err(
+                    *span,
+                    format!(
+                        "`{beats}/{unit}` is not a time signature: write 1 to 64 beats of 1, 2, 4, 8, 16, 32 or 64"
+                    ),
+                );
+            }
+            file.time = Some(TimeSig {
+                beats: *beats as u8,
+                unit: *unit as u8,
+            });
+            None
+        }
+        ("tempo", Some((Tok::Int(bpm), span))) => {
+            if file.tempo.is_some() {
+                return err(whole, "the tempo is already set".into());
+            }
+            // MIDI stores 60,000,000 / tempo in 24 bits, so 4 is the slowest it can hold.
+            if !(4..=999).contains(bpm) {
+                return err(
+                    *span,
+                    format!("tempo {bpm} is out of range: write 4 to 999 quarter notes per minute"),
+                );
+            }
+            file.tempo = Some(*bpm);
+            None
+        }
+        ("time", _) => err(
+            whole,
+            "write the time signature as a fraction, such as `time 3/4`".into(),
+        ),
+        _ => err(
+            whole,
+            "write the tempo as quarter notes per minute, such as `tempo 100`".into(),
+        ),
+    }
 }
 
 fn not_yet(source: &str, span: Span, message: &str) -> Diagnostic {
@@ -157,7 +239,19 @@ fn lex(source: &str, diags: &mut Vec<Diagnostic>) -> Vec<(Tok, Span)> {
                     i += 1;
                 }
                 let word = &source[start..i];
-                let tok = if is_name(word) {
+                let tok = if word.as_bytes()[0].is_ascii_digit() {
+                    match number(word) {
+                        Some(t) => t,
+                        None => {
+                            diags.push(not_yet(
+                                source,
+                                span(i),
+                                &format!("`{word}` is not a number"),
+                            ));
+                            Tok::Other(word.to_string())
+                        }
+                    }
+                } else if is_name(word) {
                     Tok::Name(word.to_string())
                 } else {
                     match note(word, span(i)) {
@@ -173,6 +267,19 @@ fn lex(source: &str, diags: &mut Vec<Diagnostic>) -> Vec<(Tok, Span)> {
         }
     }
     toks
+}
+
+/// `INT` or `FRACTION` (`INT "/" INT`), only outside notes.
+fn number(word: &str) -> Option<Tok> {
+    let int = |t: &str| {
+        (!t.is_empty() && t.bytes().all(|b| b.is_ascii_digit()))
+            .then(|| t.parse::<u32>().ok())
+            .flatten()
+    };
+    match word.split_once('/') {
+        Some((n, d)) => Some(Tok::Fraction(int(n)?, int(d)?)),
+        None => Some(Tok::Int(int(word)?)),
+    }
 }
 
 /// Why a word is not a note.
@@ -350,5 +457,35 @@ mod tests {
         assert_eq!(file.lines.len(), 1);
         assert_eq!(file.lines[0].staff, "melody");
         assert_eq!(file.lines[0].bars.len(), 2);
+    }
+
+    #[test]
+    fn parses_headers() {
+        let (file, diags) = parse("time 3/4\ntempo 100\nmelody: C4/2.\n");
+        assert!(diags.is_empty(), "{diags:?}");
+        assert_eq!(file.time, Some(TimeSig { beats: 3, unit: 4 }));
+        assert_eq!(file.tempo, Some(100));
+        // `time` is a keyword only where a statement starts: here it names a staff.
+        let (file, _) = parse("time: C4/1\n");
+        assert_eq!(file.lines[0].staff, "time");
+    }
+
+    #[test]
+    fn rejects_bad_headers() {
+        for bad in [
+            "time 3/5",
+            "time 0/4",
+            "tempo 0",
+            "tempo 3",
+            "time 4",
+            "tempo 3/4",
+            "time 3/4 4",
+            "time 3/4\ntime 2/4",
+        ] {
+            let (_, diags) = parse(bad);
+            assert_eq!(diags.len(), 1, "{bad}: {diags:?}");
+        }
+        let (_, diags) = parse("melody: C4/1\ntempo 90\n");
+        assert_eq!(diags[0].message, "header lines come before the music");
     }
 }
