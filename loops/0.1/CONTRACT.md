@@ -228,8 +228,12 @@ Every error a user can cause has a code, in the ranges E01 lexical, E02 syntax, 
 | 011-E0204 | `time 3/5` ⏎ `melody: C4/1` | E0204 | 1:6 | `3/5` is not a time signature | write 1 to 64 beats of 1, 2, 4, 8, 16, 32 or 64 |
 | 011-E0205 | `tempo 3` ⏎ `melody: C4/1` | E0205 | 1:7 | tempo 3 is out of range | write 4 to 999 quarter notes per minute |
 | 011-E0206 | `melody: C4/2 hello` | E0206 | 1:14 | `hello` is not a note | notes start with a capital letter A to G |
-| 011-E0207 | `C4/1` | E0207 | 1:1 | a line starts with a header item or a staff name | such as `melody: C4/4 D E F` |
+| 011-E0207 | `C4/1` | E0207 | 1:1 | a line starts with a header item, `block` or a staff name | such as `melody: C4/4 D E F` |
 | 011-E0208 | `melody: C4/2 r/2` | E0208 | 1:14 | rests arrive in 0.3 | — |
+| 011-E0209-open | `block 1` ⏎ `  melody: C4/1` ⏎ `}` | E0209 | 1:1 | `block` needs `{` at the end of its line | such as `block 1..2 {` |
+| 011-E0209-close | `block 1 {` ⏎ `  melody: C4/1` | E0209 | 1:1 | this block has no closing `}` | end the block with `}` on its own line |
+| 011-E0209-after | `block 1 {` ⏎ `  melody: C4/1` ⏎ `} x` | E0209 | 3:3 | a block's closing `}` ends its line | — |
+| 011-E0209-inside | `block 1 {` ⏎ `  C4/1` ⏎ `}` | E0209 | 2:3 | inside a block, each line is a staff line | such as `melody: C4/1` |
 | 011-E0305 | `part tb tuba` ⏎ `tb: C3/1` | E0305 | 1:9 | `tuba` is not an instrument in 0.1 | use violin, flute or cello |
 | 011-E0306 | `part vc cello` ⏎ `part vc cello` ⏎ `vc: C3/1` | E0306 | 2:6 | part `vc` is already declared | — |
 | 011-E0307 | `part vc cello` ⏎ `vn: C4/1` | E0307 | 2:1 | there is no part `vn` | did you mean `vc`? |
@@ -243,6 +247,8 @@ Every error a user can cause has a code, in the ranges E01 lexical, E02 syntax, 
 | 011-E0501-low | `melody: Cb0/1` | E0501 | 1:9 | Cb0 is below the lowest MIDI note, C0 | — |
 
 **011-title** (compiles; added to F16 on 2026-11-30, approved by Marshall): `title "Minuet in G"` ⏎ `melody: C4/1` → one whole C4 (60) in bar 1, no diagnostics; the score's `<work-title>` is "Minuet in G". A string is `"` to the next `"` on the same line; a `title` line whose value is not a closed string gets E0202.
+
+**A file with no music** (Q5, approved by Marshall on 2026-11-30): an empty file, or one with only header lines, compiles successfully with no diagnostics at all, no error, warning or hint. With no music there is no score and no MIDI file, and `zy build` exits 0. Fixtures `011-empty` (empty `input.zy`) and `011-headers-only` (`time 3/4`), each with `expected.diagnostics` `[]`.
 
 E0208 also covers the other constructs from later versions, at the construct: `key` → "key signatures arrive in 0.2"; `r`, `R`, `_` → "rests arrive in 0.3"; `~` → "ties arrive in 0.4"; `[` → "chords arrive in 0.5"; `grace` → "grace notes arrive in 0.6"; `!tr`, `!mordent`, `!prall`, `!turn` → "ornaments arrive in 0.7"; any other `!name`, `(`, `)` → "marks and slurs arrive in 0.8". E0307's help suggests a declared name within two edits, otherwise "declare it with a `part` line". E0403 points at the `|` that closes the empty bar, or at the staff name if the line has no notes. With top-level staff lines, E0309 and E0310 point at the first staff line.
 

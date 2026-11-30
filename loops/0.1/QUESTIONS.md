@@ -2,7 +2,7 @@
 
 Newest first. Each question: date, feature, the question, what is blocked, and the answer once given.
 
-## Q5 · 2026-11-30 · F16 · open
+## Q5 · 2026-11-30 · F16 · answered
 
 **Question.** Three errors are not covered by Q4, and F16 ("every error has a code") cannot pass without them. Do you approve the following?
 
@@ -27,7 +27,7 @@ Newest first. Each question: date, feature, the question, what is blocked, and t
 
 **Blocked.** F16.
 
-**Answer.** (pending)
+**Answer (2026-11-30, Marshall in the conversation).** "1. Malformed blocks get a new code, approved 2. An empty file don't get a hint, as long as it compiles successfully, do not ouput warning or error (simplify things) 3. yes, make the change". So: E0209 as written; an empty or header-only file compiles with no diagnostics (no hint, no H0302), no score, exit 0; E0207's message names `block`. Contract section 6 and F16's fixtures updated.
 
 ## Q4 · 2026-11-30 · new feature: every error has a code · answered
 
