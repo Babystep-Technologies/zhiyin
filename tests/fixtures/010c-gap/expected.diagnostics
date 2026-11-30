@@ -1,0 +1,9 @@
+[
+  {
+    "code": "E0304",
+    "severity": "error",
+    "line": 1,
+    "column": 7,
+    "message": "this block starts at bar 2; the piece starts at bar 1"
+  }
+]

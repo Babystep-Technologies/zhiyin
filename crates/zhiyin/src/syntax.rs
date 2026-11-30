@@ -27,7 +27,36 @@ pub struct StaffLine {
     pub bars: Vec<Vec<NoteSyntax>>,
 }
 
-/// The whole file: header items, then top-level staff lines.
+/// `block [range] { staff lines }`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Block {
+    pub keyword_span: Span,
+    pub range: Option<BarRange>,
+    pub lines: Vec<StaffLine>,
+}
+
+/// `1..8`, or `9` for one bar, as written after `block`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BarRange {
+    pub first: u32,
+    pub last: u32,
+    /// True when written as one number, `block 9`.
+    pub single: bool,
+    pub span: Span,
+}
+
+impl BarRange {
+    /// The range as written: `1..3` or `9`.
+    pub fn label(&self) -> String {
+        if self.single {
+            self.first.to_string()
+        } else {
+            format!("{}..{}", self.first, self.last)
+        }
+    }
+}
+
+/// The whole file: header items, then either top-level staff lines or blocks.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct File {
     /// `time 3/4`; None means the default, 4/4.
@@ -36,7 +65,10 @@ pub struct File {
     pub tempo: Option<u32>,
     /// `part vc cello` lines, in order.
     pub parts: Vec<PartDecl>,
+    /// Top-level staff lines, which form one implicit block (decision D1).
     pub lines: Vec<StaffLine>,
+    /// Explicit blocks. A file has top-level lines or blocks, not both.
+    pub blocks: Vec<Block>,
 }
 
 /// `part NAME NAME`: a part's name and its instrument, as written.
@@ -54,6 +86,10 @@ enum Tok {
     Name(String),
     Int(u32),
     Fraction(u32, u32),
+    /// `1..8`
+    Range(u32, u32),
+    LBrace,
+    RBrace,
     Colon,
     Pipe,
     Newline,
@@ -68,67 +104,196 @@ pub fn parse(source: &str) -> (File, Vec<Diagnostic>) {
     let mut diags = Vec::new();
     let toks = lex(source, &mut diags);
     let mut file = File::default();
+    let mut mixed_reported = false;
     let mut i = 0;
     while i < toks.len() {
         let (tok, span) = &toks[i];
+        let colon_next = matches!(toks.get(i + 1), Some((Tok::Colon, _)));
         match tok {
             Tok::Newline => i += 1,
             Tok::Name(word)
-                if matches!(word.as_str(), "time" | "tempo" | "part")
-                    && !matches!(toks.get(i + 1), Some((Tok::Colon, _))) =>
+                if matches!(word.as_str(), "time" | "tempo" | "part") && !colon_next =>
             {
-                let line_end = toks[i..]
-                    .iter()
-                    .position(|(t, _)| *t == Tok::Newline)
-                    .map_or(toks.len(), |n| i + n);
-                if !file.lines.is_empty() {
+                let end = line_end(&toks, i);
+                if !file.lines.is_empty() || !file.blocks.is_empty() {
                     diags.push(not_yet(source, *span, "header lines come before the music"));
                 } else {
-                    diags.extend(header(source, &mut file, &toks[i..line_end]));
+                    diags.extend(header(source, &mut file, &toks[i..end]));
                 }
-                i = line_end;
+                i = end;
             }
-            Tok::Name(name) if matches!(toks.get(i + 1), Some((Tok::Colon, _))) => {
-                let mut line = StaffLine {
-                    staff: name.clone(),
-                    staff_span: *span,
-                    bars: vec![Vec::new()],
-                };
-                i += 2;
-                while i < toks.len() && toks[i].0 != Tok::Newline {
-                    match &toks[i].0 {
-                        Tok::Note(n) => line.bars.last_mut().expect("one bar").push(n.clone()),
-                        Tok::Pipe => line.bars.push(Vec::new()),
-                        Tok::Name(word) => {
-                            diags.push(lowercase_note(source, word, toks[i].1).unwrap_or_else(
-                                || not_yet(source, toks[i].1, &format!("`{word}` is not a note")),
-                            ))
-                        }
-                        Tok::Other(_) => {} // already reported by the lexer
-                        _ => diags.push(not_yet(source, toks[i].1, "this is not a note")),
-                    }
-                    i += 1;
+            Tok::Name(word) if word == "block" && !colon_next => {
+                if !file.lines.is_empty() && !mixed_reported {
+                    diags.push(mixed(source, *span));
+                    mixed_reported = true;
                 }
-                // A closing `|` at the end of a line ends the last bar; it does not open a new one.
-                if line.bars.len() > 1 && line.bars.last().is_some_and(Vec::is_empty) {
-                    line.bars.pop();
+                let block = block(source, &toks, &mut i, &mut diags);
+                file.blocks.push(block);
+            }
+            Tok::Name(_) if colon_next => {
+                if !file.blocks.is_empty() && !mixed_reported {
+                    diags.push(mixed(source, *span));
+                    mixed_reported = true;
                 }
+                let line = staff_line(source, &toks, &mut i, &mut diags);
                 file.lines.push(line);
             }
             _ => {
                 diags.push(not_yet(
                     source,
                     *span,
-                    "only staff lines such as `melody: C4/1` are supported so far",
+                    "a line starts with a header item, `block` or a staff name",
                 ));
-                // Skip to the next line.
-                while i < toks.len() && toks[i].0 != Tok::Newline {
-                    i += 1;
-                }
+                i = line_end(&toks, i);
             }
         }
     }
     (file, diags)
+}
+
+/// E0311: blocks and top-level staff lines in one file (decision D1).
+fn mixed(source: &str, span: Span) -> Diagnostic {
+    crate::error(
+        source,
+        "E0311",
+        span,
+        "a piece uses blocks or top-level staff lines, not both".into(),
+        Some("put the first staff line in a block too".into()),
+    )
+}
+
+/// The index of the newline ending the line that contains token `i`, or the end.
+fn line_end(toks: &[(Tok, Span)], i: usize) -> usize {
+    toks[i..]
+        .iter()
+        .position(|(t, _)| *t == Tok::Newline)
+        .map_or(toks.len(), |n| i + n)
+}
+
+/// `block [range] "{" { NL } { staff_line } "}"`, starting at the `block` keyword.
+/// Leaves `i` after the closing brace.
+fn block(source: &str, toks: &[(Tok, Span)], i: &mut usize, diags: &mut Vec<Diagnostic>) -> Block {
+    let keyword_span = toks[*i].1;
+    *i += 1;
+    let range = match toks.get(*i) {
+        Some((Tok::Int(n), span)) => {
+            *i += 1;
+            Some(BarRange {
+                first: *n,
+                last: *n,
+                single: true,
+                span: *span,
+            })
+        }
+        Some((Tok::Range(a, b), span)) => {
+            *i += 1;
+            Some(BarRange {
+                first: *a,
+                last: *b,
+                single: false,
+                span: *span,
+            })
+        }
+        _ => None,
+    };
+    let mut block = Block {
+        keyword_span,
+        range,
+        lines: Vec::new(),
+    };
+    // Without its `{`, still read the block's lines, so one mistake gives one error.
+    let has_brace = matches!(toks.get(*i), Some((Tok::LBrace, _)));
+    if has_brace {
+        *i += 1;
+    } else {
+        diags.push(not_yet(
+            source,
+            keyword_span,
+            "write a block as `block 1..2 {`, with its staff lines on the next lines",
+        ));
+        *i = line_end(toks, *i);
+    }
+    loop {
+        match toks.get(*i) {
+            None => {
+                if has_brace {
+                    diags.push(not_yet(
+                        source,
+                        keyword_span,
+                        "this block has no closing `}`",
+                    ));
+                }
+                return block;
+            }
+            Some((Tok::Newline, _)) => *i += 1,
+            Some((Tok::RBrace, _)) => {
+                *i += 1;
+                break;
+            }
+            Some((Tok::Name(_), _)) if matches!(toks.get(*i + 1), Some((Tok::Colon, _))) => {
+                let line = staff_line(source, toks, i, diags);
+                block.lines.push(line);
+            }
+            Some((_, span)) => {
+                diags.push(not_yet(
+                    source,
+                    *span,
+                    "inside a block, each line is a staff line, such as `melody: C4/1`",
+                ));
+                *i = line_end(toks, *i);
+            }
+        }
+    }
+    // Nothing else may follow `}` on its line.
+    if let Some((tok, span)) = toks.get(*i)
+        && *tok != Tok::Newline
+    {
+        diags.push(not_yet(
+            source,
+            *span,
+            "a block's closing `}` ends its line",
+        ));
+        *i = line_end(toks, *i);
+    }
+    block
+}
+
+/// `staff_ref ":" bar { "|" bar } [ "|" ]`, starting at the staff name. Stops
+/// before the newline or a closing brace.
+fn staff_line(
+    source: &str,
+    toks: &[(Tok, Span)],
+    i: &mut usize,
+    diags: &mut Vec<Diagnostic>,
+) -> StaffLine {
+    let (Tok::Name(name), span) = &toks[*i] else {
+        unreachable!("called on a staff name")
+    };
+    let mut line = StaffLine {
+        staff: name.clone(),
+        staff_span: *span,
+        bars: vec![Vec::new()],
+    };
+    *i += 2;
+    while let Some((tok, span)) = toks.get(*i) {
+        match tok {
+            Tok::Newline | Tok::RBrace => break,
+            Tok::Note(n) => line.bars.last_mut().expect("one bar").push(n.clone()),
+            Tok::Pipe => line.bars.push(Vec::new()),
+            Tok::Name(word) => diags.push(
+                lowercase_note(source, word, *span)
+                    .unwrap_or_else(|| not_yet(source, *span, &format!("`{word}` is not a note"))),
+            ),
+            Tok::Other(_) => {} // already reported by the lexer
+            _ => diags.push(not_yet(source, *span, "this is not a note")),
+        }
+        *i += 1;
+    }
+    // A closing `|` at the end of a line ends the last bar; it does not open a new one.
+    if line.bars.len() > 1 && line.bars.last().is_some_and(Vec::is_empty) {
+        line.bars.pop();
+    }
+    line
 }
 
 /// One header line, `time 3/4` or `tempo 100`, whose tokens start with the keyword.
@@ -223,7 +388,7 @@ fn sub_span(span: Span, from: usize, to: usize) -> Span {
 
 /// True for `WORD` characters: everything but whitespace and punctuation tokens.
 fn in_word(b: u8) -> bool {
-    !matches!(b, b' ' | b'\t' | b'\r' | b'\n' | b':' | b'|')
+    !matches!(b, b' ' | b'\t' | b'\r' | b'\n' | b':' | b'|' | b'{' | b'}')
 }
 
 /// `NAME = lower { lower | digit } { "-" ( lower | digit ) { lower | digit } }`.
@@ -272,6 +437,14 @@ fn lex(source: &str, diags: &mut Vec<Diagnostic>) -> Vec<(Tok, Span)> {
                 toks.push((Tok::Pipe, span(i + 1)));
                 i += 1;
             }
+            b'{' => {
+                toks.push((Tok::LBrace, span(i + 1)));
+                i += 1;
+            }
+            b'}' => {
+                toks.push((Tok::RBrace, span(i + 1)));
+                i += 1;
+            }
             _ => {
                 while i < bytes.len() && in_word(bytes[i]) {
                     i += 1;
@@ -307,13 +480,16 @@ fn lex(source: &str, diags: &mut Vec<Diagnostic>) -> Vec<(Tok, Span)> {
     toks
 }
 
-/// `INT` or `FRACTION` (`INT "/" INT`), only outside notes.
+/// `INT`, `FRACTION` (`INT "/" INT`) or a bar range (`INT ".." INT`), only outside notes.
 fn number(word: &str) -> Option<Tok> {
     let int = |t: &str| {
         (!t.is_empty() && t.bytes().all(|b| b.is_ascii_digit()))
             .then(|| t.parse::<u32>().ok())
             .flatten()
     };
+    if let Some((a, b)) = word.split_once("..") {
+        return Some(Tok::Range(int(a)?, int(b)?));
+    }
     match word.split_once('/') {
         Some((n, d)) => Some(Tok::Fraction(int(n)?, int(d)?)),
         None => Some(Tok::Int(int(word)?)),
@@ -519,6 +695,39 @@ mod tests {
             let (_, diags) = parse(bad);
             assert_eq!(diags.len(), 1, "{bad}: {diags:?}");
         }
+    }
+
+    #[test]
+    fn parses_blocks() {
+        let (file, diags) =
+            parse("block 1..2 {\n  melody: C4/1 | D4/1\n}\nblock 3 {\n  melody: E4/1\n}\n");
+        assert!(diags.is_empty(), "{diags:?}");
+        assert_eq!(file.blocks.len(), 2);
+        let r = file.blocks[0].range.unwrap();
+        assert_eq!((r.first, r.last, r.label()), (1, 2, "1..2".to_string()));
+        assert_eq!(file.blocks[1].range.unwrap().label(), "3");
+        assert_eq!(file.blocks[0].lines[0].bars.len(), 2);
+        // An unnumbered block, and `block:` as a staff name.
+        let (file, diags) = parse("block {\n  melody: C4/1\n}\n");
+        assert!(diags.is_empty() && file.blocks[0].range.is_none());
+        let (file, _) = parse("block: C4/1\n");
+        assert_eq!(file.lines[0].staff, "block");
+    }
+
+    #[test]
+    fn rejects_bad_blocks() {
+        for bad in [
+            "block 1..2 {\n  melody: C4/1\n",
+            "block 1\n  melody: C4/1\n}",
+            "block 1 {\n  C4/1\n}",
+            "block 1 {\n  melody: C4/1\n} x",
+        ] {
+            let (_, diags) = parse(bad);
+            assert_eq!(diags.len(), 1, "{bad}: {diags:?}");
+        }
+        let (_, diags) = parse("melody: C4/1\nblock 2 {\n  melody: D4/1\n}\n");
+        assert_eq!(diags[0].code, "E0311");
+        assert_eq!((diags[0].line, diags[0].column), (2, 1));
     }
 
     #[test]

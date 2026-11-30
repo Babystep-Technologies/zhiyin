@@ -1,0 +1,6 @@
+# Contract 0.1, section 6, 005b-carry-reset: carrying starts fresh on every staff line.
+# staff   bar  start  length  pitch
+melody    1    0      1/2     C5
+melody    1    1/2    1/2     D5
+melody    2    1      1/2     E5
+melody    2    3/2    1/2     F5

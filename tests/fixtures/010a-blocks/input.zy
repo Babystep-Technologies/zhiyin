@@ -1,0 +1,6 @@
+block 1..2 {
+  melody: C4/1 | D4/1
+}
+block 3 {
+  melody: E4/1
+}

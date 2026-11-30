@@ -1,0 +1,5 @@
+# Contract 0.1, section 6, 010a: one staff line per block, on its own line.
+# staff   bar  start  length  pitch
+melody    1    0      1       C4
+melody    2    1      1       D4
+melody    3    2      1       E4

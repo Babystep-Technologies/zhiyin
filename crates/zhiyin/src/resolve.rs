@@ -1,15 +1,16 @@
 //! Resolver: the syntax tree to Core IR.
 //!
-//! Handles one declared one-staff part, or the default part `melody` (R1, R2),
-//! with the header's time and tempo (R3: 4/4 and 120 when omitted). Carrying (rule R7)
-//! is desugared first, line by line, so nothing after it knows carrying exists.
-//! Pitches follow the accidental rules A1-A4 with no key signature, and every bar
-//! must fill its time signature (R6). Several parts arrive with blocks (F11);
-//! until then they get an "arrives later" error rather than a silent guess.
+//! Parts come from the `part` lines (R1), or the default part `melody`. The
+//! music is a list of blocks; top-level staff lines form one implicit block
+//! (decision D1). Blocks number their bars in order, and a written range is
+//! checked (R4); every staff appears once in every block (R5). Within each
+//! staff line, carrying (R7) is desugared first, so nothing after it knows
+//! carrying exists. Pitches follow A1-A4 with no key signature, and every bar
+//! must fill its time signature (R6). Header defaults are 4/4 and 120 (R3).
 
-use crate::syntax::{File, NoteSyntax, StaffLine};
+use crate::syntax::{BarRange, File, NoteSyntax, StaffLine};
 use crate::{Diagnostic, Severity, diagnostic, error};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use zy_ir::{
     Bar, Clef, Duration, Event, EventKind, Instrument, Letter, Part, Piece, Pitch, Position, Span,
     Staff, Time, TimeSig, Voice, fmt_time,
@@ -26,116 +27,254 @@ pub fn resolve(source: &str, file: &File) -> (Option<Piece>, Vec<Diagnostic>) {
     }
 }
 
+/// A part that can receive music: id, the instrument as written, its sound and clef.
+struct PartInfo {
+    id: String,
+    written: String,
+    instrument: Instrument,
+    clef: Clef,
+}
+
+/// One block's view, explicit or the implicit top-level one.
+struct BlockView<'a> {
+    /// Where block-level errors point: the `block` keyword, or the first staff line.
+    anchor: Span,
+    range: Option<BarRange>,
+    explicit: bool,
+    lines: &'a [StaffLine],
+}
+
 fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diagnostic>> {
-    let not_yet = |span: Span, message: &str| error(source, "E0000", span, message.into(), None);
-
-    let Some(line) = file.lines.first() else {
-        let whole = Span {
-            start: 0,
-            end: source.len() as u32,
-        };
-        return Err(vec![not_yet(whole, "the piece has no staff lines")]);
-    };
+    let not_yet = |span: Span, message: String| error(source, "E0000", span, message, None);
     let time = file.time.unwrap_or(DEFAULT_TIME);
-    let (full, mut diags) = carry(source, line);
-    let hints: Vec<Diagnostic> = diags
-        .extract_if(.., |d| d.severity != Severity::Error)
-        .collect();
-    for extra in &file.lines[1..] {
-        diags.push(not_yet(
-            extra.staff_span,
-            "more than one staff line arrives with blocks (feature F11)",
-        ));
-    }
-    let target = match staff_target(source, file, line) {
-        Ok(target) => target,
-        Err(mut errors) => {
-            diags.append(&mut errors);
-            None
+    let (parts, declared, mut diags) = declare_parts(source, file);
+
+    let blocks: Vec<BlockView> = if file.blocks.is_empty() {
+        match file.lines.first() {
+            Some(first) => vec![BlockView {
+                anchor: first.staff_span,
+                range: None,
+                explicit: false,
+                lines: &file.lines,
+            }],
+            None => {
+                let whole = Span {
+                    start: 0,
+                    end: source.len() as u32,
+                };
+                return Err(vec![not_yet(whole, "the piece has no staff lines".into())]);
+            }
         }
+    } else {
+        file.blocks
+            .iter()
+            .map(|b| BlockView {
+                anchor: b.keyword_span,
+                range: b.range,
+                explicit: true,
+                lines: &b.lines,
+            })
+            .collect()
     };
 
-    let mut bars = Vec::new();
-    let mut events = Vec::new();
-    let mut now = Time::from_integer(0);
-    for (i, written) in full.iter().enumerate() {
-        if written.is_empty() {
-            let span = line.staff_span;
-            diags.push(not_yet(
-                span,
-                "an empty bar needs rests, which arrive in 0.3",
-            ));
+    let mut hints = Vec::new();
+    let mut events: Vec<Vec<Event>> = parts.iter().map(|_| Vec::new()).collect();
+    let mut next_id = 1;
+    let mut next_bar: u32 = 1;
+    for block in &blocks {
+        let start = next_bar;
+        // R4: a written range starts where the previous block ended, and fits its lines.
+        if let Some(r) = block.range {
+            if r.first != start {
+                let message = if start == 1 {
+                    format!(
+                        "this block starts at bar {}; the piece starts at bar 1",
+                        r.first
+                    )
+                } else {
+                    format!(
+                        "this block starts at bar {}; the previous block ended at bar {}",
+                        r.first,
+                        start - 1
+                    )
+                };
+                diags.push(error(source, "E0304", r.span, message, None));
+            }
+            if r.last < r.first {
+                diags.push(error(
+                    source,
+                    "E0303",
+                    r.span,
+                    format!("block {} ends before it starts", r.label()),
+                    None,
+                ));
+                continue;
+            }
         }
-        let length = time.bar_length();
-        bars.push(Bar {
-            number: i as u32 + 1,
-            start: Time::from_integer(i as i64) * length,
-            length,
-            time,
-        });
-        if !written.is_empty() {
-            diags.extend(bar_check(source, &line.staff, i as u32 + 1, time, written));
-        }
-        // A2-A4: a written accidental lasts to the barline, for the same letter and octave.
-        let mut in_bar: HashMap<(Letter, i8), i8> = HashMap::new();
-        for (n, octave, (base, dots)) in written {
-            let alter = match n.accidental {
-                Some(a) => {
-                    in_bar.insert((n.letter, *octave), a);
-                    a
+        let count = match block.range {
+            Some(r) => r.last - r.first + 1,
+            None => block.lines.first().map_or(0, |l| l.bars.len() as u32),
+        };
+        let label = match block.range {
+            Some(r) => format!("block {}", r.label()),
+            None if block.explicit => format!("block {}", bar_label(start, count)),
+            None => "the music".to_string(),
+        };
+
+        let mut seen: HashSet<usize> = HashSet::new();
+        for line in block.lines {
+            let target = match line_part(source, line, &parts, &declared) {
+                Ok(t) => t,
+                Err(d) => {
+                    diags.push(d);
+                    None
                 }
-                // No key line: C major, no signature, so a plain letter is natural (A1).
-                None => in_bar.get(&(n.letter, *octave)).copied().unwrap_or(0),
             };
-            let dur = Duration {
-                base: *base,
-                dots: *dots,
-            };
-            events.push(Event {
-                id: events.len() as u32 + 1,
-                at: Position {
-                    time: now,
-                    order: 0,
-                },
-                kind: EventKind::Note {
-                    pitch: Pitch {
-                        letter: n.letter,
-                        alter,
-                        octave: *octave,
-                    },
-                    written: dur,
-                },
-                src: Some(n.span),
-            });
-            now += dur.value();
-        }
-    }
-    let Some((id, instrument, clef)) = target.filter(|_| diags.is_empty()) else {
-        return Err(diags);
-    };
+            if let Some(k) = target
+                && !seen.insert(k)
+            {
+                diags.push(error(
+                    source,
+                    "E0310",
+                    line.staff_span,
+                    format!("{} already has a line in this block", line.staff),
+                    None,
+                ));
+                continue;
+            }
+            let bars = line.bars.len() as u32;
+            if bars != count {
+                let message = match block.range {
+                    Some(r) => format!(
+                        "block {} has {count} {}; {} has {bars}",
+                        r.label(),
+                        if count == 1 { "bar" } else { "bars" },
+                        line.staff
+                    ),
+                    None => format!(
+                        "the lines of this block differ: {} has {count} {}, {} has {bars}",
+                        block.lines[0].staff,
+                        if count == 1 { "bar" } else { "bars" },
+                        line.staff
+                    ),
+                };
+                let at = block.range.map_or(line.staff_span, |r| r.span);
+                diags.push(error(source, "E0303", at, message, None));
+                continue;
+            }
+            let Some(k) = target else { continue };
 
+            let (full, mut found) = carry(source, line);
+            hints.extend(found.extract_if(.., |d| d.severity != Severity::Error));
+            diags.append(&mut found);
+            for (j, written) in full.iter().enumerate() {
+                let number = start + j as u32;
+                if written.is_empty() {
+                    diags.push(not_yet(
+                        line.staff_span,
+                        "an empty bar needs rests, which arrive in 0.3".into(),
+                    ));
+                    continue;
+                }
+                diags.extend(bar_check(source, &line.staff, number, time, written));
+                let mut now = Time::from_integer((number - 1) as i64) * time.bar_length();
+                // A2-A4: a written accidental lasts to the barline, for the same letter and octave.
+                let mut in_bar: HashMap<(Letter, i8), i8> = HashMap::new();
+                for (n, octave, (base, dots)) in written {
+                    let alter = match n.accidental {
+                        Some(a) => {
+                            in_bar.insert((n.letter, *octave), a);
+                            a
+                        }
+                        // No key line: C major, no signature, so a plain letter is natural (A1).
+                        None => in_bar.get(&(n.letter, *octave)).copied().unwrap_or(0),
+                    };
+                    let dur = Duration {
+                        base: *base,
+                        dots: *dots,
+                    };
+                    events[k].push(Event {
+                        id: next_id,
+                        at: Position {
+                            time: now,
+                            order: 0,
+                        },
+                        kind: EventKind::Note {
+                            pitch: Pitch {
+                                letter: n.letter,
+                                alter,
+                                octave: *octave,
+                            },
+                            written: dur,
+                        },
+                        src: Some(n.span),
+                    });
+                    next_id += 1;
+                    now += dur.value();
+                }
+            }
+        }
+        // R5: every staff of every part appears in every block.
+        for (k, part) in parts.iter().enumerate() {
+            if !seen.contains(&k) {
+                diags.push(error(
+                    source,
+                    "E0309",
+                    block.anchor,
+                    format!("{label} has no line for {}", part.id),
+                    Some("every staff appears in every block; rests arrive in 0.3".into()),
+                ));
+            }
+        }
+        next_bar = start + count;
+    }
+    if !diags.is_empty() {
+        return Err(diags);
+    }
+
+    let bars: Vec<Bar> = (1..next_bar)
+        .map(|n| Bar {
+            number: n,
+            start: Time::from_integer((n - 1) as i64) * time.bar_length(),
+            length: time.bar_length(),
+            time,
+        })
+        .collect();
     let piece = Piece {
         title: None,
         tempo: file.tempo.unwrap_or(DEFAULT_TEMPO),
-        parts: vec![Part {
-            id: id.clone(),
-            instrument,
-            staves: vec![Staff {
-                id,
-                clef,
-                bars,
-                keys: Vec::new(),
-                voices: vec![Voice { events }],
-            }],
-        }],
+        parts: parts
+            .into_iter()
+            .zip(events)
+            .map(|(p, events)| Part {
+                id: p.id.clone(),
+                instrument: p.instrument,
+                staves: vec![Staff {
+                    id: p.id,
+                    clef: p.clef,
+                    bars: bars.clone(),
+                    keys: Vec::new(),
+                    voices: vec![Voice { events }],
+                }],
+            })
+            .collect(),
     };
     match piece.validate() {
         Ok(()) => Ok((piece, hints)),
         // The checks above should make this unreachable; if not, it is a compiler bug.
         Err(e) => Err(vec![not_yet(
-            line.staff_span,
-            &format!("internal error: {e}"),
+            blocks[0].anchor,
+            format!("internal error: {e}"),
         )]),
+    }
+}
+
+/// `3`, or `3..4`, for the bars a block covers.
+fn bar_label(start: u32, count: u32) -> String {
+    if count <= 1 {
+        start.to_string()
+    } else {
+        format!("{start}..{}", start + count - 1)
     }
 }
 
@@ -149,45 +288,35 @@ fn instrument(name: &str) -> Option<(&'static str, u8, Clef)> {
     }
 }
 
-/// The part a staff line belongs to: its id, instrument and clef (R1, R2).
-/// With no `part` line the piece has the default part `melody`. `Ok(None)`
-/// means the part's declaration already has an error, so the line adds none.
-fn staff_target(
-    source: &str,
-    file: &File,
-    line: &StaffLine,
-) -> Result<Option<(String, Instrument, Clef)>, Vec<Diagnostic>> {
+/// R1: checks the `part` lines once. Returns the parts that can receive music, in
+/// declaration order, every declared name (including failed ones, so their staff
+/// lines add no second error), and the errors. No `part` line: the default `melody`.
+fn declare_parts(source: &str, file: &File) -> (Vec<PartInfo>, HashSet<String>, Vec<Diagnostic>) {
     let not_yet = |span: Span, message: String| error(source, "E0000", span, message, None);
     if file.parts.is_empty() {
-        if line.staff != "melody" {
-            return Err(vec![not_yet(
-                line.staff_span,
-                format!(
-                    "there is no staff `{}`: with no `part` line the piece has one staff, `melody`",
-                    line.staff
-                ),
-            )]);
-        }
-        let melody = Instrument {
-            name: "Melody".into(),
-            midi_program: 1,
+        let melody = PartInfo {
+            id: "melody".into(),
+            written: "melody".into(),
+            instrument: Instrument {
+                name: "Melody".into(),
+                midi_program: 1,
+            },
+            clef: Clef::Treble,
         };
-        return Ok(Some(("melody".into(), melody, Clef::Treble)));
+        return (
+            vec![melody],
+            HashSet::from(["melody".to_string()]),
+            Vec::new(),
+        );
     }
-
+    let mut parts = Vec::new();
+    let mut declared = HashSet::new();
     let mut errors = Vec::new();
-    let mut valid = Vec::new();
-    for (k, p) in file.parts.iter().enumerate() {
-        if file.parts[..k].iter().any(|q| q.name == p.name) {
+    for p in &file.parts {
+        if !declared.insert(p.name.clone()) {
             errors.push(not_yet(
                 p.name_span,
                 format!("part `{}` is already declared", p.name),
-            ));
-        } else if k > 0 {
-            errors.push(not_yet(
-                p.name_span,
-                "a second part needs a second staff line, which arrives with blocks (feature F11)"
-                    .into(),
             ));
         } else if p.instrument == "piano" {
             errors.push(error(
@@ -197,8 +326,16 @@ fn staff_target(
                 "piano needs two staves; two-staff instruments arrive in 0.5".into(),
                 None,
             ));
-        } else if let Some(found) = instrument(&p.instrument) {
-            valid.push((p, found));
+        } else if let Some((name, program, clef)) = instrument(&p.instrument) {
+            parts.push(PartInfo {
+                id: p.name.clone(),
+                written: p.instrument.clone(),
+                instrument: Instrument {
+                    name: name.into(),
+                    midi_program: program,
+                },
+                clef,
+            });
         } else {
             errors.push(not_yet(
                 p.instrument_span,
@@ -209,42 +346,44 @@ fn staff_target(
             ));
         }
     }
+    (parts, declared, errors)
+}
 
+/// R2: the part a staff line writes to, as an index into `parts`. `Ok(None)`
+/// when the part's declaration already failed, so the line adds no error.
+fn line_part(
+    source: &str,
+    line: &StaffLine,
+    parts: &[PartInfo],
+    declared: &HashSet<String>,
+) -> Result<Option<usize>, Diagnostic> {
+    let not_yet = |message: String| error(source, "E0000", line.staff_span, message, None);
     let (part_name, staff_name) = match line.staff.split_once('.') {
         Some((part, staff)) => (part, Some(staff)),
         None => (line.staff.as_str(), None),
     };
-    if let Some((p, (name, program, clef))) = valid.iter().find(|(p, _)| p.name == part_name) {
-        if let Some(staff) = staff_name {
-            errors.push(not_yet(
-                line.staff_span,
-                format!(
-                    "{} has one staff, so there is no `{}.{staff}`: write `{}:`",
-                    p.instrument, p.name, p.name
-                ),
-            ));
-        }
-        let instrument = Instrument {
-            name: (*name).into(),
-            midi_program: *program,
+    if let Some(k) = parts.iter().position(|p| p.id == part_name) {
+        return match staff_name {
+            Some(staff) => Err(not_yet(format!(
+                "{} has one staff, so there is no `{part_name}.{staff}`: write `{part_name}:`",
+                parts[k].written
+            ))),
+            None => Ok(Some(k)),
         };
-        return if errors.is_empty() {
-            Ok(Some((p.name.clone(), instrument, *clef)))
+    }
+    if declared.contains(part_name) {
+        return Ok(None);
+    }
+    Err(not_yet(
+        if declared.contains("melody") && parts.len() == 1 && parts[0].written == "melody" {
+            format!(
+                "there is no staff `{}`: with no `part` line the piece has one staff, `melody`",
+                line.staff
+            )
         } else {
-            Err(errors)
-        };
-    }
-    if !file.parts.iter().any(|p| p.name == part_name) {
-        errors.push(not_yet(
-            line.staff_span,
-            format!("there is no part `{part_name}`; declare it with a `part` line"),
-        ));
-    }
-    if errors.is_empty() {
-        Ok(None)
-    } else {
-        Err(errors)
-    }
+            format!("there is no part `{part_name}`; declare it with a `part` line")
+        },
+    ))
 }
 
 /// A note with its octave and length after carrying.

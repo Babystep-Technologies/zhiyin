@@ -1,0 +1,13 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0303",
+    "severity": "error",
+    "line": 1,
+    "column": 7,
+    "message": "block 1..3 has 3 bars; melody has 1"
+  }
+]
