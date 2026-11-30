@@ -244,11 +244,12 @@ Every error a user can cause has a code, in the ranges E01 lexical, E02 syntax, 
 | 011-E0311 | `melody: C4/1` ⏎ `block 2 {` ⏎ `  melody: D4/1` ⏎ `}` | E0311 | 2:1 | a piece uses blocks or top-level staff lines, not both | put the first staff line in a block too |
 | 011-E0403 | `melody: C4/1 \| \| D4/1` | E0403 | 1:16 | bar 2 of melody is empty | rests arrive in 0.3 |
 | 011-E0501-high | `melody: A9/1` | E0501 | 1:9 | A9 is above the highest MIDI note, G9 | — |
-| 011-E0501-low | `melody: Cb0/1` | E0501 | 1:9 | Cb0 is below the lowest MIDI note, C0 | — |
 
 **011-title** (compiles; added to F16 on 2026-11-30, approved by Marshall): `title "Minuet in G"` ⏎ `melody: C4/1` → one whole C4 (60) in bar 1, no diagnostics; the score's `<work-title>` is "Minuet in G". A string is `"` to the next `"` on the same line; a `title` line whose value is not a closed string gets E0202.
 
 **A file with no music** (Q5, approved by Marshall on 2026-11-30): an empty file, or one with only header lines, compiles successfully with no diagnostics at all, no error, warning or hint. With no music there is no score and no MIDI file, and `zy build` exits 0. Fixtures `011-empty` (empty `input.zy`) and `011-headers-only` (`time 3/4`), each with `expected.diagnostics` `[]`.
+
+**E0501 covers only the top of the range** (Q6, approved by Marshall on 2026-11-30): MIDI keys run 0 to 127 (C−1 to G9), and the lowest pitch Zhiyin can write, Cbb0, is key 10, so only a pitch above G9 can fall outside. The former fixture `011-E0501-low` is removed. Once transposing instruments or octave marks arrive, the check applies to the sounding pitch.
 
 E0208 also covers the other constructs from later versions, at the construct: `key` → "key signatures arrive in 0.2"; `r`, `R`, `_` → "rests arrive in 0.3"; `~` → "ties arrive in 0.4"; `[` → "chords arrive in 0.5"; `grace` → "grace notes arrive in 0.6"; `!tr`, `!mordent`, `!prall`, `!turn` → "ornaments arrive in 0.7"; any other `!name`, `(`, `)` → "marks and slurs arrive in 0.8". E0307's help suggests a declared name within two edits, otherwise "declare it with a `part` line". E0403 points at the `|` that closes the empty bar, or at the staff name if the line has no notes. With top-level staff lines, E0309 and E0310 point at the first staff line.
 

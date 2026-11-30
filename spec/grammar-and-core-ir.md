@@ -181,7 +181,7 @@ The resolver and checker walk the tree and enforce the rules that a context-free
 | R6 | Each bar's written lengths add up exactly to the time signature | "Bar 2 of pno.rh lasts 5/8; 3/4 needs 1/8 more" |
 | R7 | The first note of every staff line states its octave and its length; later notes may carry them | "The first note of a staff line needs an octave and a length" |
 | R8 | Key scopes do not nest, and a key's tonic has no octave or length (`key G major`, `key F# minor`) | Nested key scope; `key G4 major` |
-| R9 | Every pitch fits MIDI's range, C0 to G9 | "A9 is above the highest MIDI note, G9" |
+| R9 | Every pitch fits MIDI's range: at most G9 (key 127). MIDI's lowest key is C−1 (0), and the lowest pitch Zhiyin can write, Cbb0, is key 10, so only the top can be exceeded. Once transposing instruments or octave marks arrive, the check applies to the sounding pitch | "A9 is above the highest MIDI note, G9" (E0501) |
 
 **What a part is.** A *part* is the music of one player on one instrument. It has one or more staves (a piano part has two), and the score lists parts in the order they are declared. This is the meaning the word has in notation: in MusicXML a `<part>` holds one player's music, with several staves where the instrument needs them, and an orchestral "violin I part" is the music one section plays. Other tools use different words for the same idea or a neighbouring one:
 

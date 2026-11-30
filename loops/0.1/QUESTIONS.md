@@ -2,7 +2,7 @@
 
 Newest first. Each question: date, feature, the question, what is blocked, and the answer once given.
 
-## Q6 · 2026-11-30 · F16 · open
+## Q6 · 2026-11-30 · F16 · answered
 
 **Question.** The approved fixture `011-E0501-low` (`melody: Cb0/1` → E0501 "Cb0 is below the lowest MIDI note, C0") is wrong. What should replace it?
 
@@ -18,7 +18,7 @@ Newest first. Each question: date, feature, the question, what is blocked, and t
 
 **Blocked.** F16, and F12 after it.
 
-**Answer.** (pending)
+**Answer (2026-11-30, Marshall in the conversation).** "approve A". E0501 covers only the top end; fixture `011-E0501-low` removed from the contract and F16; spec R9 corrected (MIDI's lowest key is C−1; Zhiyin's lowest writable pitch is Cbb0, key 10; the check will apply to the sounding pitch once transposition arrives).
 
 ## Q5 · 2026-11-30 · F16 · answered
 
