@@ -46,3 +46,11 @@ Append-only. One entry per session: feature, what changed, evidence, anything su
 - Evidence: `./verify` PASS 44/44, `./verify --selftest` PASS 2/2 at 3577d92.
 - Choices where the contract is silent: the hint's other forms read "a seventh above C5" / "write B4 for the step down" and "a sixth above C4" / "write A3 for the third down". Only a carried octave triggers the hint; a written octave never does.
 - Not yet: line reset across several lines needs blocks (F11, fixture 005b).
+
+## 2026-11-29 F06: lengths and dots
+
+- QUESTIONS.md had nothing open (Q1 and Q2 answered); contract section 5 updated to the new order (2c11628, approved-by: Marshall).
+- Fixtures `004-lengths` and `004b-double-dot` from contract section 6. No code change: F03's lexer reads up to two dots, F07 carries the octave, and both writers handled dotted values from F01.
+- Snapshots read: dotted half 2880 ticks with one `<dot/>`, double-dotted quarter 1680 ticks with two, divisions 4.
+- Evidence: `./verify` PASS 54/54, `./verify --selftest` PASS 2/2 at 533fd4a.
+- Surprise: with the order fixed, the fixtures passed on first run except for their missing snapshots. They were never red on layers 4–6.
