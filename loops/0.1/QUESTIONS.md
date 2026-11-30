@@ -2,6 +2,44 @@
 
 Newest first. Each question: date, feature, the question, what is blocked, and the answer once given.
 
+## Q7 · 2026-11-30 · F12 · open
+
+**Question.** How should `compile` reach JavaScript, and how should `./verify` check it? The contract says only "Node test over all fixtures above". Two of the answers touch protected files (`tools/`, `.github/workflows/`), and one could add a dependency.
+
+**1. How Rust becomes WebAssembly.**
+
+- **1a (recommended): no new crate.** A small crate `crates/zy-wasm` exports three plain functions to WebAssembly: allocate a buffer, compile, and free the result. A hand-written `crates/zy-wasm/zhiyin.mjs` (about 60 lines) wraps them. The result crosses as one JSON document, plus the MIDI bytes. Only the Rust target `wasm32-unknown-unknown` is needed; it is part of the toolchain, not a crate.
+- **1b: `wasm-bindgen`** (crate 0.2.x, plus its matching command-line tool, whose version must match exactly). This is the standard route and generates the glue and TypeScript types, but it adds a dependency and a tool for an interface of one function with three fields.
+
+**2. The JavaScript interface** (the spec says `compile` returns the same three fields):
+
+```js
+import { load } from "./zhiyin.mjs";
+const zy = await load(wasmBytesOrUrl);
+const out = zy.compile("melody: C4/4 D E F");
+// out.musicxml: string | null
+// out.midi: Uint8Array | null
+// out.diagnostics: [{ code, severity, line, column, message, help? }]  (same as diagnostics.json)
+```
+
+**3. How `./verify` checks it: a new layer, 10, "wasm".** `tools/verify.py` builds `zy-wasm` for `wasm32-unknown-unknown` (release). A new `tools/wasm_check.mjs` then compiles every normal fixture's `input.zy` in Node, and requires `score.musicxml`, `score.mid` and `diagnostics.json` to be **byte-identical** to what `zy build` wrote in the same run. Fixtures with `input.ir.json` (000-harness) are skipped, because they never pass through `compile`. This proves the playground and the command line cannot disagree, as the spec requires. Both files are in `tools/`, so they need your approval.
+
+**4. Toolchain and CI.**
+
+- `rust-toolchain.toml` gains `targets = ["wasm32-unknown-unknown"]` (not protected).
+- `.github/workflows/verify.yml` (protected) adds the wasm target to the Rust step, and `actions/setup-node` with **Node 24** (the current LTS).
+- Your Mac has Node 18.20.7, which reached end of life in April 2025. It works for this, so nothing is blocked, but upgrading to Node 24 when convenient keeps your machine and CI the same.
+
+**Options.**
+
+- **A (recommended).** 1a, 2, 3 and 4 as written. Your approval covers the new layer in `tools/verify.py`, the new `tools/wasm_check.mjs` and the CI change. I would commit those with `approved-by: Marshall`, quoting you.
+- **B.** As A, but with `wasm-bindgen` (1b) instead of hand-written glue.
+- **C.** Edit any part.
+
+**Blocked.** F12, and F13 to F15 after it.
+
+**Answer.** (pending)
+
 ## Q6 · 2026-11-30 · F16 · answered
 
 **Question.** The approved fixture `011-E0501-low` (`melody: Cb0/1` → E0501 "Cb0 is below the lowest MIDI note, C0") is wrong. What should replace it?
