@@ -34,7 +34,18 @@ pub struct File {
     pub time: Option<TimeSig>,
     /// `tempo 100`, quarter notes per minute; None means the default, 120.
     pub tempo: Option<u32>,
+    /// `part vc cello` lines, in order.
+    pub parts: Vec<PartDecl>,
     pub lines: Vec<StaffLine>,
+}
+
+/// `part NAME NAME`: a part's name and its instrument, as written.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PartDecl {
+    pub name: String,
+    pub name_span: Span,
+    pub instrument: String,
+    pub instrument_span: Span,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -63,7 +74,7 @@ pub fn parse(source: &str) -> (File, Vec<Diagnostic>) {
         match tok {
             Tok::Newline => i += 1,
             Tok::Name(word)
-                if matches!(word.as_str(), "time" | "tempo")
+                if matches!(word.as_str(), "time" | "tempo" | "part")
                     && !matches!(toks.get(i + 1), Some((Tok::Colon, _))) =>
             {
                 let line_end = toks[i..]
@@ -130,6 +141,27 @@ fn header(source: &str, file: &mut File, line: &[(Tok, Span)]) -> Option<Diagnos
         end: line.last().map_or(key_span.end, |(_, s)| s.end),
     };
     let err = |span: Span, message: String| Some(not_yet(source, span, &message));
+    if keyword == "part" {
+        return match line {
+            [
+                _,
+                (Tok::Name(name), name_span),
+                (Tok::Name(instrument), instrument_span),
+            ] if is_name(name) && is_name(instrument) => {
+                file.parts.push(PartDecl {
+                    name: name.clone(),
+                    name_span: *name_span,
+                    instrument: instrument.clone(),
+                    instrument_span: *instrument_span,
+                });
+                None
+            }
+            _ => err(
+                whole,
+                "write a part as its name and instrument, such as `part vc cello`".into(),
+            ),
+        };
+    }
     let value = line.get(1);
     if line.len() > 2 {
         return err(line[2].1, format!("`{keyword}` takes one value"));
@@ -195,6 +227,12 @@ fn in_word(b: u8) -> bool {
 }
 
 /// `NAME = lower { lower | digit } { "-" ( lower | digit ) { lower | digit } }`.
+/// `NAME "." NAME`, a staff of a part: `pno.rh`.
+fn is_staff_ref(word: &str) -> bool {
+    word.split_once('.')
+        .is_some_and(|(part, staff)| is_name(part) && is_name(staff))
+}
+
 fn is_name(word: &str) -> bool {
     let b = word.as_bytes();
     b.first().is_some_and(u8::is_ascii_lowercase)
@@ -251,7 +289,7 @@ fn lex(source: &str, diags: &mut Vec<Diagnostic>) -> Vec<(Tok, Span)> {
                             Tok::Other(word.to_string())
                         }
                     }
-                } else if is_name(word) {
+                } else if is_name(word) || is_staff_ref(word) {
                     Tok::Name(word.to_string())
                 } else {
                     match note(word, span(i)) {
@@ -468,6 +506,19 @@ mod tests {
         // `time` is a keyword only where a statement starts: here it names a staff.
         let (file, _) = parse("time: C4/1\n");
         assert_eq!(file.lines[0].staff, "time");
+    }
+
+    #[test]
+    fn parses_parts_and_staff_refs() {
+        let (file, diags) = parse("part pno piano\npno.rh: C4/1\n");
+        assert!(diags.is_empty(), "{diags:?}");
+        assert_eq!(file.parts[0].name, "pno");
+        assert_eq!(file.parts[0].instrument, "piano");
+        assert_eq!(file.lines[0].staff, "pno.rh");
+        for bad in ["part vc", "part vc cello extra", "part vc.x cello"] {
+            let (_, diags) = parse(bad);
+            assert_eq!(diags.len(), 1, "{bad}: {diags:?}");
+        }
     }
 
     #[test]

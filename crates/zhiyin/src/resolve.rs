@@ -1,11 +1,11 @@
 //! Resolver: the syntax tree to Core IR.
 //!
-//! Handles the default part `melody`, with the header's time and tempo (R3:
-//! 4/4 and 120 when omitted). Carrying (rule R7)
+//! Handles one declared one-staff part, or the default part `melody` (R1, R2),
+//! with the header's time and tempo (R3: 4/4 and 120 when omitted). Carrying (rule R7)
 //! is desugared first, line by line, so nothing after it knows carrying exists.
 //! Pitches follow the accidental rules A1-A4 with no key signature, and every bar
-//! must fill its time signature (R6). Declared parts (F10) arrive later; until
-//! then they get an "arrives later" error rather than a silent guess.
+//! must fill its time signature (R6). Several parts arrive with blocks (F11);
+//! until then they get an "arrives later" error rather than a silent guess.
 
 use crate::syntax::{File, NoteSyntax, StaffLine};
 use crate::{Diagnostic, Severity, diagnostic, error};
@@ -47,12 +47,13 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
             "more than one staff line arrives with blocks (feature F11)",
         ));
     }
-    if line.staff != "melody" {
-        diags.push(not_yet(
-            line.staff_span,
-            "only the default part `melody` is supported so far; parts arrive in feature F10",
-        ));
-    }
+    let target = match staff_target(source, file, line) {
+        Ok(target) => target,
+        Err(mut errors) => {
+            diags.append(&mut errors);
+            None
+        }
+    };
 
     let mut bars = Vec::new();
     let mut events = Vec::new();
@@ -109,22 +110,19 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
             now += dur.value();
         }
     }
-    if !diags.is_empty() {
+    let Some((id, instrument, clef)) = target.filter(|_| diags.is_empty()) else {
         return Err(diags);
-    }
+    };
 
     let piece = Piece {
         title: None,
         tempo: file.tempo.unwrap_or(DEFAULT_TEMPO),
         parts: vec![Part {
-            id: "melody".into(),
-            instrument: Instrument {
-                name: "Melody".into(),
-                midi_program: 1,
-            },
+            id: id.clone(),
+            instrument,
             staves: vec![Staff {
-                id: "melody".into(),
-                clef: Clef::Treble,
+                id,
+                clef,
                 bars,
                 keys: Vec::new(),
                 voices: vec![Voice { events }],
@@ -138,6 +136,114 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
             line.staff_span,
             &format!("internal error: {e}"),
         )]),
+    }
+}
+
+/// R1: the one-staff instruments of 0.1, as display name, General MIDI program and clef.
+fn instrument(name: &str) -> Option<(&'static str, u8, Clef)> {
+    match name {
+        "violin" => Some(("Violin", 41, Clef::Treble)),
+        "flute" => Some(("Flute", 74, Clef::Treble)),
+        "cello" => Some(("Cello", 43, Clef::Bass)),
+        _ => None,
+    }
+}
+
+/// The part a staff line belongs to: its id, instrument and clef (R1, R2).
+/// With no `part` line the piece has the default part `melody`. `Ok(None)`
+/// means the part's declaration already has an error, so the line adds none.
+fn staff_target(
+    source: &str,
+    file: &File,
+    line: &StaffLine,
+) -> Result<Option<(String, Instrument, Clef)>, Vec<Diagnostic>> {
+    let not_yet = |span: Span, message: String| error(source, "E0000", span, message, None);
+    if file.parts.is_empty() {
+        if line.staff != "melody" {
+            return Err(vec![not_yet(
+                line.staff_span,
+                format!(
+                    "there is no staff `{}`: with no `part` line the piece has one staff, `melody`",
+                    line.staff
+                ),
+            )]);
+        }
+        let melody = Instrument {
+            name: "Melody".into(),
+            midi_program: 1,
+        };
+        return Ok(Some(("melody".into(), melody, Clef::Treble)));
+    }
+
+    let mut errors = Vec::new();
+    let mut valid = Vec::new();
+    for (k, p) in file.parts.iter().enumerate() {
+        if file.parts[..k].iter().any(|q| q.name == p.name) {
+            errors.push(not_yet(
+                p.name_span,
+                format!("part `{}` is already declared", p.name),
+            ));
+        } else if k > 0 {
+            errors.push(not_yet(
+                p.name_span,
+                "a second part needs a second staff line, which arrives with blocks (feature F11)"
+                    .into(),
+            ));
+        } else if p.instrument == "piano" {
+            errors.push(error(
+                source,
+                "E0302",
+                p.instrument_span,
+                "piano needs two staves; two-staff instruments arrive in 0.5".into(),
+                None,
+            ));
+        } else if let Some(found) = instrument(&p.instrument) {
+            valid.push((p, found));
+        } else {
+            errors.push(not_yet(
+                p.instrument_span,
+                format!(
+                    "`{}` is not an instrument in 0.1: use violin, flute or cello",
+                    p.instrument
+                ),
+            ));
+        }
+    }
+
+    let (part_name, staff_name) = match line.staff.split_once('.') {
+        Some((part, staff)) => (part, Some(staff)),
+        None => (line.staff.as_str(), None),
+    };
+    if let Some((p, (name, program, clef))) = valid.iter().find(|(p, _)| p.name == part_name) {
+        if let Some(staff) = staff_name {
+            errors.push(not_yet(
+                line.staff_span,
+                format!(
+                    "{} has one staff, so there is no `{}.{staff}`: write `{}:`",
+                    p.instrument, p.name, p.name
+                ),
+            ));
+        }
+        let instrument = Instrument {
+            name: (*name).into(),
+            midi_program: *program,
+        };
+        return if errors.is_empty() {
+            Ok(Some((p.name.clone(), instrument, *clef)))
+        } else {
+            Err(errors)
+        };
+    }
+    if !file.parts.iter().any(|p| p.name == part_name) {
+        errors.push(not_yet(
+            line.staff_span,
+            format!("there is no part `{part_name}`; declare it with a `part` line"),
+        ));
+    }
+    if errors.is_empty() {
+        Ok(None)
+    } else {
+        Err(errors)
     }
 }
 
