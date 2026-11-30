@@ -2,11 +2,13 @@
 //!
 //! Handles the default part `melody` in 4/4 at tempo 120. Carrying (rule R7)
 //! is desugared first, line by line, so nothing after it knows carrying exists.
-//! Accidental rules (F04), the bar check (F08) and declared parts (F10) arrive
-//! later; until then they get an "arrives later" error rather than a silent guess.
+//! Pitches follow the accidental rules A1-A4 with no key signature. The bar check
+//! (F08) and declared parts (F10) arrive later; until then they get an
+//! "arrives later" error rather than a silent guess.
 
 use crate::syntax::{File, NoteSyntax, StaffLine};
 use crate::{Diagnostic, Severity, diagnostic, error};
+use std::collections::HashMap;
 use zy_ir::{
     Bar, Clef, Duration, Event, EventKind, Instrument, Letter, Part, Piece, Pitch, Position, Span,
     Staff, Time, TimeSig, Voice,
@@ -68,25 +70,38 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
             length,
             time: DEFAULT_TIME,
         });
-        for (n, octave, length) in written {
-            match full_note(n, *octave, *length) {
-                Ok((pitch, dur)) => {
-                    events.push(Event {
-                        id: events.len() as u32 + 1,
-                        at: Position {
-                            time: now,
-                            order: 0,
-                        },
-                        kind: EventKind::Note {
-                            pitch,
-                            written: dur,
-                        },
-                        src: Some(n.span),
-                    });
-                    now += dur.value();
+        // A2-A4: a written accidental lasts to the barline, for the same letter and octave.
+        let mut in_bar: HashMap<(Letter, i8), i8> = HashMap::new();
+        for (n, octave, (base, dots)) in written {
+            let alter = match n.accidental {
+                Some(a) => {
+                    in_bar.insert((n.letter, *octave), a);
+                    a
                 }
-                Err(message) => diags.push(not_yet(n.span, message)),
-            }
+                // No key line: C major, no signature, so a plain letter is natural (A1).
+                None => in_bar.get(&(n.letter, *octave)).copied().unwrap_or(0),
+            };
+            let dur = Duration {
+                base: *base,
+                dots: *dots,
+            };
+            events.push(Event {
+                id: events.len() as u32 + 1,
+                at: Position {
+                    time: now,
+                    order: 0,
+                },
+                kind: EventKind::Note {
+                    pitch: Pitch {
+                        letter: n.letter,
+                        alter,
+                        octave: *octave,
+                    },
+                    written: dur,
+                },
+                src: Some(n.span),
+            });
+            now += dur.value();
         }
     }
     if !diags.is_empty() {
@@ -231,24 +246,5 @@ fn leap_hint(
             NAMES[other_leap.unsigned_abs() as usize],
             way(other_leap)
         )),
-    ))
-}
-
-/// A note with its octave and length filled in. Accidentals come with F04.
-fn full_note(
-    n: &NoteSyntax,
-    octave: i8,
-    (base, dots): (u8, u8),
-) -> Result<(Pitch, Duration), &'static str> {
-    if n.accidental.is_some() {
-        return Err("accidentals arrive in feature F04");
-    }
-    Ok((
-        Pitch {
-            letter: n.letter,
-            alter: 0,
-            octave,
-        },
-        Duration { base, dots },
     ))
 }

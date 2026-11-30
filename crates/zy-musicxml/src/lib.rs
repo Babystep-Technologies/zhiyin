@@ -1,12 +1,14 @@
 //! The score reading: lowers a Core IR `Piece` to MusicXML 4.0 (partwise).
 //!
-//! Printed accidentals are decided here, not stored in the IR. Until F04 this
-//! step prints a sign on every altered note; F04 replaces that with rules A2–A3
-//! and printing rules P1–P2 from the grammar draft.
+//! Printed accidentals are decided here, not stored in the IR, by the same rule
+//! the resolver used (A1–A4): a sign is printed where a note's alteration differs
+//! from the one in force for its letter and octave in this bar (P1), and not
+//! repeated while it stays in force (P2). Courtesy signs (P3) arrive in 0.2.
 
 use num_integer::Integer;
+use std::collections::HashMap;
 use std::fmt::Write;
-use zy_ir::{Clef, Piece, Time, midi_channel};
+use zy_ir::{Clef, Letter, Piece, Time, midi_channel};
 
 /// Lowers a piece to a MusicXML 4.0 document.
 pub fn write(piece: &Piece) -> String {
@@ -85,6 +87,9 @@ pub fn write(piece: &Piece) -> String {
                 let _ = writeln!(out, "      <sound tempo=\"{}\"/>", piece.tempo);
             }
             let end = bar.start + bar.length;
+            // Alteration in force per letter and octave; the barline resets it (A4).
+            // No key signature yet, so every letter starts natural.
+            let mut in_force: HashMap<(Letter, i8), i8> = HashMap::new();
             for event in events
                 .iter()
                 .filter(|e| e.at.time >= bar.start && e.at.time < end)
@@ -107,7 +112,9 @@ pub fn write(piece: &Piece) -> String {
                     for _ in 0..written.dots {
                         out.push_str("        <dot/>\n");
                     }
-                    if let Some(sign) = accidental_name(pitch.alter) {
+                    let current = in_force.insert((pitch.letter, pitch.octave), pitch.alter);
+                    if current.unwrap_or(0) != pitch.alter {
+                        let sign = accidental_name(pitch.alter);
                         let _ = writeln!(out, "        <accidental>{sign}</accidental>");
                     }
                     out.push_str("      </note>\n");
@@ -158,13 +165,13 @@ fn type_name(base: u8) -> &'static str {
     }
 }
 
-fn accidental_name(alter: i8) -> Option<&'static str> {
+fn accidental_name(alter: i8) -> &'static str {
     match alter {
-        -2 => Some("flat-flat"),
-        -1 => Some("flat"),
-        1 => Some("sharp"),
-        2 => Some("double-sharp"),
-        _ => None,
+        -2 => "flat-flat",
+        -1 => "flat",
+        1 => "sharp",
+        2 => "double-sharp",
+        _ => "natural",
     }
 }
 

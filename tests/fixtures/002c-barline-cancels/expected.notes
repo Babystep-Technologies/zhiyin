@@ -1,0 +1,5 @@
+# Contract 0.1, section 6, 002c-barline-cancels. The last column is the printed sign.
+# staff   bar  start  length  pitch  sign
+melody    1    0      1/2     F#4    sharp
+melody    1    1/2    1/2     F#4    -
+melody    2    1      1       F4     -
