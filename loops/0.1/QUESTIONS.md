@@ -2,7 +2,7 @@
 
 Newest first. Each question: date, feature, the question, what is blocked, and the answer once given.
 
-## Q1 · 2026-11-29 · F04 · open
+## Q1 · 2026-11-29 · F04 · answered
 
 **Question.** F04's approved fixtures need carried octaves and lengths, but carrying is F07, and F04 depends only on F03. How should the order change?
 
@@ -22,4 +22,4 @@ Today those notes give "carried octaves and lengths arrive in feature F07", so F
 
 **Blocked.** F04. Until you answer, CLAUDE.md step 3 picks F04 again (the first feature not passing whose dependencies pass), so the loop is paused.
 
-**Answer.** (pending)
+**Answer (2026-11-29, Marshall in the conversation).** "The answer to your question is A". F04 now depends on F07; the next sessions run F05, F06, F07, then F04.
