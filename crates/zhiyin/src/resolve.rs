@@ -2,16 +2,16 @@
 //!
 //! Handles the default part `melody` in 4/4 at tempo 120. Carrying (rule R7)
 //! is desugared first, line by line, so nothing after it knows carrying exists.
-//! Pitches follow the accidental rules A1-A4 with no key signature. The bar check
-//! (F08) and declared parts (F10) arrive later; until then they get an
-//! "arrives later" error rather than a silent guess.
+//! Pitches follow the accidental rules A1-A4 with no key signature, and every bar
+//! must fill its time signature (R6). Declared parts (F10) arrive later; until
+//! then they get an "arrives later" error rather than a silent guess.
 
 use crate::syntax::{File, NoteSyntax, StaffLine};
 use crate::{Diagnostic, Severity, diagnostic, error};
 use std::collections::HashMap;
 use zy_ir::{
     Bar, Clef, Duration, Event, EventKind, Instrument, Letter, Part, Piece, Pitch, Position, Span,
-    Staff, Time, TimeSig, Voice,
+    Staff, Time, TimeSig, Voice, fmt_time,
 };
 
 const DEFAULT_TIME: TimeSig = TimeSig { beats: 4, unit: 4 };
@@ -70,6 +70,15 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
             length,
             time: DEFAULT_TIME,
         });
+        if !written.is_empty() {
+            diags.extend(bar_check(
+                source,
+                &line.staff,
+                i as u32 + 1,
+                DEFAULT_TIME,
+                written,
+            ));
+        }
         // A2-A4: a written accidental lasts to the barline, for the same letter and octave.
         let mut in_bar: HashMap<(Letter, i8), i8> = HashMap::new();
         for (n, octave, (base, dots)) in written {
@@ -128,9 +137,10 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
     };
     match piece.validate() {
         Ok(()) => Ok((piece, hints)),
+        // The checks above should make this unreachable; if not, it is a compiler bug.
         Err(e) => Err(vec![not_yet(
             line.staff_span,
-            &format!("the bars do not add up ({e}); the bar check arrives in feature F08"),
+            &format!("internal error: {e}"),
         )]),
     }
 }
@@ -181,6 +191,58 @@ fn carry<'a>(source: &str, line: &'a StaffLine) -> (Vec<Vec<Carried<'a>>>, Vec<D
         })
         .collect();
     (bars, diags)
+}
+
+/// R6: a bar's written lengths add up exactly to its time signature. A short bar
+/// is reported at its first note (E0401), a long one at the first note that goes
+/// past the barline (E0402).
+fn bar_check(
+    source: &str,
+    staff: &str,
+    number: u32,
+    time: TimeSig,
+    notes: &[Carried<'_>],
+) -> Option<Diagnostic> {
+    let full = time.bar_length();
+    let meter = format!("{}/{}", time.beats, time.unit);
+    let mut total = Time::from_integer(0);
+    let mut first_over = None;
+    for (n, _, (base, dots)) in notes {
+        total += Duration {
+            base: *base,
+            dots: *dots,
+        }
+        .value();
+        if total > full && first_over.is_none() {
+            first_over = Some(n.span);
+        }
+    }
+    let lasts = fmt_time(total);
+    if total < full {
+        Some(error(
+            source,
+            "E0401",
+            notes[0].0.span,
+            format!(
+                "bar {number} of {staff} lasts {lasts}; {meter} needs {} more",
+                fmt_time(full - total)
+            ),
+            None,
+        ))
+    } else {
+        first_over.map(|span| {
+            error(
+                source,
+                "E0402",
+                span,
+                format!(
+                    "bar {number} of {staff} lasts {lasts}; {meter} is {} shorter",
+                    fmt_time(total - full)
+                ),
+                None,
+            )
+        })
+    }
 }
 
 /// Steps on the staff: C0 is 0, D0 is 1, C1 is 7.

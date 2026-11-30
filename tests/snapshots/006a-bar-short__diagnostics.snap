@@ -1,0 +1,13 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0401",
+    "severity": "error",
+    "line": 1,
+    "column": 9,
+    "message": "bar 1 of melody lasts 3/4; 4/4 needs 1/4 more"
+  }
+]
