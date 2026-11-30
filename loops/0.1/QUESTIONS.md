@@ -2,6 +2,63 @@
 
 Newest first. Each question: date, feature, the question, what is blocked, and the answer once given.
 
+## Q4 · 2026-11-30 · new feature: every error has a code · open
+
+**Question.** Do you approve these error codes, messages and positions, and a new feature that implements them before F12?
+
+**Why.** The spec says every error has a stable code, a span, a message and an optional help line. Today, every error the contract does not cover reports the placeholder `E0000`, and one rule is not checked at all: R9 (MIDI range). `melody: A9/1` compiles with no error and writes MIDI key 129, an invalid note byte. The playground (F13) and AI agents read diagnostics by code, so the codes should exist before F12 exports them to JavaScript.
+
+**Principles.**
+
+1. Every error a user can cause has a code, in the spec's ranges: E01 lexical, E02 syntax, E03 names and structure, E04 bar lengths, E05 pitch.
+2. `E0000` means only "internal error": a compiler bug. Message `internal error: …`, help "this is a bug in Zhiyin; please report it with the source that caused it". No fixture, because it should be unreachable.
+3. The temporary "arrives in feature Fxx" errors are gone once F11 and this feature pass. A unit test checks that no message in the compiler says "arrives in feature".
+4. A code never changes meaning and is never reused, once the playground is public.
+5. Constructs from later versions get one code, E0208, whose message names the version, as contract section 3 requires ("a clear 'arrives in 0.x' error"). Today they fall through to generic errors.
+
+**Proposed codes.** Every error points at the start of the text the message is about. Each example becomes a fixture with exactly this one diagnostic.
+
+| Code | When | Example source (⏎ = new line) | Position | Message | Help |
+| --- | --- | --- | --- | --- | --- |
+| E0104 | A word starting with A–G that is not a note | `melody: C4x/4` | 1:9 | `` `C4x/4` is not a note `` | a note is a letter, then an accidental, an octave and a length, such as Bb4/8 |
+| E0105 | A word that is not a note, name or number | `melody: C4/1 %` | 1:14 | `` `%` is not a note, a name or a number `` | — |
+| E0201 | A header line after the music | `melody: C4/1` ⏎ `tempo 90` | 2:1 | header lines come before the music | move this line above the first staff line |
+| E0202 | A header line written wrong | `time 4` ⏎ `melody: C4/1` | 1:1 | `` `time` needs a time signature `` | write it as a fraction, such as `time 3/4` |
+| | (same code) | `tempo` without a number, or with a fraction | 1:1 | `` `tempo` needs a number `` | write quarter notes per minute, such as `tempo 100` |
+| | (same code) | `part vc`, or `part` with extra words | 1:1 | `` `part` needs a name and an instrument `` | such as `part vc cello` |
+| E0203 | `time` or `tempo` given twice | `tempo 90` ⏎ `tempo 100` ⏎ `melody: C4/1` | 2:1 | the tempo is already set (or: the time signature is already set) | tempo changes arrive in 0.8 (tempo only) |
+| E0204 | A time signature out of range | `time 3/5` ⏎ `melody: C4/1` | 1:6 | `` `3/5` is not a time signature `` | write 1 to 64 beats of 1, 2, 4, 8, 16, 32 or 64 |
+| E0205 | A tempo out of range | `tempo 3` ⏎ `melody: C4/1` | 1:7 | tempo 3 is out of range | write 4 to 999 quarter notes per minute |
+| E0206 | Something other than a note inside a bar | `melody: C4/2 hello` | 1:14 | `` `hello` is not a note `` | notes start with a capital letter A to G |
+| E0207 | A line that is not a header item or a staff line | `C4/1` | 1:1 | a line starts with a header item or a staff name | such as `melody: C4/4 D E F` |
+| E0208 | A construct from a later version | `melody: C4/2 r/2` | 1:14 | rests arrive in 0.3 | — |
+| | (same code, other constructs) | `key` → "key signatures arrive in 0.2"; `r` `R` `_` → "rests arrive in 0.3"; `~` → "ties arrive in 0.4"; `[` → "chords arrive in 0.5"; `grace` → "grace notes arrive in 0.6"; `!tr` `!mordent` `!prall` `!turn` → "ornaments arrive in 0.7"; any other `!name`, `(` `)` → "marks and slurs arrive in 0.8" | at the construct | | |
+| E0305 | An unknown instrument | `part tb tuba` ⏎ `tb: C3/1` | 1:9 | `` `tuba` is not an instrument in 0.1 `` | use violin, flute or cello |
+| E0306 | A part declared twice | `part vc cello` ⏎ `part vc cello` ⏎ `vc: C3/1` | 2:6 | part `vc` is already declared | — |
+| E0307 | A staff line naming a part that does not exist (R2) | `part vc cello` ⏎ `vn: C4/1` | 2:1 | there is no part `vn` | did you mean `vc`? (a declared name within 2 edits; otherwise "declare it with a `part` line") |
+| | (same code, no `part` lines) | `cello: C3/1` | 1:1 | there is no staff `cello` | with no `part` line, the piece has one staff, `melody` |
+| E0308 | A staff name on a one-staff part | `part vc cello` ⏎ `vc.lh: C3/1` | 2:1 | cello has one staff, so there is no `vc.lh` | write `vc:` |
+| E0309 | A staff missing from a block (R5) | `part vn violin` ⏎ `part vc cello` ⏎ `block 1 {` ⏎ `  vn: C4/1` ⏎ `}` | 3:1 | block 1 has no line for vc | every staff appears in every block; rests arrive in 0.3 |
+| E0310 | A staff written twice in a block (R5) | `block 1 {` ⏎ `  melody: C4/1` ⏎ `  melody: D4/1` ⏎ `}` | 3:3 | melody already has a line in this block | — |
+| E0311 | Blocks and top-level staff lines mixed (D1) | `melody: C4/1` ⏎ `block 2 {` ⏎ `  melody: D4/1` ⏎ `}` | 2:1 | a piece uses blocks or top-level staff lines, not both | put the first staff line in a block too |
+| E0403 | An empty bar | `melody: C4/1 \| \| D4/1` | 1:16 (the `\|` that closes it; the staff name if the line has no notes) | bar 2 of melody is empty | rests arrive in 0.3 |
+| E0501 | A pitch above MIDI's range (R9) | `melody: A9/1` | 1:9 | A9 is above the highest MIDI note, G9 | — |
+| | (same code, below) | `melody: Cb0/1` | 1:9 | Cb0 is below the lowest MIDI note, C0 | — |
+
+E0309 to E0311 are F11 situations that the contract gives no codes for. They are included so F11 does not stop on them. With top-level staff lines, E0309 and E0310 point at the first staff line, because there is no `block` keyword.
+
+**New feature (proposed).** F16 "Every error has a code": fixtures `011-<code>` for each example above (E0202, E0203, E0307 and E0501 with one fixture per variant), plus the "no 'arrives in feature'" unit test. `depends_on: ["F11"]`; F12's `depends_on` becomes `["F16"]`. The table above goes into contract section 6, and F16 into section 5.
+
+**Options.**
+
+- **A (recommended).** Approve as written: the codes, messages, positions, and F16 with its place before F12.
+- **B.** Approve with edits: change any rows, and I apply them.
+- **C.** Codes only for E0501 now (a real bug); the rest waits for a later version. The playground would ship with E0000 errors.
+
+**Blocked.** Nothing yet. F11 can run first, and it would use E0309 to E0311 if those are approved by then.
+
+**Answer.** (pending)
+
 ## Q3 · 2026-11-29 · F08 (also F10, F11) · answered
 
 **Question.** Five error fixtures in contract section 6 give a code and a message but no position (line:column), and layer 6 compares diagnostics exactly. Which positions should they use? And do they have no help line, as the contract implies?
