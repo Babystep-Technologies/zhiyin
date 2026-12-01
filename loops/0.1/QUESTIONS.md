@@ -2,6 +2,27 @@
 
 Newest first. Each question: date, feature, the question, what is blocked, and the answer once given.
 
+## Q11 · 2026-12-01 · F17 · open
+
+**Question.** Fixture `012-leap-hint-octave-0` (`melody: C0/2 A`) compiles, because a hint is not an error, so `./verify` layer 5 needs its expected notes. The contract (Q10) gives only its hint. Do you approve these expected notes?
+
+```
+# staff   bar  start  length  pitch
+melody    1    0      1/2     C0
+melody    1    1/2    1/2     A0
+```
+
+The A carries octave 0 (rule R7), so it is A0, a sixth above C0, which is what the hint says. Its MIDI keys are 12 and 21.
+
+**Where F17 stands.** Everything else passes: all 12 `012-*` fixtures give exactly their approved diagnostics, P1–P10 pass in the browser, the 21 new snapshots show what the contract says, and no existing snapshot changed. `./verify` is 415/416, failing only on this missing file. The work is uncommitted, so `main` stays green.
+
+**Options.**
+
+- **A (recommended).** Approve the notes above; I add them to contract section 6 and the fixture.
+- **B.** Change the fixture so it doesn't compile (for example, add an error), which I don't recommend: it would no longer test the hint alone.
+
+**Answer.** (pending)
+
 ## Q10 · 2026-11-30 · evaluation · answered
 
 **Question.** How should 0.1 respond to the evaluator's findings (`loops/0.1/EVALUATION.md`: 1 blocker, 2 major, 11 minor, 7 notes)? I re-ran the blocker and checked both majors myself: they are real. Each fix needs a fixture whose expected result is in the contract, so this question proposes those expected results for your approval, as at Gate A.
