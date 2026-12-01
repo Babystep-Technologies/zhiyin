@@ -275,6 +275,7 @@ Fixtures that compile, with no diagnostics:
 
 - **012-comment-after-note:** `melody: C4/1// note` gives one note: `melody 1 0 1 C4`.
 - **012-bom:** the bytes `EF BB BF`, then `melody: C4/4 D E F`, gives the same notes as 008-one-line. A byte-order mark at the very start of a file is ignored.
+- **012-leap-hint-octave-0** also compiles, because a hint is not an error (Q11, approved by Marshall on 2026-12-01): `melody 1 0 1/2 C0` and `melody 1 1/2 1/2 A0`, with its H0301 hint above.
 
 The rules behind them:
 

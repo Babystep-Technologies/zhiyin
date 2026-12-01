@@ -2,7 +2,7 @@
 
 Newest first. Each question: date, feature, the question, what is blocked, and the answer once given.
 
-## Q11 · 2026-12-01 · F17 · open
+## Q11 · 2026-12-01 · F17 · answered
 
 **Question.** Fixture `012-leap-hint-octave-0` (`melody: C0/2 A`) compiles, because a hint is not an error, so `./verify` layer 5 needs its expected notes. The contract (Q10) gives only its hint. Do you approve these expected notes?
 
@@ -21,7 +21,7 @@ The A carries octave 0 (rule R7), so it is A0, a sixth above C0, which is what t
 - **A (recommended).** Approve the notes above; I add them to contract section 6 and the fixture.
 - **B.** Change the fixture so it doesn't compile (for example, add an error), which I don't recommend: it would no longer test the hint alone.
 
-**Answer.** (pending)
+**Answer (2026-12-01, Marshall in the conversation).** "A". The notes above are approved; contract section 6 and the fixture's `expected.notes` updated.
 
 ## Q10 · 2026-11-30 · evaluation · answered
 
