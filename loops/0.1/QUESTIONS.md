@@ -2,6 +2,34 @@
 
 Newest first. Each question: date, feature, the question, what is blocked, and the answer once given.
 
+## Q9 · 2026-11-30 · after F15 · open
+
+**Question.** Should deploying the playground be part of 0.1, before the evaluator and Gate B?
+
+**Why I ask.** The implementation plan's "What 0.1 contains" table (zhiyin-studio, `docs/implementation-plan.md`) lists three things that no feature in this contract covers:
+
+- **automatic deploy:** every tagged version goes live with no manual steps
+- **every version kept online at its own path** (`/v0.1/`)
+- **hosting behind an invite-only login,** which the decision log (2026-11-29) says you are arranging
+
+F15 built the versioned layout (`playground/dist/v0.1/`, with the root redirecting to it), so the playground is ready to deploy, but today it only runs on your machine. Testers can't use it until it's online.
+
+**What it would need from you.**
+
+- **The host:** the plan suggests Cloudflare Pages, or GitHub Pages on a paid plan, behind an invite-only login. Cloudflare Access is the usual way to add the login on Cloudflare Pages.
+- **An account and a deploy token** stored as a GitHub secret. Only you can create these.
+- **A CI change (protected):** on a `v0.x` tag, build the playground and publish `dist/` without deleting older versions' folders.
+
+**Options.**
+
+- **A.** Add a feature F17, "deploy the playground", to 0.1, once you have chosen the host and created the account. Its check would be a browser test against the deployed page (P1 on the live site).
+- **B (recommended).** Keep 0.1 as it is, so the evaluator and Gate B can start now, and make deploy the first feature of 0.2, once hosting is ready. Testers wait until 0.2 begins, but nothing else does.
+- **C.** Deploy by hand for 0.1 (`npm run build`, then upload `dist/`), and automate it later.
+
+**Blocked.** Nothing yet. The evaluator can start whichever you choose. Choosing A blocks Gate B until deploy works.
+
+**Answer.** (pending)
+
 ## Q8 · 2026-11-30 · F13 · answered
 
 **Question.** F13 (the playground: editor, live score, error panel, keeping the last good score) needs a score renderer in the browser, a browser test runner, and a new `./verify` layer. The contract names the tests (P1–P3) but not these. Each is a new dependency or a protected change, so I need your decision.
