@@ -105,7 +105,8 @@ dialog::backdrop { background: rgb(0 0 0 / 0.35); }
 #whats-new-body h3 { margin: 0.6rem 0 0.2rem; font-size: 1rem; }
 #whats-new-body h3 .version { margin-right: 0.3rem; }
 #whats-new-body > p { margin: 0 0 0.6rem; color: var(--muted); }
-#whats-new-body ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.6rem; }
+/* minmax(0, 1fr): a long example scrolls inside its box instead of widening the dialog (Q10, E12). */
+#whats-new-body ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.6rem; }
 #whats-new-body li { border-top: 1px solid var(--border); padding-top: 0.6rem; }
 #whats-new-body .name { font-weight: 600; }
 #whats-new-body .text { margin: 0.1rem 0 0.35rem; color: var(--muted); font-size: 0.92rem; }

@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0106",
+    "severity": "error",
+    "line": 1,
+    "column": 9,
+    "message": "a string can't contain the control character U+0007",
+    "help": "remove it"
+  }
+]

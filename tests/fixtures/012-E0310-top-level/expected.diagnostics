@@ -1,0 +1,9 @@
+[
+  {
+    "code": "E0310",
+    "severity": "error",
+    "line": 2,
+    "column": 1,
+    "message": "melody already has a line in this block"
+  }
+]

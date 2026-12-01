@@ -40,6 +40,8 @@ OUT = ROOT / "target" / "verify"
 PY = ROOT / ".venv" / "bin" / "python"
 ZY = ROOT / "target" / "debug" / "zy"
 PLAYGROUND = ROOT / "playground"
+# The contract's browser tests (section 6); each must run in layer 8.
+REQUIRED_BROWSER_TESTS = [f"P{n}" for n in range(1, 11)]
 WASM = ROOT / "target" / "wasm32-unknown-unknown" / "release" / "zy_wasm.wasm"
 
 
@@ -213,6 +215,11 @@ def playground_checks() -> list[dict]:
 
     for suite in data.get("suites", []):
         walk(suite)
+    # Every approved browser test must run; a missing one fails (Q10, E03).
+    found = {c["scope"] for c in checks}
+    for name in REQUIRED_BROWSER_TESTS:
+        if name not in found:
+            checks.append({"scope": name, "ok": False, "detail": f"approved browser test {name} did not run"})
     for e in data.get("errors", []):
         checks.append({"scope": "playground", "ok": False, "detail": tail(e.get("message", ""))})
     return checks or fail("Playwright found no tests:\n" + tail(proc.stdout + proc.stderr))

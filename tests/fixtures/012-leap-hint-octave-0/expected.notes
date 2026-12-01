@@ -1,0 +1,4 @@
+# Contract 0.1, section 6, 012-leap-hint-octave-0 (Q11): the A carries octave 0.
+# staff   bar  start  length  pitch
+melody    1    0      1/2     C0
+melody    1    1/2    1/2     A0

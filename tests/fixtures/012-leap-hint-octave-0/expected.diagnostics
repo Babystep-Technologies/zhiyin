@@ -1,0 +1,9 @@
+[
+  {
+    "code": "H0301",
+    "severity": "hint",
+    "line": 1,
+    "column": 14,
+    "message": "the carried octave makes A0, a sixth above C0"
+  }
+]

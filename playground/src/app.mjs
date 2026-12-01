@@ -50,7 +50,6 @@ playButton.addEventListener("click", async () => {
     await player.play(lastGoodMidi, showPlayState);
   }
   showPlayState();
-  refreshFeedback();
 });
 
 function render(musicxml) {
@@ -108,11 +107,13 @@ function showDiagnostics(diagnostics) {
 }
 
 // Moves the cursor to a diagnostic's line and column (both start at 1).
+// Columns count characters (code points), like the compiler; the textarea
+// counts UTF-16 units, so an emoji before the column takes two (Q10, E11).
 function goTo(line, column) {
   const lines = source.value.split("\n");
   let at = 0;
   for (let i = 0; i < line - 1 && i < lines.length; i++) at += lines[i].length + 1;
-  at += Math.max(0, column - 1);
+  at += Array.from(lines[line - 1] ?? "").slice(0, Math.max(0, column - 1)).join("").length;
   source.focus();
   source.setSelectionRange(at, at);
 }
@@ -140,6 +141,7 @@ function update() {
     showEmpty("Type a melody, such as  melody: C4/4 D E F");
   }
   showPlayState();
+  refreshFeedback();
 }
 
 // Share: put the link in the address bar and on the clipboard.
@@ -150,10 +152,16 @@ function say(text) {
   statusTimer = setTimeout(() => (shareStatus.textContent = ""), 4000);
 }
 
+// After Share, the address bar keeps following the text, so reloading the tab
+// never brings back an older version (Q10, E21).
+let shared = false;
+
 shareButton.addEventListener("click", async () => {
-  const link = await shareLink(source.value);
+  const text = source.value;
+  const link = await shareLink(text);
+  shared = true;
   history.replaceState(null, "", link);
-  setFeedback(link);
+  setFeedback(link, text);
   try {
     await navigator.clipboard.writeText(link);
     say("Link copied");
@@ -163,16 +171,29 @@ shareButton.addEventListener("click", async () => {
 });
 
 // Feedback: a pre-filled email with the current piece's share link.
-function setFeedback(link) {
+// The email always links the text on screen (Q10, E02). The link is rebuilt
+// after every compile; a press that comes before that finishes waits for it.
+let feedbackFor = null; // the text the current link opens
+function setFeedback(link, text) {
   const body = `What happened, and what did you expect?\n\n\n\nMy piece: ${link}\n`;
   feedback.href = `mailto:${FEEDBACK_TO}?subject=${encodeURIComponent(FEEDBACK_SUBJECT)}&body=${encodeURIComponent(body)}`;
+  feedbackFor = text;
 }
 let feedbackVersion = 0;
 async function refreshFeedback() {
   const mine = ++feedbackVersion;
-  const link = await shareLink(source.value);
-  if (mine === feedbackVersion) setFeedback(link);
+  const text = source.value;
+  const link = await shareLink(text);
+  if (mine !== feedbackVersion) return;
+  setFeedback(link, text);
+  if (shared) history.replaceState(null, "", link);
 }
+feedback.addEventListener("click", async (event) => {
+  if (feedbackFor === source.value) return; // up to date: let the email open
+  event.preventDefault();
+  await refreshFeedback();
+  feedback.click();
+});
 
 // What's new: each version's syntax with an example to try.
 function buildWhatsNew() {

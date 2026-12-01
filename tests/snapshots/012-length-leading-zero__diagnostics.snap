@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0103",
+    "severity": "error",
+    "line": 1,
+    "column": 11,
+    "message": "`/04` is not a note length",
+    "help": "lengths are 1, 2, 4, 8, 16, 32 or 64; tuplets arrive in 1.1"
+  }
+]

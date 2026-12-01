@@ -1,8 +1,8 @@
 //! Lexer and parser: source text to a small syntax tree.
 //!
-//! So far: the header items `time` and `tempo`, then top-level staff lines such
-//! as `melody: C4/1`. Other headers and blocks arrive with later features; until
-//! then anything outside the subset gets an "arrives later" error, never a guess.
+//! Version 0.1: the header items `title`, `time`, `tempo` and `part`, then either
+//! blocks or top-level staff lines such as `melody: C4/1`. Syntax from later
+//! versions gets an "arrives in 0.x" error (E0208), never a guess.
 
 use crate::Diagnostic;
 use zy_ir::{Letter, Span, TimeSig};
@@ -113,7 +113,8 @@ const UNITS: [u32; 7] = [1, 2, 4, 8, 16, 32, 64];
 /// Parses the source. Returns the tree and every error found.
 pub fn parse(source: &str) -> (File, Vec<Diagnostic>) {
     let mut diags = Vec::new();
-    let toks = lex(source);
+    let (toks, lexical) = lex(source);
+    diags.extend(lexical);
     let mut file = File::default();
     let mut mixed_reported = false;
     // `key … {` scopes arrive in 0.2; their closing braces are skipped quietly.
@@ -242,6 +243,28 @@ fn block(source: &str, toks: &[(Tok, Span)], i: &mut usize, diags: &mut Vec<Diag
     let has_brace = matches!(toks.get(*i), Some((Tok::LBrace, _)));
     if has_brace {
         *i += 1;
+        if let Some((tok, span)) = toks.get(*i)
+            && *tok != Tok::Newline
+        {
+            // A staff line after `{` on the `block` line (Q10): one error for the line.
+            let help = match tok {
+                Tok::Name(name) => format!("put `{name}: …` on the next line"),
+                _ => "put each staff line on its own line".to_string(),
+            };
+            diags.push(err(
+                source,
+                "E0209",
+                *span,
+                "inside a block, each staff line goes on its own line",
+                Some(&help),
+            ));
+            let end = line_end(toks, *i);
+            let closed = toks[*i..end].iter().any(|(t, _)| *t == Tok::RBrace);
+            *i = end;
+            if closed {
+                return block;
+            }
+        }
     } else {
         diags.push(err(
             source,
@@ -251,6 +274,14 @@ fn block(source: &str, toks: &[(Tok, Span)], i: &mut usize, diags: &mut Vec<Diag
             Some("such as `block 1..2 {`"),
         ));
         *i = line_end(toks, *i);
+        // A `{` alone on the next line is the same mistake: don't report it again.
+        let mut next = *i;
+        while matches!(toks.get(next), Some((Tok::Newline, _))) {
+            next += 1;
+        }
+        if matches!(toks.get(next), Some((Tok::LBrace, _))) {
+            *i = next + 1;
+        }
     }
     loop {
         match toks.get(*i) {
@@ -278,6 +309,24 @@ fn block(source: &str, toks: &[(Tok, Span)], i: &mut usize, diags: &mut Vec<Diag
             Some((Tok::Other(d), _)) => {
                 diags.push((**d).clone());
                 *i = line_end(toks, *i);
+            }
+            // Another block, or a header, before this one's `}`: it was never closed.
+            Some((Tok::Name(word), _))
+                if matches!(
+                    word.as_str(),
+                    "block" | "title" | "time" | "tempo" | "part" | "key"
+                ) =>
+            {
+                if has_brace {
+                    diags.push(err(
+                        source,
+                        "E0209",
+                        keyword_span,
+                        "this block has no closing `}`",
+                        Some("end the block with `}` on its own line"),
+                    ));
+                }
+                return block;
             }
             Some((_, span)) => {
                 diags.push(err(
@@ -430,12 +479,13 @@ fn header(source: &str, file: &mut File, line: &[(Tok, Span)]) -> Option<Diagnos
             if file.time.is_some() {
                 return twice("the time signature is already set", None);
             }
-            if !(1..=64).contains(beats) || !UNITS.contains(unit) {
+            let text = &source[span.start as usize..span.end as usize];
+            if !(1..=64).contains(beats) || !UNITS.contains(unit) || leading_zero(text) {
                 return Some(err(
                     source,
                     "E0204",
                     *span,
-                    &format!("`{beats}/{unit}` is not a time signature"),
+                    &format!("`{text}` is not a time signature"),
                     Some("write 1 to 64 beats of 1, 2, 4, 8, 16, 32 or 64"),
                 ));
             }
@@ -453,12 +503,13 @@ fn header(source: &str, file: &mut File, line: &[(Tok, Span)]) -> Option<Diagnos
                 );
             }
             // MIDI stores 60,000,000 / tempo in 24 bits, so 4 is the slowest it can hold.
-            if !(4..=999).contains(bpm) {
+            let text = &source[span.start as usize..span.end as usize];
+            if !(4..=999).contains(bpm) || leading_zero(text) {
                 return Some(err(
                     source,
                     "E0205",
                     *span,
-                    &format!("tempo {bpm} is out of range"),
+                    &format!("tempo {text} is out of range"),
                     Some("write 4 to 999 quarter notes per minute"),
                 ));
             }
@@ -573,10 +624,13 @@ fn is_name(word: &str) -> bool {
             .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || *c == b'-')
 }
 
-fn lex(source: &str) -> Vec<(Tok, Span)> {
+/// The tokens, and the lexical errors the parser can't place itself (E0106).
+fn lex(source: &str) -> (Vec<(Tok, Span)>, Vec<Diagnostic>) {
     let bytes = source.as_bytes();
     let mut toks = Vec::new();
-    let mut i = 0;
+    let mut diags = Vec::new();
+    // A byte-order mark at the very start of a file is ignored (Q10).
+    let mut i = if source.starts_with('\u{feff}') { 3 } else { 0 };
     while i < bytes.len() {
         let c = bytes[i];
         let start = i;
@@ -619,6 +673,27 @@ fn lex(source: &str) -> Vec<(Tok, Span)> {
                     .filter(|&n| bytes[n] == b'"');
                 match close {
                     Some(end) => {
+                        // XML can't hold most control characters (Q10): E0106 at each one.
+                        for (k, ch) in source[i + 1..end].char_indices() {
+                            if (ch.is_control() && ch != '\t' && (ch as u32) < 0x80)
+                                || ch == '\u{7f}'
+                            {
+                                let at = (i + 1 + k) as u32;
+                                diags.push(err(
+                                    source,
+                                    "E0106",
+                                    Span {
+                                        start: at,
+                                        end: at + 1,
+                                    },
+                                    &format!(
+                                        "a string can't contain the control character U+{:04X}",
+                                        ch as u32
+                                    ),
+                                    Some("remove it"),
+                                ));
+                            }
+                        }
                         toks.push((Tok::Str(source[i + 1..end].to_string()), span(end + 1)));
                         i = end + 1;
                     }
@@ -631,7 +706,11 @@ fn lex(source: &str) -> Vec<(Tok, Span)> {
                 }
             }
             _ => {
-                while i < bytes.len() && in_word(bytes[i]) {
+                // `//` starts a comment anywhere outside a string, even inside a word.
+                while i < bytes.len()
+                    && in_word(bytes[i])
+                    && !(bytes[i] == b'/' && bytes.get(i + 1) == Some(&b'/'))
+                {
                     i += 1;
                 }
                 let word = &source[start..i];
@@ -652,7 +731,13 @@ fn lex(source: &str) -> Vec<(Tok, Span)> {
             }
         }
     }
-    toks
+    (toks, diags)
+}
+
+/// True if a run of digits in `text` has a leading zero, as in `04` or `03/4`.
+fn leading_zero(text: &str) -> bool {
+    text.split(|c: char| !c.is_ascii_digit())
+        .any(|run| run.len() > 1 && run.starts_with('0'))
 }
 
 /// `INT`, `FRACTION` (`INT "/" INT`) or a bar range (`INT ".." INT`), only outside notes.
@@ -786,7 +871,11 @@ fn note(word: &str, span: Span) -> Result<NoteSyntax, NoteError> {
         Some(after) => {
             let at = word.len() - rest.len();
             let digits = after.bytes().take_while(u8::is_ascii_digit).count();
-            let base = after[..digits].parse::<u8>().ok();
+            // A length has no leading zero: `/04` is not `/4` (Q10).
+            let base = after[..digits]
+                .parse::<u8>()
+                .ok()
+                .filter(|_| !leading_zero(&after[..digits]));
             let dots = &after[digits..];
             if dots.bytes().any(|b| b != b'.') {
                 return Err(NoteError::Malformed);

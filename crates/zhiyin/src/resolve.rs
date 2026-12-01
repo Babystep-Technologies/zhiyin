@@ -76,12 +76,13 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
     let mut hints = Vec::new();
     let mut events: Vec<Vec<Event>> = parts.iter().map(|_| Vec::new()).collect();
     let mut next_id = 1;
-    let mut next_bar: u32 = 1;
+    // u64: a written range can end at u32::MAX, and one past it must not overflow (E01).
+    let mut next_bar: u64 = 1;
     for block in &blocks {
         let start = next_bar;
         // R4: a written range starts where the previous block ended, and fits its lines.
         if let Some(r) = block.range {
-            if r.first != start {
+            if u64::from(r.first) != start {
                 let message = if start == 1 {
                     format!(
                         "this block starts at bar {}; the piece starts at bar 1",
@@ -108,8 +109,8 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
             }
         }
         let count = match block.range {
-            Some(r) => r.last - r.first + 1,
-            None => block.lines.first().map_or(0, |l| l.bars.len() as u32),
+            Some(r) => u64::from(r.last - r.first) + 1,
+            None => block.lines.first().map_or(0, |l| l.bars.len() as u64),
         };
         let label = match block.range {
             Some(r) => format!("block {}", r.label()),
@@ -141,7 +142,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                 ));
                 continue;
             }
-            let bars = line.bars.len() as u32;
+            let bars = line.bars.len() as u64;
             if bars != count {
                 let message = match block.range {
                     Some(r) => format!(
@@ -164,10 +165,13 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
             let Some(k) = target else { continue };
 
             let (full, mut found) = carry(source, line);
+            // After E0301 the line's lengths are stand-ins, so its bars are not checked.
+            let first_note_error = found.iter().any(|d| d.code == "E0301");
             hints.extend(found.extract_if(.., |d| d.severity != Severity::Error));
             diags.append(&mut found);
             for (j, written) in full.iter().enumerate() {
-                let number = start + j as u32;
+                // Fits u32: a block's bar count matches its lines, or it was reported above.
+                let number = (start + j as u64) as u32;
                 if written.is_empty() {
                     // At the `|` that closes the bar, or the staff name if there is none.
                     let at = line.pipes.get(j).copied().unwrap_or(line.staff_span);
@@ -180,7 +184,9 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                     ));
                     continue;
                 }
-                diags.extend(bar_check(source, &line.staff, number, time, written));
+                if !first_note_error {
+                    diags.extend(bar_check(source, &line.staff, number, time, written));
+                }
                 let mut now = Time::from_integer((number - 1) as i64) * time.bar_length();
                 // A2-A4: a written accidental lasts to the barline, for the same letter and octave.
                 let mut in_bar: HashMap<(Letter, i8), i8> = HashMap::new();
@@ -238,7 +244,8 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
         return Err(diags);
     }
 
-    let bars: Vec<Bar> = (1..next_bar)
+    // With no errors, every bar was written out, so the numbers fit u32.
+    let bars: Vec<Bar> = (1..next_bar as u32)
         .map(|n| Bar {
             number: n,
             start: Time::from_integer((n - 1) as i64) * time.bar_length(),
@@ -278,7 +285,8 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
     }
 }
 
-/// R9: every pitch fits MIDI's range, C0 to G9 (E0501).
+/// R9: every pitch is at most G9, MIDI key 127 (E0501). The lowest pitch Zhiyin
+/// can write, Cbb0, is key 10, so only the top can be exceeded (Q6).
 fn midi_range(source: &str, span: Span, pitch: Pitch) -> Option<Diagnostic> {
     let key = pitch.midi();
     let sign = match pitch.alter {
@@ -289,14 +297,15 @@ fn midi_range(source: &str, span: Span, pitch: Pitch) -> Option<Diagnostic> {
         _ => "",
     };
     let name = format!("{}{sign}{}", pitch.letter.as_str(), pitch.octave);
-    let message = if key > 127 {
-        format!("{name} is above the highest MIDI note, G9")
-    } else if key < 0 {
-        format!("{name} is below the lowest MIDI note, C0")
-    } else {
-        return None;
-    };
-    Some(error(source, "E0501", span, message, None))
+    (key > 127).then(|| {
+        error(
+            source,
+            "E0501",
+            span,
+            format!("{name} is above the highest MIDI note, G9"),
+            None,
+        )
+    })
 }
 
 /// Edits (insertions, deletions, substitutions) to turn `a` into `b`.
@@ -318,7 +327,7 @@ fn edit_distance(a: &str, b: &str) -> usize {
 }
 
 /// `3`, or `3..4`, for the bars a block covers.
-fn bar_label(start: u32, count: u32) -> String {
+fn bar_label(start: u64, count: u64) -> String {
     if count <= 1 {
         start.to_string()
     } else {
@@ -530,7 +539,7 @@ fn bar_check(
             first_over = Some(n.span);
         }
     }
-    let lasts = fmt_time(total);
+    let lasts = bar_time(total);
     if total < full {
         Some(error(
             source,
@@ -538,7 +547,7 @@ fn bar_check(
             notes[0].0.span,
             format!(
                 "bar {number} of {staff} lasts {lasts}; {meter} needs {} more",
-                fmt_time(full - total)
+                bar_time(full - total)
             ),
             None,
         ))
@@ -550,11 +559,22 @@ fn bar_check(
                 span,
                 format!(
                     "bar {number} of {staff} lasts {lasts}; {meter} is {} shorter",
-                    fmt_time(total - full)
+                    bar_time(total - full)
                 ),
                 None,
             )
         })
+    }
+}
+
+/// A length in a bar message: "5/4", or "3 whole notes" when it is a whole number,
+/// so it can't be read as beats (Q10).
+fn bar_time(t: Time) -> String {
+    if *t.denom() == 1 {
+        let n = *t.numer();
+        format!("{n} whole {}", if n == 1 { "note" } else { "notes" })
+    } else {
+        fmt_time(t)
     }
 }
 
@@ -615,11 +635,14 @@ fn leap_hint(
             direction(leap),
             pitch_name(before, before_octave)
         ),
-        Some(format!(
-            "write {} for the {} {}",
-            pitch_name(n, other),
-            NAMES[other_leap.unsigned_abs() as usize],
-            way(other_leap)
-        )),
+        // No help when the other octave can't be written (octaves are 0 to 9).
+        (0..=9).contains(&other).then(|| {
+            format!(
+                "write {} for the {} {}",
+                pitch_name(n, other),
+                NAMES[other_leap.unsigned_abs() as usize],
+                way(other_leap)
+            )
+        }),
     ))
 }
