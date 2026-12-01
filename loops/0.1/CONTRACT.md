@@ -266,4 +266,4 @@ E0208 also covers the other constructs from later versions, at the construct: `k
 
 ## 7. Done means
 
-All 15 features pass `./verify` with evidence; the evaluator's findings are fixed or accepted by Marshall; `VERIFY.md` is written; Marshall completes it at Gate B and the tag `v0.1.0` is pushed.
+All 16 features (F01–F16; F16 was added in Q4) pass `./verify` with evidence; the evaluator's findings are fixed or accepted by Marshall; `VERIFY.md` is written; Marshall completes it at Gate B and the tag `v0.1.0` is pushed.
