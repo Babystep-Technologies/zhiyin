@@ -212,8 +212,8 @@
       "depends_on": [
         "F12"
       ],
-      "passes": false,
-      "evidence": null
+      "passes": true,
+      "evidence": "verify PASS 337/337 (P1-P3 in layer 8) and selftest PASS 2/2 at 8cc9cdc"
     },
     {
       "id": "F14",

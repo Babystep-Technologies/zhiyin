@@ -116,3 +116,12 @@ Append-only. One entry per session: feature, what changed, evidence, anything su
 - Evidence: `./verify` PASS 334/334, `./verify --selftest` PASS 2/2 at 6fd0043.
 - Surprise: the first run differed on every fixture with diagnostics. `serde_json::json!` builds a `Value` whose map sorts keys, so `code, severity, line…` came out alphabetically. The adapter now serialises a struct that borrows the diagnostics, keeping their field order. Layer 10 caught this at once, which is exactly its job.
 - Local Node is 18.20.7 (end of life); CI uses Node 24.
+
+## 2026-11-30 F13: playground: editor, live score, error panel, keeps last good score
+
+- Q8 answered (option A). Node 24.23.0 installed for Marshall: Homebrew here is the Intel build and no longer ships Node, so the official arm64 build from nodejs.org (checksum verified) is in `~/.local/node24`, first on PATH in `~/.zshrc` (backup: `~/.zshrc.before-node24`).
+- Verovio browser spike, which the contract requires before F13: it passed. Verovio 6.4.1's JavaScript toolkit rendered compile()'s MusicXML correctly (four quarter notes, the title, two parts), with a first render of 36 ms.
+- `playground/`: `src/` (index.html, app.mjs, style.css), `build.mjs` (writes `dist/`), `serve.mjs`. Run it with `cd playground && npm start`, then open http://127.0.0.1:4173/. Pinned dependencies: verovio 6.4.1, @playwright/test 1.65.1.
+- Layer 8 "playground" runs P1–P3 in headless Chromium. P1's score appears in about 250 ms. I checked that P2 fails when the last good score isn't kept.
+- Evidence: `./verify` PASS 337/337, `--no-render` PASS 279/279, `--selftest` PASS 2/2 at 8cc9cdc.
+- Surprises: Verovio nests an inner `<svg>` inside each page's `<svg>`, so the tests compare the whole `#score` markup. That inner svg also sets `color="black"`, which made the score invisible in dark mode until a CSS rule overrode it. The harness already reserved layer 8 for the playground, so that slot is used instead of the new "layer 11" Q8 proposed.
