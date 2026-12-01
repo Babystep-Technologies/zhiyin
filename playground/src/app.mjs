@@ -8,6 +8,11 @@ import { load } from "./zhiyin.mjs";
 import createVerovioModule from "./verovio/verovio-module.mjs";
 import { VerovioToolkit } from "./verovio/verovio.mjs";
 import { Player } from "./playback.mjs";
+import { decodeSource, shareLink } from "./share.mjs";
+import { WHATS_NEW } from "./whatsnew.mjs";
+
+const FEEDBACK_TO = "the author's address";
+const FEEDBACK_SUBJECT = "Zhiyin playground feedback";
 
 const DEBOUNCE_MS = 150;
 const SCALE = 40;
@@ -17,6 +22,10 @@ const score = document.getElementById("score");
 const scoreNote = document.getElementById("score-note");
 const panel = document.getElementById("diagnostics");
 const playButton = document.getElementById("play");
+const shareButton = document.getElementById("share");
+const shareStatus = document.getElementById("share-status");
+const feedback = document.getElementById("feedback");
+const whatsNew = document.getElementById("whats-new");
 
 const [zy, verovioModule] = await Promise.all([
   load(new URL("./zy_wasm.wasm", import.meta.url)),
@@ -41,6 +50,7 @@ playButton.addEventListener("click", async () => {
     await player.play(lastGoodMidi, showPlayState);
   }
   showPlayState();
+  refreshFeedback();
 });
 
 function render(musicxml) {
@@ -132,6 +142,89 @@ function update() {
   showPlayState();
 }
 
+// Share: put the link in the address bar and on the clipboard.
+let statusTimer;
+function say(text) {
+  shareStatus.textContent = text;
+  clearTimeout(statusTimer);
+  statusTimer = setTimeout(() => (shareStatus.textContent = ""), 4000);
+}
+
+shareButton.addEventListener("click", async () => {
+  const link = await shareLink(source.value);
+  history.replaceState(null, "", link);
+  setFeedback(link);
+  try {
+    await navigator.clipboard.writeText(link);
+    say("Link copied");
+  } catch {
+    say("Link is in the address bar");
+  }
+});
+
+// Feedback: a pre-filled email with the current piece's share link.
+function setFeedback(link) {
+  const body = `What happened, and what did you expect?\n\n\n\nMy piece: ${link}\n`;
+  feedback.href = `mailto:${FEEDBACK_TO}?subject=${encodeURIComponent(FEEDBACK_SUBJECT)}&body=${encodeURIComponent(body)}`;
+}
+let feedbackVersion = 0;
+async function refreshFeedback() {
+  const mine = ++feedbackVersion;
+  const link = await shareLink(source.value);
+  if (mine === feedbackVersion) setFeedback(link);
+}
+
+// What's new: each version's syntax with an example to try.
+function buildWhatsNew() {
+  const body = document.getElementById("whats-new-body");
+  for (const release of WHATS_NEW) {
+    const h = document.createElement("h3");
+    const v = document.createElement("span");
+    v.className = "version";
+    v.textContent = release.version;
+    h.append(v, document.createTextNode("New in this version"));
+    const summary = document.createElement("p");
+    summary.textContent = release.summary;
+    const list = document.createElement("ul");
+    for (const item of release.items) {
+      const li = document.createElement("li");
+      li.dataset.topic = item.topic;
+      const name = document.createElement("div");
+      name.className = "name";
+      name.textContent = item.name;
+      const text = document.createElement("p");
+      text.className = "text";
+      text.textContent = item.text;
+      const pre = document.createElement("pre");
+      const code = document.createElement("code");
+      code.className = "example";
+      code.textContent = item.example;
+      pre.append(code);
+      const tryIt = document.createElement("button");
+      tryIt.type = "button";
+      tryIt.className = "try";
+      tryIt.textContent = "Try it";
+      tryIt.addEventListener("click", () => {
+        source.value = item.example;
+        whatsNew.close();
+        update();
+        source.focus();
+      });
+      const row = document.createElement("div");
+      row.className = "row";
+      row.append(pre, tryIt);
+      li.append(name, text, row);
+      list.append(li);
+    }
+    body.append(h, summary, list);
+  }
+}
+document.getElementById("whats-new-button").addEventListener("click", () => whatsNew.showModal());
+whatsNew.querySelector(".close").addEventListener("click", () => whatsNew.close());
+whatsNew.addEventListener("click", (e) => {
+  if (e.target === whatsNew) whatsNew.close(); // a click on the backdrop
+});
+
 let timer;
 source.addEventListener("input", () => {
   clearTimeout(timer);
@@ -152,5 +245,16 @@ window.addEventListener("resize", () => {
 // For the browser tests and for curious users in the console.
 window.zhiyinPlayground = { toolkit, compile: zy.compile, player };
 
+buildWhatsNew();
+
+// A share link opens with its source in the editor.
+const fragment = location.hash.slice(1);
+if (fragment) {
+  try {
+    source.value = await decodeSource(fragment);
+  } catch {
+    say("This link could not be opened");
+  }
+}
 update();
 document.body.dataset.ready = "true";

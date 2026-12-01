@@ -11,7 +11,20 @@
   <header>
     <h1>Zhiyin <span class="version">0.1</span></h1>
     <p class="tagline">Type music as text. See it engraved.</p>
+    <nav class="actions" aria-label="Playground">
+      <span id="share-status" class="status" role="status"></span>
+      <button id="share" type="button">Share</button>
+      <a id="feedback" class="button" href="mailto:the author's address?subject=Zhiyin%20playground%20feedback">Feedback</a>
+      <button id="whats-new-button" type="button" aria-haspopup="dialog">What's new</button>
+    </nav>
   </header>
+  <dialog id="whats-new" aria-labelledby="whats-new-title">
+    <div class="dialog-head">
+      <h2 id="whats-new-title">What's new</h2>
+      <button type="button" class="close" aria-label="Close">✕</button>
+    </div>
+    <div id="whats-new-body"></div>
+  </dialog>
   <main>
     <section class="editor" aria-label="Source">
       <label for="source" class="pane-title">Source</label>
