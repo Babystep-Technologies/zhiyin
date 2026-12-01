@@ -150,3 +150,15 @@ Append-only. One entry per session: feature, what changed, evidence, anything su
 - **Not built:** deploying the playground online. It's in the plan's 0.1 list but not in the contract, so it's raised as Q9.
 
 - Q9 answered (option B): deploying the playground is carried to 0.2 as its first feature, once hosting is ready. The 0.2 contract must include it.
+
+## 2026-12-01 Evaluation, then F17: evaluation fixes
+
+- **The evaluator** (`.claude/agents/evaluator.md`, run as a fresh agent) wrote `EVALUATION.md`: 1 blocker, 2 major, 11 minor, 7 notes. The blocker and both majors were reproduced before anything was planned.
+- **Approvals:** Q10 approved the fixes, their fixtures and the decisions, including wider protection; Q11 approved one fixture's expected notes.
+- **F17** fixed every finding Q10 listed. New fixtures `012-*` and browser tests P8–P10. Protection now covers the browser tests, the Rust test drivers, fixture inputs and `.selftest` markers. Layer 8 requires P1–P10 by name, and CI checks protection on pull requests and first pushes.
+- **Evidence:** `./verify` PASS 416/416, `--no-render` 339/339, `--selftest` PASS 2/2 at 94fe1c4.
+- **Surprises:**
+  - I placed the feedback refresh in the Play handler twice: once in F15, which the evaluator found, and once while fixing it, which P8 caught. Both times the cause was a text replacement that matched the first of two identical lines. Anchor edits on something unique.
+  - The Q10 table gave a compiling fixture no expected notes, which Q11 fixed. Expected results for a fixture that compiles need notes as well as diagnostics.
+- **Accepted as known limitations (Q10, decision 7):** E16 (some mistakes give two errors), E18 (compile time grows quadratically with length), and the approval string being typeable.
+- **Next:** `VERIFY.md`, then Gate B.
