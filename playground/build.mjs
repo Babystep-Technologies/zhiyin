@@ -1,6 +1,6 @@
 // Builds the playground into dist/: the page, the compiler (zy-wasm) and Verovio.
 // Run `cargo build -p zy-wasm --target wasm32-unknown-unknown --release` first.
-import { copyFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -16,7 +16,7 @@ if (!existsSync(wasm)) {
 rmSync(dist, { recursive: true, force: true });
 mkdirSync(join(dist, "verovio"), { recursive: true });
 const copy = (from, to) => copyFileSync(from, join(dist, to));
-for (const f of ["index.html", "app.mjs", "style.css"]) copy(join(here, "src", f), f);
+for (const f of readdirSync(join(here, "src"))) copy(join(here, "src", f), f);
 copy(join(root, "crates", "zy-wasm", "zhiyin.mjs"), "zhiyin.mjs");
 copy(wasm, "zy_wasm.wasm");
 // Verovio's own files, unmodified (LGPL-3.0-only; see NOTICE.txt).

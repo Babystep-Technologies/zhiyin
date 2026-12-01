@@ -7,6 +7,7 @@
 import { load } from "./zhiyin.mjs";
 import createVerovioModule from "./verovio/verovio-module.mjs";
 import { VerovioToolkit } from "./verovio/verovio.mjs";
+import { Player } from "./playback.mjs";
 
 const DEBOUNCE_MS = 150;
 const SCALE = 40;
@@ -15,6 +16,7 @@ const source = document.getElementById("source");
 const score = document.getElementById("score");
 const scoreNote = document.getElementById("score-note");
 const panel = document.getElementById("diagnostics");
+const playButton = document.getElementById("play");
 
 const [zy, verovioModule] = await Promise.all([
   load(new URL("./zy_wasm.wasm", import.meta.url)),
@@ -23,6 +25,23 @@ const [zy, verovioModule] = await Promise.all([
 const toolkit = new VerovioToolkit(verovioModule);
 
 let lastGood = null; // the MusicXML of the last score that compiled
+let lastGoodMidi = null; // and its MIDI file, which Play sounds
+const player = new Player();
+
+function showPlayState() {
+  playButton.disabled = lastGoodMidi === null && !player.playing;
+  playButton.textContent = player.playing ? "■ Stop" : "▶ Play";
+  playButton.setAttribute("aria-label", player.playing ? "Stop playback" : "Play the score");
+}
+
+playButton.addEventListener("click", async () => {
+  if (player.playing) {
+    player.stop();
+  } else if (lastGoodMidi !== null) {
+    await player.play(lastGoodMidi, showPlayState);
+  }
+  showPlayState();
+});
 
 function render(musicxml) {
   const width = Math.max(score.clientWidth, 300);
@@ -93,6 +112,7 @@ function update() {
   showDiagnostics(out.diagnostics);
   if (out.musicxml !== null) {
     lastGood = out.musicxml;
+    lastGoodMidi = out.midi;
     render(out.musicxml);
     score.dataset.state = "current";
     scoreNote.textContent = "";
@@ -104,10 +124,12 @@ function update() {
   } else {
     // No music yet (an empty file, or header lines only).
     lastGood = null;
+    lastGoodMidi = null;
     score.dataset.state = "empty";
     scoreNote.textContent = "";
     showEmpty("Type a melody, such as  melody: C4/4 D E F");
   }
+  showPlayState();
 }
 
 let timer;
@@ -128,7 +150,7 @@ window.addEventListener("resize", () => {
 });
 
 // For the browser tests and for curious users in the console.
-window.zhiyinPlayground = { toolkit, compile: zy.compile };
+window.zhiyinPlayground = { toolkit, compile: zy.compile, player };
 
 update();
 document.body.dataset.ready = "true";

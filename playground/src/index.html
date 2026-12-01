@@ -21,7 +21,10 @@
       <ul id="diagnostics" aria-labelledby="diagnostics-title" aria-live="polite"></ul>
     </section>
     <section class="score-pane" aria-label="Score">
-      <div class="pane-title">Score <span id="score-note" class="score-note"></span></div>
+      <div class="score-bar">
+        <div class="pane-title">Score <span id="score-note" class="score-note"></span></div>
+        <button id="play" type="button" disabled aria-label="Play the score">▶ Play</button>
+      </div>
       <div id="score" data-state="empty">
         <p class="empty">Loading…</p>
       </div>
