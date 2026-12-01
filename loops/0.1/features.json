@@ -238,8 +238,8 @@
       "depends_on": [
         "F13"
       ],
-      "passes": false,
-      "evidence": null
+      "passes": true,
+      "evidence": "verify PASS 341/341 (P1-P7 in layer 8) and selftest PASS 2/2 at 8bb74e7"
     }
   ]
 }

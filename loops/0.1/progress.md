@@ -136,3 +136,15 @@ Append-only. One entry per session: feature, what changed, evidence, anything su
   - P4 fails when notes are an octave off or the tempo is ignored.
 - Evidence: `./verify` PASS 338/338, `--selftest` PASS 2/2 at 8a5dda6.
 - Surprise: the first draft of the MIDI reader had `at + u32()`, which reads `at` before `u32()` advances it, so every track would end 4 bytes early. I caught it while tidying, before any test ran. P4's tempo-120 melody alone might not have caught it, so the reader is compared with mido.
+
+## 2026-11-30 F15: share links, feedback button, what's new
+
+- **Share links** put the source, compressed with the browser's deflate and base64url-encoded, after the `#` of the versioned path, for example `/v0.1/#ATsA…`. They need no server, as the plan requires. A piece with a Chinese title made a 114-character link that round-trips exactly, and a broken link says "This link could not be opened".
+- **Versioned path:** the build writes `dist/v0.1/`, taking the version from `Cargo.toml`, and the root redirects there, keeping the `#`. `npm start` and http://127.0.0.1:4173/ still work.
+- **Feedback** is a `mailto:` link with the current piece's share link in the body, following the decision log of 2026-11-29.
+- **What's new** is a dialog listing contract section 2's syntax, with one example each and a "Try it" button. P7 also requires every example to compile with no diagnostics.
+- **Extra checks:**
+  - P5 fails with a broken decoder, and P7 fails with a broken example.
+  - No horizontal scroll at phone width.
+- **Evidence:** `./verify` PASS 341/341, `--selftest` PASS 2/2 at 8bb74e7. All 16 features of 0.1 now pass.
+- **Not built:** deploying the playground online. It's in the plan's 0.1 list but not in the contract, so it's raised as Q9.
