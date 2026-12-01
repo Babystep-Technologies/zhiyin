@@ -3,3 +3,7 @@
 __pycache__/
 *.pending-snap
 *.snap.new
+/playground/node_modules
+/playground/dist
+/playground/test-results
+/playground/playwright-report

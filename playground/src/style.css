@@ -1,0 +1,136 @@
+:root {
+  --bg: #fbfaf7;
+  --surface: #ffffff;
+  --text: #1d1c1a;
+  --muted: #6b6860;
+  --border: #e3e0d8;
+  --accent: #8a4b16;
+  --error: #b3261e;
+  --error-bg: #fcefee;
+  --warning: #8a5a00;
+  --warning-bg: #fdf5e4;
+  --hint: #2c5e8f;
+  --hint-bg: #eef4fa;
+  --score-ink: #1d1c1a;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #171614;
+    --surface: #201f1c;
+    --text: #ece9e2;
+    --muted: #a19d93;
+    --border: #36342f;
+    --accent: #e0a06a;
+    --error: #ff8a80;
+    --error-bg: #3a1f1d;
+    --warning: #f0c060;
+    --warning-bg: #352b16;
+    --hint: #8fc1f0;
+    --hint-bg: #1b2a38;
+    --score-ink: #ece9e2;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #171614;
+  --surface: #201f1c;
+  --text: #ece9e2;
+  --muted: #a19d93;
+  --border: #36342f;
+  --accent: #e0a06a;
+  --error: #ff8a80;
+  --error-bg: #3a1f1d;
+  --warning: #f0c060;
+  --warning-bg: #352b16;
+  --hint: #8fc1f0;
+  --hint-bg: #1b2a38;
+  --score-ink: #ece9e2;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  line-height: 1.45;
+}
+header {
+  display: flex;
+  align-items: baseline;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding: 1rem 1.25rem 0.5rem;
+}
+h1 { margin: 0; font-size: 1.35rem; font-weight: 650; }
+.version { color: var(--accent); font-weight: 500; }
+.tagline { margin: 0; color: var(--muted); }
+
+main {
+  display: grid;
+  grid-template-columns: minmax(280px, 2fr) 3fr;
+  gap: 1rem;
+  padding: 0.5rem 1.25rem 1.25rem;
+}
+@media (max-width: 760px) {
+  main { grid-template-columns: 1fr; padding: 0.5rem 1rem 1rem; }
+  header { padding: 1rem 1rem 0.5rem; }
+}
+section {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 0.75rem;
+  min-width: 0;
+}
+.pane-title {
+  display: block;
+  font-size: 0.78rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin: 0 0 0.4rem;
+}
+textarea {
+  width: 100%;
+  min-height: 16rem;
+  resize: vertical;
+  font: 0.95rem/1.5 var(--mono);
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.6rem 0.7rem;
+  tab-size: 2;
+}
+textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+#diagnostics-title { margin-top: 0.9rem; }
+
+#diagnostics { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.4rem; }
+#diagnostics:empty::before { content: "No problems."; color: var(--muted); font-size: 0.9rem; }
+#diagnostics li {
+  border-left: 3px solid var(--error);
+  background: var(--error-bg);
+  border-radius: 4px;
+  padding: 0.4rem 0.6rem;
+  cursor: pointer;
+  font-size: 0.9rem;
+}
+#diagnostics li[data-severity="warning"] { border-color: var(--warning); background: var(--warning-bg); }
+#diagnostics li[data-severity="hint"] { border-color: var(--hint); background: var(--hint-bg); }
+#diagnostics .code { font-family: var(--mono); font-weight: 650; }
+#diagnostics .where { color: var(--muted); margin-left: 0.35rem; }
+#diagnostics .help { color: var(--muted); margin-top: 0.15rem; }
+
+#score { overflow-x: auto; color: var(--score-ink); min-height: 10rem; transition: opacity 120ms; }
+#score[data-state="stale"] { opacity: 0.45; }
+#score svg { display: block; max-width: 100%; height: auto; }
+/* Verovio's inner <svg> sets color="black"; a CSS rule outranks that attribute. */
+#score svg { color: var(--score-ink); }
+#score svg * { fill: currentColor; stroke: currentColor; }
+#score .empty { color: var(--muted); margin: 2rem 0; text-align: center; }
+.score-note { text-transform: none; letter-spacing: 0; margin-left: 0.4rem; }

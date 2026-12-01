@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Zhiyin playground</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.mjs"></script>
+</head>
+<body data-ready="false">
+  <header>
+    <h1>Zhiyin <span class="version">0.1</span></h1>
+    <p class="tagline">Type music as text. See it engraved.</p>
+  </header>
+  <main>
+    <section class="editor" aria-label="Source">
+      <label for="source" class="pane-title">Source</label>
+      <textarea id="source" spellcheck="false" autocapitalize="off" autocomplete="off"
+        placeholder="melody: C4/4 D E F" aria-describedby="diagnostics"></textarea>
+      <div class="pane-title" id="diagnostics-title">Problems</div>
+      <ul id="diagnostics" aria-labelledby="diagnostics-title" aria-live="polite"></ul>
+    </section>
+    <section class="score-pane" aria-label="Score">
+      <div class="pane-title">Score <span id="score-note" class="score-note"></span></div>
+      <div id="score" data-state="empty">
+        <p class="empty">Loading…</p>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

@@ -8,14 +8,15 @@ Layers (see zhiyin-studio/loops/LOOP-DESIGN.md, section 6):
   5 reader          music21 and mido read the outputs; they must equal expected.notes
   6 diagnostics     diagnostics.json equals expected.diagnostics
   7 render          Verovio renders every score (skipped with --no-render)
-  8 playground      browser tests (from F13)
+  8 playground      browser tests P1-P7 in headless Chromium via Playwright
+                    (playground/tests; skipped with --no-render, like layer 7)
   9 determinism     building twice gives byte-identical outputs
  10 wasm            compile() built for WebAssembly, run in Node, gives byte-identical
                     outputs to `zy build` for every fixture with input.zy (Q7)
 
 Usage:
   ./verify                 all layers
-  ./verify --no-render     skip layer 7 (CI on branches)
+  ./verify --no-render     skip layers 7 and 8 (CI on branches)
   ./verify --fixture ID    only that fixture for layers 4-7 and 9
   ./verify --selftest      run the deliberately broken fixtures and require each to FAIL
 
@@ -38,6 +39,7 @@ FIXTURES = ROOT / "tests" / "fixtures"
 OUT = ROOT / "target" / "verify"
 PY = ROOT / ".venv" / "bin" / "python"
 ZY = ROOT / "target" / "debug" / "zy"
+PLAYGROUND = ROOT / "playground"
 WASM = ROOT / "target" / "wasm32-unknown-unknown" / "release" / "zy_wasm.wasm"
 
 
@@ -167,7 +169,53 @@ def main() -> int:
             checks = [{"fixture": "wasm", "ok": False, "detail": tail(proc.stdout + proc.stderr)}]
         for r in checks:
             record(r["fixture"], "10-wasm", r["ok"], r.get("detail", ""))
+    # Layer 8: the playground in a real browser. Needs the wasm build (layer 10).
+    if wasm_built and render and not only:
+        for r in playground_checks():
+            record(r["scope"], "8-playground", r["ok"], r["detail"])
     return finish(report)
+
+
+def playground_checks() -> list[dict]:
+    """Runs playground/tests with Playwright; one check per test (P1, P2, ...)."""
+    def fail(detail: str) -> list[dict]:
+        return [{"scope": "playground", "ok": False, "detail": detail}]
+
+    if not (PLAYGROUND / "node_modules").exists():
+        try:
+            proc = subprocess.run(["npm", "ci", "--no-audit", "--no-fund"], cwd=PLAYGROUND, capture_output=True, text=True)
+        except FileNotFoundError:
+            return fail("npm is not installed")
+        if proc.returncode != 0:
+            return fail(tail(proc.stdout + proc.stderr))
+    try:
+        proc = subprocess.run(["npx", "playwright", "test", "--reporter=json"], cwd=PLAYGROUND, capture_output=True, text=True)
+    except FileNotFoundError:
+        return fail("npx is not installed")
+    try:
+        data = json.loads(proc.stdout)
+    except json.JSONDecodeError:
+        return fail(tail(proc.stdout + proc.stderr))
+
+    checks: list[dict] = []
+
+    def walk(suite: dict) -> None:
+        for spec in suite.get("specs", []):
+            errors = [
+                e.get("message", "")
+                for t in spec.get("tests", [])
+                for res in t.get("results", [])
+                for e in res.get("errors", [])
+            ]
+            checks.append({"scope": spec["title"].split(":")[0], "ok": bool(spec.get("ok")), "detail": tail("\n".join(errors)) if not spec.get("ok") else ""})
+        for child in suite.get("suites", []):
+            walk(child)
+
+    for suite in data.get("suites", []):
+        walk(suite)
+    for e in data.get("errors", []):
+        checks.append({"scope": "playground", "ok": False, "detail": tail(e.get("message", ""))})
+    return checks or fail("Playwright found no tests:\n" + tail(proc.stdout + proc.stderr))
 
 
 def finish(report: list[dict]) -> int:

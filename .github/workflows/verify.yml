@@ -33,6 +33,13 @@ jobs:
           python3 -m venv .venv
           .venv/bin/pip install -q -r tools/requirements.txt
 
+      # Layer 8 runs the playground in headless Chromium (Q8).
+      - name: Install the playground's packages and Chromium
+        working-directory: playground
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium-headless-shell
+
       - name: Protected files changed only with approval
         if: github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000'
         run: python3 tools/protect.py range "${{ github.event.before }}" "${{ github.sha }}"

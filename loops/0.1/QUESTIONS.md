@@ -32,7 +32,7 @@ Newest first. Each question: date, feature, the question, what is blocked, and t
 
 **Blocked.** F13, and F14 and F15 after it.
 
-**Answer (2026-11-30, Marshall in the conversation).** "let's option A, and yes feel free to help upgrade Node in my local machine". Points 0 to 5 as written: the Verovio spike first; `verovio` 6.4.1 and `@playwright/test` as new dependencies; a `<textarea>` editor; `playground/`; layer 11 "browser" in `tools/verify.py`; CI installs Node packages and Chromium. Node upgraded to 24 locally.
+**Answer (2026-11-30, Marshall in the conversation).** "let's option A, and yes feel free to help upgrade Node in my later machine" (taken as the local machine). Points 0 to 5 as written: the Verovio spike first; `verovio` 6.4.1 and `@playwright/test` as new dependencies; a `<textarea>` editor; `playground/`; layer 11 "browser" in `tools/verify.py`; CI installs Node packages and Chromium. Node upgraded to 24 locally: Homebrew on this Mac is the Intel build and no longer ships Node bottles, so the official arm64 Node 24.23.0 from nodejs.org (checksum verified) is in `~/.local/node24`, first on PATH via `~/.zshrc`. Layer 8 uses the slot the harness already reserved, "8 playground", rather than a new layer 11.
 
 ## Q7 · 2026-11-30 · F12 · answered
 
