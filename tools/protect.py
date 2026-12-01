@@ -21,6 +21,11 @@ import sys
 APPROVAL = "approved-by: Marshall"
 PROTECTED = [
     "tests/fixtures/*/expected.*",
+    "tests/fixtures/*/input.zy",
+    "tests/fixtures/*/.selftest",
+    "crates/*/tests/*",
+    "playground/tests/*",
+    "playground/playwright.config.mjs",
     "tests/snapshots/*",
     "tests/schema/*",
     "loops/*/CONTRACT.md",
@@ -58,7 +63,11 @@ def violations(changes: list[tuple[str, str]], old_of, new_of) -> list[str]:
     found = []
     for status, path in changes:
         if status.startswith("A"):
-            continue  # new files are allowed
+            # New files are allowed, except a .selftest marker: it would quietly
+            # drop an approved fixture from the normal run (Q10, E17).
+            if fnmatch.fnmatch(path, "tests/fixtures/*/.selftest"):
+                found.append(f"{path}: added (moves a fixture out of the normal run)")
+            continue
         if fnmatch.fnmatch(path, "loops/*/features.json"):
             if status.startswith("D") or not features_change_ok(old_of(path), new_of(path)):
                 found.append(f"{path}: changed fields other than passes/evidence")

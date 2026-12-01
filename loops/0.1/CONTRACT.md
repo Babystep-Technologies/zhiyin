@@ -58,6 +58,7 @@ Key signatures and key scopes (0.2); courtesy accidentals (0.2); rests (0.3); ti
 | F13 | Playground: editor, live score, error panel, keeps last good score | Browser test P1–P3 | F12 |
 | F14 | Playground: playback | Browser test P4 | F13 |
 | F15 | Playground: share links, feedback button, "what's new" | Browser tests P5–P7 | F13 |
+| F17 | Evaluation fixes (Q10) | the `012-*` fixtures in section 6; browser tests P8–P10 | F15 |
 
 **Order changes (2026-11-29, approved by Marshall):** F04 and F06 depend on F07, which depends on F03, because their fixtures use carried octaves and lengths (Q1, Q2). `005b-carry-reset` moved from F07 to F11 because it is written with blocks. The build order is F07, F06, F04, F08, F09, F10, F11.
 
@@ -251,7 +252,38 @@ Every error a user can cause has a code, in the ranges E01 lexical, E02 syntax, 
 
 **E0501 covers only the top of the range** (Q6, approved by Marshall on 2026-11-30): MIDI keys run 0 to 127 (C−1 to G9), and the lowest pitch Zhiyin can write, Cbb0, is key 10, so only a pitch above G9 can fall outside. The former fixture `011-E0501-low` is removed. Once transposing instruments or octave marks arrive, the check applies to the sounding pitch.
 
-E0208 also covers the other constructs from later versions, at the construct: `key` → "key signatures arrive in 0.2"; `r`, `R`, `_` → "rests arrive in 0.3"; `~` → "ties arrive in 0.4"; `[` → "chords arrive in 0.5"; `grace` → "grace notes arrive in 0.6"; `!tr`, `!mordent`, `!prall`, `!turn` → "ornaments arrive in 0.7"; any other `!name`, `(`, `)` → "marks and slurs arrive in 0.8". E0307's help suggests a declared name within two edits, otherwise "declare it with a `part` line". E0403 points at the `|` that closes the empty bar, or at the staff name if the line has no notes. With top-level staff lines, E0309 and E0310 point at the first staff line.
+E0208 also covers the other constructs from later versions, at the construct: `key` → "key signatures arrive in 0.2"; `r`, `R`, `_` → "rests arrive in 0.3"; `~` → "ties arrive in 0.4"; `[` → "chords arrive in 0.5"; `grace` → "grace notes arrive in 0.6"; `!tr`, `!mordent`, `!prall`, `!turn` → "ornaments arrive in 0.7"; any other `!name`, `(`, `)` → "marks and slurs arrive in 0.8". E0307's help suggests a declared name within two edits, otherwise "declare it with a `part` line". E0403 points at the `|` that closes the empty bar, or at the staff name if the line has no notes. With top-level staff lines, E0309 points at the first staff line, and E0310 at the repeated line, as inside blocks (Q10, fixture `012-E0310-top-level`).
+
+### 012 evaluation fixes (Q10, approved by Marshall on 2026-12-01)
+
+From the evaluator's findings (`EVALUATION.md`). ⏎ marks a line break. Every fixture has exactly the diagnostics listed, and no others.
+
+| Fixture | Source | Code | Position | Message | Help |
+| --- | --- | --- | --- | --- | --- |
+| 012-range-overflow | `block 1..4294967295 {` ⏎ `  melody: C4/1` ⏎ `}` | E0303 | 1:7 | block 1..4294967295 has 4294967295 bars; melody has 1 | — |
+| 012-first-note-alone | `melody: D4` | E0301 | 1:9 | the first note of a staff line needs an octave and a length | — |
+| 012-leap-hint-octave-0 | `melody: C0/2 A` | H0301 (hint) | 1:14 | the carried octave makes A0, a sixth above C0 | — |
+| 012-block-unclosed | `block 1 {` ⏎ `  melody: C4/1` ⏎ `block 2 {` ⏎ `  melody: D4/1` ⏎ `}` | E0209 | 1:1 | this block has no closing `}` | end the block with `}` on its own line |
+| 012-block-brace-next-line | `block 1` ⏎ `{` ⏎ `  melody: C4/1` ⏎ `}` | E0209 | 1:1 | `block` needs `{` at the end of its line | such as `block 1..2 {` |
+| 012-block-one-line | `block 1 { melody: C4/1 }` | E0209 | 1:11 | inside a block, each staff line goes on its own line | put `melody: …` on the next line |
+| 012-length-leading-zero | `melody: C4/04 D E F` | E0103 | 1:11 | `/04` is not a note length | lengths are 1, 2, 4, 8, 16, 32 or 64; tuplets arrive in 1.1 |
+| 012-E0310-top-level | `melody: C4/1` ⏎ `melody: D4/1` | E0310 | 2:1 | melody already has a line in this block | — |
+| 012-bar-whole-notes | `melody: C4/4 D E F G A B C5 D E F G` | E0402 | 1:20 | bar 1 of melody lasts 3 whole notes; 4/4 is 2 whole notes shorter | — |
+| 012-E0106 | `title "a<U+0007>b"` ⏎ `melody: C4/1` (the byte 0x07 inside the string) | E0106 | 1:9 | a string can't contain the control character U+0007 | remove it |
+
+Fixtures that compile, with no diagnostics:
+
+- **012-comment-after-note:** `melody: C4/1// note` gives one note: `melody 1 0 1 C4`.
+- **012-bom:** the bytes `EF BB BF`, then `melody: C4/4 D E F`, gives the same notes as 008-one-line. A byte-order mark at the very start of a file is ignored.
+
+The rules behind them:
+
+- A number with a leading zero is not a length, a time signature or a tempo: `/04` → E0103, `time 03/4` → E0204, `tempo 0120` → E0205.
+- Bar-length messages write a whole number of whole notes as "N whole notes" ("1 whole note"); fractions stay as they are ("lasts 5/4").
+- A STRING may not contain a control character (U+0000 to U+001F except tab, and U+007F): E0106 at each one, in the E01 lexical range.
+- `//` starts a comment anywhere outside a string, also right after a note.
+- Inside a block, each staff line goes on its own line; a staff line after `{` on the `block` line gives E0209 at its staff name, and nothing else on that line is reported.
+- After E0301, the line's other notes add no bar-length errors. H0301 has no help line when the suggested octave would be below 0.
 
 ### Playground browser tests
 | ID | Steps | Must happen |
@@ -263,7 +295,10 @@ E0208 also covers the other constructs from later versions, at the construct: `k
 | P5 | Press Share; open the copied link in a new page | The editor shows the same source; the link contains `/v0.1/#` |
 | P6 | Press Feedback | An email to the author's address opens (`mailto:`), with subject "Zhiyin playground feedback" and the share link filled in the body |
 | P7 | Open "What's new" | It lists 0.1's syntax with one example each |
+| P8 | Type `melody: C4/4 D E F`; press Feedback without pressing Share. Then change the text to `melody: G4/1` and press Feedback again. Also press Share, edit the text, and read the address bar | Each email's body holds a share link that opens the text on screen at that moment; after Share and an edit, the address bar links to the current text |
+| P9 | Type `melody: C4/4 D E F 🎵 x`; click the E0206 problem | The cursor lands just before `x` |
+| P10 | At 360 × 740, open "What's new" | The dialog does not scroll sideways, and every "Try it" button is fully visible |
 
 ## 7. Done means
 
-All 16 features (F01–F16; F16 was added in Q4) pass `./verify` with evidence; the evaluator's findings are fixed or accepted by Marshall; `VERIFY.md` is written; Marshall completes it at Gate B and the tag `v0.1.0` is pushed.
+All 17 features (F01–F17; F16 was added in Q4, F17 in Q10) pass `./verify` with evidence; the evaluator's findings are fixed or accepted by Marshall; `VERIFY.md` is written; Marshall completes it at Gate B and the tag `v0.1.0` is pushed.

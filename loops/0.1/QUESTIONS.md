@@ -2,7 +2,7 @@
 
 Newest first. Each question: date, feature, the question, what is blocked, and the answer once given.
 
-## Q10 · 2026-11-30 · evaluation · open
+## Q10 · 2026-11-30 · evaluation · answered
 
 **Question.** How should 0.1 respond to the evaluator's findings (`loops/0.1/EVALUATION.md`: 1 blocker, 2 major, 11 minor, 7 notes)? I re-ran the blocker and checked both majors myself: they are real. Each fix needs a fixture whose expected result is in the contract, so this question proposes those expected results for your approval, as at Gate A.
 
@@ -41,7 +41,7 @@ Newest first. Each question: date, feature, the question, what is blocked, and t
 
 **Blocked.** `VERIFY.md` and Gate B wait for these fixes.
 
-**Answer.** (pending)
+**Answer (2026-12-01, Marshall in the conversation).** "Let's go with option A". Part 1 as F17. Part 2 as recommended: protection widened (paths, P-tests required by name, CI on pull requests and first pushes); E0310 at the repeated line; "N whole notes" in bar messages; E0106 for control characters in strings; a byte-order mark ignored; one-line blocks rejected with E0209; E16, E18 and the approval-string remark accepted as known limitations. Contract sections 5, 6 and 7 and `features.json` updated.
 
 ## Q9 · 2026-11-30 · after F15 · answered
 

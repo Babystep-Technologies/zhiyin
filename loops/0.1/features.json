@@ -240,6 +240,32 @@
       ],
       "passes": true,
       "evidence": "verify PASS 341/341 (P1-P7 in layer 8) and selftest PASS 2/2 at 8bb74e7"
+    },
+    {
+      "id": "F17",
+      "title": "Evaluation fixes (Q10)",
+      "fixtures": [
+        "012-range-overflow",
+        "012-first-note-alone",
+        "012-leap-hint-octave-0",
+        "012-comment-after-note",
+        "012-block-unclosed",
+        "012-block-brace-next-line",
+        "012-block-one-line",
+        "012-length-leading-zero",
+        "012-E0310-top-level",
+        "012-bar-whole-notes",
+        "012-E0106",
+        "012-bom",
+        "P8",
+        "P9",
+        "P10"
+      ],
+      "depends_on": [
+        "F15"
+      ],
+      "passes": false,
+      "evidence": null
     }
   ]
 }

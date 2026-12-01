@@ -40,9 +40,21 @@ jobs:
           npm ci --no-audit --no-fund
           npx playwright install --with-deps chromium-headless-shell
 
+      # On pull requests and on a branch's first push, check every commit since
+      # the branch left main (Q10, E17).
       - name: Protected files changed only with approval
-        if: github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000'
-        run: python3 tools/protect.py range "${{ github.event.before }}" "${{ github.sha }}"
+        env:
+          BEFORE: ${{ github.event.before }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            base=$(git merge-base "origin/$BASE_REF" HEAD)
+          elif [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ]; then
+            base=$(git merge-base origin/main HEAD)
+          else
+            base="$BEFORE"
+          fi
+          python3 tools/protect.py range "$base" HEAD
 
       # Rendering (layer 7) costs the most minutes, so it runs on main only.
       - name: Verify (main, all layers)
