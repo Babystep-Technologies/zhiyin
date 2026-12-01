@@ -125,3 +125,14 @@ Append-only. One entry per session: feature, what changed, evidence, anything su
 - Layer 8 "playground" runs P1–P3 in headless Chromium. P1's score appears in about 250 ms. I checked that P2 fails when the last good score isn't kept.
 - Evidence: `./verify` PASS 337/337, `--no-render` PASS 279/279, `--selftest` PASS 2/2 at 8cc9cdc.
 - Surprises: Verovio nests an inner `<svg>` inside each page's `<svg>`, so the tests compare the whole `#score` markup. That inner svg also sets `color="black"`, which made the score invisible in dark mode until a CSS rule overrode it. The harness already reserved layer 8 for the playground, so that slot is used instead of the new "layer 11" Q8 proposed.
+
+## 2026-11-30 F14: playground playback
+
+- No question needed: decision D7 already settled it (a plain Web Audio tone for every part). No new dependencies, no protected files.
+- Playback reads the MIDI file `compile()` writes, through a small reader in `playground/src/midi.mjs`, so the playground sounds exactly what layer 5 checks with mido. Each note gets one triangle-wave oscillator with a 10 ms fade. The Play button plays the score on screen, which is the last good one while the text has errors.
+- P4 checks each scheduled oscillator's frequency and start time by wrapping `OscillatorNode.start` before the page loads.
+- Extra checks:
+  - The reader agrees with mido on all 17 fixture MIDI files, plus three parts at tempo 90 and double dots at tempo 47.
+  - P4 fails when notes are an octave off or the tempo is ignored.
+- Evidence: `./verify` PASS 338/338, `--selftest` PASS 2/2 at 8a5dda6.
+- Surprise: the first draft of the MIDI reader had `at + u32()`, which reads `at` before `u32()` advances it, so every track would end 4 bytes early. I caught it while tidying, before any test ran. P4's tempo-120 melody alone might not have caught it, so the reader is compared with mido.
