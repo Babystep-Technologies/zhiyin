@@ -2,7 +2,7 @@
 
 Newest first. Each question: date, feature, the question, what is blocked, and the answer once given.
 
-## Q9 · 2026-11-30 · after F15 · open
+## Q9 · 2026-11-30 · after F15 · answered
 
 **Question.** Should deploying the playground be part of 0.1, before the evaluator and Gate B?
 
@@ -28,7 +28,7 @@ F15 built the versioned layout (`playground/dist/v0.1/`, with the root redirecti
 
 **Blocked.** Nothing yet. The evaluator can start whichever you choose. Choosing A blocks Gate B until deploy works.
 
-**Answer.** (pending)
+**Answer (2026-11-30, Marshall in the conversation).** "let's go with option B". 0.1 stays as it is, and the evaluator and Gate B go ahead. Deploying the playground (automatic deploy on tags, versioned paths online, invite-only login) becomes the first feature of 0.2, once hosting is ready.
 
 ## Q8 · 2026-11-30 · F13 · answered
 

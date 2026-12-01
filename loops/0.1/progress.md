@@ -148,3 +148,5 @@ Append-only. One entry per session: feature, what changed, evidence, anything su
   - No horizontal scroll at phone width.
 - **Evidence:** `./verify` PASS 341/341, `--selftest` PASS 2/2 at 8bb74e7. All 16 features of 0.1 now pass.
 - **Not built:** deploying the playground online. It's in the plan's 0.1 list but not in the contract, so it's raised as Q9.
+
+- Q9 answered (option B): deploying the playground is carried to 0.2 as its first feature, once hosting is ready. The 0.2 contract must include it.
