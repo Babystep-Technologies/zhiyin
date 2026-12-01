@@ -2,6 +2,47 @@
 
 Newest first. Each question: date, feature, the question, what is blocked, and the answer once given.
 
+## Q10 · 2026-11-30 · evaluation · open
+
+**Question.** How should 0.1 respond to the evaluator's findings (`loops/0.1/EVALUATION.md`: 1 blocker, 2 major, 11 minor, 7 notes)? I re-ran the blocker and checked both majors myself: they are real. Each fix needs a fixture whose expected result is in the contract, so this question proposes those expected results for your approval, as at Gate A.
+
+### Part 1: fixes with an obvious expected result (feature F17, "evaluation fixes")
+
+| Finding | Fixture | Expected result |
+| --- | --- | --- |
+| E01 blocker: a huge bar range panics | `012-range-overflow`: `block 1..4294967295 {` ⏎ `  melody: C4/1` ⏎ `}` | E0303 at 1:7, "block 1..4294967295 has 4294967295 bars; melody has 1", no help. No panic; the WebAssembly build agrees (layer 10) |
+| E04: a made-up length adds a bar error after E0301 | `012-first-note-alone`: `melody: D4` | Only E0301 at 1:9, "the first note of a staff line needs an octave and a length" |
+| E05: the leap hint suggests octave −1 | `012-leap-hint-octave-0`: `melody: C0/2 A` | Only H0301 (hint) at 1:14, "the carried octave makes A0, a sixth above C0", with **no help line** (no lower octave can be written) |
+| E08: `//` right after a note | `012-comment-after-note`: `melody: C4/1// note` | No diagnostics; one note, `melody 1 0 1 C4` |
+| E10 A: a block that never closes, followed by another block | `012-block-unclosed`: `block 1 {` ⏎ `  melody: C4/1` ⏎ `block 2 {` ⏎ `  melody: D4/1` ⏎ `}` | Only E0209 at 1:1, "this block has no closing `}`", help "end the block with `}` on its own line" |
+| E10 B: `{` on the next line | `012-block-brace-next-line`: `block 1` ⏎ `{` ⏎ `  melody: C4/1` ⏎ `}` | Only E0209 at 1:1, "`block` needs `{` at the end of its line", help "such as `block 1..2 {`" |
+| E14: `/04` accepted as a length | `012-length-leading-zero`: `melody: C4/04 D E F` | E0103 at 1:11, "`/04` is not a note length", help as in 003c. `time` and `tempo` numbers with a leading zero get their existing errors (E0204, E0205) |
+| E02 major: Feedback carries no link, or a stale one | Browser test **P8** | Type `melody: C4/4 D E F`, press Feedback without Share: the body's link opens that text. Change it to `melody: G4/1`, press Feedback: the link now opens the new text. (P6 stays as approved.) |
+| E21: after Share, reloading loses later edits | Part of P8 | After Share and an edit, the address bar holds the link to the current text |
+| E11: the cursor lands early after an emoji | Browser test **P9** | Type `melody: C4/4 D E F 🎵 x`, click the E0206 item: the text after the cursor starts with `x` |
+| E12: What's new is cut off on a phone | Browser test **P10** | At 360 × 740, open What's new: the dialog has no horizontal scroll, and every "Try it" button is fully visible |
+| E19: stale code about the MIDI range | No fixture | Remove the unreachable "below C0" branch, and update the two comments |
+
+### Part 2: decisions (my recommendation first)
+
+1. **E03 and E17, protection (changes `tools/`, needs your approval).** (a) Add to `PROTECTED`: `playground/tests/*`, `playground/playwright.config.mjs`, `crates/*/tests/*`, `tests/fixtures/*/input.zy` and `tests/fixtures/*/.selftest`. (b) Layer 8 requires each approved browser test by name (P1–P10), so deleting a test fails `./verify`. (c) CI also runs the protection check on pull requests and on a branch's first push, against `main`. **Recommend all three.**
+2. **E13, where E0310 points with top-level lines.** **Recommend at the duplicate line** (`melody: C4/1` ⏎ `melody: D4/1` → E0310 at 2:1), as inside blocks (011-E0310 at 3:3), and correct the contract sentence. New fixture `012-E0310-top-level`.
+3. **E06, whole-note lengths in bar messages.** Today: "bar 1 of melody lasts 3; 4/4 is 2 shorter". **Recommend "lasts 3 whole notes; 4/4 is 2 whole notes shorter"** (and "1 whole note"), so the number can't be read as beats. Fixture `012-bar-whole-notes`: `melody: C4/4 D E F G A B C5 D E F G` → E0402 at 1:20 with that message. Fractions stay as they are ("lasts 5/4").
+4. **E07, a control character inside a string** (it makes invalid MusicXML). **Recommend a new error, E0106,** at the character: "a string can't contain the control character U+0007", help "remove it". Tabs stay allowed. Fixture `012-E0106`: `title "a<U+0007>b"` ⏎ `melody: C4/1` → E0106 at 1:9.
+5. **E09, a byte-order mark at the start of a file** (Windows editors add one). **Recommend ignoring it**, so the file compiles normally. Fixture `012-bom`: `EF BB BF` + `melody: C4/1` → no diagnostics, one whole C4.
+6. **E15, a block written on one line** (`block 1 { melody: C4/1 }`). It compiles today, but the grammar says a staff line ends at a newline. **Recommend rejecting it** with E0209 at the first staff word, "inside a block, each staff line goes on its own line", help "put `melody: …` on the next line", to keep the grammar as written and the formatter simple later. Fixture `012-block-one-line`. The other choice is to allow it and add it to the spec.
+7. **Notes to accept for 0.1, and track for later:** E16 (some mistakes give two errors, or a first error naming the wrong problem), E18 (compile time grows quadratically; fine for short pieces), and E17's remark that `approved-by: Marshall` is a string anyone could type (by design). **Recommend accepting them**, listing them under "known limitations" in `VERIFY.md`.
+
+**Options.**
+
+- **A (recommended).** Part 1 as written, as F17. Part 2 as recommended: decisions 1 to 5 and 7 as stated, and decision 6 rejecting one-line blocks. The new fixtures and P8–P10 go into contract section 6 with your approval.
+- **B.** Part 1 only. Decide Part 2 item by item.
+- **C.** Edit any item.
+
+**Blocked.** `VERIFY.md` and Gate B wait for these fixes.
+
+**Answer.** (pending)
+
 ## Q9 · 2026-11-30 · after F15 · answered
 
 **Question.** Should deploying the playground be part of 0.1, before the evaluator and Gate B?
