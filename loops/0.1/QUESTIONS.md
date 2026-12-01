@@ -2,7 +2,7 @@
 
 Newest first. Each question: date, feature, the question, what is blocked, and the answer once given.
 
-## Q8 · 2026-11-30 · F13 · open
+## Q8 · 2026-11-30 · F13 · answered
 
 **Question.** F13 (the playground: editor, live score, error panel, keeping the last good score) needs a score renderer in the browser, a browser test runner, and a new `./verify` layer. The contract names the tests (P1–P3) but not these. Each is a new dependency or a protected change, so I need your decision.
 
@@ -32,7 +32,7 @@ Newest first. Each question: date, feature, the question, what is blocked, and t
 
 **Blocked.** F13, and F14 and F15 after it.
 
-**Answer.** (pending)
+**Answer (2026-11-30, Marshall in the conversation).** "let's option A, and yes feel free to help upgrade Node in my local machine". Points 0 to 5 as written: the Verovio spike first; `verovio` 6.4.1 and `@playwright/test` as new dependencies; a `<textarea>` editor; `playground/`; layer 11 "browser" in `tools/verify.py`; CI installs Node packages and Chromium. Node upgraded to 24 locally.
 
 ## Q7 · 2026-11-30 · F12 · answered
 
