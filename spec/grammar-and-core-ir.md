@@ -247,7 +247,7 @@ The Core IR is the piece with every shorthand resolved: no carried octaves, no k
 ```rust
 pub struct Piece {
     pub title: Option<String>,
-    pub tempo: Tempo,                    // quarter notes per minute; a time map from 0.8
+    pub tempo: Tempo,                    // quarter notes per minute; a time map from 0.9
     pub parts: Vec<Part>,
 }
 
@@ -294,7 +294,7 @@ pub struct Duration { pub base: Base, pub dots: u8 }       // Base: 1, 2, 4 … 
 | `Pitch` stores letter, alteration and octave, never a MIDI number | Spelling is meaning: F-sharp and G-flat print differently |
 | `TimeSig` is a pair | 3/4 and 6/8 are equal as numbers but different meters |
 | `Bar` is a separate list, not a container of events | Events are identified by time; bars are laid over them, so free bars and pickups fit later |
-| `Position` has an `order` field from the start | Grace notes (0.6) need two events at one time, ordered |
+| `Position` has an `order` field from the start | Grace notes (0.7) need two events at one time, ordered |
 | `Alter` is a *newtype* that can only be built in range | A triple sharp cannot exist, so no later step has to handle one |
 | `Event.src` | Diagnostics and click-to-source always know their source |
 
@@ -385,7 +385,7 @@ A valid Core IR has two meanings, a score and a sound, defined as two functions 
 
 **CS concept: denotational semantics.** A *denotational* definition gives a program's meaning as a mathematical object, built from the meanings of its parts. Zhiyin has two such meaning functions, one into scores and one into sound. The research claim of the white paper is that they can be designed together so that they always agree where they overlap.
 
-**The sound reading in 0.1–0.2.** Each note becomes a key number, an onset and a length in seconds, with a fixed loudness (velocity 80) until dynamics arrive in 0.8. With time t in whole notes and tempo T in quarter notes per minute:
+**The sound reading in 0.1–0.2.** Each note becomes a key number, an onset and a length in seconds, with a fixed loudness (velocity 80) until dynamics arrive in 0.9. With time t in whole notes and tempo T in quarter notes per minute:
 
 ```latex
 \text{seconds}(t) = t \cdot 4 \cdot \frac{60}{T}
@@ -422,10 +422,11 @@ Each later version should add rules and types without changing the meaning of an
 | --- | --- | --- |
 | 0.3 Rests | `r`, `R`, `_` as events; an omitted staff may become a full-bar rest | `EventKind::Rest { written, style }` |
 | 0.4 Dots and ties | `~` after a note | `written: Vec<Duration>`: one sounding note, several written pieces; accidentals carried through ties |
-| 0.5 Chords | `[G3 B D4]/2.`, `q`, `let` for constant chords; named chords `[C4 maj7 bass E]` (absolute, short quality names); `chord-symbols on`, `!sym`, `!nosym` | `Note { pitches: Vec<Pitch>, … }`, ties per pitch; a symbol table for `let` names, scoped to key scopes; an optional written chord name on the chord, used only to print it; an interval speller that stacks chord tones by letter name |
-| 0.6 Grace notes | `grace { … }`, short and long | `EventKind::Grace`, `Position.order` below zero; the `ornaments` setting |
-| 0.7 Ornaments | `!tr`, `!mordent`, `!prall`, `!turn` | `Mark::Ornament`; the sound reading expands it using the key |
-| 0.8 Expression | Slurs `( )`, `!p`, `cresc { }`, articulations, tempo words | `Mark`, `Direction` (a position and a scope) and `Span` (two ends); a tempo map instead of one tempo |
+| 0.5 Chords | `[G3 B D4]/2.`, `q`, `let` for constant chords | `Note { pitches: Vec<Pitch>, … }`, ties per pitch; a symbol table for `let` names, scoped to key scopes |
+| 0.6 Named chords | \[C4 maj7 bass E\] (absolute roots, short quality names, alterations such as b9); the header line chord-symbols on; the marks !sym and !nosym | An optional written chord name on the chord, used only to print it; an interval speller that stacks chord tones by letter name |
+| 0.7 Grace notes | `grace { … }`, short and long | `EventKind::Grace`, `Position.order` below zero; the `ornaments` setting |
+| 0.8 Ornaments | `!tr`, `!mordent`, `!prall`, `!turn` | `Mark::Ornament`; the sound reading expands it using the key |
+| 0.9 Expression | Slurs `( )`, `!p`, `cresc { }`, articulations, tempo words | `Mark`, `Direction` (a position and a scope) and `Span` (two ends); a tempo map instead of one tempo |
 | 1.1 | `run 3/8 { }`, `block 32 free`, two voices, tuplets | Bars whose length differs from the time signature; several voices per staff |
 | 1.2 | Named phrases, `form`, `times`, `transpose` by interval | Phrase values; the laws of the composition algebra as property tests |
 | 1.3 and later | Several parts, chord symbols, Roman numerals and Nashville numbers, drum staff, swing, lyrics | A harmony layer, unpitched events, a groove layer over the time map |
