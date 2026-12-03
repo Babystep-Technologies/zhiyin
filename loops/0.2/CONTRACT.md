@@ -1,11 +1,11 @@
-# Version 0.2 contract: key signatures, courtesy accidentals and the online playground
+# Version 0.2 contract: key signatures and courtesy accidentals
 
 **Status:** DRAFT, waiting for Marshall's approval at Gate A. Nothing below is approved until this line says so.
-**Process:** `zhiyin-studio/loops/LOOP-DESIGN.md`. Plan: `zhiyin-studio/docs/implementation-plan.md`, iteration 5 (0.2 Pitch), plus the deploy moved here from 0.1 (0.1 Q9).
+**Process:** the same loop as 0.1: a contract approved by Marshall (Gate A), one feature per session checked by `./verify`, an independent evaluation, then `VERIFY.md` and Gate B. Scope: iteration 5 of the implementation plan (0.2 Pitch). Hosting the playground is not part of this contract: Marshall sets it up himself.
 
 ## 1. Goal
 
-A person types a piece with a key signature (`key G major`), and the plain letter `F` means F-sharp, the score prints the signature, and the sound follows it. The courtesy signs that printed scores use (the reminder natural after a sharp) are drawn. The playground is online, one folder per version (`/v0.1/`, `/v0.2/`), behind an invite-only login, so testers can use it without Marshall's laptop.
+A person types a piece with a key signature (`key G major`), and the plain letter `F` means F-sharp, the score prints the signature, and the sound follows it. The courtesy signs that printed scores use (the reminder natural after a sharp) are drawn.
 
 ## 2. In scope
 
@@ -15,11 +15,10 @@ A person types a piece with a key signature (`key G major`), and the plain lette
 - **Courtesy accidentals** (decision K5): a reminder sign, in parentheses, in the bar after an alteration and on the same letter in another octave within the bar.
 - New errors for malformed keys (section 6, fixtures `015-*`); the "key signatures arrive in 0.2" message is gone.
 - The playground's "What's new" gains the 0.2 syntax, with two browser tests (P11, P12).
-- **Deploy** (decision K7): a GitHub Actions workflow publishes `playground/dist/v0.N/` on a version tag, to Google Cloud, behind invite-only sign-in, leaving older versions online.
 
 ## 3. Out of scope (later versions)
 
-Rests (0.3); ties and the tie rule for accidentals (0.4); chords and two-staff instruments such as piano (0.5); named chords (0.6); grace notes (0.7); ornaments (0.8); marks, dynamics and tempo changes (0.9); modes other than major and minor; a per-note switch for courtesy signs; Unicode accidentals (♯ ♭ ♮); SoundFont playback; a custom domain. Each later construct keeps its clear "arrives in 0.x" error.
+Rests (0.3); ties and the tie rule for accidentals (0.4); chords and two-staff instruments such as piano (0.5); named chords (0.6); grace notes (0.7); ornaments (0.8); marks, dynamics and tempo changes (0.9); modes other than major and minor; a per-note switch for courtesy signs; Unicode accidentals (♯ ♭ ♮); SoundFont playback; hosting the playground online (Marshall, outside this contract). Each later construct keeps its clear "arrives in 0.x" error.
 
 ## 4. Decisions needed at Gate A
 
@@ -31,9 +30,7 @@ Rests (0.3); ties and the tie rule for accidentals (0.4); chords and two-staff i
 | K4 | Key changes | Only between blocks, because a scope holds whole blocks. The new signature is printed at the first bar of the scope, and the old one is restored at the first bar after it. Block bar numbers continue across scopes |
 | K5 | Courtesy accidentals (0.1 Q7 of the spec) | Computed by two rules, printed **in parentheses** (`<accidental parentheses="yes">`), always on. C1: in the bar after one that ended with a note altered away from the key, the first note of that letter and octave whose pitch is the key's own. C2: within a bar, the first note of the same letter in another octave, when an earlier note of that letter in the bar was altered away from the key, and its pitch is the key's own. A required sign is never also a courtesy sign. A per-note switch comes later. **Consequence: two approved 0.1 expectations change** (section 6, "Changes to approved 0.1 expectations") |
 | K6 | MIDI and the key | Unchanged. No key-signature meta-event: the MIDI file's notes are already spelled |
-| K7 | Deploy | The first deploy publishes `/v0.2/`, and `/v0.1/` is published from the tag `v0.1.0`. A tag `vX.Y.Z` publishes `/vX.Y/`; a tag `vX.Y.Z-rc.N` publishes `/vX.Y-rc/` (replaced each time), so Marshall can check a release candidate **before** the final tag, as at Gate B. Sign-in is invite-only. Hosting choices are in `QUESTIONS.md` Q1 |
-| K8 | Build order | The plan lists deploy first. It is last here (F22) because it needs Marshall's Google Cloud setup, and nothing else waits on it |
-| K9 | Approval scope | Approving this contract also approves adding `.github/workflows/deploy.yml` (a new file) and the two changed 0.1 expectations in section 6. Nothing else protected changes |
+| K7 | Approval scope | Approving this contract also approves the two changed 0.1 expectations in section 6. Nothing else protected changes |
 
 ## 5. Features
 
@@ -43,7 +40,6 @@ Rests (0.3); ties and the tie rule for accidentals (0.4); chords and two-staff i
 | F19 | Key errors: malformed or too large keys, unclosed or nested scopes, a repeated or late `key` | `015-*` | F18 |
 | F20 | Courtesy accidentals, and the two changed 0.1 expectations | `014a` to `014f`, `002b`, `002c` | F18 |
 | F21 | Playground: "What's new" for 0.2; browser tests P11, P12 | P11, P12 | F20 |
-| F22 | Deploy: tag-triggered publish to Google Cloud, versioned paths, invite-only sign-in | D1 to D6 (section 6) | F21 and Marshall's hosting setup (Q1) |
 
 `./verify` layers 1–10 apply as in 0.1. Fixtures `013`, `014`, `015` are checked by layers 2–6, 9 and 10, and rendered by layer 7. Layer 5 compares notes and printed-sign text only: the key signature and the parentheses are checked by the approved snapshots and by looking (`VERIFY.md`).
 
@@ -179,7 +175,7 @@ Courtesy signs are printed in parentheses. Rules C1 and C2 are in decision K5.
 | 1 | 1/2 | 1/4 | F6 | 89 | natural (courtesy) |
 | 1 | 3/4 | 1/4 | F#4 | 66 | - |
 
-### Changes to approved 0.1 expectations (approved by this contract, K5 and K9)
+### Changes to approved 0.1 expectations (approved by this contract, K5 and K7)
 
 Courtesy signs change two fixtures from 0.1. Only the printed sign changes: pitches, times and MIDI are identical. Their `expected.notes` last column and their MusicXML snapshots change; the other `002*` and `007` snapshots must not change.
 
@@ -217,19 +213,6 @@ The help for E0502 names the same-sounding key only when that key needs at most 
 
 "What's new" (checked by P7, which requires every example to compile) gains a 0.2 section with three entries, each with an example: **Key** (`key D major` ⏎ `melody: D4/4 E F G \| A/1`), **Key scopes** (`part vn violin` ⏎ `block 1 {` ⏎ `  vn: C4/1` ⏎ `}` ⏎ `key G major {` ⏎ `  block 2 {` ⏎ `    vn: F4/1` ⏎ `  }` ⏎ `}`), and **Reminder signs** (`melody: F#4/1 \| F/1`).
 
-### Deploy (F22)
-
-The exact hosting is set by Q1. Whatever it is, these hold, and each is checked by a smoke test that the workflow runs against the published address (Playwright, no sign-in) and by Marshall at Gate B:
-
-| # | Expected |
-| --- | --- |
-| D1 | Pushing a tag `vX.Y.Z` runs the workflow, which builds `playground/dist/` and publishes `vX.Y/` under the base address. Earlier versions stay online. A tag `vX.Y.Z-rc.N` publishes `vX.Y-rc/` and does not touch `vX.Y/` |
-| D2 | After the first run, `/v0.1/` (built from the tag `v0.1.0`) and `/v0.2/` (or its release-candidate path) both load the playground, compile `melody: C4/4 D E F`, and draw four notes |
-| D3 | Without signing in, a request for any path, including `/v0.1/verovio/NOTICE.txt`, gets the sign-in page or an error, never a playground file. An invited tester signs in and reaches the playground. Marshall confirms this with an account that is not invited |
-| D4 | Share links work online: the piece travels after `#`, so the server never receives it, and a link opens the same piece in the same version |
-| D5 | The workflow holds no long-lived key: it signs in to Google Cloud with workload identity (OIDC). Marshall's setup steps are in `loops/0.2/DEPLOY-SETUP.md`, written in F22 |
-| D6 | Re-running the workflow for an old tag republishes that version unchanged |
-
 ## 7. Done means
 
-All five features (F18–F22) pass `./verify` with evidence, and the deploy smoke test passes; the evaluator's findings are fixed or accepted by Marshall; `VERIFY.md` is written; Marshall checks the release candidate online with an invited and a non-invited account (Gate B); the version is set to `0.2.0` and the tag `v0.2.0` is pushed, which publishes `/v0.2/`. Before the playground is shared with testers, Marshall confirms the Verovio LGPL-3.0 notice (0.1 Q8, point 1).
+All four features (F18–F21) pass `./verify` with evidence; the evaluator's findings are fixed or accepted by Marshall; `VERIFY.md` is written; Marshall completes it at Gate B; the version is set to `0.2.0` and the tag `v0.2.0` is pushed. Publishing the playground is Marshall's own task (outside this contract); before the address is shared, he confirms the Verovio LGPL-3.0 notice (0.1 Q8, point 1).

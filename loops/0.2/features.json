@@ -74,23 +74,6 @@
       ],
       "passes": false,
       "evidence": ""
-    },
-    {
-      "id": "F22",
-      "title": "Deploy: tag-triggered publish to Google Cloud, versioned paths, invite-only sign-in",
-      "fixtures": [
-        "D1",
-        "D2",
-        "D3",
-        "D4",
-        "D5",
-        "D6"
-      ],
-      "depends_on": [
-        "F21"
-      ],
-      "passes": false,
-      "evidence": ""
     }
   ]
 }
