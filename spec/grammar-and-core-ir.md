@@ -422,13 +422,13 @@ Each later version should add rules and types without changing the meaning of an
 | --- | --- | --- |
 | 0.3 Rests | `r`, `R`, `_` as events; an omitted staff may become a full-bar rest | `EventKind::Rest { written, style }` |
 | 0.4 Dots and ties | `~` after a note | `written: Vec<Duration>`: one sounding note, several written pieces; accidentals carried through ties |
-| 0.5 Chords | `[G3 B D4]/2.`, `q`, `let` for constant chords | `Note { pitches: Vec<Pitch>, … }`, ties per pitch; a symbol table for `let` names, scoped to key scopes |
+| 0.5 Chords | `[G3 B D4]/2.`, `q`, `let` for constant chords; named chords `[C4 maj7 bass E]` (absolute, short quality names); `chord-symbols on`, `!sym`, `!nosym` | `Note { pitches: Vec<Pitch>, … }`, ties per pitch; a symbol table for `let` names, scoped to key scopes; an optional written chord name on the chord, used only to print it; an interval speller that stacks chord tones by letter name |
 | 0.6 Grace notes | `grace { … }`, short and long | `EventKind::Grace`, `Position.order` below zero; the `ornaments` setting |
 | 0.7 Ornaments | `!tr`, `!mordent`, `!prall`, `!turn` | `Mark::Ornament`; the sound reading expands it using the key |
 | 0.8 Expression | Slurs `( )`, `!p`, `cresc { }`, articulations, tempo words | `Mark`, `Direction` (a position and a scope) and `Span` (two ends); a tempo map instead of one tempo |
 | 1.1 | `run 3/8 { }`, `block 32 free`, two voices, tuplets | Bars whose length differs from the time signature; several voices per staff |
 | 1.2 | Named phrases, `form`, `times`, `transpose` by interval | Phrase values; the laws of the composition algebra as property tests |
-| 1.3 and later | Several parts, chord symbols, drum staff, swing, lyrics | A harmony layer, unpitched events, a groove layer over the time map |
+| 1.3 and later | Several parts, chord symbols, Roman numerals and Nashville numbers, drum staff, swing, lyrics | A harmony layer, unpitched events, a groove layer over the time map |
 
 **Imports (decided November 22, arriving with baos in 1.4).** Imports come first in a file, Python style, and bao names are always qualified:
 
