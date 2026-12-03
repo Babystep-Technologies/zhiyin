@@ -103,17 +103,167 @@ These files exist after `./verify` has run.
 cd playground && npm start
 ```
 
-Open http://127.0.0.1:4173/ in Chrome (it redirects to `/v0.1/`). Stop the server with Ctrl+C.
+Open http://127.0.0.1:4173/ in Chrome (it redirects to `/v0.1/`). Stop the server with Ctrl+C. For each scenario, select all in the editor, paste the text, and compare with "Expect". Every score should appear within a second; press **Play** whenever you want to hear it. I ran every source below through the compiler to check the expected messages.
 
-1. **Type** `melody: C4/4 D E F`. The score should appear within a second. Press **Play** and hear four notes, half a second apart.
-2. **Make an error:** add `/2` to the last note (`F/2`). A red panel should show **E0402 "bar 1 of melody lasts 5/4; 4/4 is 1/4 shorter"**, with its line and column, and the score should stay on screen, dimmed. Click the problem: the cursor jumps there.
-3. **Fix it** by deleting the `/2`. The panel clears and the score is bright again.
-4. **Share:** press Share ("Link copied"), open a private window and paste the link. The same text and score should appear. The address has `/v0.1/#` in it.
-5. **Feedback:** press Feedback. Your mail app should open a new message to you, subject "Zhiyin playground feedback", with a link in the body. (Close it without sending.)
-6. **What's new:** open it. Every example has a "Try it" button; try three. Each should load into the editor and draw.
-7. **More mistakes**, each should give a clear message with a code and a help line: `melody: c4/4` (lowercase note), `melody: C4/3` (bad length), `time 3/5`, `melody: C4/1 | | D4/1` (empty bar), `part tb tuba`.
-8. **Later versions:** `melody: C4/2 r/2` should say "rests arrive in 0.3", not just fail.
-9. **Look** at it in dark mode (System Settings, Appearance) and with the browser window made narrow, like a phone.
+### A. Pieces that should work
+
+**A1. Four notes**
+```
+melody: C4/4 D E F
+```
+Expect: four quarter notes C D E F in 4/4, treble clef, labelled "Melody". Play: four even notes, half a second apart (tempo 120).
+
+**A2. Ode to Joy (title and tempo)**
+```
+title "Ode to Joy"
+tempo 108
+melody: E4/4 E F G | G F E D | C C D E | E/4. D/8 D/2
+```
+Expect: the title above the score, four bars, 15 notes. Bar 4 starts with a dotted quarter E followed by an eighth D, then a half note D. Play: the familiar tune, a little slower than A1.
+
+**A3. Accidentals and the barline rule**
+```
+melody: F#4/4 F G F= | F/1
+```
+Expect: a sharp on the first F, none on the second, a natural sign on the third F, then none, and in bar 2 a whole note F with no sign. Play: the second note is still F-sharp, and the natural F in bar 1 is lower.
+
+**A4. Double signs**
+```
+melody: F#4/4 Bb Ebb C##
+```
+Expect: a sharp, a flat, a double flat and a double sharp, in that order, each printed.
+
+**A5. Dots**
+```
+melody: C4/4. D/8 E/2 | F/2. G/4 | A/8 B C5 D E F G A | B/2.. C/8
+```
+Expect: dotted notes show one dot (two dots on the last half note B). The bars are 4/4 and add up. Play: the rhythm swings long-short; the eighths run quickly.
+
+**A6. Short notes**
+```
+time 2/4
+tempo 160
+melody: G4/16 A B C5 D E F G | A/2
+```
+Expect: sixteenth notes (double beams) in 2/4, then a half note. Play: a fast run up, then a long A.
+
+**A7. Compound time**
+```
+time 6/8
+melody: C4/8 D E F G A | B/4. C5/4.
+```
+Expect: 6/8 on the staff, two bars, the second made of two dotted quarters. Play: a lilting two-beat feel.
+
+**A8. Three-four**
+```
+time 3/4
+melody: C4/4 D E | F/2 G/4 | A/2.
+```
+Expect: three bars in 3/4, the last a dotted half note.
+
+**A9. Cello**
+```
+part vc cello
+vc: C3/2 G | A/1
+```
+Expect: the part is labelled "Cello", with a bass clef. Play: low notes (it is a plain tone, not a cello sound).
+
+**A10. Two parts, then the same in two blocks**
+```
+part vn violin
+part vc cello
+block 1..2 {
+  vn: G4/2 A | B/1
+  vc: G2/1 | D3/1
+}
+```
+Expect: two staves, treble above bass, joined, bars lined up. Play: both parts sound together; listen for whether it is too loud. Now replace it with this, which should look **identical**:
+```
+part vn violin
+part vc cello
+block 1 {
+  vn: G4/2 A
+  vc: G2/1
+}
+block 2 {
+  vn: B4/1
+  vc: D3/1
+}
+```
+
+**A11. Three parts**
+```
+part vn violin
+part fl flute
+part vc cello
+block 1..2 {
+  vn: E5/2 D | C/1
+  fl: G4/1 | E4/1
+  vc: C3/1 | G2/1
+}
+```
+Expect: three staves, three instrument names, lined up.
+
+**A12. The edges of the keyboard**
+```
+melody: C0/1 | C9/1
+```
+Expect: a whole note far below the staff (ledger lines) and one far above. It is fine if it looks extreme, and if Play sounds very low then very high (the first may be nearly inaudible).
+
+**A13. A comment**
+```
+// the first phrase
+melody: C4/4 D E F // up four notes
+```
+Expect: it compiles exactly like A1; comments are ignored.
+
+### B. Mistakes: each should explain itself
+
+For every one, the red panel shows the code, line, column and a message; the last good score stays on screen, dimmed, with "(last good score; fix the problems to update it)". Click the problem to jump to its position. Start from a good score such as A1 so there is a score to dim.
+
+| Paste | Expect |
+| --- | --- |
+| `melody: C4/4 D E F/2` | **E0402** at 1:18, "bar 1 of melody lasts 5/4; 4/4 is 1/4 shorter" |
+| `melody: C4/2 D/4` | **E0401** at 1:9, "bar 1 of melody lasts 3/4; 4/4 needs 1/4 more" |
+| `melody: c4/4` | **E0101** "notes use capital letters" |
+| `melody: H4/1` | **E0102** "`H` is not a note letter" |
+| `melody: C4/3` | **E0103** "`/3` is not a note length" |
+| `melody: C10/1` | **E0104** "`C10/1` is not a note" |
+| `melody: C4/1 \ D4/1` | **E0105** "`\` is not a note, a name or a number" |
+| `melody: C4/1 \| \| D4/1` | **E0403** "bar 2 of melody is empty" |
+| `time 3/5` then `melody: C4/1` | **E0204** "`3/5` is not a time signature" |
+| `tempo 0` then `melody: C4/1` | **E0205** "tempo 0 is out of range" |
+| `part tb tuba` then `tb: C4/1` | **E0305** "`tuba` is not an instrument in 0.1" |
+| `part vn violin` then `vn: C4/1` then `vc: C3/1` | **E0307** at 3:1 "there is no part `vc`" |
+| `part vn violin`, `part vc cello`, then a block 1 with only a `vn:` line | **E0309** "block 1 has no line for vc" |
+| `melody: C4/1` then `melody: D4/1` | **E0310** at 2:1 "melody already has a line in this block" |
+
+### C. Later versions: a clear "arrives in 0.x", not a crash
+
+| Paste | Expect (code E0208) |
+| --- | --- |
+| `key G` then `melody: F4/1` | "key signatures arrive in 0.2" |
+| `melody: C4/2 r/2` | "rests arrive in 0.3" |
+| `melody: C4/1~ C4/1` | "ties arrive in 0.4" |
+| `melody: [C4 E4 G4]/1` | "chords arrive in 0.5" (twice; known, section 7) |
+
+### D. A hint, not an error
+
+```
+melody: B4/2 C | C4/2 C6
+```
+Expect: it compiles and draws. A grey hint **H0301** at 1:14 says the carried octave makes C4, "a seventh below B4", in case you meant C5. The score still appears, with the C an octave lower than you may expect. Change the second note to `C5` and the hint goes.
+
+### E. The playground itself
+
+1. **Fix a mistake:** from B, edit a bad bar into a good one. The panel clears and the score is bright again.
+2. **Share:** press Share ("Link copied"), open a private window and paste the link. Same text, same score. The address has `/v0.1/#` in it. Now type a change: the address bar follows your edits, so reloading never brings back an older version.
+3. **Feedback:** press Feedback. Your mail app opens a new message to you, subject "Zhiyin playground feedback", with a link to the piece on screen in the body. Change the text, press Feedback again: the link is for the new text. (Close it without sending.)
+4. **What's new:** open it. Every example has a "Try it" button; try at least three. Each loads into the editor and draws.
+5. **Typing fast:** type slowly and quickly; the score should follow you without freezing, and a half-typed note should not crash anything, just show a problem.
+6. **Empty editor:** delete everything. The placeholder "Type a melody, such as melody: C4/4 D E F" appears, with no error.
+7. **Long text:** paste `melody: C4/1 | D4/1 | E4/1 | F4/1 | G4/1 | A4/1 | B4/1 | C5/1 | C5/1 | B4/1 | A4/1 | G4/1 | F4/1 | E4/1 | D4/1 | C4/1`. It should stay quick, and the score should wrap onto several lines.
+8. **Look:** switch macOS to dark mode (System Settings, Appearance): the score ink should stay readable. Narrow the browser window, like a phone: the editor, score and panel stay in one column with nothing cut off, and What's new fits the screen.
 
 ## 6. Checklist
 
@@ -122,10 +272,10 @@ Open http://127.0.0.1:4173/ in Chrome (it redirects to `/v0.1/`). Stop the serve
 - [ ] The six scores in section 3 look right, as described
 - [ ] The two-part score has a treble and a bass staff, lined up
 - [ ] The MIDI files in section 4 sound as described
-- [ ] Playground: typing, errors, fixing, Play (steps 1 to 3)
-- [ ] Playground: Share and Feedback (steps 4 and 5)
-- [ ] Playground: What's new and "Try it" (step 6)
-- [ ] The error messages in step 7 are clear to a musician
+- [ ] Playground A: every piece draws as described and sounds right
+- [ ] Playground B: every mistake gives the stated code, and the message is clear to a musician
+- [ ] Playground C and D: later-version errors and the hint
+- [ ] Playground E: fixing, Share, Feedback, What's new, empty editor, long text
 - [ ] The playground looks fine in dark mode and when narrow
 - [ ] You looked at a few of the approved snapshots (see below) and they show what the contract says
 - [ ] You accept the known limitations in section 7
