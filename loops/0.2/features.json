@@ -1,0 +1,96 @@
+{
+  "version": "0.2",
+  "status": "draft",
+  "rules": "Agents may change only `passes` and `evidence`. Everything else changes only in a commit marked approved-by: Marshall. DRAFT: do not start these features until the contract's status line says approved.",
+  "features": [
+    {
+      "id": "F18",
+      "title": "The key header and key scopes: parse, resolve, print the signature",
+      "fixtures": [
+        "013a-key-g-major",
+        "013b-written-in-key",
+        "013c-flat-key",
+        "013d-minor",
+        "013e-scope-changes-key",
+        "013f-header-key",
+        "013g-header-and-scope",
+        "013h-sharp-returns",
+        "013i-empty-scope"
+      ],
+      "depends_on": [],
+      "passes": false,
+      "evidence": ""
+    },
+    {
+      "id": "F19",
+      "title": "Key errors",
+      "fixtures": [
+        "015-E0210-missing",
+        "015-E0210-mode",
+        "015-E0210-octave",
+        "015-E0210-double",
+        "015-E0502",
+        "015-E0203",
+        "015-E0201",
+        "015-E0211-close",
+        "015-E0211-inside",
+        "015-E0312",
+        "015-E0311-key"
+      ],
+      "depends_on": [
+        "F18"
+      ],
+      "passes": false,
+      "evidence": ""
+    },
+    {
+      "id": "F20",
+      "title": "Courtesy accidentals, and the two changed 0.1 expectations",
+      "fixtures": [
+        "014a-other-octave",
+        "014b-next-bar-key",
+        "014c-next-bar-only-once",
+        "014d-no-courtesy-for-the-key",
+        "014e-required-not-courtesy",
+        "014f-each-other-octave",
+        "002b-other-octave",
+        "002c-barline-cancels"
+      ],
+      "depends_on": [
+        "F18"
+      ],
+      "passes": false,
+      "evidence": ""
+    },
+    {
+      "id": "F21",
+      "title": "Playground: What's new for 0.2",
+      "fixtures": [
+        "P11",
+        "P12"
+      ],
+      "depends_on": [
+        "F20"
+      ],
+      "passes": false,
+      "evidence": ""
+    },
+    {
+      "id": "F22",
+      "title": "Deploy: tag-triggered publish to Google Cloud, versioned paths, invite-only sign-in",
+      "fixtures": [
+        "D1",
+        "D2",
+        "D3",
+        "D4",
+        "D5",
+        "D6"
+      ],
+      "depends_on": [
+        "F21"
+      ],
+      "passes": false,
+      "evidence": ""
+    }
+  ]
+}
