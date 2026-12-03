@@ -17,6 +17,8 @@ rustup target add wasm32-unknown-unknown
 cd playground && npm ci && npx playwright install chromium && cd ..
 ```
 
+**If `./verify` says `No such file or directory: 'cargo'`**, your terminal does not have Rust on its PATH. Fix it for good with `echo '. "$HOME/.cargo/env"' >> ~/.zshrc`, then open a new terminal (or, for this terminal only, run `. "$HOME/.cargo/env"`).
+
 `./verify` creates the Python tools (`.venv`: music21, mido, Verovio) the first time it runs. Every command below runs from the repository root, `/Users/mshen/Projects/zhiyin`, in a **new terminal** (so it picks up Node 24; check with `node --version`, expecting v24).
 
 ## 2. Run the checks
