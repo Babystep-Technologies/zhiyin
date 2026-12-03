@@ -162,3 +162,10 @@ Append-only. One entry per session: feature, what changed, evidence, anything su
   - The Q10 table gave a compiling fixture no expected notes, which Q11 fixed. Expected results for a fixture that compiles need notes as well as diagnostics.
 - **Accepted as known limitations (Q10, decision 7):** E16 (some mistakes give two errors), E18 (compile time grows quadratically with length), and the approval string being typeable.
 - **Next:** `VERIFY.md`, then Gate B.
+
+## 2026-12-03 Gate B: 0.1 approved
+
+- Marshall followed `VERIFY.md` and said "I approve 0.1".
+- Workspace version set from `0.1.0-dev` to `0.1.0`; tag `v0.1.0`.
+- **Evidence:** `./verify` PASS 416/416 and `--selftest` PASS 2/2 with the version at 0.1.0.
+- **Notes:** the playground builds to `dist/v0.1/` from the version in `Cargo.toml`. Deploy is the first feature of 0.2 (Q9). Verovio's LGPL-3.0 notice still needs Marshall's review before the playground goes public.
