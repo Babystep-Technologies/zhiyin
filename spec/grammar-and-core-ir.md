@@ -443,7 +443,21 @@ qualified   = NAME "." NAME ;                                      (* lk.drums *
 
 An import anywhere but the top is an error. Names brought in with `from … import` enter the file's symbol table directly, so a clash with a part, a `let` name or another import is an error; there is no `import *`, because a bao that adds a name later must never change a piece that did not ask for it. The dot means two things, part and staff (`pno.rh`) or bao and name (`lk.drums`); the resolver tells them apart through the symbol table, and a name used as both is an error.
 
-**Local files (decided December 4, arriving in 1.3).** The same `import_line` also loads files of the same project: `import piano` reads `piano.zy` from the importing file's folder, and `from drums import groove-a` takes one name from `drums.zy`. A NAME is looked up among the project's files and the Baofile's baos; one that matches both is an error asking for a rename. Files share named phrases, `let` values and part declarations; a phrase keeps the key scope it was written in. An import loop is an error that names the files in it. Every file is also a complete piece, and the project's entry (`main.zy` by default) is named in the Baofile.
+**Local files (decided December 4, arriving in 1.3).** The same `import_line` also loads files of the same project: `import piano` reads `piano.zy` from the project root (the folder holding the Baofile), and `from drums import groove-a` takes one name from `drums.zy`. A NAME is looked up among the project's files and the Baofile's baos; one that matches both is an error asking for a rename. Files share named phrases, `let` values and part declarations; a phrase keeps the key scope it was written in. An import loop is an error that names the files in it. Every file is also a complete piece, and the project's entry (`main.zy` by default) is named in the Baofile.
+
+**Root and relative imports (decided December 4).** `import` and `from` look in the project root, then the Baofile's baos; `import_relative` and `from_relative` look in the importing file's folder. Subfolders are slash paths without the `.zy` extension, the last segment is the bound name, and `..` is allowed only in relative paths and never above the project root.
+
+```ebnf
+import_line = "import" path [ "as" NAME ] NL                        (* import parts/piano *)
+            | "import_relative" rel_path [ "as" NAME ] NL         (* import_relative common *)
+            | "from" path "import" alias { "," alias } NL           (* from parts/drums import fill *)
+            | "from_relative" rel_path "import" alias { "," alias } NL ;
+path        = NAME { "/" NAME } ;                                   (* from the project root, or a bao *)
+rel_path    = { ".." "/" } NAME { "/" NAME } ;                      (* from this file's folder *)
+alias       = NAME [ "as" NAME ] ;
+```
+
+Inside an import line `/` separates folders; it means a length only after a note, and an import line holds none. Two imports binding the same last segment are an error asking for `as`.
 
 **CS concept: expression grammars and precedence.** From 1.2, operations make the grammar grow *expressions*: `verse then (chorus with bass) times 2`. An expression grammar needs *precedence* (which operator binds tighter) and *associativity* (how `a then b then c` groups). The usual tool is a *Pratt parser*, a small extension of recursive descent. Because `then` is associative and `with` is not commutative for the score, these choices are design questions, not only parsing ones; the white paper's composition laws should decide them.
 
