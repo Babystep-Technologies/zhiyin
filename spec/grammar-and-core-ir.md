@@ -429,7 +429,7 @@ Each later version should add rules and types without changing the meaning of an
 | 0.9 Expression | Slurs `( )`, `!p`, `cresc { }`, articulations, tempo words | `Mark`, `Direction` (a position and a scope) and `Span` (two ends); a tempo map instead of one tempo |
 | 1.1 | `run 3/8 { }`, `block 32 free`, two voices, tuplets | Bars whose length differs from the time signature; several voices per staff |
 | 1.2 | Named phrases, `form`, `times`, `transpose` by interval | Phrase values; the laws of the composition algebra as property tests |
-| 1.3 and later | Several parts, chord symbols, Roman numerals and Nashville numbers, drum staff, swing, lyrics | A harmony layer, unpitched events, a groove layer over the time map |
+| 1.3 and later | Several parts and projects of several files (import piano), chord symbols, Roman numerals and Nashville numbers, drum staff, swing, lyrics | A harmony layer, unpitched events, a groove layer over the time map |
 
 **Imports (decided November 22, arriving with baos in 1.4).** Imports come first in a file, Python style, and bao names are always qualified:
 
@@ -442,6 +442,8 @@ qualified   = NAME "." NAME ;                                      (* lk.drums *
 ```
 
 An import anywhere but the top is an error. Names brought in with `from … import` enter the file's symbol table directly, so a clash with a part, a `let` name or another import is an error; there is no `import *`, because a bao that adds a name later must never change a piece that did not ask for it. The dot means two things, part and staff (`pno.rh`) or bao and name (`lk.drums`); the resolver tells them apart through the symbol table, and a name used as both is an error.
+
+**Local files (decided December 4, arriving in 1.3).** The same `import_line` also loads files of the same project: `import piano` reads `piano.zy` from the importing file's folder, and `from drums import groove-a` takes one name from `drums.zy`. A NAME is looked up among the project's files and the Baofile's baos; one that matches both is an error asking for a rename. Files share named phrases, `let` values and part declarations; a phrase keeps the key scope it was written in. An import loop is an error that names the files in it. Every file is also a complete piece, and the project's entry (`main.zy` by default) is named in the Baofile.
 
 **CS concept: expression grammars and precedence.** From 1.2, operations make the grammar grow *expressions*: `verse then (chorus with bass) times 2`. An expression grammar needs *precedence* (which operator binds tighter) and *associativity* (how `a then b then c` groups). The usual tool is a *Pratt parser*, a small extension of recursive descent. Because `then` is associative and `with` is not commutative for the score, these choices are design questions, not only parsing ones; the white paper's composition laws should decide them.
 

@@ -8,6 +8,7 @@ Zhiyin ships as one binary named `zy`. Where a package registry needs a name, th
 | --- | --- | --- |
 | `zy piece.zy` | Same as `zy build piece.zy` | 0.x |
 | `zy build piece.zy` | Writes `piece.musicxml` and `piece.mid` next to the source | 0.x |
+| `zy build` (no file) | Builds the project's entry file, named in the Baofile (`main.zy` by default); every file of a project still builds alone | 1.3 |
 | `zy build piece.zy --score` | MusicXML only | 0.x |
 | `zy build piece.zy --sound` | MIDI only | 0.x |
 | `zy build piece.zy -o <dir>` | Writes the outputs into `<dir>` | 0.x |
