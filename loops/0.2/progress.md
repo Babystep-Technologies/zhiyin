@@ -67,3 +67,10 @@
 - **Surprise:** the table's IR message left out the "invalid Core IR: " prefix every IR error carries; Marshall chose to add it, and the contract row and fixture were corrected with his approval. `Major` and `g` reach `key_line` as other token kinds (an unknown word, a name), which is why they had fallen into the generic message.
 - **Not changed (documented behaviour):** E05 to E07, the courtesy edge cases at a key change and for a sign equal to the key's own.
 - **Next:** write VERIFY.md for Gate B.
+
+## 2026-12-19 Gate B: version set to 0.2.0
+
+- Marshall approved 0.2 ("I approve 0.2") after working through `VERIFY.md`. The workspace version is 0.2.0 and the playground heading says 0.2, so a build lands at `/v0.2/`.
+- P5 asserted the 0.1 path, so it failed at the bump. At Marshall's choice it now derives `/v<major>.<minor>/#` from `Cargo.toml` (contract note added), so releases no longer need a test edit.
+- Surprise: a playground server left running on port 4173 made 13 browser checks fail until Marshall stopped it; the harness reports that as a test failure, not as "port in use".
+- No tag made: the `v0.2.0` tag (which triggers the deploy) waits for Marshall's request.

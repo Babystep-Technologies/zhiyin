@@ -231,6 +231,10 @@ From the independent evaluation's findings E01 to E04. Each fixture has exactly 
 
 | P13 | Open the playground | There is no element `#feedback` and no link whose address starts `mailto:`. Every file Zhiyin writes for its version (the HTML, our scripts, the style sheet, the compiler's JavaScript adapter) and Verovio's `NOTICE.txt` contain neither `mailto:` nor an email address (letters, `@`, letters, a dot, letters). Verovio's two JavaScript files are third-party and served unmodified, and hold lookalike strings that are not addresses (MEI attribute names such as `att.beaming.vis@beam.rend`), so they are not scanned (Q3) |
 
+### P5's version path (approved by Marshall at Gate B, 2026-12-19)
+
+0.1's P5 says the share link contains `/v0.1/#`. From 0.2 on, P5 expects `/v<major>.<minor>/#` for the version in the workspace `Cargo.toml`, so it keeps checking that a link names its own version and needs no edit when a version is released.
+
 ### Changes to approved 0.1 tests (approved by Marshall, Q2, 2026-12-19)
 
 The Feedback button is removed, so two approved 0.1 browser tests change; P5 and P7 do not.

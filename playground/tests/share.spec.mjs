@@ -1,5 +1,12 @@
 // Contract 0.1, section 6, "Playground browser tests": P5-P7 (F15).
 import { test, expect } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+
+// The link names the version it was made in: /v<major>.<minor>/, from the workspace Cargo.toml
+// (the same source build.mjs uses), so the test needs no edit when a version is released.
+const [, MAJOR, MINOR] = readFileSync(fileURLToPath(new URL("../../Cargo.toml", import.meta.url)), "utf8").match(/^version = "(\d+)\.(\d+)\./m);
+const VERSION_PATH = `/v${MAJOR}.${MINOR}/#`;
 
 const SOURCE = 'title "Shared"\ntime 3/4\nmelody: G4/4 A B | C5/2.';
 
@@ -20,7 +27,7 @@ async function typeAndShare(page, context) {
 
 test("P5: a copied share link opens the same source in a new page", async ({ page, context }) => {
   const link = await typeAndShare(page, context);
-  expect(link).toContain("/v0.1/#");
+  expect(link).toContain(VERSION_PATH);
 
   const other = await context.newPage();
   await open(other, link);
