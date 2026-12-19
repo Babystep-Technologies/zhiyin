@@ -103,8 +103,8 @@
       "depends_on": [
         "F19"
       ],
-      "passes": false,
-      "evidence": ""
+      "passes": true,
+      "evidence": "verify PASS 609/609 and selftest PASS 2/2 at ef6c9c6"
     }
   ]
 }

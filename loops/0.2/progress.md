@@ -59,3 +59,11 @@
 - **Surprise:** my first P13 excluded Verovio by exact path, which never matched because files are served under `v0.1/verovio/`; fixed by matching the path's end.
 - **Still true:** the playground's version label still says 0.1 until Gate B; the old address stays in git history (authored commits carry it).
 - **Next:** all of F18-F22 pass. Run the evaluator, write `VERIFY.md`, then Gate B.
+
+## 2026-12-19 F23: evaluation fixes (E01 to E04)
+
+- **Changed:** one-line key scope now gives one E0211 (E01); E0210 names the real mistake for `key G major major`, `key g major` and `key G Major` (E02); a `{` on its own line gives one E0211 and its closing `}` adds no noise (E03); Core IR `validate` checks key spans, ordered, inside the staff, at most 7 accidentals (E04, spec invariant 6); the stale courtesy comment is fixed (E08). Six `016-*` fixtures; `016-E0210-natural` was dropped by Marshall.
+- **Evidence:** `./verify` PASS 609/609 and `--selftest` PASS 2/2 at ef6c9c6. Every new snapshot was read and matches the approved table.
+- **Surprise:** the table's IR message left out the "invalid Core IR: " prefix every IR error carries; Marshall chose to add it, and the contract row and fixture were corrected with his approval. `Major` and `g` reach `key_line` as other token kinds (an unknown word, a name), which is why they had fallen into the generic message.
+- **Not changed (documented behaviour):** E05 to E07, the courtesy edge cases at a key change and for a sign equal to the key's own.
+- **Next:** write VERIFY.md for Gate B.
