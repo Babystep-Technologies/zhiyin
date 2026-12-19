@@ -218,8 +218,27 @@ pub struct Position {
 #[serde(tag = "type", rename_all = "lowercase")]
 #[non_exhaustive]
 pub enum EventKind {
-    /// Rests, chords and ties extend this enum in later versions.
+    /// Chords and ties extend this enum in later versions.
     Note { pitch: Pitch, written: Duration },
+    /// Silence. A normal rest has a written length (so its dots print); a full-bar
+    /// rest has none and is exactly as long as its bar.
+    Rest {
+        #[serde(with = "time_serde")]
+        length: Time,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        written: Option<Duration>,
+        style: RestStyle,
+    },
+}
+
+/// How a rest is drawn. Both sound the same: silence is the absence of notes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum RestStyle {
+    /// A rest of its written length.
+    Normal,
+    /// One bar of silence, drawn centred whatever the time signature.
+    FullBar,
 }
 
 impl EventKind {
@@ -227,6 +246,27 @@ impl EventKind {
     pub fn as_note(&self) -> Option<(Pitch, Duration)> {
         match self {
             EventKind::Note { pitch, written } => Some((*pitch, *written)),
+            EventKind::Rest { .. } => None,
+        }
+    }
+
+    /// The length, the style and the written length (for a normal rest), when the event is a rest.
+    pub fn as_rest(&self) -> Option<(Time, RestStyle, Option<Duration>)> {
+        match self {
+            EventKind::Rest {
+                length,
+                written,
+                style,
+            } => Some((*length, *style, *written)),
+            EventKind::Note { .. } => None,
+        }
+    }
+
+    /// How long the event lasts, whatever it is.
+    pub fn length(&self) -> Time {
+        match self {
+            EventKind::Note { written, .. } => written.value(),
+            EventKind::Rest { length, .. } => *length,
         }
     }
 }
@@ -424,12 +464,37 @@ fn validate_staff(staff: &Staff, ids: &mut std::collections::HashSet<u32>) -> Re
             if !ids.insert(event.id) {
                 return err(format!("event id {} is used twice", event.id));
             }
-            let EventKind::Note { pitch, written } = event.kind;
-            if !(-2..=2).contains(&pitch.alter) {
-                return err(format!("event {} has alteration {}", event.id, pitch.alter));
-            }
-            if !matches!(written.base, 1 | 2 | 4 | 8 | 16 | 32 | 64) || written.dots > 2 {
-                return err(format!("event {} has an unsupported length", event.id));
+            let supported =
+                |d: Duration| matches!(d.base, 1 | 2 | 4 | 8 | 16 | 32 | 64) && d.dots <= 2;
+            match event.kind {
+                EventKind::Note { pitch, written } => {
+                    if !(-2..=2).contains(&pitch.alter) {
+                        return err(format!("event {} has alteration {}", event.id, pitch.alter));
+                    }
+                    if !supported(written) {
+                        return err(format!("event {} has an unsupported length", event.id));
+                    }
+                }
+                EventKind::Rest {
+                    length,
+                    written,
+                    style,
+                } => match (style, written) {
+                    (RestStyle::Normal, Some(w)) if supported(w) && w.value() == length => {}
+                    (RestStyle::Normal, _) => {
+                        return err(format!(
+                            "rest {} needs a supported written length that equals its length",
+                            event.id
+                        ));
+                    }
+                    (RestStyle::FullBar, None) if length > Ratio::from_integer(0) => {}
+                    (RestStyle::FullBar, _) => {
+                        return err(format!(
+                            "full-bar rest {} must have no written length and a length above zero",
+                            event.id
+                        ));
+                    }
+                },
             }
             // Invariants 1 and 3: sorted, no overlap, no gaps within a single voice.
             if event.at.time != cursor {
@@ -440,14 +505,28 @@ fn validate_staff(staff: &Staff, ids: &mut std::collections::HashSet<u32>) -> Re
                     fmt_time(cursor)
                 ));
             }
-            let end = event.at.time + written.value();
+            let end = event.at.time + event.kind.length();
             // Invariant 2: every event lies inside one bar.
             let bar = staff
                 .bars
                 .iter()
                 .find(|b| b.start <= event.at.time && event.at.time < b.start + b.length);
             match bar {
-                Some(b) if end <= b.start + b.length => {}
+                Some(b) if end <= b.start + b.length => {
+                    // Invariant 7: a full-bar rest is its bar's only event, and as long as the bar.
+                    if let EventKind::Rest {
+                        style: RestStyle::FullBar,
+                        length,
+                        ..
+                    } = event.kind
+                        && (event.at.time != b.start || length != b.length)
+                    {
+                        return err(format!(
+                            "full-bar rest {} must fill bar {} exactly",
+                            event.id, b.number
+                        ));
+                    }
+                }
                 _ => return err(format!("event {} does not fit inside one bar", event.id)),
             }
             cursor = end;
@@ -500,5 +579,125 @@ mod tests {
             assert_eq!(fmt_time(parse_time(text).unwrap()), text);
         }
         assert_eq!(parse_time("1/0"), None);
+    }
+
+    /// A one-staff, one-bar piece in 4/4 holding the given events.
+    fn one_bar(events: Vec<EventKind>) -> Piece {
+        let time = TimeSig { beats: 4, unit: 4 };
+        let mut at = Ratio::from_integer(0);
+        let events = events
+            .into_iter()
+            .enumerate()
+            .map(|(i, kind)| {
+                let event = Event {
+                    id: i as u32 + 1,
+                    at: Position { time: at, order: 0 },
+                    kind: kind.clone(),
+                    src: None,
+                };
+                at += kind.length();
+                event
+            })
+            .collect();
+        Piece {
+            title: None,
+            tempo: 120,
+            parts: vec![Part {
+                id: "melody".into(),
+                instrument: Instrument {
+                    name: "Melody".into(),
+                    midi_program: 1,
+                },
+                staves: vec![Staff {
+                    id: "melody".into(),
+                    clef: Clef::Treble,
+                    bars: vec![Bar {
+                        number: 1,
+                        start: Ratio::from_integer(0),
+                        length: time.bar_length(),
+                        time,
+                    }],
+                    keys: Vec::new(),
+                    voices: vec![Voice { events }],
+                }],
+            }],
+        }
+    }
+
+    fn quarter_rest() -> EventKind {
+        EventKind::Rest {
+            length: Ratio::new(1, 4),
+            written: Some(Duration { base: 4, dots: 0 }),
+            style: RestStyle::Normal,
+        }
+    }
+
+    fn full_bar(length: Ratio<i64>) -> EventKind {
+        EventKind::Rest {
+            length,
+            written: None,
+            style: RestStyle::FullBar,
+        }
+    }
+
+    #[test]
+    fn rests_count_toward_the_bar() {
+        let note = EventKind::Note {
+            pitch: Pitch {
+                letter: Letter::C,
+                alter: 0,
+                octave: 4,
+            },
+            written: Duration { base: 4, dots: 0 },
+        };
+        let notes = vec![note.clone(), quarter_rest(), note.clone(), note.clone()];
+        assert!(one_bar(notes).validate().is_ok());
+        // A rest where a quarter is missing leaves the bar short.
+        let short = vec![note.clone(), quarter_rest(), note];
+        assert!(one_bar(short).validate().is_err());
+    }
+
+    #[test]
+    fn a_full_bar_rest_fills_its_bar() {
+        assert!(
+            one_bar(vec![full_bar(Ratio::from_integer(1))])
+                .validate()
+                .is_ok()
+        );
+        // Too short (and so the bar is not filled), and not alone in its bar.
+        assert!(
+            one_bar(vec![full_bar(Ratio::new(3, 4))])
+                .validate()
+                .is_err()
+        );
+        let with_company = vec![quarter_rest(), full_bar(Ratio::from_integer(1))];
+        assert!(one_bar(with_company).validate().is_err());
+    }
+
+    #[test]
+    fn a_rest_needs_a_matching_written_length() {
+        let wrong = EventKind::Rest {
+            length: Ratio::new(1, 2),
+            written: Some(Duration { base: 4, dots: 0 }),
+            style: RestStyle::Normal,
+        };
+        assert!(
+            one_bar(vec![wrong, quarter_rest(), quarter_rest()])
+                .validate()
+                .is_err()
+        );
+        let none = EventKind::Rest {
+            length: Ratio::from_integer(1),
+            written: None,
+            style: RestStyle::Normal,
+        };
+        assert!(one_bar(vec![none]).validate().is_err());
+    }
+
+    #[test]
+    fn a_rest_survives_json() {
+        let piece = one_bar(vec![full_bar(Ratio::from_integer(1))]);
+        let again = Piece::from_json(&piece.to_json()).unwrap();
+        assert_eq!(piece, again);
     }
 }

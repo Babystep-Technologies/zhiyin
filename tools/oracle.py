@@ -2,7 +2,8 @@
 
 None of these checks use Zhiyin's own code to read the outputs:
   4. schema     xmllint validates score.musicxml against the official MusicXML 4.0 XSD
-  5. reader     music21 reads the MusicXML and mido reads the MIDI file; both must equal expected.notes
+  5. reader     music21 reads the MusicXML and mido reads the MIDI file; both must equal expected.notes;
+                the rests must equal expected.rests, and no MIDI note may sound inside one
   6. diagnostics diagnostics.json must equal expected.diagnostics (error fixtures)
   7. render     Verovio renders the MusicXML to SVG without errors
 
@@ -65,6 +66,22 @@ def load_expected(path: Path) -> list[dict]:
     return rows
 
 
+def load_expected_rests(path: Path) -> list[dict]:
+    """expected.rests: `staff bar start length style`, style `normal` or `fullbar`."""
+    rows = []
+    for line in path.read_text().splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        cols = line.split()
+        rows.append({"staff": cols[0], "bar": int(cols[1]), "start": Fraction(cols[2]), "length": Fraction(cols[3]), "style": cols[4]})
+    return rows
+
+
+def fmt_rest(r: dict) -> str:
+    return f"{r['staff']} bar {r['bar']} start {r['start']} length {r['length']} {r['style']} rest"
+
+
 def fmt_row(r: dict) -> str:
     letter, alter, octave = r["pitch"]
     acc = {-2: "bb", -1: "b", 0: "", 1: "#", 2: "##"}[alter]
@@ -111,6 +128,31 @@ def notes_from_musicxml(xml: Path) -> list[dict]:
     return rows
 
 
+def rests_from_musicxml(xml: Path) -> list[dict]:
+    """The rests music21 finds, with the style the file declares (`measure="yes"` is fullbar)."""
+    import music21
+
+    score = music21.converter.parse(str(xml), format="musicxml")
+    root = ET.parse(xml).getroot()
+    part_ids = [p.get("id") for p in root.iter("part")]
+    rows = []
+    for part, part_el, staff in zip(score.parts, root.iter("part"), part_ids):
+        styles = [
+            "fullbar" if n.find("rest").get("measure") == "yes" else "normal"
+            for n in part_el.iter("note")
+            if n.find("rest") is not None
+        ]
+        for i, r in enumerate(part.flatten().getElementsByClass(music21.note.Rest)):
+            rows.append({
+                "staff": staff,
+                "bar": r.measureNumber,
+                "start": Fraction(r.getOffsetInHierarchy(part)) / 4,
+                "length": Fraction(r.quarterLength) / 4,
+                "style": styles[i] if i < len(styles) else "?",
+            })
+    return rows
+
+
 def printed_accidentals(xml: Path) -> dict[str, list[str | None]]:
     """The <accidental> printed on each note, per part, in document order."""
     tree = ET.parse(xml)
@@ -149,15 +191,30 @@ def notes_from_midi(mid: Path) -> list[dict]:
 
 def check_reader(fixture: Path, out: Path) -> dict:
     expected_path = fixture / "expected.notes"
+    rests_path = fixture / "expected.rests"
     xml, mid = out / "score.musicxml", out / "score.mid"
-    if not expected_path.exists():
+    if not expected_path.exists() and not rests_path.exists():
         if xml.exists():
             return result("5-reader", False, "outputs exist but expected.notes is missing")
         return result("5-reader", True, "skipped: error fixture, no score expected")
     if not (xml.exists() and mid.exists()):
-        return result("5-reader", False, "expected.notes exists but score.musicxml or score.mid is missing")
-    expected = load_expected(expected_path)
+        return result("5-reader", False, "expected results exist but score.musicxml or score.mid is missing")
+    # A fixture that is only silence has expected.rests and no expected.notes.
+    expected = load_expected(expected_path) if expected_path.exists() else []
     problems = []
+
+    # Rests (contract 0.3, L8): the score's rests must equal expected.rests, and a score with
+    # rests needs the file. No MIDI note may sound inside a rest.
+    got_rests = rests_from_musicxml(xml)
+    exp_rests = load_expected_rests(rests_path) if rests_path.exists() else []
+    if got_rests and not rests_path.exists():
+        problems.append("the score has rests but expected.rests is missing")
+    for i in range(max(len(exp_rests), len(got_rests))):
+        e = exp_rests[i] if i < len(exp_rests) else None
+        g = got_rests[i] if i < len(got_rests) else None
+        if e != g:
+            problems.append(f"MusicXML rest {i + 1}: expected {fmt_rest(e) if e else 'nothing'}, got {fmt_rest(g) if g else 'nothing'}")
+            break
 
     got = notes_from_musicxml(xml)
     check_sign = any("sign" in r for r in expected)
@@ -184,6 +241,11 @@ def check_reader(fixture: Path, out: Path) -> dict:
             if e != g:
                 problems.append(f"MIDI note {i + 1}: expected {e}, got {g}")
                 break
+
+    for r in exp_rests:
+        for n in midi:
+            if n["staff"] == r["staff"] and n["start"] < r["start"] + r["length"] and r["start"] < n["start"] + n["length"]:
+                problems.append(f"MIDI note {n['key']} sounds at {n['start']} inside the rest {fmt_rest(r)}")
 
     return result("5-reader", not problems, "\n".join(problems[:10]))
 

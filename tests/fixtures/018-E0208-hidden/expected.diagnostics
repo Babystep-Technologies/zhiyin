@@ -1,0 +1,9 @@
+[
+  {
+    "code": "E0208",
+    "severity": "error",
+    "line": 1,
+    "column": 14,
+    "message": "hidden rests arrive in 1.1"
+  }
+]

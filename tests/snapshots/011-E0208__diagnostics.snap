@@ -7,7 +7,7 @@ expression: out.diagnostics_json()
     "code": "E0208",
     "severity": "error",
     "line": 1,
-    "column": 14,
-    "message": "rests arrive in 0.3"
+    "column": 13,
+    "message": "ties arrive in 0.4"
   }
 ]

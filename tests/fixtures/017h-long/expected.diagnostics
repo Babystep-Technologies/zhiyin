@@ -1,0 +1,9 @@
+[
+  {
+    "code": "E0402",
+    "severity": "error",
+    "line": 1,
+    "column": 18,
+    "message": "bar 1 of melody lasts 5/4; 4/4 is 1/4 shorter"
+  }
+]

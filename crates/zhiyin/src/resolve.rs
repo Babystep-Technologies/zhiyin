@@ -9,12 +9,12 @@
 //! the key in force (the block's `key` scope, else the header's `key`, else C major),
 //! and every bar must fill its time signature (R6). Header defaults are 4/4 and 120 (R3).
 
-use crate::syntax::{BarRange, File, NoteSyntax, StaffLine};
+use crate::syntax::{BarItem, BarRange, File, NoteSyntax, RestSyntax, StaffLine};
 use crate::{Diagnostic, Severity, diagnostic, error};
 use std::collections::{HashMap, HashSet};
 use zy_ir::{
     Bar, Clef, Duration, Event, EventKind, Instrument, Key, KeySpan, Letter, Part, Piece, Pitch,
-    Position, Span, Staff, Time, TimeSig, Voice, fmt_time,
+    Position, RestStyle, Span, Staff, Time, TimeSig, Voice, fmt_time,
 };
 
 const DEFAULT_TIME: TimeSig = TimeSig { beats: 4, unit: 4 };
@@ -208,7 +208,32 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                 let mut now = Time::from_integer((number - 1) as i64) * time.bar_length();
                 // A2-A4: a written accidental lasts to the barline, for the same letter and octave.
                 let mut in_bar: HashMap<(Letter, i8), i8> = HashMap::new();
-                for (n, octave, (base, dots)) in written {
+                for item in written {
+                    let (n, octave, (base, dots)) = match item {
+                        Item::Rest(r, (base, dots)) => {
+                            let dur = Duration {
+                                base: *base,
+                                dots: *dots,
+                            };
+                            events[k].push(Event {
+                                id: next_id,
+                                at: Position {
+                                    time: now,
+                                    order: 0,
+                                },
+                                kind: EventKind::Rest {
+                                    length: dur.value(),
+                                    written: Some(dur),
+                                    style: RestStyle::Normal,
+                                },
+                                src: Some(r.span),
+                            });
+                            next_id += 1;
+                            now += dur.value();
+                            continue;
+                        }
+                        Item::Note(n, octave, length) => (n, octave, length),
+                    };
                     let alter = match n.accidental {
                         Some(a) => {
                             in_bar.insert((n.letter, *octave), a);
@@ -488,47 +513,87 @@ fn line_part(
     ))
 }
 
-/// A note with its octave and length after carrying.
-type Carried<'a> = (&'a NoteSyntax, i8, (u8, u8));
+/// A note with its octave and length, or a rest with its length, after carrying.
+enum Item<'a> {
+    Note(&'a NoteSyntax, i8, (u8, u8)),
+    Rest(&'a RestSyntax, (u8, u8)),
+}
+
+impl Item<'_> {
+    fn span(&self) -> Span {
+        match self {
+            Item::Note(n, ..) => n.span,
+            Item::Rest(r, _) => r.span,
+        }
+    }
+
+    fn length(&self) -> Duration {
+        let (base, dots) = match self {
+            Item::Note(_, _, l) | Item::Rest(_, l) => *l,
+        };
+        Duration { base, dots }
+    }
+}
 
 /// Desugars carrying (R7) on one staff line: a note without an octave takes the
-/// previous note's octave number, and one without a length takes its whole
-/// length. Both start fresh on every line. Returns the notes bar by bar, with
-/// E0301 when the first note is incomplete and H0301 on leaps the carry causes.
-fn carry<'a>(source: &str, line: &'a StaffLine) -> (Vec<Vec<Carried<'a>>>, Vec<Diagnostic>) {
+/// previous note's octave number, and a note or rest without a length takes the
+/// running length, that of the previous note or rest. Both start fresh on every
+/// line, and a rest never changes the octave. Returns the items bar by bar, with
+/// E0301 when the first note or rest is incomplete and H0301 on leaps the carry causes.
+fn carry<'a>(source: &str, line: &'a StaffLine) -> (Vec<Vec<Item<'a>>>, Vec<Diagnostic>) {
     let mut diags = Vec::new();
-    let mut previous: Option<(&NoteSyntax, i8, (u8, u8))> = None;
+    // The previous note and its octave, and the running length.
+    let mut previous: Option<(&NoteSyntax, i8)> = None;
+    let mut running: Option<(u8, u8)> = None;
     let bars = line
         .bars
         .iter()
         .map(|bar| {
             bar.iter()
-                .map(|n| {
-                    let (octave, length) = match previous {
-                        None => {
-                            if n.octave.is_none() || n.length.is_none() {
-                                diags.push(error(
-                                    source,
-                                    "E0301",
-                                    n.span,
-                                    "the first note of a staff line needs an octave and a length"
-                                        .into(),
-                                    None,
-                                ));
+                .map(|item| match item {
+                    BarItem::Note(n) => {
+                        let octave = match previous {
+                            None => {
+                                if n.octave.is_none() || (n.length.is_none() && running.is_none()) {
+                                    diags.push(error(
+                                        source,
+                                        "E0301",
+                                        n.span,
+                                        "the first note of a staff line needs an octave and a length"
+                                            .into(),
+                                        None,
+                                    ));
+                                }
+                                // Stand-ins keep the rest of the line quiet after E0301; no piece is built.
+                                n.octave.unwrap_or(4)
                             }
-                            // Stand-ins keep the rest of the line quiet after E0301; no piece is built.
-                            (n.octave.unwrap_or(4), n.length.unwrap_or((4, 0)))
-                        }
-                        Some((before, before_octave, before_length)) => {
-                            let octave = n.octave.unwrap_or(before_octave);
-                            if n.octave.is_none() {
-                                diags.extend(leap_hint(source, before, before_octave, n, octave));
+                            Some((before, before_octave)) => {
+                                let octave = n.octave.unwrap_or(before_octave);
+                                if n.octave.is_none() {
+                                    diags.extend(leap_hint(source, before, before_octave, n, octave));
+                                }
+                                octave
                             }
-                            (octave, n.length.unwrap_or(before_length))
+                        };
+                        let length = n.length.or(running).unwrap_or((4, 0));
+                        previous = Some((n, octave));
+                        running = Some(length);
+                        Item::Note(n, octave, length)
+                    }
+                    BarItem::Rest(r) => {
+                        if r.length.is_none() && running.is_none() {
+                            diags.push(error(
+                                source,
+                                "E0301",
+                                r.span,
+                                "the first rest of a staff line needs a length".into(),
+                                Some("write `r/4`".into()),
+                            ));
                         }
-                    };
-                    previous = Some((n, octave, length));
-                    (n, octave, length)
+                        let length = r.length.or(running).unwrap_or((4, 0));
+                        running = Some(length);
+                        Item::Rest(r, length)
+                    }
                 })
                 .collect()
         })
@@ -544,20 +609,16 @@ fn bar_check(
     staff: &str,
     number: u32,
     time: TimeSig,
-    notes: &[Carried<'_>],
+    items: &[Item<'_>],
 ) -> Option<Diagnostic> {
     let full = time.bar_length();
     let meter = format!("{}/{}", time.beats, time.unit);
     let mut total = Time::from_integer(0);
     let mut first_over = None;
-    for (n, _, (base, dots)) in notes {
-        total += Duration {
-            base: *base,
-            dots: *dots,
-        }
-        .value();
+    for item in items {
+        total += item.length().value();
         if total > full && first_over.is_none() {
-            first_over = Some(n.span);
+            first_over = Some(item.span());
         }
     }
     let lasts = bar_time(total);
@@ -565,7 +626,7 @@ fn bar_check(
         Some(error(
             source,
             "E0401",
-            notes[0].0.span,
+            items[0].span(),
             format!(
                 "bar {number} of {staff} lasts {lasts}; {meter} needs {} more",
                 bar_time(full - total)

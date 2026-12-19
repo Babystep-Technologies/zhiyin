@@ -10,7 +10,7 @@
 use num_integer::Integer;
 use std::collections::{HashMap, HashSet};
 use std::fmt::Write;
-use zy_ir::{Clef, Letter, Mode, Piece, Time, midi_channel};
+use zy_ir::{Clef, Letter, Mode, Piece, RestStyle, Time, midi_channel};
 
 /// Lowers a piece to a MusicXML 4.0 document.
 pub fn write(piece: &Piece) -> String {
@@ -161,6 +161,26 @@ pub fn write(piece: &Piece) -> String {
                         );
                     }
                     out.push_str("      </note>\n");
+                } else if let Some((length, style, written)) = event.kind.as_rest() {
+                    // Silence: no pitch, and no accidental state to update (L7).
+                    out.push_str("      <note>\n");
+                    out.push_str(match style {
+                        RestStyle::FullBar => "        <rest measure=\"yes\"/>\n",
+                        RestStyle::Normal => "        <rest/>\n",
+                    });
+                    let _ = writeln!(
+                        out,
+                        "        <duration>{}</duration>",
+                        ticks(length, divisions)
+                    );
+                    out.push_str("        <voice>1</voice>\n");
+                    if let Some(w) = written {
+                        let _ = writeln!(out, "        <type>{}</type>", type_name(w.base));
+                        for _ in 0..w.dots {
+                            out.push_str("        <dot/>\n");
+                        }
+                    }
+                    out.push_str("      </note>\n");
                 }
             }
             ended_altered = in_force
@@ -183,10 +203,7 @@ fn divisions(piece: &Piece) -> i64 {
         for staff in &part.staves {
             for voice in &staff.voices {
                 for event in &voice.events {
-                    let Some((_, written)) = event.kind.as_note() else {
-                        continue;
-                    };
-                    let quarters = written.value() * 4;
+                    let quarters = event.kind.length() * 4;
                     d = d.lcm(quarters.denom());
                 }
             }

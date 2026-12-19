@@ -20,12 +20,27 @@ pub struct NoteSyntax {
     pub span: Span,
 }
 
+/// A rest exactly as written: `r` (the length carries) or `r/4`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RestSyntax {
+    /// Base and dots.
+    pub length: Option<(u8, u8)>,
+    pub span: Span,
+}
+
+/// One thing in a bar.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum BarItem {
+    Note(NoteSyntax),
+    Rest(RestSyntax),
+}
+
 /// `name: bar | bar | …`, one line of source.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StaffLine {
     pub staff: String,
     pub staff_span: Span,
-    pub bars: Vec<Vec<NoteSyntax>>,
+    pub bars: Vec<Vec<BarItem>>,
     /// Every `|` in the line, in order: bar k is closed by `pipes[k]`, if any.
     pub pipes: Vec<Span>,
 }
@@ -93,6 +108,7 @@ pub struct PartDecl {
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Tok {
     Note(NoteSyntax),
+    Rest(RestSyntax),
     Name(String),
     Int(u32),
     Fraction(u32, u32),
@@ -741,10 +757,29 @@ fn staff_line(
     while let Some((tok, span)) = toks.get(*i) {
         match tok {
             Tok::Newline | Tok::RBrace => break,
-            Tok::Note(n) => line.bars.last_mut().expect("one bar").push(n.clone()),
+            Tok::Note(n) => line
+                .bars
+                .last_mut()
+                .expect("one bar")
+                .push(BarItem::Note(n.clone())),
+            Tok::Rest(r) => line
+                .bars
+                .last_mut()
+                .expect("one bar")
+                .push(BarItem::Rest(r.clone())),
             Tok::Pipe => {
                 line.bars.push(Vec::new());
                 line.pipes.push(*span);
+            }
+            // A bare `r`: a rest whose length carries.
+            Tok::Name(word) if word == "r" => {
+                line.bars
+                    .last_mut()
+                    .expect("one bar")
+                    .push(BarItem::Rest(RestSyntax {
+                        length: None,
+                        span: *span,
+                    }))
             }
             Tok::Name(word) => {
                 if let Some(message) = later_name(word) {
@@ -926,7 +961,6 @@ fn later(source: &str, span: Span, message: &str) -> Diagnostic {
 /// A name inside a bar that starts a construct from a later version.
 fn later_name(word: &str) -> Option<&'static str> {
     match word {
-        "r" => Some("rests arrive in 0.3"),
         "grace" => Some("grace notes arrive in 0.6"),
         _ => None,
     }
@@ -935,8 +969,11 @@ fn later_name(word: &str) -> Option<&'static str> {
 /// Where in `word` a construct from a later version starts, and its message.
 fn later_in_word(word: &str) -> Option<(usize, &'static str)> {
     let base = word.split('/').next().unwrap_or(word);
-    if matches!(base, "r" | "R" | "_") {
+    if base == "R" {
         return Some((0, "rests arrive in 0.3"));
+    }
+    if base == "_" {
+        return Some((0, "hidden rests arrive in 1.1"));
     }
     if word.starts_with('[') {
         return Some((0, "chords arrive in 0.5"));
@@ -1085,6 +1122,14 @@ fn lex(source: &str) -> (Vec<(Tok, Span)>, Vec<Diagnostic>) {
                     }
                 } else if is_name(word) || is_staff_ref(word) {
                     Tok::Name(word.to_string())
+                } else if let Some(length) = rest_length(word) {
+                    match length {
+                        Ok(length) => Tok::Rest(RestSyntax {
+                            length: Some(length),
+                            span: span(i),
+                        }),
+                        Err(e) => Tok::Other(Box::new(word_error(source, word, span(i), e))),
+                    }
                 } else {
                     match note(word, span(i)) {
                         Ok(n) => Tok::Note(n),
@@ -1204,6 +1249,14 @@ fn lowercase_note(source: &str, word: &str, span: Span) -> Option<Diagnostic> {
 }
 
 /// Reads a whole word as `NOTE = LETTER [ACCIDENTAL] [OCTAVE] [LENGTH]`.
+/// The length of a rest word `r/4` or `r/8.`: `None` if the word is not a rest. The
+/// length part reads exactly as a note's does, so the word is read as a C with that length.
+fn rest_length(word: &str) -> Option<Result<(u8, u8), NoteError>> {
+    let after = word.strip_prefix("r/")?;
+    let as_note = format!("C/{after}");
+    Some(note(&as_note, Span { start: 0, end: 0 }).map(|n| n.length.expect("a length was written")))
+}
+
 fn note(word: &str, span: Span) -> Result<NoteSyntax, NoteError> {
     let mut rest = word;
     let letter = match rest.as_bytes().first() {
