@@ -3,7 +3,7 @@ resolver = "2"
 members = ["crates/zy-ir", "crates/zy-musicxml", "crates/zy-midi", "crates/zhiyin", "crates/zy-cli", "crates/zy-wasm"]
 
 [workspace.package]
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 publish = false
 rust-version = "1.97"
