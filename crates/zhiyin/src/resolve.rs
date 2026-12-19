@@ -319,13 +319,16 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
             if block.lines.is_empty() {
                 // A block with no line at all is more likely a mistake than a block of silence;
                 // it also has no line to size it, so a written range could ask for billions of bars.
-                diags.push(error(
-                    source,
-                    "E0309",
-                    block.anchor,
-                    format!("{label} has no line for {}", part.id),
-                    Some(format!("give the block a line, such as `{}: R`", part.id)),
-                ));
+                // One mistake, one message (L10(3)): say it once, for the first staff.
+                if k == 0 {
+                    diags.push(error(
+                        source,
+                        "E0309",
+                        block.anchor,
+                        format!("{label} has no lines"),
+                        Some(format!("give the block a line, such as `{}: R`", part.id)),
+                    ));
+                }
                 continue;
             }
             hints.push(diagnostic(
