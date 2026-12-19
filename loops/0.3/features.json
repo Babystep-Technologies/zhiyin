@@ -15,8 +15,8 @@
         "018-E0208-hidden"
       ],
       "depends_on": [],
-      "passes": false,
-      "evidence": ""
+      "passes": true,
+      "evidence": "verify PASS 645/645 and selftest PASS 2/2 at 45fc606"
     },
     {
       "id": "F25",
