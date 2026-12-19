@@ -985,14 +985,14 @@ fn later_in_word(word: &str) -> Option<(usize, &'static str)> {
             if ornament {
                 "ornaments arrive in 0.7"
             } else {
-                "marks and slurs arrive in 0.8"
+                "marks and slurs arrive in 0.9"
             },
         ));
     }
     word.char_indices().find_map(|(at, c)| match c {
         '~' => Some((at, "ties arrive in 0.4")),
         '[' | ']' => Some((at, "chords arrive in 0.5")),
-        '(' | ')' => Some((at, "marks and slurs arrive in 0.8")),
+        '(' | ')' => Some((at, "marks and slurs arrive in 0.9")),
         _ => None,
     })
 }
