@@ -1,7 +1,16 @@
-// "What's new" (F15): each version's new syntax, with one example to try.
+// "What's new" (F15, F21): each version's new syntax, newest first, with one example to try.
 // Every example must compile with no diagnostics; browser test P7 checks it.
 
 export const WHATS_NEW = [
+  {
+    version: "0.2",
+    summary: "Key signatures, and the reminder signs that go with them.",
+    items: [
+      { topic: "key", name: "key", text: "The key of the whole piece, major or minor. Plain letters take its sharps and flats: in D major an F is F-sharp. A sign you write still lasts to the barline.", example: "key D major\nmelody: D4/4 E F G | A/1" },
+      { topic: "key-scope", name: "Key scopes", text: "Put blocks in braces after a key to change the key for just those blocks; the earlier key comes back after the closing brace. Scopes do not nest.", example: "part vn violin\nblock 1 {\n  vn: C4/1\n}\nkey G major {\n  block 2 {\n    vn: F4/1\n  }\n}" },
+      { topic: "courtesy", name: "Reminder signs", text: "A sign in parentheses reminds the player of a note's pitch: in the bar after a note was altered, and on the same letter in another octave. You never write one; Zhiyin adds it.", example: "melody: F#4/1 | F/1" },
+    ],
+  },
   {
     version: "0.1",
     summary: "The first playground: notes, bars, parts and blocks.",

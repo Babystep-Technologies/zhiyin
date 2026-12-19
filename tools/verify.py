@@ -41,7 +41,7 @@ PY = ROOT / ".venv" / "bin" / "python"
 ZY = ROOT / "target" / "debug" / "zy"
 PLAYGROUND = ROOT / "playground"
 # The contract's browser tests (section 6); each must run in layer 8.
-REQUIRED_BROWSER_TESTS = [f"P{n}" for n in range(1, 11)]
+REQUIRED_BROWSER_TESTS = [f"P{n}" for n in range(1, 13)]
 WASM = ROOT / "target" / "wasm32-unknown-unknown" / "release" / "zy_wasm.wasm"
 
 
