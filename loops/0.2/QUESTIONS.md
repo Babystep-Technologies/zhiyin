@@ -2,7 +2,7 @@
 
 Newest first. Each question: date, feature, the question, what is blocked, and the answer once given.
 
-## Q3 · 2026-12-19 · F22 · open
+## Q3 · 2026-12-19 · F22 · answered
 
 **Question.** Contract test P13 says every file the playground serves for its version contains no email address, defined as letters, `@`, letters, a dot, letters. Verovio's `verovio-module.mjs`, which we serve unmodified (a licence condition), contains six strings that match that pattern but are not addresses:
 
@@ -21,7 +21,7 @@ att.rehearsal@reh.enclose    att.tuplet.vis@num.format   rend@glyph.auth
 
 **What is blocked.** Only F22's P13. The rest of F22 (removing the button and the code, deleting P6, trimming P8) does not depend on the answer.
 
-**Answer.** (waiting)
+**Answer (2026-12-19, Marshall in the conversation).** "A: scan our files + Verovio NOTICE". Contract P13 now says so.
 
 ## Q2 · 2026-12-19 · new feature F22 · answered
 

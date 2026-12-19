@@ -213,7 +213,7 @@ The help for E0502 names the same-sounding key only when that key needs at most 
 | P11 | Type `key G major` ⏎ `melody: G4/4 F A B` | The score has a key signature of one sharp and no printed accidental on any note. Then change the first line to `key C major`: the F gets no sharp in the sound either (the notes' pitches change from 66 to 65, read from `window.zhiyinPlayground.compile`) |
 | P12 | Type `melody: F#4/1 \| F/1` | The score contains one printed accidental on bar 2's F, drawn in parentheses (the implementer finds Verovio's marker for it and records the selector in `progress.md`) |
 
-| P13 | Open the playground | There is no element `#feedback` and no link whose address starts `mailto:`. Every file the page serves for its version (the HTML, the scripts, the style sheet and the text files) contains neither `mailto:` nor an email address (letters, `@`, letters, a dot, letters) |
+| P13 | Open the playground | There is no element `#feedback` and no link whose address starts `mailto:`. Every file Zhiyin writes for its version (the HTML, our scripts, the style sheet, the compiler's JavaScript adapter) and Verovio's `NOTICE.txt` contain neither `mailto:` nor an email address (letters, `@`, letters, a dot, letters). Verovio's two JavaScript files are third-party and served unmodified, and hold lookalike strings that are not addresses (MEI attribute names such as `att.beaming.vis@beam.rend`), so they are not scanned (Q3) |
 
 ### Changes to approved 0.1 tests (approved by Marshall, Q2, 2026-12-19)
 
