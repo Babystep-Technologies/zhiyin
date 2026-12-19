@@ -1,6 +1,6 @@
 # Version 0.4 contract: ties, and sound that lasts as long as the score
 
-**Status:** draft (revised 2026-12-19 to add the automatic split, T12), waiting for Marshall's approval at Gate A. Nothing below is built, and nothing in it is approved until Marshall says so in his own words.
+**Status:** approved by Marshall at Gate A on 2026-12-19 ("approve 0.4"), with decisions T1 to T12 as written, including leaving `zy render` out (T9, option A), the 43 changed MIDI snapshots (T8) and the one changed 0.1 expectation (`011-E0208`). Nothing below is built yet.
 **Process:** the same loop as 0.1 to 0.3: a contract approved by Marshall (Gate A), one feature per session checked by `./verify`, an independent evaluation, then `VERIFY.md` and Gate B. Scope: iteration 7 of the implementation plan (0.4 Dots and ties), without `zy render` (decision T9) and without the marketing site, which Marshall put aside on 2026-12-19. Hosting the playground is not part of this contract: Marshall runs it himself.
 
 ## 1. Goal
