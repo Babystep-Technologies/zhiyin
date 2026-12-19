@@ -1,0 +1,4 @@
+# Contract 0.2, section 6, 014e-required-not-courtesy. The last column is the printed sign (a courtesy sign reads like a required one; its parentheses are in the snapshot).
+# staff   bar  start  length  pitch  sign
+melody    1         0         1         F#4       sharp
+melody    2         1         1         F#4       sharp

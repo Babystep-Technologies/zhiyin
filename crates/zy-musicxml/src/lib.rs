@@ -6,7 +6,7 @@
 //! repeated while it stays in force (P2). Courtesy signs (P3) arrive in 0.2.
 
 use num_integer::Integer;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fmt::Write;
 use zy_ir::{Clef, Letter, Mode, Piece, Time, midi_channel};
 
@@ -56,6 +56,9 @@ pub fn write(piece: &Piece) -> String {
         let _ = writeln!(out, "  <part id=\"{}\">", escape(&part.id));
         let events = &staff.voices[0].events;
         let mut prev_time_sig = None;
+        // Letters and octaves that ended the previous bar altered away from their
+        // key, which earns a courtesy sign in the next bar (C1).
+        let mut ended_altered: HashSet<(Letter, i8)> = HashSet::new();
         for bar in &staff.bars {
             let _ = writeln!(out, "    <measure number=\"{}\">", bar.number);
             // The key in force: the last span that starts at or before this bar.
@@ -136,15 +139,33 @@ pub fn write(piece: &Piece) -> String {
                     for _ in 0..written.dots {
                         out.push_str("        <dot/>\n");
                     }
-                    let current = in_force.insert((pitch.letter, pitch.octave), pitch.alter);
+                    let at = (pitch.letter, pitch.octave);
                     let from_key = key.map_or(0, |k| k.alter_for(pitch.letter));
+                    let first_here = !in_force.contains_key(&at);
+                    // C2: an earlier note of this letter, in another octave, was altered.
+                    let other_octave_altered = in_force.iter().any(|(&(l, o), &a)| {
+                        l == pitch.letter && o != pitch.octave && a != from_key
+                    });
+                    let current = in_force.insert(at, pitch.alter);
+                    let sign = accidental_name(pitch.alter);
                     if current.unwrap_or(from_key) != pitch.alter {
-                        let sign = accidental_name(pitch.alter);
+                        // Required: the pitch differs from what a plain letter gives here.
                         let _ = writeln!(out, "        <accidental>{sign}</accidental>");
+                    } else if first_here && (ended_altered.contains(&at) || other_octave_altered) {
+                        // K5: a reminder, in parentheses.
+                        let _ = writeln!(
+                            out,
+                            "        <accidental parentheses=\"yes\">{sign}</accidental>"
+                        );
                     }
                     out.push_str("      </note>\n");
                 }
             }
+            ended_altered = in_force
+                .iter()
+                .filter(|&(&(l, _), &a)| a != key.map_or(0, |k| k.alter_for(l)))
+                .map(|(&at, _)| at)
+                .collect();
             out.push_str("    </measure>\n");
         }
         out.push_str("  </part>\n");

@@ -33,6 +33,7 @@ expression: xml
         <duration>1</duration>
         <voice>1</voice>
         <type>quarter</type>
+        <accidental parentheses="yes">natural</accidental>
       </note>
       <note>
         <pitch><step>F</step><alter>1</alter><octave>4</octave></pitch>

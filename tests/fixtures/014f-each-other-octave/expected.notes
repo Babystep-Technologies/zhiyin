@@ -1,0 +1,6 @@
+# Contract 0.2, section 6, 014f-each-other-octave. The last column is the printed sign (a courtesy sign reads like a required one; its parentheses are in the snapshot).
+# staff   bar  start  length  pitch  sign
+melody    1         0         1/4       F#4       sharp
+melody    1         1/4       1/4       F5        natural
+melody    1         1/2       1/4       F6        natural
+melody    1         3/4       1/4       F#4       -
