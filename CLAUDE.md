@@ -11,7 +11,7 @@ Zhiyin is a text language: one `.zy` file compiles to an engraved score (MusicXM
 5. **Implement** the smallest change that makes them pass.
 6. **Verify.** Run the full `./verify`. Everything must pass, not only the new fixtures. New snapshots: create them with `INSTA_UPDATE=always cargo test`, read every new `.snap` file, and confirm it shows what the contract says.
 7. **Record.** In `features.json` set `"passes": true` and `"evidence"` to the commit and report (`"verify PASS 41/41 at <commit>"`). Append a short entry to `progress.md`: what changed, the evidence, anything surprising.
-8. **Commit and push** with a message starting with the feature id (`F07: carried octave and length`), then end the session.
+8. **Check for private data, then commit and push** with a message starting with the feature id (`F07: carried octave and length`), then end the session. Before committing, `git diff --cached | grep -E '^\+' | grep -E '[A-Za-z0-9._-]+@[A-Za-z0-9-]+\.[A-Za-z]{2,}'` must print nothing (see the rule below).
 
 ## Stop and ask Marshall
 
@@ -30,6 +30,7 @@ Write the question to `loops/<version>/QUESTIONS.md`, commit, push, and end the 
 - **Never** use `git commit --no-verify` or skip a layer.
 - A feature passes only with a green `./verify`, never on your judgement.
 - Keep Core IR values immutable: functions return new values.
+- **Never** write Marshall's email address, or any personal contact detail, into any file or commit message: contracts, `loops/`, the spec, docs, code, tests and playground files included. Say "Marshall" or "the author". If a feature seems to need an address (a `mailto:` link, a contact field), stop and ask Marshall.
 
 ## Where things are
 
