@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0404",
+    "severity": "error",
+    "line": 1,
+    "column": 14,
+    "message": "`R` must be alone in its bar",
+    "help": "give it a bar of its own with `|`, or write a rest of one length, such as `r/4`"
+  }
+]

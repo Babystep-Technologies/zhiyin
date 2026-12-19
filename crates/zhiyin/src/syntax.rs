@@ -33,6 +33,8 @@ pub struct RestSyntax {
 pub enum BarItem {
     Note(NoteSyntax),
     Rest(RestSyntax),
+    /// `R`: one whole bar of silence.
+    BarRest(Span),
 }
 
 /// `name: bar | bar | …`, one line of source.
@@ -109,6 +111,8 @@ pub struct PartDecl {
 enum Tok {
     Note(NoteSyntax),
     Rest(RestSyntax),
+    /// `R`.
+    BarRest,
     Name(String),
     Int(u32),
     Fraction(u32, u32),
@@ -762,6 +766,11 @@ fn staff_line(
                 .last_mut()
                 .expect("one bar")
                 .push(BarItem::Note(n.clone())),
+            Tok::BarRest => line
+                .bars
+                .last_mut()
+                .expect("one bar")
+                .push(BarItem::BarRest(*span)),
             Tok::Rest(r) => line
                 .bars
                 .last_mut()
@@ -989,9 +998,6 @@ fn later_name(word: &str) -> Option<&'static str> {
 /// Where in `word` a construct from a later version starts, and its message.
 fn later_in_word(word: &str) -> Option<(usize, &'static str)> {
     let base = word.split('/').next().unwrap_or(word);
-    if base == "R" {
-        return Some((0, "rests arrive in 0.3"));
-    }
     if base == "_" {
         return Some((0, "hidden rests arrive in 1.1"));
     }
@@ -1158,6 +1164,18 @@ fn lex(source: &str) -> (Vec<(Tok, Span)>, Vec<Diagnostic>) {
                     })
                 } else if is_name(word) || is_staff_ref(word) {
                     Tok::Name(word.to_string())
+                } else if word == "R" || word.starts_with("R/") {
+                    if word != "R" {
+                        // `R/1`: the length is a mistake, but the bar is still read as one bar of silence.
+                        diags.push(err(
+                            source,
+                            "E0108",
+                            span(i),
+                            "`R` rests a whole bar and takes no length",
+                            Some("write `R`, or `r/1` for a rest of one whole note"),
+                        ));
+                    }
+                    Tok::BarRest
                 } else if let Some(length) = rest_length(word) {
                     match length {
                         Ok(length) => Tok::Rest(RestSyntax {

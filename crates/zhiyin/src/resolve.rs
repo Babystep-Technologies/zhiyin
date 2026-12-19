@@ -198,11 +198,32 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                         "E0403",
                         at,
                         format!("bar {number} of {} is empty", line.staff),
-                        Some("rests arrive in 0.3".into()),
+                        Some("write `R` for a bar of silence".into()),
                     ));
                     continue;
                 }
-                if !first_note_error {
+                // L3: `R` stands alone in its bar. The bar is then not length-checked, so
+                // there is exactly one diagnostic.
+                if written.len() > 1
+                    && let Some(at) = written.iter().find_map(|i| match i {
+                        Item::BarRest(span) => Some(*span),
+                        _ => None,
+                    })
+                {
+                    diags.push(error(
+                        source,
+                        "E0404",
+                        at,
+                        "`R` must be alone in its bar".into(),
+                        Some(
+                            "give it a bar of its own with `|`, or write a rest of one length, such as `r/4`"
+                                .into(),
+                        ),
+                    ));
+                    continue;
+                }
+                let whole_bar = matches!(written.as_slice(), [Item::BarRest(_)]);
+                if !first_note_error && !whole_bar {
                     diags.extend(bar_check(source, &line.staff, number, time, written));
                 }
                 let mut now = Time::from_integer((number - 1) as i64) * time.bar_length();
@@ -210,6 +231,24 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                 let mut in_bar: HashMap<(Letter, i8), i8> = HashMap::new();
                 for item in written {
                     let (n, octave, (base, dots)) = match item {
+                        Item::BarRest(span) => {
+                            events[k].push(Event {
+                                id: next_id,
+                                at: Position {
+                                    time: now,
+                                    order: 0,
+                                },
+                                kind: EventKind::Rest {
+                                    length: time.bar_length(),
+                                    written: None,
+                                    style: RestStyle::FullBar,
+                                },
+                                src: Some(*span),
+                            });
+                            next_id += 1;
+                            now += time.bar_length();
+                            continue;
+                        }
                         Item::Rest(r, (base, dots)) => {
                             let dur = Duration {
                                 base: *base,
@@ -517,6 +556,8 @@ fn line_part(
 enum Item<'a> {
     Note(&'a NoteSyntax, i8, (u8, u8)),
     Rest(&'a RestSyntax, (u8, u8)),
+    /// A whole-bar rest: as long as its bar, whatever that is.
+    BarRest(Span),
 }
 
 impl Item<'_> {
@@ -524,14 +565,17 @@ impl Item<'_> {
         match self {
             Item::Note(n, ..) => n.span,
             Item::Rest(r, _) => r.span,
+            Item::BarRest(span) => *span,
         }
     }
 
-    fn length(&self) -> Duration {
+    /// The written length; a whole-bar rest has none of its own.
+    fn length(&self) -> Option<Duration> {
         let (base, dots) = match self {
             Item::Note(_, _, l) | Item::Rest(_, l) => *l,
+            Item::BarRest(_) => return None,
         };
-        Duration { base, dots }
+        Some(Duration { base, dots })
     }
 }
 
@@ -593,6 +637,8 @@ fn carry<'a>(source: &str, line: &'a StaffLine) -> (Vec<Vec<Item<'a>>>, Vec<Diag
                         running = Some(length);
                         Item::Note(n, octave, length)
                     }
+                    // `R` is one bar of silence: no length to carry, and no octave to change.
+                    BarItem::BarRest(span) => Item::BarRest(*span),
                     BarItem::Rest(r) => {
                         if r.length.is_none() && running.is_none() {
                             diags.push(error(
@@ -629,7 +675,7 @@ fn bar_check(
     let mut total = Time::from_integer(0);
     let mut first_over = None;
     for item in items {
-        total += item.length().value();
+        total += item.length().map_or(Time::from_integer(0), Duration::value);
         if total > full && first_over.is_none() {
             first_over = Some(item.span());
         }

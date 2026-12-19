@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0108",
+    "severity": "error",
+    "line": 1,
+    "column": 9,
+    "message": "`R` rests a whole bar and takes no length",
+    "help": "write `R`, or `r/1` for a rest of one whole note"
+  }
+]

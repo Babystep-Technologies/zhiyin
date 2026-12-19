@@ -9,6 +9,6 @@ expression: out.diagnostics_json()
     "line": 1,
     "column": 16,
     "message": "bar 2 of melody is empty",
-    "help": "rests arrive in 0.3"
+    "help": "write `R` for a bar of silence"
   }
 ]
