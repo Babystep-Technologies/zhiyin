@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0203",
+    "severity": "error",
+    "line": 2,
+    "column": 1,
+    "message": "the key is already set",
+    "help": "to change key part-way, wrap blocks in a key scope such as `key D major {`"
+  }
+]

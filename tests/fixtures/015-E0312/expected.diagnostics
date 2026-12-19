@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0312",
+    "severity": "error",
+    "line": 2,
+    "column": 3,
+    "message": "key scopes do not nest",
+    "help": "close the outer scope first"
+  }
+]

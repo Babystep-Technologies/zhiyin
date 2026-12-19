@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0210",
+    "severity": "error",
+    "line": 1,
+    "column": 7,
+    "message": "`dorian` is not a mode",
+    "help": "write major or minor"
+  }
+]

@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0210",
+    "severity": "error",
+    "line": 1,
+    "column": 5,
+    "message": "a key's tonic has no octave or length",
+    "help": "write `key G major`"
+  }
+]

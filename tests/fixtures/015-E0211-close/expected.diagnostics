@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0211",
+    "severity": "error",
+    "line": 1,
+    "column": 1,
+    "message": "this key scope has no closing `}`",
+    "help": "end the scope with `}` on its own line"
+  }
+]

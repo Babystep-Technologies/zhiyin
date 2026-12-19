@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0502",
+    "severity": "error",
+    "line": 1,
+    "column": 5,
+    "message": "G# major would need 8 sharps; a key signature has at most 7",
+    "help": "Ab major sounds the same and needs 4 flats"
+  }
+]
