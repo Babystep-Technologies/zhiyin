@@ -19,7 +19,7 @@ A person types a piece with a key signature (`key G major`), and the plain lette
 
 ## 3. Out of scope (later versions)
 
-Rests (0.3); ties and the tie rule for accidentals (0.4); chords and two-staff instruments such as piano (0.5); named chords (0.6); grace notes (0.7); ornaments (0.8); marks, dynamics and tempo changes (0.9); modes other than major and minor; a per-note switch for courtesy signs; Unicode accidentals (♯ ♭ ♮); SoundFont playback; hosting the playground online (Marshall, outside this contract). Each later construct keeps its clear "arrives in 0.x" error.
+Rests (0.3); ties and the tie rule for accidentals (0.4); chords and two-staff instruments such as piano (0.5); named chords (0.6); grace notes (0.7); ornaments (0.8); marks, dynamics and tempo changes (0.9); modes other than major and minor; a per-note switch for courtesy signs; Unicode accidentals (♯ ♭ ♮); SoundFont playback; hosting the playground online (Marshall, outside this contract). Collecting feedback inside the playground: no feedback button, form or email address (Marshall, 2026-12-19). Each later construct keeps its clear "arrives in 0.x" error.
 
 ## 4. Decisions needed at Gate A
 

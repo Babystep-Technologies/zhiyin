@@ -294,9 +294,9 @@ The rules behind them:
 | P3 | Fix it back | The error clears; the score updates |
 | P4 | Press Play | Four notes are scheduled in Web Audio with frequencies for MIDI 60, 62, 64, 65, each 0.5 seconds apart at tempo 120 |
 | P5 | Press Share; open the copied link in a new page | The editor shows the same source; the link contains `/v0.1/#` |
-| P6 | Press Feedback | An email to the author's address opens (`mailto:`), with subject "Zhiyin playground feedback" and the share link filled in the body |
+| P6 | Press Feedback | An email to the author opens (`mailto:`), with subject "Zhiyin playground feedback" and the share link filled in the body. **Removed in 0.2 (F22): the playground collects no feedback and carries no email address** |
 | P7 | Open "What's new" | It lists 0.1's syntax with one example each |
-| P8 | Type `melody: C4/4 D E F`; press Feedback without pressing Share. Then change the text to `melody: G4/1` and press Feedback again. Also press Share, edit the text, and read the address bar | Each email's body holds a share link that opens the text on screen at that moment; after Share and an edit, the address bar links to the current text |
+| P8 | Type `melody: C4/4 D E F`; press Feedback without pressing Share. Then change the text to `melody: G4/1` and press Feedback again. Also press Share, edit the text, and read the address bar | Each email's body holds a share link that opens the text on screen at that moment; after Share and an edit, the address bar links to the current text *(Amended in 0.2, F22: the Feedback half is removed; the Share half stays.)* |
 | P9 | Type `melody: C4/4 D E F 🎵 x`; click the E0206 problem | The cursor lands just before `x` |
 | P10 | At 360 × 740, open "What's new" | The dialog does not scroll sideways, and every "Try it" button is fully visible |
 
