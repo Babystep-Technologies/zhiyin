@@ -1,0 +1,168 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: ir.to_json()
+---
+{
+  "title": null,
+  "tempo": 120,
+  "parts": [
+    {
+      "id": "vn",
+      "instrument": {
+        "name": "Violin",
+        "midi_program": 41
+      },
+      "staves": [
+        {
+          "id": "vn",
+          "clef": "treble",
+          "bars": [
+            {
+              "number": 1,
+              "start": "0",
+              "length": "1",
+              "time": {
+                "beats": 4,
+                "unit": 4
+              }
+            },
+            {
+              "number": 2,
+              "start": "1",
+              "length": "1",
+              "time": {
+                "beats": 4,
+                "unit": 4
+              }
+            }
+          ],
+          "keys": [],
+          "voices": [
+            {
+              "events": [
+                {
+                  "id": 1,
+                  "at": {
+                    "time": "0",
+                    "order": 0
+                  },
+                  "kind": {
+                    "type": "note",
+                    "pitch": {
+                      "letter": "C",
+                      "alter": 0,
+                      "octave": 4
+                    },
+                    "written": {
+                      "base": 1,
+                      "dots": 0
+                    }
+                  },
+                  "src": {
+                    "start": 48,
+                    "end": 52
+                  }
+                },
+                {
+                  "id": 2,
+                  "at": {
+                    "time": "1",
+                    "order": 0
+                  },
+                  "kind": {
+                    "type": "note",
+                    "pitch": {
+                      "letter": "D",
+                      "alter": 0,
+                      "octave": 4
+                    },
+                    "written": {
+                      "base": 1,
+                      "dots": 0
+                    }
+                  },
+                  "src": {
+                    "start": 55,
+                    "end": 58
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vc",
+      "instrument": {
+        "name": "Cello",
+        "midi_program": 43
+      },
+      "staves": [
+        {
+          "id": "vc",
+          "clef": "bass",
+          "bars": [
+            {
+              "number": 1,
+              "start": "0",
+              "length": "1",
+              "time": {
+                "beats": 4,
+                "unit": 4
+              }
+            },
+            {
+              "number": 2,
+              "start": "1",
+              "length": "1",
+              "time": {
+                "beats": 4,
+                "unit": 4
+              }
+            }
+          ],
+          "keys": [],
+          "voices": [
+            {
+              "events": [
+                {
+                  "id": 3,
+                  "at": {
+                    "time": "0",
+                    "order": 0
+                  },
+                  "kind": {
+                    "type": "rest",
+                    "length": "1",
+                    "style": "fullbar"
+                  },
+                  "src": {
+                    "start": 65,
+                    "end": 66
+                  }
+                },
+                {
+                  "id": 4,
+                  "at": {
+                    "time": "1",
+                    "order": 0
+                  },
+                  "kind": {
+                    "type": "rest",
+                    "length": "1",
+                    "style": "fullbar"
+                  },
+                  "src": {
+                    "start": 69,
+                    "end": 70
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

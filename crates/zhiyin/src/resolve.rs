@@ -311,16 +311,50 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                 }
             }
         }
-        // R5: every staff of every part appears in every block.
+        // R5: a staff left out of a block rests (L6): one whole-bar rest per bar, and a hint.
         for (k, part) in parts.iter().enumerate() {
-            if !seen.contains(&k) && !unknown_line {
+            if seen.contains(&k) || unknown_line {
+                continue;
+            }
+            if block.lines.is_empty() {
+                // A block with no line at all is more likely a mistake than a block of silence;
+                // it also has no line to size it, so a written range could ask for billions of bars.
                 diags.push(error(
                     source,
                     "E0309",
                     block.anchor,
                     format!("{label} has no line for {}", part.id),
-                    Some("every staff appears in every block; rests arrive in 0.3".into()),
+                    Some(format!("give the block a line, such as `{}: R`", part.id)),
                 ));
+                continue;
+            }
+            hints.push(diagnostic(
+                source,
+                Severity::Hint,
+                "H0302",
+                block.anchor,
+                format!("{label} has no line for {}, so {} rests", part.id, part.id),
+                Some(format!("write `{}: R` to rest on purpose", part.id)),
+            ));
+            // After an error the piece is not built, so the rests are not needed (and a bad
+            // range could make `count` huge).
+            if diags.is_empty() {
+                for j in 0..count {
+                    events[k].push(Event {
+                        id: next_id,
+                        at: Position {
+                            time: Time::from_integer((start + j) as i64 - 1) * time.bar_length(),
+                            order: 0,
+                        },
+                        kind: EventKind::Rest {
+                            length: time.bar_length(),
+                            written: None,
+                            style: RestStyle::FullBar,
+                        },
+                        src: Some(block.anchor),
+                    });
+                    next_id += 1;
+                }
             }
         }
         next_bar = start + count;

@@ -1,0 +1,6 @@
+part vn violin
+part vc cello
+block 1..2 {
+  vn: C4/1 | D/1
+  vc: R | R
+}

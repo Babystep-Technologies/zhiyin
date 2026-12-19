@@ -1,10 +1,10 @@
 [
   {
-    "code": "E0309",
-    "severity": "error",
+    "code": "H0302",
+    "severity": "hint",
     "line": 3,
     "column": 1,
-    "message": "block 1 has no line for vc",
-    "help": "every staff appears in every block; rests arrive in 0.3"
+    "message": "block 1 has no line for vc, so vc rests",
+    "help": "write `vc: R` to rest on purpose"
   }
 ]

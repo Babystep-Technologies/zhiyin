@@ -1,0 +1,4 @@
+# Contract 0.3, section 6, 019b-omitted-two-bars.
+# staff   bar  start  length  style
+vc    1    0      3/4     fullbar
+vc    2    3/4      3/4     fullbar

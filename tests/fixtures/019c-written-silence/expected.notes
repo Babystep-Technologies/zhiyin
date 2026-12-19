@@ -1,0 +1,4 @@
+# Contract 0.3, section 6, 019c-written-silence. Written silence gives no hint.
+# staff   bar  start  length  pitch
+vn    1    0      1     C4
+vn    2    1      1     D4

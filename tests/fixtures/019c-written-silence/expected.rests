@@ -1,0 +1,4 @@
+# Contract 0.3, section 6, 019c-written-silence.
+# staff   bar  start  length  style
+vc    1    0      1     fullbar
+vc    2    1      1     fullbar

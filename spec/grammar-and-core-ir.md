@@ -4,7 +4,7 @@ Nov 18, 2026 · @Marshall
 
 ## Purpose and scope
 
-This draft defines Zhiyin precisely enough to write the lexer, parser, checker and Core IR for versions **0.1 (playground) and 0.2 (pitch)**: notes, bars, blocks, staves, parts, key-signature scopes and accidentals. Rests (0.3), ties (0.4), chords (0.5) and everything later are sketched only as extensions. It turns the decisions in the white paper and the implementation plan into rules; where they leave a gap, the gap is listed as an open question rather than filled silently.
+This draft defines Zhiyin precisely enough to write the lexer, parser, checker and Core IR for versions **0.1 (playground), 0.2 (pitch) and 0.3 (rests)**: notes, rests, bars, blocks, staves, parts, key-signature scopes and accidentals. Ties (0.4), chords (0.5) and everything later are sketched only as extensions. It turns the decisions in the white paper and the implementation plan into rules; where they leave a gap, the gap is listed as an open question rather than filled silently.
 
 **A note on the title.** Strictly, only source text has a grammar in the everyday sense. The Core IR is data, not text, so it is defined by an *abstract grammar*: a set of data types saying which shapes are valid. This document covers both, because they are designed together.
 
@@ -125,7 +125,7 @@ block       = "block" [ range ] "{" { NL } { staff_line } "}" ;
 range       = INT [ ".." INT ] ;                  (* block 1..8, or block 9 *)
 staff_line  = staff_ref ":" bar { "|" bar } [ "|" ] NL { NL } ;
 staff_ref   = NAME [ "." NAME ] ;                 (* pno.rh, or vln for a one-staff part *)
-bar         = { NOTE } ;                          (* an empty bar is a checker error until rests arrive *)
+bar         = { NOTE | REST } ;                   (* REST: r, r/4, or R (a whole bar, alone in its bar); an empty bar is still a checker error (E0403) *)
 ```
 
 A complete 0.2 piece, the opening of the Minuet in G with a simplified left hand:
@@ -179,7 +179,7 @@ The resolver and checker walk the tree and enforce the rules that a context-free
 | R2 | A staff reference names a declared staff: `pno.rh` for a piano, the bare part name for a one-staff part | Unknown staff, with the nearest correct name suggested |
 | R3 | Header defaults: `time 4/4` and `tempo 120` when omitted | None; the defaults are shown as hints in the editor |
 | R4 | Blocks cover bars 1, 2, 3… in order with no gap or overlap; a written range must match, and each staff line has as many bars as its block | "Block 2 starts at bar 4; the previous block ended at bar 2" |
-| R5 | Every staff of every part appears exactly once in every block | Missing staff; duplicate staff line. Rests arrive in 0.3, so until then a silent staff cannot be written |
+| R5 | Every staff of every part appears exactly once in every block | Duplicate staff line; a block with no line at all. A staff left out of a block (but not of every block) rests: one whole-bar rest per bar, with the hint H0302 (0.3) |
 | R6 | Each bar's written lengths add up exactly to the time signature | "Bar 2 of pno.rh lasts 5/8; 3/4 needs 1/8 more" |
 | R7 | The first note of every staff line states its octave and its length; later notes may carry them | "The first note of a staff line needs an octave and a length" |
 | R8 | Key scopes do not nest, and a key's tonic has no octave or length (`key G major`, `key F# minor`) | Nested key scope; `key G4 major` |
@@ -278,7 +278,8 @@ pub struct Event {
 pub struct Position { pub time: Ratio, pub order: i16 }   // order < 0 is reserved for grace notes
 
 pub enum EventKind {
-    Note { pitch: Pitch, written: Duration },  // rests, chords and ties extend this enum
+    Note { pitch: Pitch, written: Duration },  // chords and ties extend this enum
+    Rest { length: Ratio, written: Option<Duration>, style: RestStyle },  // 0.3: Normal (written length, dots print) or FullBar (no written length; fills its bar)
 }
 
 pub struct Pitch { pub letter: Letter, pub alter: Alter, pub octave: i8 }  // fully spelled
@@ -306,6 +307,7 @@ pub struct Duration { pub base: Base, pub dots: u8 }       // Base: 1, 2, 4 … 
 4. Bars are contiguous: each starts where the previous one ends.
 5. Event ids are unique within the piece.
 6. Key spans are in increasing bar order, each starts within the staff's bars, and each key needs at most 7 sharps or flats (added in 0.2).
+7. A full-bar rest is the only event in its bar and is exactly as long as the bar (added in 0.3). Rests obey invariants 1 to 5 like notes.
 
 **CS concept: immutability and pure functions.** Once built, a Core IR value is never changed; every transformation returns a new value. This is the coding rule taken from the study of Overtone and Leipzig, and it makes the two output steps independent and safe to test.
 
@@ -421,7 +423,7 @@ Each later version should add rules and types without changing the meaning of an
 
 | Version | Grammar adds | Core IR adds |
 | --- | --- | --- |
-| 0.3 Rests | `r`, `R`, `_` as events; an omitted staff may become a full-bar rest | `EventKind::Rest { written, style }` |
+| 0.3 Rests | `r` and `R` as events (the hidden rest `_` waits for voices, 1.1); an omitted staff becomes full-bar rests, with a hint | `EventKind::Rest { length, written, style }`, `RestStyle::{Normal, FullBar}` |
 | 0.4 Dots and ties | `~` after a note | `written: Vec<Duration>`: one sounding note, several written pieces; accidentals carried through ties |
 | 0.5 Chords | `[G3 B D4]/2.`, `q`, `let` for constant chords | `Note { pitches: Vec<Pitch>, … }`, ties per pitch; a symbol table for `let` names, scoped to key scopes |
 | 0.6 Named chords | \[C4 maj7 bass E\] (absolute roots, short quality names, alterations such as b9); the header line chord-symbols on; the marks !sym and !nosym | An optional written chord name on the chord, used only to print it; an interval speller that stacks chord tones by letter name |
@@ -488,7 +490,7 @@ All questions needed before iteration 2 are now settled.
 | 7 | Courtesy accidentals | Always computed; user control per note | Computed by rule in 0.2 (in the next bar, and in another octave in the same bar); a per-note override later | 0.2 |
 | 8 | Header defaults (`time 4/4`, `tempo 120`) | Defaults; required | Defaults, shown as hints, so a first piece in the playground is one line | 0.1 |
 | 9 | Order of staff lines in a block | Fixed, as declared; free, with the formatter sorting | Free in the source; the score always follows declaration order | 0.1 |
-| 10 | Can a silent staff be omitted from a block? | Error; full-bar rests implied | Error until 0.3, then full-bar rests, with a hint | 0.3 |
+| 10 | Can a silent staff be omitted from a block? | Error; full-bar rests implied | Error until 0.3, then full-bar rests, with a hint (settled in 0.3: H0302; a block with no line at all stays an error) | 0.3 |
 | 11 | Clef changes, such as a left hand that climbs high | Automatic; written `clef` directive | A written directive in a later version; fixed by instrument until then | After 0.5 |
 | 12 | MIDI resolution | 480 or 960 ticks per quarter; computed per piece | 960 fixed: exact for every planned length | 0.1 |
 | 13 | What an event id is derived from | Position; content; stored identifiers | Positional behind an opaque type in 0.x; durable ids before timing files in 1.6 | Before 1.6 |

@@ -1,0 +1,4 @@
+# Contract 0.3, section 6, 019b-omitted-two-bars. One hint, not one per bar.
+# staff   bar  start  length  pitch
+vn    1    0      3/4     C4
+vn    2    3/4      3/4     D4
