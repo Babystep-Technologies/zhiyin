@@ -1,0 +1,59 @@
+# Publishes the playground to a public Cloud Storage bucket when a version tag is pushed.
+# Set up from the notes in the zhiyin-lang.org repository (ops/deploy-gcp.md).
+name: deploy
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "The tag to publish, such as v0.1.0 (a tag push publishes itself)"
+        required: true
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.97.0"
+          targets: wasm32-unknown-unknown
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Build the playground
+        run: |
+          cargo build -p zy-wasm --target wasm32-unknown-unknown --release
+          cd playground
+          npm ci --no-audit --no-fund
+          npm run build
+
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      # dist/ holds one folder, vX.Y, and a root index.html that redirects to it.
+      - name: Publish
+        run: |
+          version=$(ls playground/dist | grep '^v' | head -n 1)
+          gcloud storage rsync --recursive "playground/dist/$version" "gs://${{ vars.GCP_BUCKET }}/$version"
+          gcloud storage cp playground/dist/index.html "gs://${{ vars.GCP_BUCKET }}/index.html"
+          # Browsers load .mjs and .wasm only with the right types.
+          gcloud storage objects update "gs://${{ vars.GCP_BUCKET }}/$version/**.mjs" --content-type=text/javascript
+          gcloud storage objects update "gs://${{ vars.GCP_BUCKET }}/$version/**.wasm" --content-type=application/wasm
+          gcloud storage objects update "gs://${{ vars.GCP_BUCKET }}/$version/**" --cache-control="public, max-age=300"
+          echo "Published https://storage.googleapis.com/${{ vars.GCP_BUCKET }}/$version/index.html"
