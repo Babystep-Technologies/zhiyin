@@ -79,3 +79,9 @@ The evaluator found no blocker and no major defect (150 hand inputs, a 3,000-inp
 - **E08 goes to 0.4 (Marshall: "put the fix as part of 0.4"):** end the MIDI file at the end of the last bar, so a final rest is heard (`melody: C4/4 D E r` sounds 1.5 s today, 2.0 s intended). This changes the sound contract (L7), so it must be written into the 0.4 contract.
 - **E10 (Marshall: "playground header should update to 0.3 once verify is complete"):** after Marshall completes `VERIFY.md` and approves, the version in `Cargo.toml` becomes 0.3.0 in the same commit, which updates the header and the `/v0.3/` share links.
 - **Next:** `loops/0.3/VERIFY.md`.
+
+## 2026-12-19 Gate B: 0.3 approved
+
+- Marshall completed `VERIFY.md` and approved: "approve 0.3!". The version is now 0.3.0 (`Cargo.toml`, `Cargo.lock`, the playground heading), commit d3762a5. `./verify` PASS 768/768 and `--selftest` PASS 4/4 at the new version, after Marshall stopped his own playground server that held port 4173 (the first run failed every playground test for that reason).
+- No `v0.3.0` tag: it is made only if Marshall asks.
+- **For 0.4:** E08 (end the MIDI at the last bar, so a trailing rest is heard) goes in the 0.4 contract; M14 (leap hint wording) was not chosen.
