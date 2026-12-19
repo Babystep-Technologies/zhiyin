@@ -35,3 +35,9 @@
 - **Evidence:** `./verify` PASS 572/572 and `--selftest` PASS 2/2 at 0a6c0ca. Six new fixtures (`014a` to `014f`); the schema check accepts the `parentheses` attribute. I also rendered `014a` and `014c` with Verovio and looked: the reminder shows in parentheses, once.
 - **Limit:** layer 5 compares the sign's text only, so a courtesy sign and a required one look the same to it; the parentheses are checked by the snapshots and by eye.
 - **Next:** F21, the playground's "What's new" for 0.2 and browser tests P11 and P12.
+
+## 2026-12-19 F22 added; live v0.1 taken offline
+
+- **Q2 (Marshall):** approved F22 (no Feedback button, no email in the playground) and taking the live `/v0.1/` offline. The contract and `features.json` now list F22 (P13; P6 deleted, P8 trimmed). The commit carries `approved-by: Marshall`. F22 is built after F21.
+- **Takedown, done:** deleted `v0.1/` from the archive bucket; replaced the bucket's root page with a plain placeholder and published it to the Firebase site through its REST API; deleted Firebase's older stored version; removed public read from the bucket. Checked: `playground.zhiyin-lang.org/v0.1/` is 404, the bucket address is 403, and no served file contains an email address.
+- **Not touched:** the email is still in git history and the `v0.1.0` tag of the private repository (your commits carry it as the author address).
