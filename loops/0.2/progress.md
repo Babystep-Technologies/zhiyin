@@ -27,3 +27,11 @@
 - **Evidence:** `./verify` PASS 536/536 and `--selftest` PASS 2/2 at e1c9e5f. Each of the 11 new snapshots holds the single approved diagnostic and nothing else; no existing snapshot changed.
 - **Checked by hand, not fixtured:** the enharmonic help for `key B# major` ("C major sounds the same and has no sharps or flats"), `Fb major` (E major, 4 sharps) and `Db minor` (C# minor, 4 sharps); `key G= major` gives E0210.
 - **Next:** F20, courtesy accidentals, which also changes the approved `002b` and `002c` expectations (K5, K7).
+
+## 2026-12-19 F20: courtesy accidentals
+
+- **Changed:** the MusicXML writer now prints a courtesy sign, `<accidental parentheses="yes">`, when a note needs no sign but (C1) it is the first note of its letter and octave in a bar after one that ended altered away from its key, or (C2) it is the first of its letter and octave in a bar in which the same letter was already altered in another octave. A required sign is never also a courtesy sign. Only the writer changed: pitches, the IR and MIDI do not.
+- **Approved changes to 0.1:** `002b` (F5) and `002c` (bar 2 F4) changed their printed sign from `-` to `natural`, with their MusicXML snapshots (one added line each), as the contract lists. Their commit carries `approved-by: Marshall`. No other existing snapshot changed.
+- **Evidence:** `./verify` PASS 572/572 and `--selftest` PASS 2/2 at 0a6c0ca. Six new fixtures (`014a` to `014f`); the schema check accepts the `parentheses` attribute. I also rendered `014a` and `014c` with Verovio and looked: the reminder shows in parentheses, once.
+- **Limit:** layer 5 compares the sign's text only, so a courtesy sign and a required one look the same to it; the parentheses are checked by the snapshots and by eye.
+- **Next:** F21, the playground's "What's new" for 0.2 and browser tests P11 and P12.
