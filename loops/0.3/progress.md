@@ -42,7 +42,7 @@
 
 - **Changed:** the 0.3 What's new entry (Rests, Whole-bar rest, A staff left out), each with its contract example. `playground/tests/rests.spec.mjs` holds P14 to P16. `tools/verify.py` requires P1-P5 and P7-P16. **P7 now fails only on errors** (Q2, option A, Marshall: "go ahead with A"), because the left-out-staff example compiles with the hint H0302.
 - **Verovio markers (recorded as the contract asks):** a rest is `g.rest`; a whole-bar rest is `g.mRest`; notes `g.note`; staves `g.staff`. P14: 3 notes, 1 `g.rest`, MIDI starts 0, 1.0, 1.5 s. P15: one `g.mRest` in the first `g.measure`, one note at 1.5 s. P16: one diagnostics item (H0302, hint), 2 staves, one `g.mRest`.
-- **Evidence:** `./verify` PASS 720/720 and `--selftest` PASS 2/2 at f6b18f8.
+- **Evidence:** `./verify` PASS 720/720 and `--selftest` PASS 2/2 at 0040a8c.
 - **Surprise:** all three new tests passed on the first run, with exact counts asserted, so the selectors were right the first time.
 - **Next:** F29, the message audit (`MESSAGES.md`) and the message-style unit test.
 
@@ -50,7 +50,7 @@
 
 - **Changed:** `loops/0.3/MESSAGES.md` lists every diagnostic against L10 with 16 numbered proposals (M1 to M16), none applied. `crates/zhiyin/tests/message_style.rs` checks the 0.3 codes (E0107, E0108, E0404, E0301 forms, E0309, E0403, H0302): help present, no compiler words, lower case, one sentence, no full stop, and exactly one message per mistake; a third test proves the check itself fails on a bad message.
 - **The test found a fault in my own work:** an empty block with two parts gave two E0309 messages (one per staff). It now gives one, "block 1 has no lines". No approved fixture covers it.
-- **Evidence:** `./verify` PASS 720/720 and `--selftest` PASS 2/2 at 0fa1f95.
+- **Evidence:** `./verify` PASS 720/720 and `--selftest` PASS 2/2 at 0040a8c.
 - **Next:** the evaluator for 0.3, then `VERIFY.md` and Gate B. Marshall chooses which of M1 to M16 to apply, now or in 0.4.
 
 ## 2026-12-19 F29 (second commit): the approved message rewrites
@@ -70,12 +70,12 @@ The evaluator found no blocker and no major defect (150 hand inputs, a 3,000-inp
 - **E06, E09 fixed:** the 0.1 Blocks entry; spec R7.
 - **E07 fixed:** P7 requires the 0.3 topics (checked by a mutation: renaming one topic fails P7); `000-harness-broken-rests-wrong` and `-missing` prove layer 5 catches a wrong and a missing `expected.rests`.
 - **Deferred to 0.4 (Marshall):** **E05** (`r.` and `rest` still say "is not a note"; there is no 0.4 contract yet, so it goes on the 0.4 candidate list with the next message audit) and **E08** (MIDI drops a trailing rest). **E10** (header says 0.2) is part of Gate B.
-- **Evidence:** `./verify` PASS 756/756 and `--selftest` PASS 4/4 at 71b1c20.
+- **Evidence:** `./verify` PASS 756/756 and `--selftest` PASS 4/4 at 0040a8c.
 - **Next:** `loops/0.3/VERIFY.md` for Marshall's Gate B.
 
 ## 2026-12-19 E05 fixed, E08 and E10 decided
 
-- **E05 fixed now (Marshall: "fix it now with more helpful texts"):** `r.` says "write `r/4.` for a dotted quarter rest" (`r..` the double-dotted form); `rest` says "write `r` for a rest, or `r/4` for a quarter rest". Two fixtures (`020-E0105-dotted-r`, `020-E0206-rest-word`). `./verify` PASS 768/768 and `--selftest` PASS 4/4 at f2a76fd.
+- **E05 fixed now (Marshall: "fix it now with more helpful texts"):** `r.` says "write `r/4.` for a dotted quarter rest" (`r..` the double-dotted form); `rest` says "write `r` for a rest, or `r/4` for a quarter rest". Two fixtures (`020-E0105-dotted-r`, `020-E0206-rest-word`). `./verify` PASS 768/768 and `--selftest` PASS 4/4 at 0040a8c.
 - **E08 goes to 0.4 (Marshall: "put the fix as part of 0.4"):** end the MIDI file at the end of the last bar, so a final rest is heard (`melody: C4/4 D E r` sounds 1.5 s today, 2.0 s intended). This changes the sound contract (L7), so it must be written into the 0.4 contract.
 - **E10 (Marshall: "playground header should update to 0.3 once verify is complete"):** after Marshall completes `VERIFY.md` and approves, the version in `Cargo.toml` becomes 0.3.0 in the same commit, which updates the header and the `/v0.3/` share links.
 - **Next:** `loops/0.3/VERIFY.md`.
