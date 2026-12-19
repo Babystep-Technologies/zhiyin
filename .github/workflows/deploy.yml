@@ -1,4 +1,5 @@
-# Publishes the playground to a public Cloud Storage bucket when a version tag is pushed.
+# Publishes the playground when a version tag is pushed: every version is kept in a private
+# Cloud Storage bucket, and Firebase Hosting serves them all at playground.zhiyin-lang.org.
 # Set up from the notes in the zhiyin-lang.org repository (ops/deploy-gcp.md).
 name: deploy
 
@@ -56,4 +57,14 @@ jobs:
           gcloud storage objects update "gs://${{ vars.GCP_BUCKET }}/$version/**.mjs" --content-type=text/javascript
           gcloud storage objects update "gs://${{ vars.GCP_BUCKET }}/$version/**.wasm" --content-type=application/wasm
           gcloud storage objects update "gs://${{ vars.GCP_BUCKET }}/$version/**" --cache-control="public, max-age=300"
-          echo "Published https://storage.googleapis.com/${{ vars.GCP_BUCKET }}/$version/index.html"
+          echo "Archived $version in the bucket"
+
+      # Firebase Hosting serves one site, so publish every archived version together.
+      - name: Publish all versions on Firebase Hosting
+        run: |
+          mkdir site
+          gcloud storage rsync --recursive "gs://${{ vars.GCP_BUCKET }}" site
+          cat > firebase.json <<'JSON'
+          {"hosting":{"site":"zhiyin-playground","public":"site","headers":[{"source":"**","headers":[{"key":"Cache-Control","value":"public, max-age=300"}]}]}}
+          JSON
+          npx --yes firebase-tools@13.29.1 deploy --only hosting --project zhiyin-lang --non-interactive
