@@ -77,7 +77,6 @@
 
 ## 2026-12-19 History rewrite: private address removed
 
-- At Marshall's request the author's personal email address was removed from all 106 commits (author, committer, two messages and old file contents), replaced by his GitHub noreply address, and `main` was force-pushed (old head ddb12ee, new head ab0a925). The final tree is identical.
-- Every hash changed. The hashes quoted in `features.json` evidence and in some commit messages are the **old** ones; `loops/history-rewrite-map.txt` maps old to new.
+- At Marshall's request the author's personal email address was removed from all 106 commits (author, committer, two messages and old file contents), replaced by his GitHub noreply address, and `main` was force-pushed. The final tree is identical.
+- Every hash changed. The hashes quoted in `features.json` evidence and in some commit messages before this date are the **old** ones and no longer resolve; the commit subjects (`F21: …`) identify each change. No list of old hashes is kept.
 - The first CI run after the push failed only at "Protected files changed only with approval", because that step compares against the pushed-over head's hash, which no longer exists. Later pushes compare against the new head.
-- The old commits may stay reachable on GitHub by their hash until GitHub support removes them; any other clone must be re-cloned.
