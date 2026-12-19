@@ -15,6 +15,7 @@ A person types a piece with a key signature (`key G major`), and the plain lette
 - **Courtesy accidentals** (decision K5): a reminder sign, in parentheses, in the bar after an alteration and on the same letter in another octave within the bar.
 - New errors for malformed keys (section 6, fixtures `015-*`); the "key signatures arrive in 0.2" message is gone.
 - The playground's "What's new" gains the 0.2 syntax, with two browser tests (P11, P12).
+- **No Feedback button and no email address** anywhere in the playground (F22, Q2).
 
 ## 3. Out of scope (later versions)
 
@@ -40,6 +41,7 @@ Rests (0.3); ties and the tie rule for accidentals (0.4); chords and two-staff i
 | F19 | Key errors: malformed or too large keys, unclosed or nested scopes, a repeated or late `key` | `015-*` | F18 |
 | F20 | Courtesy accidentals, and the two changed 0.1 expectations | `014a` to `014f`, `002b`, `002c` | F18 |
 | F21 | Playground: "What's new" for 0.2; browser tests P11, P12 | P11, P12 | F20 |
+| F22 | Playground: no Feedback button, no email address (Q2) | P13, and the changed P6 and P8 | F20 |
 
 `./verify` layers 1–10 apply as in 0.1. Fixtures `013`, `014`, `015` are checked by layers 2–6, 9 and 10, and rendered by layer 7. Layer 5 compares notes and printed-sign text only: the key signature and the parentheses are checked by the approved snapshots and by looking (`VERIFY.md`).
 
@@ -211,8 +213,21 @@ The help for E0502 names the same-sounding key only when that key needs at most 
 | P11 | Type `key G major` ⏎ `melody: G4/4 F A B` | The score has a key signature of one sharp and no printed accidental on any note. Then change the first line to `key C major`: the F gets no sharp in the sound either (the notes' pitches change from 66 to 65, read from `window.zhiyinPlayground.compile`) |
 | P12 | Type `melody: F#4/1 \| F/1` | The score contains one printed accidental on bar 2's F, drawn in parentheses (the implementer finds Verovio's marker for it and records the selector in `progress.md`) |
 
+| P13 | Open the playground | There is no element `#feedback` and no link whose address starts `mailto:`. Every file the page serves for its version (the HTML, the scripts, the style sheet and the text files) contains neither `mailto:` nor an email address (letters, `@`, letters, a dot, letters) |
+
+### Changes to approved 0.1 tests (approved by Marshall, Q2, 2026-12-19)
+
+The Feedback button is removed, so two approved 0.1 browser tests change; P5 and P7 do not.
+
+| Test | 0.1 | 0.2 |
+| --- | --- | --- |
+| P6 | Press Feedback: an email to the author opens, with the share link filled in | Deleted. P13 replaces it |
+| P8 | Feedback always links the text on screen; after Share the address bar follows edits | Only the second half stays: after Share, the address bar keeps following later edits |
+
+`./verify` layer 8 requires its browser tests by name. The required list changes from P1–P10 to P1–P5 and P7–P13 (P6 leaves it; P11 and P12 from F21 and P13 join it). That is a change to `tools/verify.py`, approved here, made in the feature that adds each test.
+
 "What's new" (checked by P7, which requires every example to compile) gains a 0.2 section with three entries, each with an example: **Key** (`key D major` ⏎ `melody: D4/4 E F G \| A/1`), **Key scopes** (`part vn violin` ⏎ `block 1 {` ⏎ `  vn: C4/1` ⏎ `}` ⏎ `key G major {` ⏎ `  block 2 {` ⏎ `    vn: F4/1` ⏎ `  }` ⏎ `}`), and **Reminder signs** (`melody: F#4/1 \| F/1`).
 
 ## 7. Done means
 
-All four features (F18–F21) pass `./verify` with evidence; the evaluator's findings are fixed or accepted by Marshall; `VERIFY.md` is written; Marshall completes it at Gate B; the version is set to `0.2.0` and the tag `v0.2.0` is pushed. Publishing the playground is Marshall's own task (outside this contract); before the address is shared, he confirms the Verovio LGPL-3.0 notice (0.1 Q8, point 1).
+All five features (F18–F22) pass `./verify` with evidence; the evaluator's findings are fixed or accepted by Marshall; `VERIFY.md` is written; Marshall completes it at Gate B; the version is set to `0.2.0` and the tag `v0.2.0` is pushed. Publishing the playground is Marshall's own task (outside this contract); before the address is shared, he confirms the Verovio LGPL-3.0 notice (0.1 Q8, point 1).

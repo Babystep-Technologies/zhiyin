@@ -2,7 +2,7 @@
 
 Newest first. Each question: date, feature, the question, what is blocked, and the answer once given.
 
-## Q2 · 2026-12-19 · new feature F22 · open
+## Q2 · 2026-12-19 · new feature F22 · answered
 
 **Question.** You asked for the playground to carry no email address and no feedback button, and to put that in the loop. Do you approve this addition to the 0.2 contract?
 
@@ -27,7 +27,7 @@ Newest first. Each question: date, feature, the question, what is blocked, and t
 
 **Git history.** The address is also in earlier commits and in the tag `v0.1.0` of the private repository. Your git commits already carry it as the author address, so I would not rewrite history for it; tell me if you want that anyway.
 
-**Answer.** (waiting)
+**Answer (2026-12-19, Marshall in the conversation).** Approved F22 as written ("Approve F22 as written"), and for the live `/v0.1/`: "A: take it offline now". The contract and `features.json` now include F22; the harness's list of required browser tests changes with it (see the contract).
 
 ## Q1 · 2026-12-03 · hosting · answered
 

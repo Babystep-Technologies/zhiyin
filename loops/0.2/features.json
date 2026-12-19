@@ -74,6 +74,20 @@
       ],
       "passes": false,
       "evidence": ""
+    },
+    {
+      "id": "F22",
+      "title": "Playground: no Feedback button, no email address (Q2)",
+      "fixtures": [
+        "P13",
+        "P6",
+        "P8"
+      ],
+      "depends_on": [
+        "F20"
+      ],
+      "passes": false,
+      "evidence": ""
     }
   ]
 }
