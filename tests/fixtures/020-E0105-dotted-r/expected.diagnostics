@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0105",
+    "severity": "error",
+    "line": 1,
+    "column": 14,
+    "message": "`r.` is not a note, a name or a number",
+    "help": "write `r/4.` for a dotted quarter rest"
+  }
+]

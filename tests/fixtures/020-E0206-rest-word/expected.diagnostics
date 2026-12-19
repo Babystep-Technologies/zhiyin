@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0206",
+    "severity": "error",
+    "line": 1,
+    "column": 14,
+    "message": "`rest` is not a note",
+    "help": "write `r` for a rest, or `r/4` for a quarter rest"
+  }
+]

@@ -824,7 +824,9 @@ fn staff_line(
                 );
                 let mut d = lowercase_note(source, word, *span)
                     .unwrap_or_else(|| not_a_note(source, word, *span));
-                if after_bar_rest && d.code == "E0206" {
+                if d.code == "E0206" && word == "rest" {
+                    d.help = Some("write `r` for a rest, or `r/4` for a quarter rest".into());
+                } else if after_bar_rest && d.code == "E0206" {
                     d.help =
                         Some("write `R` once for each bar of silence, separated by `|`".into());
                 }
@@ -990,7 +992,19 @@ fn unknown_word(source: &str, word: &str, span: Span) -> Diagnostic {
         "E0105",
         span,
         &format!("`{word}` is not a note, a name or a number"),
-        Some("remove it, or check it for a typo"),
+        // `r.` and `r..`: a rest with a dot but no length.
+        match word.strip_prefix('r') {
+            Some(dots) if !dots.is_empty() && dots.bytes().all(|b| b == b'.') => {
+                let kind = if dots.len() == 1 {
+                    "dotted"
+                } else {
+                    "double-dotted"
+                };
+                Some(format!("write `r/4{dots}` for a {kind} quarter rest"))
+            }
+            _ => Some("remove it, or check it for a typo".to_string()),
+        }
+        .as_deref(),
     )
 }
 

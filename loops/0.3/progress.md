@@ -72,3 +72,10 @@ The evaluator found no blocker and no major defect (150 hand inputs, a 3,000-inp
 - **Deferred to 0.4 (Marshall):** **E05** (`r.` and `rest` still say "is not a note"; there is no 0.4 contract yet, so it goes on the 0.4 candidate list with the next message audit) and **E08** (MIDI drops a trailing rest). **E10** (header says 0.2) is part of Gate B.
 - **Evidence:** `./verify` PASS 756/756 and `--selftest` PASS 4/4 at 71b1c20.
 - **Next:** `loops/0.3/VERIFY.md` for Marshall's Gate B.
+
+## 2026-12-19 E05 fixed, E08 and E10 decided
+
+- **E05 fixed now (Marshall: "fix it now with more helpful texts"):** `r.` says "write `r/4.` for a dotted quarter rest" (`r..` the double-dotted form); `rest` says "write `r` for a rest, or `r/4` for a quarter rest". Two fixtures (`020-E0105-dotted-r`, `020-E0206-rest-word`). `./verify` PASS 768/768 and `--selftest` PASS 4/4 at f2a76fd.
+- **E08 goes to 0.4 (Marshall: "put the fix as part of 0.4"):** end the MIDI file at the end of the last bar, so a final rest is heard (`melody: C4/4 D E r` sounds 1.5 s today, 2.0 s intended). This changes the sound contract (L7), so it must be written into the 0.4 contract.
+- **E10 (Marshall: "playground header should update to 0.3 once verify is complete"):** after Marshall completes `VERIFY.md` and approves, the version in `Cargo.toml` becomes 0.3.0 in the same commit, which updates the header and the `/v0.3/` share links.
+- **Next:** `loops/0.3/VERIFY.md`.
