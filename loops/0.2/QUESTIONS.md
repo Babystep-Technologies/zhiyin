@@ -2,6 +2,27 @@
 
 Newest first. Each question: date, feature, the question, what is blocked, and the answer once given.
 
+## Q3 · 2026-12-19 · F22 · open
+
+**Question.** Contract test P13 says every file the playground serves for its version contains no email address, defined as letters, `@`, letters, a dot, letters. Verovio's `verovio-module.mjs`, which we serve unmodified (a licence condition), contains six strings that match that pattern but are not addresses:
+
+```
+att.beaming.vis@beam.rend    att.endings@ending.rend     att.mensural.vis@mensur.form
+att.rehearsal@reh.enclose    att.tuplet.vis@num.format   rend@glyph.auth
+```
+
+(They are attribute names from MEI, the music-notation format Verovio reads.) Every file we write is clean once the Feedback code is gone. So P13 as written would fail whatever we do. How should P13 treat Verovio's files?
+
+**Options.**
+
+- **A (recommended).** P13 scans the files Zhiyin writes (the page, our scripts, the style sheet, the compiler's JavaScript adapter) and also Verovio's `NOTICE.txt`, but not Verovio's two JavaScript files, which are third-party and unmodified. Anything we add to the playground stays covered.
+- **B.** P13 scans every file, with an allowed list of exactly these six strings. This covers Verovio too, but breaks when Verovio is upgraded and its strings change.
+- **C.** P13 scans every file, and we modify Verovio's script to rename the strings. This breaks the "served unmodified" licence note; not recommended.
+
+**What is blocked.** Only F22's P13. The rest of F22 (removing the button and the code, deleting P6, trimming P8) does not depend on the answer.
+
+**Answer.** (waiting)
+
 ## Q2 · 2026-12-19 · new feature F22 · answered
 
 **Question.** You asked for the playground to carry no email address and no feedback button, and to put that in the loop. Do you approve this addition to the 0.2 contract?
