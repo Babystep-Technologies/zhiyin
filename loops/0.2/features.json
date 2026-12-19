@@ -18,8 +18,8 @@
         "013i-empty-scope"
       ],
       "depends_on": [],
-      "passes": false,
-      "evidence": ""
+      "passes": true,
+      "evidence": "verify PASS 470/470 and selftest PASS 2/2 at d566f2f"
     },
     {
       "id": "F19",
