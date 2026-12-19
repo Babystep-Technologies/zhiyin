@@ -1,0 +1,87 @@
+{
+  "version": "0.4",
+  "status": "draft",
+  "rules": "Agents may change only `passes` and `evidence`. Everything else changes only in a commit marked approved-by: Marshall.",
+  "features": [
+    {
+      "id": "F30",
+      "title": "Ties within a bar: parse ~, the Core IR tied field and invariants 2 and 8, bar sums over pieces, MusicXML tie elements, one MIDI note, the oracle joining tied notes; ties arrive in 0.4 goes and 011-E0208 is re-pointed at chords",
+      "fixtures": [
+        "021a-tie-in-bar",
+        "021c-tie-chain",
+        "021d-five-eighths",
+        "021i-ties-and-rests",
+        "011-E0208"
+      ],
+      "depends_on": [
+        "F29 of 0.3"
+      ],
+      "passes": false,
+      "evidence": null
+    },
+    {
+      "id": "F31",
+      "title": "Ties across a barline and accidentals through ties",
+      "fixtures": [
+        "021b-tie-across-barline",
+        "021e-sharp-carried",
+        "021f-natural-carried",
+        "021g-reminder-after-tie"
+      ],
+      "depends_on": [
+        "F30"
+      ],
+      "passes": false,
+      "evidence": null
+    },
+    {
+      "id": "F32",
+      "title": "The tie errors E0109, E0313, E0503, with the message-style unit test",
+      "fixtures": [
+        "022-E0109-space",
+        "022-E0109-double",
+        "022-E0109-rest",
+        "022-E0313-end",
+        "022-E0313-rest",
+        "022-E0313-block-end",
+        "022-E0503-pitch",
+        "022-E0503-key",
+        "message-style unit test"
+      ],
+      "depends_on": [
+        "F31"
+      ],
+      "passes": false,
+      "evidence": null
+    },
+    {
+      "id": "F33",
+      "title": "The MIDI file ends with the score: end-of-track, the end line in the dump (every __midi snapshot), the oracle length check, the playground reader and Play",
+      "fixtures": [
+        "023a-trailing-rest",
+        "023b-only-rest",
+        "every existing fixture (snapshots)"
+      ],
+      "depends_on": [
+        "F32"
+      ],
+      "passes": false,
+      "evidence": null
+    },
+    {
+      "id": "F34",
+      "title": "Playground: What's new for 0.4; browser tests P17 to P20; verify.py requires P1-P5 and P7-P20; P7 requires the 0.4 topics",
+      "fixtures": [
+        "P17",
+        "P18",
+        "P19",
+        "P20"
+      ],
+      "depends_on": [
+        "F33"
+      ],
+      "passes": false,
+      "evidence": null
+    }
+  ]
+}
