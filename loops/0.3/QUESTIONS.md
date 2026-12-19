@@ -1,6 +1,6 @@
 # Questions for Marshall, version 0.3
 
-## Q1 · 2026-12-19 · F27 · open, does not block anything
+## Q1 · 2026-12-19 · F27 · answered
 
 **Question.** A block with no staff line at all (`block 1 {` ⏎ `}`) is not covered by the contract. Decision L6 says a staff left out of a block rests, but it speaks of a block that has other lines. What should an empty block do?
 
@@ -11,4 +11,4 @@
 - **B.** An empty block with a written range makes every staff rest for that many bars, with the hint, and the compiler refuses ranges above some limit.
 - **C.** An empty block is silently a block of silence for one bar.
 
-**Answer.** (waiting)
+**Answer (2026-12-19, Marshall in the conversation).** "agree, empty block should return an error": option A. An empty block keeps `E0309`, with the help `give the block a line, such as `vc: R``. No code change.
