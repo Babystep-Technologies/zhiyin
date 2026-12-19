@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0208",
+    "severity": "error",
+    "line": 1,
+    "column": 9,
+    "message": "hidden rests arrive in 1.1",
+    "help": "write `r/4` for a rest the score draws"
+  }
+]

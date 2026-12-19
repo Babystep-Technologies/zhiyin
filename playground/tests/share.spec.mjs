@@ -41,6 +41,9 @@ const TOPICS = [
   "bars", "title", "time", "tempo", "part", "blocks",
 ];
 
+// Contract 0.3, section 6, "What's new for 0.3": its three items must be there.
+const TOPICS_0_3 = ["rest", "bar-rest", "left-out"];
+
 test("P7: What's new lists 0.1's syntax with one example each", async ({ page }) => {
   await open(page);
   await expect(page.locator("#whats-new")).toBeHidden();
@@ -51,6 +54,7 @@ test("P7: What's new lists 0.1's syntax with one example each", async ({ page })
   const items = page.locator("#whats-new li[data-topic]");
   const topics = await items.evaluateAll((els) => els.map((el) => el.dataset.topic));
   for (const topic of TOPICS) expect(topics, `topic ${topic}`).toContain(topic);
+  for (const topic of TOPICS_0_3) expect(topics, `topic ${topic}`).toContain(topic);
 
   for (const item of await items.all()) {
     await expect(item.locator("code.example")).toHaveCount(1);

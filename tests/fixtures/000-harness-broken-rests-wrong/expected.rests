@@ -1,0 +1,3 @@
+# Deliberately wrong: the rest starts at 1/2, not 1/4.
+# staff   bar  start  length  style
+melody    1    1/2      1/4     normal

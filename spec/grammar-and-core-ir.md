@@ -181,7 +181,7 @@ The resolver and checker walk the tree and enforce the rules that a context-free
 | R4 | Blocks cover bars 1, 2, 3… in order with no gap or overlap; a written range must match, and each staff line has as many bars as its block | "Block 2 starts at bar 4; the previous block ended at bar 2" |
 | R5 | Every staff of every part appears exactly once in every block | Duplicate staff line; a block with no line at all. A staff left out of a block (but not of every block) rests: one whole-bar rest per bar, with the hint H0302 (0.3) |
 | R6 | Each bar's written lengths add up exactly to the time signature | "Bar 2 of pno.rh lasts 5/8; 3/4 needs 1/8 more" |
-| R7 | The first note of every staff line states its octave and its length; later notes may carry them | "The first note of a staff line needs an octave and a length" |
+| R7 | The first note of every staff line states its octave, and the first event states its length (a rest before the first note may give the length); later notes and rests may carry them | "The first note of a staff line needs an octave", "needs a length", or "an octave and a length"; "the first rest of a staff line needs a length" |
 | R8 | Key scopes do not nest, and a key's tonic has no octave or length (`key G major`, `key F# minor`) | Nested key scope; `key G4 major` |
 | R9 | Every pitch fits MIDI's range: at most G9 (key 127). MIDI's lowest key is C−1 (0), and the lowest pitch Zhiyin can write, Cbb0, is key 10, so only the top can be exceeded. Once transposing instruments or octave marks arrive, the check applies to the sounding pitch | "A9 is above the highest MIDI note, G9" (E0501) |
 

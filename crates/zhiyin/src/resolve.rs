@@ -186,7 +186,13 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                     ),
                 };
                 let at = block.range.map_or(line.staff_span, |r| r.span);
+                let lone_bar_rest = matches!(line.bars.as_slice(), [bar] if matches!(bar.as_slice(), [BarItem::BarRest(_)]));
                 let help = match block.range {
+                    // `R` rests one bar: the writer may have meant it to fill the block.
+                    Some(_) if lone_bar_rest => format!(
+                        "write one `R` for each bar of {}, separated by `|`",
+                        line.staff
+                    ),
                     Some(r) if bars > 0 => {
                         let last = u64::from(r.first) + bars - 1;
                         let range = if bars == 1 {
@@ -768,11 +774,13 @@ fn bar_check(
                 "bar {number} of {staff} lasts {lasts}; {meter} needs {} more",
                 bar_time(full - total)
             ),
-            Some(format!(
-                "add {} of silence, such as {}",
-                amount_in_words(full - total),
-                rests_for(full - total)
-            )),
+            Some(match rests_for(full - total) {
+                Some(rests) => format!(
+                    "add {} of silence, such as {rests}",
+                    amount_in_words(full - total)
+                ),
+                None => format!("add {} of silence", bar_time(full - total)),
+            }),
         ))
     } else {
         first_over.map(|span| {
@@ -785,7 +793,7 @@ fn bar_check(
                     bar_time(total - full)
                 ),
                 Some(format!(
-                    "take out {}, or end the bar earlier with `|`",
+                    "shorten the bar by {}, or end it earlier with `|`",
                     amount_in_words(total - full)
                 )),
             )
@@ -793,33 +801,54 @@ fn bar_check(
     }
 }
 
-/// The written lengths that add up to `amount`, longest first: 3/8 is a dotted quarter.
-fn pieces(amount: Time) -> Vec<Duration> {
+/// The fewest written lengths that add up to `amount` exactly, longest first: 3/8 is a dotted
+/// quarter. `None` when no combination of up to six notes does (a 64th with two dots is the
+/// shortest, so some tiny amounts cannot be written).
+fn pieces(amount: Time) -> Option<Vec<Duration>> {
+    const UNIT: i64 = 256; // 1/256 of a whole note, the shortest written length's step
+    let units = (amount * UNIT).to_integer();
+    if amount * UNIT != Time::from_integer(units) || !(1..=16 * UNIT).contains(&units) {
+        return None;
+    }
     let mut all = Vec::new();
     for base in [1u8, 2, 4, 8, 16, 32, 64] {
         for dots in 0u8..=2 {
-            all.push(Duration { base, dots });
+            let d = Duration { base, dots };
+            all.push((d, (d.value() * UNIT).to_integer()));
         }
     }
-    all.sort_by_key(|d| std::cmp::Reverse(d.value()));
-    let mut left = amount;
-    let mut out = Vec::new();
-    while left > Time::from_integer(0) && out.len() < 8 {
-        match all.iter().find(|d| d.value() <= left) {
-            Some(d) => {
-                left -= d.value();
-                out.push(*d);
+    all.sort_by_key(|&(_, u)| std::cmp::Reverse(u));
+    // fewest[u] is the least number of notes that make u units; choice[u] the longest first one.
+    let size = units as usize;
+    let mut fewest = vec![usize::MAX; size + 1];
+    let mut choice = vec![0usize; size + 1];
+    fewest[0] = 0;
+    for u in 1..=size {
+        for (k, &(_, len)) in all.iter().enumerate() {
+            let len = len as usize;
+            if len <= u && fewest[u - len] != usize::MAX && fewest[u - len] + 1 < fewest[u] {
+                fewest[u] = fewest[u - len] + 1;
+                choice[u] = k;
             }
-            None => break,
         }
     }
-    out
+    if fewest[size] > 6 {
+        return None;
+    }
+    let mut out = Vec::new();
+    let mut u = size;
+    while u > 0 {
+        let (d, len) = all[choice[u]];
+        out.push(d);
+        u -= len as usize;
+    }
+    Some(out)
 }
 
 /// "a quarter note", "a dotted eighth note", or the fraction when one note does not fit.
 fn amount_in_words(amount: Time) -> String {
-    match pieces(amount).as_slice() {
-        [d] => {
+    match pieces(amount).as_deref() {
+        Some([d]) => {
             let name = match d.base {
                 1 => "whole",
                 2 => "half",
@@ -845,13 +874,13 @@ fn amount_in_words(amount: Time) -> String {
     }
 }
 
-/// Rests that fill `amount`, written the way the person would: `r/4`, or `r/2 r/8`.
-fn rests_for(amount: Time) -> String {
-    let list: Vec<String> = pieces(amount)
+/// Rests that fill `amount` exactly, written the way the person would: `r/4`, or `r/2 r/8`.
+fn rests_for(amount: Time) -> Option<String> {
+    let list: Vec<String> = pieces(amount)?
         .iter()
         .map(|d| format!("r/{}{}", d.base, ".".repeat(usize::from(d.dots))))
         .collect();
-    format!("`{}`", list.join(" "))
+    Some(format!("`{}`", list.join(" ")))
 }
 
 /// A length in a bar message: "5/4", or "3 whole notes" when it is a whole number,

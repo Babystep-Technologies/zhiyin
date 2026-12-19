@@ -9,6 +9,6 @@ expression: out.diagnostics_json()
     "line": 1,
     "column": 14,
     "message": "hidden rests arrive in 1.1",
-    "help": "write `r` for a rest the score draws"
+    "help": "write `r/4` for a rest the score draws"
   }
 ]

@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0401",
+    "severity": "error",
+    "line": 2,
+    "column": 9,
+    "message": "bar 1 of melody lasts 3/128; 3/16 needs 21/128 more",
+    "help": "add 21/128 of silence, such as `r/16.. r/32..`"
+  }
+]

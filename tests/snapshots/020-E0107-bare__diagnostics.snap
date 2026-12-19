@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0107",
+    "severity": "error",
+    "line": 1,
+    "column": 9,
+    "message": "a rest has no octave",
+    "help": "write `r/4`, or just `r` once a length is set"
+  }
+]

@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0303",
+    "severity": "error",
+    "line": 3,
+    "column": 7,
+    "message": "block 1..3 has 3 bars; vc has 1",
+    "help": "write one `R` for each bar of vc, separated by `|`"
+  }
+]

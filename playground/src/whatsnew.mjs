@@ -36,7 +36,7 @@ export const WHATS_NEW = [
       { topic: "time", name: "time", text: "The time signature; 4/4 if you leave it out.", example: "time 3/4\nmelody: C4/4 D E | F/2." },
       { topic: "tempo", name: "tempo", text: "Quarter notes per minute; 120 if you leave it out.", example: "tempo 90\nmelody: C4/4 E G C5" },
       { topic: "part", name: "part", text: "A name and an instrument: violin, flute or cello. Without a part line, the piece has one staff, melody.", example: "part vc cello\nvc: C3/2 G" },
-      { topic: "blocks", name: "Blocks", text: "Bars written together for every part, with an optional bar range. Every part has a line in every block.", example: "part vn violin\npart vc cello\nblock 1..2 {\n  vn: G4/2 A | B/1\n  vc: G2/1 | D3/1\n}" },
+      { topic: "blocks", name: "Blocks", text: "Bars written together for every part, with an optional bar range. A part left out of a block rests for it, with a hint.", example: "part vn violin\npart vc cello\nblock 1..2 {\n  vn: G4/2 A | B/1\n  vc: G2/1 | D3/1\n}" },
       { topic: "comments", name: "Comments", text: "// starts a comment that runs to the end of the line.", example: "// the first phrase\nmelody: C4/4 D E F" },
     ],
   },

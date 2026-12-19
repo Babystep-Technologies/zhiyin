@@ -787,10 +787,11 @@ fn staff_line(
                     "E0107",
                     *span,
                     "a rest has no octave",
-                    Some(&format!(
-                        "write `r{}`",
-                        rest_octave_suffix(word).unwrap_or_default()
-                    )),
+                    Some(&match rest_octave_suffix(word).unwrap_or_default() {
+                        // A bare `r4`: the first rest of a line needs a length.
+                        "" => "write `r/4`, or just `r` once a length is set".to_string(),
+                        suffix => format!("write `r{suffix}`"),
+                    }),
                 ));
                 line.bars
                     .last_mut()
@@ -813,7 +814,7 @@ fn staff_line(
             Tok::Name(word) => {
                 if let Some(message) = later_name(word) {
                     // `grace { … }` and the like: one error, then skip the construct's line.
-                    diags.push(later(source, *span, message));
+                    diags.push(later(source, *span, message, None));
                     *i = line_end(toks, *i);
                     break;
                 }
@@ -994,11 +995,7 @@ fn unknown_word(source: &str, word: &str, span: Span) -> Diagnostic {
 }
 
 /// E0208: a construct from a later version (contract section 3).
-fn later(source: &str, span: Span, message: &str) -> Diagnostic {
-    // A hidden rest has a stand-in today; the other constructs have nothing to do yet.
-    let help = message
-        .starts_with("hidden rests")
-        .then_some("write `r` for a rest the score draws");
+fn later(source: &str, span: Span, message: &str, help: Option<&str>) -> Diagnostic {
     err(source, "E0208", span, message, help)
 }
 
@@ -1249,7 +1246,15 @@ enum NoteError {
 fn word_error(source: &str, word: &str, span: Span, e: NoteError) -> Diagnostic {
     if let Some((at, message)) = later_in_word(word) {
         let c = word[at..].chars().next().map_or(1, char::len_utf8);
-        return later(source, sub_span(span, at, at + c), message);
+        // A hidden rest has a stand-in today, written with the person's own length; the
+        // other constructs have nothing to do yet.
+        let help = message.starts_with("hidden rests").then(|| {
+            let length = word
+                .split_once('/')
+                .map_or("/4".to_string(), |(_, l)| format!("/{l}"));
+            format!("write `r{length}` for a rest the score draws")
+        });
+        return later(source, sub_span(span, at, at + c), message, help.as_deref());
     }
     let first = word.chars().next().unwrap_or(' ');
     match e {
