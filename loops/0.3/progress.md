@@ -29,3 +29,11 @@
 - **Edge cases tried:** `R` in 6/8; `R | R | R`; `R R` and `R C4/1` (one E0404 each); `R` as a cello's line in a block (compiles). Multi-bar rests (`R x8`) are out of scope and currently say "`x8` is not a note"; a friendlier message belongs in the F29 audit, as does the message for a stray word such as `R4`, which now falls to "`R` is not a note letter" because the old "rests arrive in 0.3" for any `R...` word is gone.
 - **Still stale:** `E0309`'s help still says "rests arrive in 0.3" until F27.
 - **Next:** F27, a staff left out of a block.
+
+## 2026-12-19 F27: a staff left out of a block
+
+- **Changed:** a staff with no line in a block, where the block has other lines, gets one full-bar rest per bar and the hint **H0302** ("block 1 has no line for vc, so vc rests", help "write `vc: R` to rest on purpose"), once per block per staff, so `019b` (two bars) has one hint. `E0309` is no longer produced for that case. `011-E0309` is now the compiling piece with the `019a` hint (approved in the contract). A mistyped staff name still gives only its `E0307`, with no hint. The spec's grammar, R5, `EventKind`, invariant 7, the 0.3 row and open question 10 are updated.
+- **Evidence:** `./verify` PASS 717/717 and `--selftest` PASS 2/2 at 85efede. Every new snapshot was read: `019b`'s cello part is two `measure="yes"` rests of 3 divisions each in 3/4, and the violin notes sound at 0 and 2880 ticks.
+- **Decision I made and asked about (QUESTIONS.md Q1):** the contract is silent on a block with no lines at all. I kept `E0309` for it (new help: `give the block a line, such as `vc: R``), because `block 1..4000000000 {` ⏎ `}` would otherwise ask for billions of rests. The cap also holds when other lines make the range wrong: rests are only built when no error has been found, so `block 1..4000000000` with a one-bar line gives just E0303, instantly.
+- **Surprise:** `019c` (written `R | R` for the cello) passed before any F27 code, since F26 already made `R` work.
+- **Next:** F28, the playground's What's new for 0.3 and browser tests P14 to P16.
