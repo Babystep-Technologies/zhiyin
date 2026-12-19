@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0211",
+    "severity": "error",
+    "line": 1,
+    "column": 15,
+    "message": "inside a key scope, write blocks",
+    "help": "put the blocks on their own lines, such as `block 1 {`"
+  }
+]

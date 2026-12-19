@@ -3,7 +3,9 @@
 //! Printed accidentals are decided here, not stored in the IR, by the same rule
 //! the resolver used (A1–A4): a sign is printed where a note's alteration differs
 //! from the one in force for its letter and octave in this bar (P1), and not
-//! repeated while it stays in force (P2). Courtesy signs (P3) arrive in 0.2.
+//! repeated while it stays in force (P2). Courtesy signs (K5, 0.2) are printed in
+//! parentheses: a bar's first note after a bar that ended altered, and the same
+//! letter in another octave after it was altered in the bar.
 
 use num_integer::Integer;
 use std::collections::{HashMap, HashSet};

@@ -218,7 +218,7 @@ From the independent evaluation's findings E01 to E04. Each fixture has exactly 
 | 016-E0210-lower | `key g major` ⏎ `melody: C4/1` | E0210 | 1:5 | a key's tonic is a capital letter A to G | write `key G major` |
 | 016-E0210-mode-case | `key G Major` ⏎ `melody: C4/1` | E0210 | 1:7 | `Major` is not a mode | write major or minor, in lower case |
 | 016-E0211-brace-line | `key G major` ⏎ `{` ⏎ `  block 1 {` ⏎ `    melody: F4/1` ⏎ `  }` ⏎ `}` | E0211 | 2:1 | a key scope's `{` goes at the end of the `key` line | write `key G major {` |
-| 016-IR-keyspan | `input.ir.json`: the Core IR of `key G major` ⏎ `melody: F4/1 \| F4/1`, with the key's `tonic_alter` changed from 0 to 1 | E0001 | 1:1 | staff melody: the key from bar 1 needs 8 sharps; a key signature has at most 7 | (none) |
+| 016-IR-keyspan | `input.ir.json`: the Core IR of `key G major` ⏎ `melody: F4/1 \| F4/1`, with the key's `tonic_alter` changed from 0 to 1 | E0001 | 1:1 | invalid Core IR: staff melody: the key from bar 1 needs 8 sharps; a key signature has at most 7 | (none) |
 
 **New Core IR invariants (approved by Marshall, Q4).** `validate` also checks, for each staff: key spans are in increasing `from_bar` order with no repeats; every `from_bar` is at least 1 and at most the staff's number of bars; and each key needs at most 7 sharps or flats, with `tonic_alter` of -1, 0 or 1. Each failure is reported as E0001 like the other IR errors. `compile(source)` is unchanged, and the language cannot reach these cases, so the fixture builds from IR. The stale comment in `zy-musicxml` saying courtesy signs "arrive in 0.2" is corrected in the same feature.
 

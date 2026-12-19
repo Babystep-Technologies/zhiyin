@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0210",
+    "severity": "error",
+    "line": 1,
+    "column": 7,
+    "message": "`Major` is not a mode",
+    "help": "write major or minor, in lower case"
+  }
+]

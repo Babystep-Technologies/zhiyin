@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0211",
+    "severity": "error",
+    "line": 2,
+    "column": 1,
+    "message": "a key scope's `{` goes at the end of the `key` line",
+    "help": "write `key G major {`"
+  }
+]

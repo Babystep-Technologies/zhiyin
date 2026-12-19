@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0210",
+    "severity": "error",
+    "line": 1,
+    "column": 5,
+    "message": "a key's tonic is a capital letter A to G",
+    "help": "write `key G major`"
+  }
+]

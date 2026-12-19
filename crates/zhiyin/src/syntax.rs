@@ -123,6 +123,8 @@ pub fn parse(source: &str) -> (File, Vec<Diagnostic>) {
     diags.extend(lexical);
     let mut file = File::default();
     let mut mixed_reported = false;
+    // A `{` on a line of its own was reported; its closing `}` is not another error.
+    let mut brace_line_reported = false;
     let mut i = 0;
     while i < toks.len() {
         let (tok, span) = &toks[i];
@@ -202,6 +204,17 @@ pub fn parse(source: &str) -> (File, Vec<Diagnostic>) {
                 diags.push((**d).clone());
                 i = line_end(&toks, i);
             }
+            Tok::LBrace => {
+                diags.push(scope_error(
+                    source,
+                    *span,
+                    "a key scope's `{` goes at the end of the `key` line",
+                    Some("write `key G major {`"),
+                ));
+                brace_line_reported = true;
+                i = line_end(&toks, i);
+            }
+            Tok::RBrace if brace_line_reported => i = line_end(&toks, i),
             _ => {
                 diags.push(err(
                     source,
@@ -262,6 +275,32 @@ fn key_line(source: &str, line: &[(Tok, Span)], diags: &mut Vec<Diagnostic>) -> 
             Some("such as `key G major` or `key E minor`"),
         )
     };
+    // `key G major major`: one word too many.
+    if let [(Tok::Note(_), _), (Tok::Name(m), _), (_, extra), ..] = body
+        && matches!(m.as_str(), "major" | "minor")
+    {
+        diags.push(err(
+            source,
+            "E0210",
+            *extra,
+            "`key` takes one tonic and one mode",
+            Some("write `key G major`"),
+        ));
+        return None;
+    }
+    // `key g major`: a tonic is a capital letter.
+    if let Some((Tok::Name(w), tonic_span)) = body.first()
+        && matches!(w.as_str(), "a" | "b" | "c" | "d" | "e" | "f" | "g")
+    {
+        diags.push(err(
+            source,
+            "E0210",
+            *tonic_span,
+            "a key's tonic is a capital letter A to G",
+            Some("write `key G major`"),
+        ));
+        return None;
+    }
     let [(Tok::Note(n), tonic_span), (mode_tok, mode_span)] = body else {
         diags.push(missing());
         return None;
@@ -296,6 +335,22 @@ fn key_line(source: &str, line: &[(Tok, Span)], diags: &mut Vec<Diagnostic>) -> 
                 *mode_span,
                 &format!("`{m}` is not a mode"),
                 Some("write major or minor"),
+            ));
+            return None;
+        }
+        // `Major`: the lexer calls it an unknown word, but the mistake is the capital.
+        Tok::Other(_)
+            if matches!(
+                word_at(source, *mode_span).to_ascii_lowercase().as_str(),
+                "major" | "minor"
+            ) =>
+        {
+            diags.push(err(
+                source,
+                "E0210",
+                *mode_span,
+                &format!("`{}` is not a mode", word_at(source, *mode_span)),
+                Some("write major or minor, in lower case"),
             ));
             return None;
         }
@@ -360,6 +415,11 @@ fn key_line(source: &str, line: &[(Tok, Span)], diags: &mut Vec<Diagnostic>) -> 
     Some(key)
 }
 
+/// The source text a span covers.
+fn word_at(source: &str, span: Span) -> &str {
+    &source[span.start as usize..span.end as usize]
+}
+
 /// E0211: a key scope's braces or contents are wrong.
 fn scope_error(source: &str, span: Span, message: &str, help: Option<&str>) -> Diagnostic {
     err(source, "E0211", span, message, help)
@@ -382,13 +442,25 @@ fn key_scope(
         .iter()
         .position(|(t, _)| *t == Tok::LBrace)
         .map_or(end, |n| *i + n);
+    let closes_on_line = toks
+        .get(brace + 1..end)
+        .is_some_and(|rest| rest.iter().any(|(t, _)| *t == Tok::RBrace));
     if let Some((_, span)) = toks.get(brace + 1).filter(|_| brace + 1 < end) {
         diags.push(scope_error(
             source,
             *span,
             "inside a key scope, write blocks",
-            Some("put the line in a block, such as `block 1 {`"),
+            Some(if closes_on_line {
+                "put the blocks on their own lines, such as `block 1 {`"
+            } else {
+                "put the line in a block, such as `block 1 {`"
+            }),
         ));
+        if closes_on_line {
+            // A scope written on one line is closed by its own `}`: one error, not two.
+            *i = end;
+            return;
+        }
     }
     *i = end;
     let in_block = "put the line in a block, such as `block 1 {`";

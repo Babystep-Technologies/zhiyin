@@ -377,6 +377,40 @@ fn validate_staff(staff: &Staff, ids: &mut std::collections::HashSet<u32>) -> Re
         }
         expected_start += bar.length;
     }
+    // Invariant 6: key spans are in bar order, inside the staff, and need at most 7 accidentals.
+    let mut previous = 0;
+    for span in &staff.keys {
+        if span.from_bar <= previous {
+            return err(format!(
+                "the key from bar {} is out of order; key changes go in increasing bar order",
+                span.from_bar
+            ));
+        }
+        if span.from_bar > staff.bars.len() as u32 {
+            return err(format!(
+                "the key from bar {} starts after the last bar ({})",
+                span.from_bar,
+                staff.bars.len()
+            ));
+        }
+        previous = span.from_bar;
+        if let Some(key) = span.key {
+            if !(-1..=1).contains(&key.tonic_alter) {
+                return err(format!(
+                    "the key from bar {} has tonic alteration {}; it must be -1, 0 or 1",
+                    span.from_bar, key.tonic_alter
+                ));
+            }
+            let fifths = key.fifths();
+            if fifths.abs() > 7 {
+                let (n, sign) = (fifths.abs(), if fifths > 0 { "sharps" } else { "flats" });
+                return err(format!(
+                    "the key from bar {} needs {n} {sign}; a key signature has at most 7",
+                    span.from_bar
+                ));
+            }
+        }
+    }
     if staff.voices.len() != 1 {
         return err(format!(
             "has {} voices; exactly one is allowed until 1.1",

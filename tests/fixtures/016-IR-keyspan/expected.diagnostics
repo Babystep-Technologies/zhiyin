@@ -1,0 +1,9 @@
+[
+  {
+    "code": "E0001",
+    "severity": "error",
+    "line": 1,
+    "column": 1,
+    "message": "invalid Core IR: staff melody: the key from bar 1 needs 8 sharps; a key signature has at most 7"
+  }
+]
