@@ -88,6 +88,23 @@
       ],
       "passes": true,
       "evidence": "verify PASS 574/574 (P1-P5 and P7-P13 in layer 8) and selftest PASS 2/2 at ee99b49"
+    },
+    {
+      "id": "F23",
+      "title": "Evaluation fixes: clearer key errors, one-line scopes, key-span invariants (Q4)",
+      "fixtures": [
+        "016-E0211-oneline",
+        "016-E0210-extra",
+        "016-E0210-lower",
+        "016-E0210-mode-case",
+        "016-E0211-brace-line",
+        "016-IR-keyspan"
+      ],
+      "depends_on": [
+        "F19"
+      ],
+      "passes": false,
+      "evidence": ""
     }
   ]
 }

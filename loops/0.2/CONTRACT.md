@@ -42,6 +42,7 @@ Rests (0.3); ties and the tie rule for accidentals (0.4); chords and two-staff i
 | F20 | Courtesy accidentals, and the two changed 0.1 expectations | `014a` to `014f`, `002b`, `002c` | F18 |
 | F21 | Playground: "What's new" for 0.2; browser tests P11, P12 | P11, P12 | F20 |
 | F22 | Playground: no Feedback button, no email address (Q2) | P13, and the changed P6 and P8 | F20 |
+| F23 | Evaluation fixes: clearer key errors, one-line scopes, key-span invariants (Q4) | 016-* | F19 |
 
 `./verify` layers 1–10 apply as in 0.1. Fixtures `013`, `014`, `015` are checked by layers 2–6, 9 and 10, and rendered by layer 7. Layer 5 compares notes and printed-sign text only: the key signature and the parentheses are checked by the approved snapshots and by looking (`VERIFY.md`).
 
@@ -206,6 +207,21 @@ Each fixture has exactly this one diagnostic and no output. Codes are new, never
 
 The help for E0502 names the same-sounding key only when that key needs at most 7 accidentals; otherwise there is no help. `key` is a keyword only where a line starts and is not followed by `:`, so a part named `key` (`key: C4/1`) still works. The old message "key signatures arrive in 0.2" is removed.
 
+### 016 evaluation fixes (approved by Marshall, Q4, 2026-12-19)
+
+From the independent evaluation's findings E01 to E04. Each fixture has exactly this one diagnostic and no output. The 015 fixtures do not change. `key G= major` keeps its current message and has no fixture; Unicode accidentals in a key stay out of scope.
+
+| Fixture | Source | Code | Position | Message | Help |
+| --- | --- | --- | --- | --- | --- |
+| 016-E0211-oneline | `key G major { block 1 { melody: F4/1 } }` | E0211 | 1:15 | inside a key scope, write blocks | put the blocks on their own lines, such as `block 1 {` |
+| 016-E0210-extra | `key G major major` ⏎ `melody: C4/1` | E0210 | 1:13 | `key` takes one tonic and one mode | write `key G major` |
+| 016-E0210-lower | `key g major` ⏎ `melody: C4/1` | E0210 | 1:5 | a key's tonic is a capital letter A to G | write `key G major` |
+| 016-E0210-mode-case | `key G Major` ⏎ `melody: C4/1` | E0210 | 1:7 | `Major` is not a mode | write major or minor, in lower case |
+| 016-E0211-brace-line | `key G major` ⏎ `{` ⏎ `  block 1 {` ⏎ `    melody: F4/1` ⏎ `  }` ⏎ `}` | E0211 | 2:1 | a key scope's `{` goes at the end of the `key` line | write `key G major {` |
+| 016-IR-keyspan | `input.ir.json`: the Core IR of `key G major` ⏎ `melody: F4/1 \| F4/1`, with the key's `tonic_alter` changed from 0 to 1 | E0001 | 1:1 | staff melody: the key from bar 1 needs 8 sharps; a key signature has at most 7 | (none) |
+
+**New Core IR invariants (approved by Marshall, Q4).** `validate` also checks, for each staff: key spans are in increasing `from_bar` order with no repeats; every `from_bar` is at least 1 and at most the staff's number of bars; and each key needs at most 7 sharps or flats, with `tonic_alter` of -1, 0 or 1. Each failure is reported as E0001 like the other IR errors. `compile(source)` is unchanged, and the language cannot reach these cases, so the fixture builds from IR. The stale comment in `zy-musicxml` saying courtesy signs "arrive in 0.2" is corrected in the same feature.
+
 ### Playground browser tests
 
 | # | Steps | Expected |
@@ -230,4 +246,4 @@ The Feedback button is removed, so two approved 0.1 browser tests change; P5 and
 
 ## 7. Done means
 
-All five features (F18–F22) pass `./verify` with evidence; the evaluator's findings are fixed or accepted by Marshall; `VERIFY.md` is written; Marshall completes it at Gate B; the version is set to `0.2.0` and the tag `v0.2.0` is pushed. Publishing the playground is Marshall's own task (outside this contract); before the address is shared, he confirms the Verovio LGPL-3.0 notice (0.1 Q8, point 1).
+All six features (F18–F23) pass `./verify` with evidence; the evaluator's findings are fixed or accepted by Marshall; `VERIFY.md` is written; Marshall completes it at Gate B; the version is set to `0.2.0` and the tag `v0.2.0` is pushed. Publishing the playground is Marshall's own task (outside this contract); before the address is shared, he confirms the Verovio LGPL-3.0 notice (0.1 Q8, point 1).

@@ -305,6 +305,7 @@ pub struct Duration { pub base: Base, pub dots: u8 }       // Base: 1, 2, 4 … 
 3. A bar's events fill it exactly.
 4. Bars are contiguous: each starts where the previous one ends.
 5. Event ids are unique within the piece.
+6. Key spans are in increasing bar order, each starts within the staff's bars, and each key needs at most 7 sharps or flats (added in 0.2).
 
 **CS concept: immutability and pure functions.** Once built, a Core IR value is never changed; every transformation returns a new value. This is the coding rule taken from the study of Overtone and Leipzig, and it makes the two output steps independent and safe to test.
 

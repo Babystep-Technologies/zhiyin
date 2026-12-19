@@ -56,7 +56,7 @@ att.rehearsal@reh.enclose    att.tuplet.vis@num.format   rend@glyph.auth
 
 **Answer (2026-12-03, Marshall in the conversation).** No login: "the project is not well known, a public URL is fine". Testers' accounts: "it doesn't matter". Setup: "I will set it up, keep it out of the actual development plan of Zhiyin, just tell me what to do." So deploy is no longer a 0.2 feature (the draft's F22 and decisions K7 and K8 are removed), and the notes for Marshall are in the `Babystep-Technologies/zhiyin-lang.org` repository (`ops/deploy-gcp.md`). This replaces the invite-only login decided on 2026-11-29.
 
-## Q4 · 2026-12-19 · proposed F23 · open
+## Q4 · 2026-12-19 · F23 · answered
 
 **Context.** The independent evaluation (`EVALUATION.md`) found no blocker. Marshall chose to fix its four minor findings, E01 to E04, as a new feature F23 before Gate B. Notes E05 to E07 (courtesy-sign edge cases) stay as documented behaviour; the stale comment (E08) is fixed in passing. F23 adds approved expected results, so the contract and `features.json` change: **please approve the table below, or edit it.**
 
@@ -77,4 +77,4 @@ att.rehearsal@reh.enclose    att.tuplet.vis@num.format   rend@glyph.auth
 
 **What is blocked.** All of F23. F18 to F22 stand and pass.
 
-**Answer.** (waiting)
+**Answer (2026-12-19, Marshall in the conversation).** "Yes I approve the table" (with `016-E0210-natural` dropped), and "Approve the IR rules". The contract now has F23, the 016 table with the IR fixture's exact message, and the three key-span invariants; the spec's invariant list gains item 6.
