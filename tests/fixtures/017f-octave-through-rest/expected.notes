@@ -1,0 +1,5 @@
+# Contract 0.3, section 6, 017f-octave-through-rest. A rest never changes the running octave.
+# staff   bar  start  length  pitch
+melody    1    0      1/4     C5
+melody    1    1/2      1/4     D5
+melody    1    3/4      1/4     E5

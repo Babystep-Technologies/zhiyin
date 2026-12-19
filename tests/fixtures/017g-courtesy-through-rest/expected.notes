@@ -1,0 +1,4 @@
+# Contract 0.3, section 6, 017g-courtesy-through-rest. A rest does not clear the bar's accidental state; last column is the printed sign (courtesy).
+# staff   bar  start  length  pitch  sign
+melody    1    0      1/2     F#4       sharp
+melody    2    1      1     F4       natural

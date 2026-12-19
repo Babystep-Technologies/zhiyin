@@ -554,7 +554,20 @@ fn carry<'a>(source: &str, line: &'a StaffLine) -> (Vec<Vec<Item<'a>>>, Vec<Diag
                     BarItem::Note(n) => {
                         let octave = match previous {
                             None => {
-                                if n.octave.is_none() || (n.length.is_none() && running.is_none()) {
+                                let length_known = n.length.is_some() || running.is_some();
+                                if n.octave.is_none() && running.is_some() {
+                                    // Only the octave is missing: a rest before the note gave the length.
+                                    diags.push(error(
+                                        source,
+                                        "E0301",
+                                        n.span,
+                                        "the first note of a staff line needs an octave".into(),
+                                        Some(format!(
+                                            "write the octave after the letter, such as `{}4`",
+                                            n.letter.as_str()
+                                        )),
+                                    ));
+                                } else if n.octave.is_none() || !length_known {
                                     diags.push(error(
                                         source,
                                         "E0301",

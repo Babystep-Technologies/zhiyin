@@ -771,6 +771,26 @@ fn staff_line(
                 line.bars.push(Vec::new());
                 line.pipes.push(*span);
             }
+            // `r4` inside a bar: a rest with an octave. It keeps its (carried) length.
+            Tok::Name(word) if rest_octave_suffix(word).is_some() => {
+                diags.push(err(
+                    source,
+                    "E0107",
+                    *span,
+                    "a rest has no octave",
+                    Some(&format!(
+                        "write `r{}`",
+                        rest_octave_suffix(word).unwrap_or_default()
+                    )),
+                ));
+                line.bars
+                    .last_mut()
+                    .expect("one bar")
+                    .push(BarItem::Rest(RestSyntax {
+                        length: None,
+                        span: *span,
+                    }));
+            }
             // A bare `r`: a rest whose length carries.
             Tok::Name(word) if word == "r" => {
                 line.bars
@@ -1120,6 +1140,22 @@ fn lex(source: &str) -> (Vec<(Tok, Span)>, Vec<Diagnostic>) {
                         Some(t) => t,
                         None => Tok::Other(Box::new(unknown_word(source, word, span(i)))),
                     }
+                } else if let Some(suffix) =
+                    rest_octave_suffix(word).filter(|rest| rest.starts_with('/'))
+                {
+                    // `r4/4`: a rest has no octave. It keeps its length, so the bar still adds up.
+                    // (A bare `r4` is a valid name; the parser reads it inside a bar.)
+                    diags.push(err(
+                        source,
+                        "E0107",
+                        span(i),
+                        "a rest has no octave",
+                        Some(&format!("write `r{suffix}`")),
+                    ));
+                    Tok::Rest(RestSyntax {
+                        length: rest_length(&format!("r{suffix}")).and_then(Result::ok),
+                        span: span(i),
+                    })
                 } else if is_name(word) || is_staff_ref(word) {
                     Tok::Name(word.to_string())
                 } else if let Some(length) = rest_length(word) {
@@ -1249,6 +1285,14 @@ fn lowercase_note(source: &str, word: &str, span: Span) -> Option<Diagnostic> {
 }
 
 /// Reads a whole word as `NOTE = LETTER [ACCIDENTAL] [OCTAVE] [LENGTH]`.
+/// What follows the octave digit of a rest written with one (`r4/4` gives `/4`, `r4` gives
+/// nothing), or `None` if the word is not a rest with an octave.
+fn rest_octave_suffix(word: &str) -> Option<&str> {
+    let after = word.strip_prefix('r')?;
+    let rest = after.strip_prefix(|c: char| c.is_ascii_digit())?;
+    (rest.is_empty() || rest.starts_with('/')).then_some(rest)
+}
+
 /// The length of a rest word `r/4` or `r/8.`: `None` if the word is not a rest. The
 /// length part reads exactly as a note's does, so the word is read as a C with that length.
 fn rest_length(word: &str) -> Option<Result<(u8, u8), NoteError>> {
@@ -1440,5 +1484,16 @@ mod tests {
         }
         let (_, diags) = parse("melody: C4/1\ntempo 90\n");
         assert_eq!(diags[0].message, "header lines come before the music");
+    }
+
+    #[test]
+    fn a_part_may_be_named_like_a_rest_with_an_octave() {
+        // `r4` is a valid name; only inside a bar is it a rest written with an octave (E0107).
+        let (file, diags) = parse("part r4 violin\nr4: C4/1\n");
+        assert!(diags.is_empty(), "{diags:?}");
+        assert_eq!(file.lines[0].staff, "r4");
+        let (_, diags) = parse("melody: C4/4 r4 D E\n");
+        assert_eq!(diags.len(), 1);
+        assert_eq!(diags[0].code, "E0107");
     }
 }

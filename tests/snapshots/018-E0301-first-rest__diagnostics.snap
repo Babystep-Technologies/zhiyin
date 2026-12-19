@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0301",
+    "severity": "error",
+    "line": 1,
+    "column": 9,
+    "message": "the first rest of a staff line needs a length",
+    "help": "write `r/4`"
+  }
+]
