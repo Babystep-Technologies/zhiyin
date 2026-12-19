@@ -8,6 +8,7 @@ expression: out.diagnostics_json()
     "severity": "error",
     "line": 1,
     "column": 14,
-    "message": "hidden rests arrive in 1.1"
+    "message": "hidden rests arrive in 1.1",
+    "help": "write `r` for a rest the score draws"
   }
 ]

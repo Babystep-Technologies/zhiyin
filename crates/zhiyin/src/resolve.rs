@@ -113,7 +113,13 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                         start - 1
                     )
                 };
-                diags.push(error(source, "E0304", r.span, message, None));
+                diags.push(error(
+                    source,
+                    "E0304",
+                    r.span,
+                    message,
+                    Some(format!("start this block at bar {start}")),
+                ));
             }
             if r.last < r.first {
                 diags.push(error(
@@ -121,7 +127,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                     "E0303",
                     r.span,
                     format!("block {} ends before it starts", r.label()),
-                    None,
+                    Some("write the smaller bar number first, such as `block 1..2`".into()),
                 ));
                 continue;
             }
@@ -156,7 +162,10 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                     "E0310",
                     line.staff_span,
                     format!("{} already has a line in this block", line.staff),
-                    None,
+                    Some(
+                        "write the staff once and put all its bars on one line, separated by `|`"
+                            .into(),
+                    ),
                 ));
                 continue;
             }
@@ -177,7 +186,25 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                     ),
                 };
                 let at = block.range.map_or(line.staff_span, |r| r.span);
-                diags.push(error(source, "E0303", at, message, None));
+                let help = match block.range {
+                    Some(r) if bars > 0 => {
+                        let last = u64::from(r.first) + bars - 1;
+                        let range = if bars == 1 {
+                            format!("{}", r.first)
+                        } else {
+                            format!("{}..{last}", r.first)
+                        };
+                        format!(
+                            "write `block {range}` to match {}, or give {} {count} {}",
+                            line.staff,
+                            line.staff,
+                            if count == 1 { "bar" } else { "bars" }
+                        )
+                    }
+                    Some(_) => "give the line some bars, or remove it".to_string(),
+                    None => "give every line of the block the same number of bars".to_string(),
+                };
+                diags.push(error(source, "E0303", at, message, Some(help)));
                 continue;
             }
             let Some(k) = target else { continue };
@@ -425,7 +452,10 @@ fn midi_range(source: &str, span: Span, pitch: Pitch) -> Option<Diagnostic> {
             "E0501",
             span,
             format!("{name} is above the highest MIDI note, G9"),
-            None,
+            Some(format!(
+                "write a lower octave, such as `{}8`",
+                &name[..name.len() - 1]
+            )),
         )
     })
 }
@@ -497,7 +527,7 @@ fn declare_parts(source: &str, file: &File) -> (Vec<PartInfo>, HashSet<String>, 
                 "E0306",
                 p.name_span,
                 format!("part `{}` is already declared", p.name),
-                None,
+                Some("give the part another name".into()),
             ));
         } else if p.instrument == "piano" {
             errors.push(error(
@@ -505,7 +535,7 @@ fn declare_parts(source: &str, file: &File) -> (Vec<PartInfo>, HashSet<String>, 
                 "E0302",
                 p.instrument_span,
                 "piano needs two staves; two-staff instruments arrive in 0.5".into(),
-                None,
+                Some("use violin, flute or cello for now".into()),
             ));
         } else if let Some((name, program, clef)) = instrument(&p.instrument) {
             parts.push(PartInfo {
@@ -522,7 +552,7 @@ fn declare_parts(source: &str, file: &File) -> (Vec<PartInfo>, HashSet<String>, 
                 source,
                 "E0305",
                 p.instrument_span,
-                format!("`{}` is not an instrument in 0.1", p.instrument),
+                format!("`{}` is not an instrument Zhiyin knows", p.instrument),
                 Some("use violin, flute or cello".into()),
             ));
         }
@@ -635,27 +665,38 @@ fn carry<'a>(source: &str, line: &'a StaffLine) -> (Vec<Vec<Item<'a>>>, Vec<Diag
                     BarItem::Note(n) => {
                         let octave = match previous {
                             None => {
-                                let length_known = n.length.is_some() || running.is_some();
-                                if n.octave.is_none() && running.is_some() {
-                                    // Only the octave is missing: a rest before the note gave the length.
+                                // Say only what is missing: a length may be written, or carried
+                                // from a rest before the note.
+                                let letter = n.letter.as_str();
+                                let no_octave = n.octave.is_none();
+                                let no_length = n.length.is_none() && running.is_none();
+                                let (what, help) = match (no_octave, no_length) {
+                                    (true, true) => (
+                                        Some("an octave and a length"),
+                                        format!("write both after the letter, such as `{letter}4/4`"),
+                                    ),
+                                    (true, false) => (
+                                        Some("an octave"),
+                                        format!(
+                                            "write the octave after the letter, such as `{letter}4`"
+                                        ),
+                                    ),
+                                    (false, true) => (
+                                        Some("a length"),
+                                        format!(
+                                            "write the length after the octave, such as `{letter}{}/4`",
+                                            n.octave.unwrap_or(4)
+                                        ),
+                                    ),
+                                    (false, false) => (None, String::new()),
+                                };
+                                if let Some(what) = what {
                                     diags.push(error(
                                         source,
                                         "E0301",
                                         n.span,
-                                        "the first note of a staff line needs an octave".into(),
-                                        Some(format!(
-                                            "write the octave after the letter, such as `{}4`",
-                                            n.letter.as_str()
-                                        )),
-                                    ));
-                                } else if n.octave.is_none() || !length_known {
-                                    diags.push(error(
-                                        source,
-                                        "E0301",
-                                        n.span,
-                                        "the first note of a staff line needs an octave and a length"
-                                            .into(),
-                                        None,
+                                        format!("the first note of a staff line needs {what}"),
+                                        Some(help),
                                     ));
                                 }
                                 // Stand-ins keep the rest of the line quiet after E0301; no piece is built.
@@ -727,7 +768,11 @@ fn bar_check(
                 "bar {number} of {staff} lasts {lasts}; {meter} needs {} more",
                 bar_time(full - total)
             ),
-            None,
+            Some(format!(
+                "add {} of silence, such as {}",
+                amount_in_words(full - total),
+                rests_for(full - total)
+            )),
         ))
     } else {
         first_over.map(|span| {
@@ -739,10 +784,74 @@ fn bar_check(
                     "bar {number} of {staff} lasts {lasts}; {meter} is {} shorter",
                     bar_time(total - full)
                 ),
-                None,
+                Some(format!(
+                    "take out {}, or end the bar earlier with `|`",
+                    amount_in_words(total - full)
+                )),
             )
         })
     }
+}
+
+/// The written lengths that add up to `amount`, longest first: 3/8 is a dotted quarter.
+fn pieces(amount: Time) -> Vec<Duration> {
+    let mut all = Vec::new();
+    for base in [1u8, 2, 4, 8, 16, 32, 64] {
+        for dots in 0u8..=2 {
+            all.push(Duration { base, dots });
+        }
+    }
+    all.sort_by_key(|d| std::cmp::Reverse(d.value()));
+    let mut left = amount;
+    let mut out = Vec::new();
+    while left > Time::from_integer(0) && out.len() < 8 {
+        match all.iter().find(|d| d.value() <= left) {
+            Some(d) => {
+                left -= d.value();
+                out.push(*d);
+            }
+            None => break,
+        }
+    }
+    out
+}
+
+/// "a quarter note", "a dotted eighth note", or the fraction when one note does not fit.
+fn amount_in_words(amount: Time) -> String {
+    match pieces(amount).as_slice() {
+        [d] => {
+            let name = match d.base {
+                1 => "whole",
+                2 => "half",
+                4 => "quarter",
+                8 => "eighth",
+                16 => "16th",
+                32 => "32nd",
+                _ => "64th",
+            };
+            let dotted = match d.dots {
+                0 => "",
+                1 => "dotted ",
+                _ => "double-dotted ",
+            };
+            let article = if dotted.is_empty() && d.base == 8 {
+                "an"
+            } else {
+                "a"
+            };
+            format!("{article} {dotted}{name} note")
+        }
+        _ => bar_time(amount),
+    }
+}
+
+/// Rests that fill `amount`, written the way the person would: `r/4`, or `r/2 r/8`.
+fn rests_for(amount: Time) -> String {
+    let list: Vec<String> = pieces(amount)
+        .iter()
+        .map(|d| format!("r/{}{}", d.base, ".".repeat(usize::from(d.dots))))
+        .collect();
+    format!("`{}`", list.join(" "))
 }
 
 /// A length in a bar message: "5/4", or "3 whole notes" when it is a whole number,

@@ -4,6 +4,7 @@
     "severity": "error",
     "line": 1,
     "column": 7,
-    "message": "block 1..4294967295 has 4294967295 bars; melody has 1"
+    "message": "block 1..4294967295 has 4294967295 bars; melody has 1",
+    "help": "write `block 1` to match melody, or give melody 4294967295 bars"
   }
 ]

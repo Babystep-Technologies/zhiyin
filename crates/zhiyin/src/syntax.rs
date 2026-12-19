@@ -733,7 +733,7 @@ fn block(source: &str, toks: &[(Tok, Span)], i: &mut usize, diags: &mut Vec<Diag
             "E0209",
             *span,
             "a block's closing `}` ends its line",
-            None,
+            Some("put anything after `}` on the next line"),
         ));
         *i = line_end(toks, *i);
     }
@@ -817,10 +817,17 @@ fn staff_line(
                     *i = line_end(toks, *i);
                     break;
                 }
-                diags.push(
-                    lowercase_note(source, word, *span)
-                        .unwrap_or_else(|| not_a_note(source, word, *span)),
+                let after_bar_rest = matches!(
+                    line.bars.last().and_then(|bar| bar.last()),
+                    Some(BarItem::BarRest(_))
                 );
+                let mut d = lowercase_note(source, word, *span)
+                    .unwrap_or_else(|| not_a_note(source, word, *span));
+                if after_bar_rest && d.code == "E0206" {
+                    d.help =
+                        Some("write `R` once for each bar of silence, separated by `|`".into());
+                }
+                diags.push(d);
             }
             Tok::Other(d) => diags.push((**d).clone()),
             _ => {
@@ -851,9 +858,10 @@ fn header(source: &str, file: &mut File, line: &[(Tok, Span)]) -> Option<Diagnos
         |message: &str, help: Option<&str>| Some(err(source, "E0203", whole, message, help));
     if keyword == "title" {
         return match line {
-            [_, (Tok::Str(_), _)] if file.title.is_some() => {
-                twice("the title is already set", None)
-            }
+            [_, (Tok::Str(_), _)] if file.title.is_some() => twice(
+                "the title is already set",
+                Some("keep one `title` line, at the top of the file"),
+            ),
             [_, (Tok::Str(text), _)] => {
                 file.title = Some(text.clone());
                 None
@@ -905,7 +913,10 @@ fn header(source: &str, file: &mut File, line: &[(Tok, Span)]) -> Option<Diagnos
     match (keyword.as_str(), value) {
         ("time", Some((Tok::Fraction(beats, unit), span))) => {
             if file.time.is_some() {
-                return twice("the time signature is already set", None);
+                return twice(
+                    "the time signature is already set",
+                    Some("keep one `time` line, at the top of the file"),
+                );
             }
             let text = &source[span.start as usize..span.end as usize];
             if !(1..=64).contains(beats) || !UNITS.contains(unit) || leading_zero(text) {
@@ -978,13 +989,17 @@ fn unknown_word(source: &str, word: &str, span: Span) -> Diagnostic {
         "E0105",
         span,
         &format!("`{word}` is not a note, a name or a number"),
-        None,
+        Some("remove it, or check it for a typo"),
     )
 }
 
 /// E0208: a construct from a later version (contract section 3).
 fn later(source: &str, span: Span, message: &str) -> Diagnostic {
-    err(source, "E0208", span, message, None)
+    // A hidden rest has a stand-in today; the other constructs have nothing to do yet.
+    let help = message
+        .starts_with("hidden rests")
+        .then_some("write `r` for a rest the score draws");
+    err(source, "E0208", span, message, help)
 }
 
 /// A name inside a bar that starts a construct from a later version.
@@ -1244,6 +1259,13 @@ fn word_error(source: &str, word: &str, span: Span, e: NoteError) -> Diagnostic 
             sub_span(span, at, word.len()),
             format!("`{}` is not a note length", &word[at..]),
             Some(help.into()),
+        ),
+        NoteError::NotANote if first == 'R' => crate::error(
+            source,
+            "E0102",
+            span,
+            format!("`{word}` is not a rest"),
+            Some("write `R` for a whole-bar rest, or `r/4` for a quarter rest".into()),
         ),
         NoteError::NotANote if first.is_ascii_uppercase() => crate::error(
             source,

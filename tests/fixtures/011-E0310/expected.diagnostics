@@ -4,6 +4,7 @@
     "severity": "error",
     "line": 3,
     "column": 3,
-    "message": "melody already has a line in this block"
+    "message": "melody already has a line in this block",
+    "help": "write the staff once and put all its bars on one line, separated by `|`"
   }
 ]

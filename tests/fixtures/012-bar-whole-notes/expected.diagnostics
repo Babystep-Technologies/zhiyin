@@ -4,6 +4,7 @@
     "severity": "error",
     "line": 1,
     "column": 20,
-    "message": "bar 1 of melody lasts 3 whole notes; 4/4 is 2 whole notes shorter"
+    "message": "bar 1 of melody lasts 3 whole notes; 4/4 is 2 whole notes shorter",
+    "help": "take out 2 whole notes, or end the bar earlier with `|`"
   }
 ]

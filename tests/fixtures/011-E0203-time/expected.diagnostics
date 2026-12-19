@@ -4,6 +4,7 @@
     "severity": "error",
     "line": 2,
     "column": 1,
-    "message": "the time signature is already set"
+    "message": "the time signature is already set",
+    "help": "keep one `time` line, at the top of the file"
   }
 ]

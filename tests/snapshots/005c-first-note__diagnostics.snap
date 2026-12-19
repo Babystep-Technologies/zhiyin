@@ -8,6 +8,7 @@ expression: out.diagnostics_json()
     "severity": "error",
     "line": 1,
     "column": 9,
-    "message": "the first note of a staff line needs an octave and a length"
+    "message": "the first note of a staff line needs an octave",
+    "help": "write the octave after the letter, such as `C4`"
   }
 ]

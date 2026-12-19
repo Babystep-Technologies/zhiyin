@@ -8,6 +8,7 @@ expression: out.diagnostics_json()
     "severity": "error",
     "line": 1,
     "column": 14,
-    "message": "`%` is not a note, a name or a number"
+    "message": "`%` is not a note, a name or a number",
+    "help": "remove it, or check it for a typo"
   }
 ]

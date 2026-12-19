@@ -4,6 +4,7 @@
     "severity": "error",
     "line": 1,
     "column": 10,
-    "message": "piano needs two staves; two-staff instruments arrive in 0.5"
+    "message": "piano needs two staves; two-staff instruments arrive in 0.5",
+    "help": "use violin, flute or cello for now"
   }
 ]

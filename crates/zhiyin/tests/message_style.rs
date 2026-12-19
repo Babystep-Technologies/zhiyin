@@ -2,7 +2,7 @@
 //!
 //! For each code introduced or reworded in 0.3, compile an input that raises it and check the
 //! format rules of L10(7) and the vocabulary rule of L10(4). Messages from earlier versions are
-//! audited in `loops/0.3/MESSAGES.md` and are not checked here until Marshall approves rewrites.
+//! audited in `loops/0.3/MESSAGES.md`; those Marshall approved to rewrite are checked here too.
 
 use zhiyin::{Severity, compile};
 
@@ -15,6 +15,13 @@ const NEW_IN_0_3: &[(&str, &str)] = &[
     ("E0301", "melody: r/4 D E F\n"),
     ("E0309", "part vn violin\npart vc cello\nblock 1 {\n}\n"),
     ("E0403", "melody: C4/1 | | D4/1\n"),
+    ("E0401", "melody: C4/4 D E\n"),
+    ("E0402", "melody: C4/4 D E F G\n"),
+    ("E0301", "melody: C/4 D E F\n"),
+    ("E0301", "melody: D4\n"),
+    ("E0102", "melody: R4\n"),
+    ("E0206", "melody: R x8\n"),
+    ("E0305", "part vc tuba\n"),
     (
         "H0302",
         "part vn violin\npart vc cello\nblock 1 {\n  vn: C4/1\n}\n",

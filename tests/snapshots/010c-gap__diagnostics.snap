@@ -8,6 +8,7 @@ expression: out.diagnostics_json()
     "severity": "error",
     "line": 1,
     "column": 7,
-    "message": "this block starts at bar 2; the piece starts at bar 1"
+    "message": "this block starts at bar 2; the piece starts at bar 1",
+    "help": "start this block at bar 1"
   }
 ]

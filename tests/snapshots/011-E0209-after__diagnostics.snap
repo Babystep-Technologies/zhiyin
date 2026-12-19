@@ -8,6 +8,7 @@ expression: out.diagnostics_json()
     "severity": "error",
     "line": 3,
     "column": 3,
-    "message": "a block's closing `}` ends its line"
+    "message": "a block's closing `}` ends its line",
+    "help": "put anything after `}` on the next line"
   }
 ]

@@ -8,6 +8,7 @@ expression: out.diagnostics_json()
     "severity": "error",
     "line": 2,
     "column": 1,
-    "message": "the title is already set"
+    "message": "the title is already set",
+    "help": "keep one `title` line, at the top of the file"
   }
 ]

@@ -8,6 +8,7 @@ expression: out.diagnostics_json()
     "severity": "error",
     "line": 1,
     "column": 9,
-    "message": "A9 is above the highest MIDI note, G9"
+    "message": "A9 is above the highest MIDI note, G9",
+    "help": "write a lower octave, such as `A8`"
   }
 ]

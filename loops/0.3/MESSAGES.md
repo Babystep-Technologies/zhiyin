@@ -4,7 +4,9 @@ Decision L11. Every diagnostic the compiler can raise, read against the principl
 
 1. **Quote** the writer's own text. 2. **Say what to do**, with the fix written out. 3. **One mistake, one message.** 4. **Plain words**, no compiler vocabulary. 5. **Point at the exact place.** 6. "**Arrives in 0.x**" only for planned things, never for what can be done now. 7. **Short**: one plain sentence, lower case, no full stop; help is one sentence.
 
-**Nothing here is changed.** Each row is a proposal. Say which to apply (by number) and whether now or in 0.4. The messages 0.3 itself adds (E0107, E0108, E0404, H0302, the new E0301 forms, the new E0403 and E0309 help) already follow the principles, and a unit test (`crates/zhiyin/tests/message_style.rs`) keeps them that way.
+**Status (2026-12-19, Marshall in the conversation):** M1, M2, M12, M13 and M16 approved ("M1, M2: approved", "M12: approve", "M13: do not show version number", "M16: your suggestion makes sense"); "apply all of M3 to M11". All of these are applied in the second F29 commit. M14 and M15 were not chosen and stay as they are. Every other row below is shown as proposed, for the record.
+
+Wording as applied differs from the proposals in small ways: M1 says "a quarter note of silence" (not "beat"), and the E0301 forms for a missing octave and length together also got a help line, `write both after the letter, such as `C4/4``. The messages 0.3 itself adds (E0107, E0108, E0404, H0302, the new E0301 forms, the new E0403 and E0309 help) already follow the principles, and a unit test (`crates/zhiyin/tests/message_style.rs`) keeps them that way.
 
 ## What F29 found and fixed in 0.3's own messages
 

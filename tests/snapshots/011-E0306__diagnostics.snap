@@ -8,6 +8,7 @@ expression: out.diagnostics_json()
     "severity": "error",
     "line": 2,
     "column": 6,
-    "message": "part `vc` is already declared"
+    "message": "part `vc` is already declared",
+    "help": "give the part another name"
   }
 ]

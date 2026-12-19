@@ -4,6 +4,7 @@
     "severity": "error",
     "line": 1,
     "column": 9,
-    "message": "the first note of a staff line needs an octave and a length"
+    "message": "the first note of a staff line needs a length",
+    "help": "write the length after the octave, such as `D4/4`"
   }
 ]
