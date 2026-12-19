@@ -74,3 +74,10 @@
 - P5 asserted the 0.1 path, so it failed at the bump. At Marshall's choice it now derives `/v<major>.<minor>/#` from `Cargo.toml` (contract note added), so releases no longer need a test edit.
 - Surprise: a playground server left running on port 4173 made 13 browser checks fail until Marshall stopped it; the harness reports that as a test failure, not as "port in use".
 - No tag made: the `v0.2.0` tag (which triggers the deploy) waits for Marshall's request.
+
+## 2026-12-19 History rewrite: private address removed
+
+- At Marshall's request the author's personal email address was removed from all 106 commits (author, committer, two messages and old file contents), replaced by his GitHub noreply address, and `main` was force-pushed (old head ddb12ee, new head ab0a925). The final tree is identical.
+- Every hash changed. The hashes quoted in `features.json` evidence and in some commit messages are the **old** ones; `loops/history-rewrite-map.txt` maps old to new.
+- The first CI run after the push failed only at "Protected files changed only with approval", because that step compares against the pushed-over head's hash, which no longer exists. Later pushes compare against the new head.
+- The old commits may stay reachable on GitHub by their hash until GitHub support removes them; any other clone must be re-cloned.
