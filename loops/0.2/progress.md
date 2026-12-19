@@ -50,3 +50,12 @@
 - **Evidence:** `./verify` PASS 574/574 and `--selftest` PASS 2/2 at f300480. Mutation checks, run after a first invalid attempt (my shell did not rebuild the WebAssembly, so those tests ran on the unbroken build): with the key no longer altering plain letters, P11 fails; with courtesy signs switched off, P12 fails; both pass again once restored. I also looked at the What's new dialog in Chromium.
 - **Surprise:** P11 and P12 passed the moment they were written, because F18 and F20 had already reached the playground through the WebAssembly build. Hence the mutation checks.
 - **Next:** F22, no Feedback button and no email in the playground (P13; P6 deleted, P8 trimmed).
+
+## 2026-12-19 F22: no feedback, no email address in the playground
+
+- **Changed:** the Feedback link and all its code are gone from `index.html` and `app.mjs`; the address bar still follows edits after Share (now `followShare`). P6 is deleted and P8 trimmed to its Share half (approved, Q2). New **P13** (`privacy.spec.mjs`): no `#feedback`, no `mailto:` link, and no `mailto:` or email-shaped text in any served file Zhiyin writes, nor in Verovio's NOTICE. `tools/verify.py` now requires P1-P5 and P7-P13.
+- **Q3:** Verovio's unmodified script holds six lookalike strings (MEI attribute names such as `att.beaming.vis@beam.rend`), so P13 as first written could never pass. Marshall chose option A: Verovio's two JavaScript files are not scanned. The contract's P13 row now says so.
+- **Evidence:** `./verify` PASS 574/574 and `--selftest` PASS 2/2 at ee99b49. P13 was seen failing first (Feedback present), failed again with an address planted in `app.mjs`, and passes on the clean build.
+- **Surprise:** my first P13 excluded Verovio by exact path, which never matched because files are served under `v0.1/verovio/`; fixed by matching the path's end.
+- **Still true:** the playground's version label still says 0.1 until Gate B; the old address stays in git history (authored commits carry it).
+- **Next:** all of F18-F22 pass. Run the evaluator, write `VERIFY.md`, then Gate B.
