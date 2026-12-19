@@ -45,3 +45,10 @@
 - **Evidence:** `./verify` PASS 720/720 and `--selftest` PASS 2/2 at f6b18f8.
 - **Surprise:** all three new tests passed on the first run, with exact counts asserted, so the selectors were right the first time.
 - **Next:** F29, the message audit (`MESSAGES.md`) and the message-style unit test.
+
+## 2026-12-19 F29: message audit and style test
+
+- **Changed:** `loops/0.3/MESSAGES.md` lists every diagnostic against L10 with 16 numbered proposals (M1 to M16), none applied. `crates/zhiyin/tests/message_style.rs` checks the 0.3 codes (E0107, E0108, E0404, E0301 forms, E0309, E0403, H0302): help present, no compiler words, lower case, one sentence, no full stop, and exactly one message per mistake; a third test proves the check itself fails on a bad message.
+- **The test found a fault in my own work:** an empty block with two parts gave two E0309 messages (one per staff). It now gives one, "block 1 has no lines". No approved fixture covers it.
+- **Evidence:** `./verify` PASS 720/720 and `--selftest` PASS 2/2 at 0fa1f95.
+- **Next:** the evaluator for 0.3, then `VERIFY.md` and Gate B. Marshall chooses which of M1 to M16 to apply, now or in 0.4.
