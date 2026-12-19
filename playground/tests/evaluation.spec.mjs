@@ -1,24 +1,11 @@
 // Contract 0.1, section 6, "Playground browser tests": P8-P10 (F17, from the
-// evaluation's findings E02, E21, E11 and E12; approved in Q10).
+// evaluation's findings E02, E21, E11 and E12; approved in Q10). P8 lost its Feedback
+// half in 0.2 (F22, Q2): the playground collects no feedback.
 import { test, expect } from "@playwright/test";
 
 async function open(page, url = "/") {
   await page.goto(url);
   await expect(page.locator("body")).toHaveAttribute("data-ready", "true", { timeout: 15_000 });
-}
-
-// Records the address each press of a link would open, without leaving the page.
-async function watchLinks(page) {
-  await page.evaluate(() => {
-    window.__opened = [];
-    document.addEventListener("click", (e) => {
-      const a = e.target.closest("a");
-      if (a && !e.defaultPrevented) {
-        window.__opened.push(a.href);
-        e.preventDefault();
-      }
-    });
-  });
 }
 
 // The source a share link opens, read by opening it in a new page.
@@ -30,31 +17,11 @@ async function sourceOf(context, link) {
   return text;
 }
 
-async function feedbackLink(page) {
-  const before = await page.evaluate(() => window.__opened.length);
-  await page.locator("#feedback").click();
-  await expect.poll(() => page.evaluate(() => window.__opened.length)).toBe(before + 1);
-  const mail = new URL(await page.evaluate(() => window.__opened.at(-1)));
-  expect(mail.protocol).toBe("mailto:");
-  const body = mail.searchParams.get("body") ?? "";
-  const link = body.match(/https?:\/\/\S+/)?.[0];
-  expect(link, `a share link in the body: ${body}`).toBeTruthy();
-  return link;
-}
-
-test("P8: Feedback always links the text on screen; after Share the address bar follows edits", async ({ page, context }) => {
+test("P8: after Share the address bar follows later edits", async ({ page, context }) => {
   await open(page);
-  await watchLinks(page);
-
-  await page.locator("#source").fill("melody: C4/4 D E F");
-  await expect(page.locator("#score svg g.note")).toHaveCount(4);
-  expect(await sourceOf(context, await feedbackLink(page))).toBe("melody: C4/4 D E F");
-
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.locator("#source").fill("melody: G4/1");
   await expect(page.locator("#score svg g.note")).toHaveCount(1);
-  expect(await sourceOf(context, await feedbackLink(page))).toBe("melody: G4/1");
-
-  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.locator("#share").click();
   await page.locator("#source").fill("melody: A4/2 B");
   await expect(page.locator("#score svg g.note")).toHaveCount(2);

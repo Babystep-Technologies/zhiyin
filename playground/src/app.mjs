@@ -11,9 +11,6 @@ import { Player } from "./playback.mjs";
 import { decodeSource, shareLink } from "./share.mjs";
 import { WHATS_NEW } from "./whatsnew.mjs";
 
-const FEEDBACK_TO = "the author's address";
-const FEEDBACK_SUBJECT = "Zhiyin playground feedback";
-
 const DEBOUNCE_MS = 150;
 const SCALE = 40;
 
@@ -24,7 +21,6 @@ const panel = document.getElementById("diagnostics");
 const playButton = document.getElementById("play");
 const shareButton = document.getElementById("share");
 const shareStatus = document.getElementById("share-status");
-const feedback = document.getElementById("feedback");
 const whatsNew = document.getElementById("whats-new");
 
 const [zy, verovioModule] = await Promise.all([
@@ -141,7 +137,7 @@ function update() {
     showEmpty("Type a melody, such as  melody: C4/4 D E F");
   }
   showPlayState();
-  refreshFeedback();
+  followShare();
 }
 
 // Share: put the link in the address bar and on the clipboard.
@@ -161,7 +157,6 @@ shareButton.addEventListener("click", async () => {
   const link = await shareLink(text);
   shared = true;
   history.replaceState(null, "", link);
-  setFeedback(link, text);
   try {
     await navigator.clipboard.writeText(link);
     say("Link copied");
@@ -170,30 +165,15 @@ shareButton.addEventListener("click", async () => {
   }
 });
 
-// Feedback: a pre-filled email with the current piece's share link.
-// The email always links the text on screen (Q10, E02). The link is rebuilt
-// after every compile; a press that comes before that finishes waits for it.
-let feedbackFor = null; // the text the current link opens
-function setFeedback(link, text) {
-  const body = `What happened, and what did you expect?\n\n\n\nMy piece: ${link}\n`;
-  feedback.href = `mailto:${FEEDBACK_TO}?subject=${encodeURIComponent(FEEDBACK_SUBJECT)}&body=${encodeURIComponent(body)}`;
-  feedbackFor = text;
+// After Share, every edit moves the address bar to a link for the text on screen.
+let followVersion = 0;
+async function followShare() {
+  if (!shared) return;
+  const mine = ++followVersion;
+  const link = await shareLink(source.value);
+  if (mine !== followVersion) return; // a newer edit has its own link coming
+  history.replaceState(null, "", link);
 }
-let feedbackVersion = 0;
-async function refreshFeedback() {
-  const mine = ++feedbackVersion;
-  const text = source.value;
-  const link = await shareLink(text);
-  if (mine !== feedbackVersion) return;
-  setFeedback(link, text);
-  if (shared) history.replaceState(null, "", link);
-}
-feedback.addEventListener("click", async (event) => {
-  if (feedbackFor === source.value) return; // up to date: let the email open
-  event.preventDefault();
-  await refreshFeedback();
-  feedback.click();
-});
 
 // What's new: each version's syntax with an example to try.
 function buildWhatsNew() {

@@ -28,29 +28,6 @@ test("P5: a copied share link opens the same source in a new page", async ({ pag
   await expect(other.locator("#score svg g.note")).toHaveCount(4);
 });
 
-test("P6: Feedback opens an email to Marshall with the share link in the body", async ({ page, context }) => {
-  const link = await typeAndShare(page, context);
-  // Record the address the press opens; the mail client itself is outside the browser.
-  await page.evaluate(() => {
-    window.__opened = null;
-    document.addEventListener("click", (e) => {
-      const a = e.target.closest("a");
-      if (a) {
-        window.__opened = a.href;
-        e.preventDefault();
-      }
-    });
-  });
-  await page.locator("#feedback").click();
-  const opened = await page.evaluate(() => window.__opened);
-
-  const mail = new URL(opened);
-  expect(mail.protocol).toBe("mailto:");
-  expect(decodeURIComponent(mail.pathname)).toBe("the author's address");
-  expect(mail.searchParams.get("subject")).toBe("Zhiyin playground feedback");
-  expect(mail.searchParams.get("body")).toContain(link);
-});
-
 // Contract 0.1, section 2: the syntax 0.1 adds.
 const TOPICS = [
   "notes", "accidentals", "barline-rule", "octaves", "lengths", "dots", "carrying",
