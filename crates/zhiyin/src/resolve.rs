@@ -5,15 +5,16 @@
 //! (decision D1). Blocks number their bars in order, and a written range is
 //! checked (R4); every staff appears once in every block (R5). Within each
 //! staff line, carrying (R7) is desugared first, so nothing after it knows
-//! carrying exists. Pitches follow A1-A4 with no key signature, and every bar
-//! must fill its time signature (R6). Header defaults are 4/4 and 120 (R3).
+//! carrying exists. Pitches follow A1-A4: a plain letter takes its alteration from
+//! the key in force (the block's `key` scope, else the header's `key`, else C major),
+//! and every bar must fill its time signature (R6). Header defaults are 4/4 and 120 (R3).
 
 use crate::syntax::{BarRange, File, NoteSyntax, StaffLine};
 use crate::{Diagnostic, Severity, diagnostic, error};
 use std::collections::{HashMap, HashSet};
 use zy_ir::{
-    Bar, Clef, Duration, Event, EventKind, Instrument, Letter, Part, Piece, Pitch, Position, Span,
-    Staff, Time, TimeSig, Voice, fmt_time,
+    Bar, Clef, Duration, Event, EventKind, Instrument, Key, KeySpan, Letter, Part, Piece, Pitch,
+    Position, Span, Staff, Time, TimeSig, Voice, fmt_time,
 };
 
 const DEFAULT_TIME: TimeSig = TimeSig { beats: 4, unit: 4 };
@@ -47,6 +48,8 @@ struct BlockView<'a> {
     range: Option<BarRange>,
     explicit: bool,
     lines: &'a [StaffLine],
+    /// The key in force for the block: its scope's, else the header's, else none.
+    key: Option<Key>,
 }
 
 fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diagnostic>> {
@@ -60,6 +63,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
             range: None,
             explicit: false,
             lines: &file.lines,
+            key: file.key,
         }]
     } else {
         file.blocks
@@ -69,6 +73,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                 range: b.range,
                 explicit: true,
                 lines: &b.lines,
+                key: b.key.or(file.key),
             })
             .collect()
     };
@@ -78,8 +83,21 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
     let mut next_id = 1;
     // u64: a written range can end at u32::MAX, and one past it must not overflow (E01).
     let mut next_bar: u64 = 1;
+    // The key timeline: a span wherever the key in force changes (K4). A piece that
+    // never has a key keeps it empty, as in 0.1.
+    let mut keys: Vec<KeySpan> = Vec::new();
+    let mut key_now: Option<Key> = None;
     for block in &blocks {
         let start = next_bar;
+        if block.key != key_now {
+            key_now = block.key;
+            if let Ok(from_bar) = u32::try_from(start) {
+                keys.push(KeySpan {
+                    from_bar,
+                    key: key_now,
+                });
+            }
+        }
         // R4: a written range starts where the previous block ended, and fits its lines.
         if let Some(r) = block.range {
             if u64::from(r.first) != start {
@@ -196,8 +214,11 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                             in_bar.insert((n.letter, *octave), a);
                             a
                         }
-                        // No key line: C major, no signature, so a plain letter is natural (A1).
-                        None => in_bar.get(&(n.letter, *octave)).copied().unwrap_or(0),
+                        // Else the key signature (A1): natural when there is no key.
+                        None => in_bar
+                            .get(&(n.letter, *octave))
+                            .copied()
+                            .unwrap_or_else(|| block.key.map_or(0, |k| k.alter_for(n.letter))),
                     };
                     let pitch = Pitch {
                         letter: n.letter,
@@ -266,7 +287,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                     id: p.id,
                     clef: p.clef,
                     bars: bars.clone(),
-                    keys: Vec::new(),
+                    keys: keys.clone(),
                     voices: vec![Voice { events }],
                 }],
             })

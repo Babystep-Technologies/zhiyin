@@ -1,0 +1,7 @@
+time 3/4
+tempo 100
+key G major {
+  block 1..2 {
+    melody: G4/4 F A | F=/8 G A F G4/4
+  }
+}

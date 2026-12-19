@@ -1,0 +1,5 @@
+# Contract 0.2, section 6, 013e-scope-changes-key. The last column is the printed sign.
+# staff   bar  start  length  pitch  sign
+vn        1         0         1         C4        -
+vn        2         1         1         F#4       -
+vn        3         2         1         F4        -

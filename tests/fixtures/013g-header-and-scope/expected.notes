@@ -1,0 +1,4 @@
+# Contract 0.2, section 6, 013g-header-and-scope. The last column is the printed sign.
+# staff   bar  start  length  pitch  sign
+melody    1         0         1         F#4       -
+melody    2         1         1         F4        -

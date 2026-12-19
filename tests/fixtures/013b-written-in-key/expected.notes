@@ -1,0 +1,10 @@
+# Contract 0.2, section 6, 013b-written-in-key. The last column is the printed sign.
+# staff   bar  start  length  pitch  sign
+melody    1         0         1/4       G4        -
+melody    1         1/4       1/4       F#4       -
+melody    1         1/2       1/4       A4        -
+melody    2         3/4       1/8       F4        natural
+melody    2         7/8       1/8       G4        -
+melody    2         1         1/8       A4        -
+melody    2         9/8       1/8       F4        -
+melody    2         5/4       1/4       G4        -

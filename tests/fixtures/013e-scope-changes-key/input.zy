@@ -1,0 +1,12 @@
+part vn violin
+block 1 {
+  vn: C4/1
+}
+key G major {
+  block 2 {
+    vn: F4/1
+  }
+}
+block 3 {
+  vn: F4/1
+}

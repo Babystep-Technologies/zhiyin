@@ -8,7 +8,7 @@
 use num_integer::Integer;
 use std::collections::HashMap;
 use std::fmt::Write;
-use zy_ir::{Clef, Letter, Piece, Time, midi_channel};
+use zy_ir::{Clef, Letter, Mode, Piece, Time, midi_channel};
 
 /// Lowers a piece to a MusicXML 4.0 document.
 pub fn write(piece: &Piece) -> String {
@@ -58,18 +58,42 @@ pub fn write(piece: &Piece) -> String {
         let mut prev_time_sig = None;
         for bar in &staff.bars {
             let _ = writeln!(out, "    <measure number=\"{}\">", bar.number);
-            if bar.number == 1 || prev_time_sig != Some(bar.time) {
+            // The key in force: the last span that starts at or before this bar.
+            let key = staff
+                .keys
+                .iter()
+                .rfind(|k| k.from_bar <= bar.number)
+                .and_then(|k| k.key);
+            let key_starts = staff.keys.iter().any(|k| k.from_bar == bar.number);
+            if bar.number == 1 || prev_time_sig != Some(bar.time) || key_starts {
                 out.push_str("      <attributes>\n");
                 if bar.number == 1 {
                     let _ = writeln!(out, "        <divisions>{divisions}</divisions>");
-                    // No key line means C major with no signature.
-                    out.push_str("        <key><fifths>0</fifths><mode>major</mode></key>\n");
                 }
-                let _ = writeln!(
-                    out,
-                    "        <time><beats>{}</beats><beat-type>{}</beat-type></time>",
-                    bar.time.beats, bar.time.unit
-                );
+                if bar.number == 1 || key_starts {
+                    // No key means C major, with no signature.
+                    let (fifths, mode) = key.map_or((0, "major"), |k| {
+                        (
+                            k.fifths(),
+                            if k.mode == Mode::Minor {
+                                "minor"
+                            } else {
+                                "major"
+                            },
+                        )
+                    });
+                    let _ = writeln!(
+                        out,
+                        "        <key><fifths>{fifths}</fifths><mode>{mode}</mode></key>"
+                    );
+                }
+                if bar.number == 1 || prev_time_sig != Some(bar.time) {
+                    let _ = writeln!(
+                        out,
+                        "        <time><beats>{}</beats><beat-type>{}</beat-type></time>",
+                        bar.time.beats, bar.time.unit
+                    );
+                }
                 if bar.number == 1 {
                     let (sign, line) = match staff.clef {
                         Clef::Treble => ("G", 2),
@@ -88,7 +112,7 @@ pub fn write(piece: &Piece) -> String {
             }
             let end = bar.start + bar.length;
             // Alteration in force per letter and octave; the barline resets it (A4).
-            // No key signature yet, so every letter starts natural.
+            // A plain letter starts with the key's alteration (A1).
             let mut in_force: HashMap<(Letter, i8), i8> = HashMap::new();
             for event in events
                 .iter()
@@ -113,7 +137,8 @@ pub fn write(piece: &Piece) -> String {
                         out.push_str("        <dot/>\n");
                     }
                     let current = in_force.insert((pitch.letter, pitch.octave), pitch.alter);
-                    if current.unwrap_or(0) != pitch.alter {
+                    let from_key = key.map_or(0, |k| k.alter_for(pitch.letter));
+                    if current.unwrap_or(from_key) != pitch.alter {
                         let sign = accidental_name(pitch.alter);
                         let _ = writeln!(out, "        <accidental>{sign}</accidental>");
                     }

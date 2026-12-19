@@ -141,6 +141,48 @@ pub enum Mode {
     Minor,
 }
 
+impl Key {
+    /// Sharps (positive) or flats (negative) in the key signature, on the circle of
+    /// fifths: C major is 0, G major 1, F major -1. Natural minor sits three steps
+    /// below its major (A minor 0, E minor 1). A tonic with a sharp or flat moves
+    /// seven more, so a value outside -7..=7 is not a signature (E0502).
+    pub fn fifths(self) -> i32 {
+        let major = match self.tonic {
+            Letter::F => -1,
+            Letter::C => 0,
+            Letter::G => 1,
+            Letter::D => 2,
+            Letter::A => 3,
+            Letter::E => 4,
+            Letter::B => 5,
+        };
+        let minor_shift = if self.mode == Mode::Minor { -3 } else { 0 };
+        major + minor_shift + 7 * i32::from(self.tonic_alter)
+    }
+
+    /// What the signature does to a plain letter (rule A1): +1, -1, or 0.
+    pub fn alter_for(self, letter: Letter) -> i8 {
+        const SHARPS: [Letter; 7] = [
+            Letter::F,
+            Letter::C,
+            Letter::G,
+            Letter::D,
+            Letter::A,
+            Letter::E,
+            Letter::B,
+        ];
+        let fifths = self.fifths();
+        let position = |l: Letter| SHARPS.iter().position(|&x| x == l).expect("a letter") as i32;
+        if fifths > 0 && position(letter) < fifths {
+            1
+        } else if fifths < 0 && 6 - position(letter) < -fifths {
+            -1
+        } else {
+            0
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Voice {
     pub events: Vec<Event>,

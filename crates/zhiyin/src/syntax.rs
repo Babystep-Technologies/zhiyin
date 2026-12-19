@@ -1,11 +1,12 @@
 //! Lexer and parser: source text to a small syntax tree.
 //!
-//! Version 0.1: the header items `title`, `time`, `tempo` and `part`, then either
-//! blocks or top-level staff lines such as `melody: C4/1`. Syntax from later
-//! versions gets an "arrives in 0.x" error (E0208), never a guess.
+//! Version 0.2: the header items `title`, `time`, `tempo`, `part` and `key`, then
+//! either blocks or top-level staff lines such as `melody: C4/1`. A `key X mode { … }`
+//! scope holds blocks; each block remembers the key of the scope it is in. Syntax
+//! from later versions gets an "arrives in 0.x" error (E0208), never a guess.
 
 use crate::Diagnostic;
-use zy_ir::{Letter, Span, TimeSig};
+use zy_ir::{Key, Letter, Mode, Span, TimeSig};
 
 /// A note exactly as written: carried parts stay `None` here.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -35,6 +36,8 @@ pub struct Block {
     pub keyword_span: Span,
     pub range: Option<BarRange>,
     pub lines: Vec<StaffLine>,
+    /// The `key … { }` scope this block is inside, if any (K1).
+    pub key: Option<Key>,
 }
 
 /// `1..8`, or `9` for one bar, as written after `block`.
@@ -67,6 +70,9 @@ pub struct File {
     pub time: Option<TimeSig>,
     /// `tempo 100`, quarter notes per minute; None means the default, 120.
     pub tempo: Option<u32>,
+    /// The header line `key G major`: the key outside any scope. None means C major,
+    /// with no signature printed.
+    pub key: Option<Key>,
     /// `part vc cello` lines, in order.
     pub parts: Vec<PartDecl>,
     /// Top-level staff lines, which form one implicit block (decision D1).
@@ -117,8 +123,6 @@ pub fn parse(source: &str) -> (File, Vec<Diagnostic>) {
     diags.extend(lexical);
     let mut file = File::default();
     let mut mixed_reported = false;
-    // `key … {` scopes arrive in 0.2; their closing braces are skipped quietly.
-    let mut open_keys = 0;
     let mut i = 0;
     while i < toks.len() {
         let (tok, span) = &toks[i];
@@ -143,16 +147,40 @@ pub fn parse(source: &str) -> (File, Vec<Diagnostic>) {
                 i = end;
             }
             Tok::Name(word) if word == "key" && !colon_next => {
-                diags.push(later(source, *span, "key signatures arrive in 0.2"));
                 let end = line_end(&toks, i);
                 if toks[i..end].iter().any(|(t, _)| *t == Tok::LBrace) {
-                    open_keys += 1;
+                    if !file.lines.is_empty() && !mixed_reported {
+                        diags.push(mixed(source, *span));
+                        mixed_reported = true;
+                    }
+                    key_scope(source, &toks, &mut i, &mut file, &mut diags);
+                } else if !file.lines.is_empty() || !file.blocks.is_empty() {
+                    diags.push(err(
+                        source,
+                        "E0201",
+                        *span,
+                        "header lines come before the music",
+                        Some("move this line above the first staff line"),
+                    ));
+                    i = end;
+                } else {
+                    if let Some(key) = key_line(source, &toks[i..end], &mut diags) {
+                        if file.key.is_some() {
+                            diags.push(err(
+                                source,
+                                "E0203",
+                                *span,
+                                "the key is already set",
+                                Some(
+                                    "to change key part-way, wrap blocks in a key scope such as `key D major {`",
+                                ),
+                            ));
+                        } else {
+                            file.key = Some(key);
+                        }
+                    }
+                    i = end;
                 }
-                i = end;
-            }
-            Tok::RBrace if open_keys > 0 => {
-                open_keys -= 1;
-                i = line_end(&toks, i);
             }
             Tok::Name(word) if word == "block" && !colon_next => {
                 if !file.lines.is_empty() && !mixed_reported {
@@ -187,6 +215,269 @@ pub fn parse(source: &str) -> (File, Vec<Diagnostic>) {
         }
     }
     (file, diags)
+}
+
+/// The text of a key as written, such as `G# major`.
+fn key_name(key: Key) -> String {
+    let sign = match key.tonic_alter {
+        1 => "#",
+        -1 => "b",
+        _ => "",
+    };
+    let mode = if key.mode == Mode::Minor {
+        "minor"
+    } else {
+        "major"
+    };
+    format!("{}{sign} {mode}", key.tonic.as_str())
+}
+
+/// "4 flats", "1 sharp" or "no sharps or flats" for a key signature of `fifths`.
+fn accidentals_phrase(fifths: i32) -> String {
+    let n = fifths.abs();
+    let kind = if fifths > 0 { "sharp" } else { "flat" };
+    match n {
+        0 => "no sharps or flats".to_string(),
+        1 => format!("1 {kind}"),
+        _ => format!("{n} {kind}s"),
+    }
+}
+
+/// A `key` line without its braces: `key NOTE MODE`, the tokens from the keyword to
+/// the end of the line or the `{`. Reports what is wrong (E0210, E0502) and returns
+/// the key only when it is a good one (K2, K3).
+fn key_line(source: &str, line: &[(Tok, Span)], diags: &mut Vec<Diagnostic>) -> Option<Key> {
+    let keyword = line[0].1;
+    let body_end = line
+        .iter()
+        .position(|(t, _)| *t == Tok::LBrace)
+        .unwrap_or(line.len());
+    let body = &line[1..body_end];
+    let missing = || {
+        err(
+            source,
+            "E0210",
+            keyword,
+            "`key` needs a tonic and a mode",
+            Some("such as `key G major` or `key E minor`"),
+        )
+    };
+    let [(Tok::Note(n), tonic_span), (mode_tok, mode_span)] = body else {
+        diags.push(missing());
+        return None;
+    };
+    if n.octave.is_some() || n.length.is_some() {
+        diags.push(err(
+            source,
+            "E0210",
+            *tonic_span,
+            "a key's tonic has no octave or length",
+            Some("write `key G major`"),
+        ));
+        return None;
+    }
+    if !matches!(n.accidental, None | Some(1) | Some(-1)) {
+        diags.push(err(
+            source,
+            "E0210",
+            *tonic_span,
+            "a key's tonic has at most one `#` or `b`",
+            Some("such as `key F# minor`"),
+        ));
+        return None;
+    }
+    let mode = match mode_tok {
+        Tok::Name(m) if m == "major" => Mode::Major,
+        Tok::Name(m) if m == "minor" => Mode::Minor,
+        Tok::Name(m) => {
+            diags.push(err(
+                source,
+                "E0210",
+                *mode_span,
+                &format!("`{m}` is not a mode"),
+                Some("write major or minor"),
+            ));
+            return None;
+        }
+        _ => {
+            diags.push(missing());
+            return None;
+        }
+    };
+    let key = Key {
+        tonic: n.letter,
+        tonic_alter: n.accidental.unwrap_or(0),
+        mode,
+    };
+    let fifths = key.fifths();
+    if fifths.abs() > 7 {
+        // The same-sounding key, if one needs at most 7 accidentals (K3).
+        let pitch_class = (n.letter.semitone() + i32::from(key.tonic_alter)).rem_euclid(12);
+        let same = [
+            Letter::C,
+            Letter::D,
+            Letter::E,
+            Letter::F,
+            Letter::G,
+            Letter::A,
+            Letter::B,
+        ]
+        .into_iter()
+        .flat_map(|letter| {
+            (-1..=1).map(move |alter| Key {
+                tonic: letter,
+                tonic_alter: alter,
+                mode,
+            })
+        })
+        .filter(|k| {
+            (k.tonic.semitone() + i32::from(k.tonic_alter)).rem_euclid(12) == pitch_class
+                && k.fifths().abs() <= 7
+        })
+        .min_by_key(|k| k.fifths().abs());
+        let help = same.map(|k| {
+            let n = k.fifths();
+            let has = if n == 0 {
+                "has no sharps or flats".to_string()
+            } else {
+                format!("needs {}", accidentals_phrase(n))
+            };
+            format!("{} sounds the same and {has}", key_name(k))
+        });
+        diags.push(err(
+            source,
+            "E0502",
+            *tonic_span,
+            &format!(
+                "{} would need {}; a key signature has at most 7",
+                key_name(key),
+                accidentals_phrase(fifths).replace("no sharps or flats", "none"),
+            ),
+            help.as_deref(),
+        ));
+        return None;
+    }
+    Some(key)
+}
+
+/// E0211: a key scope's braces or contents are wrong.
+fn scope_error(source: &str, span: Span, message: &str, help: Option<&str>) -> Diagnostic {
+    err(source, "E0211", span, message, help)
+}
+
+/// `key NOTE MODE "{" { block } "}"`, starting at the `key` keyword. Each block
+/// read gets the scope's key and is added to `file`. Leaves `i` after the `}`.
+fn key_scope(
+    source: &str,
+    toks: &[(Tok, Span)],
+    i: &mut usize,
+    file: &mut File,
+    diags: &mut Vec<Diagnostic>,
+) {
+    let keyword_span = toks[*i].1;
+    let end = line_end(toks, *i);
+    let key = key_line(source, &toks[*i..end], diags);
+    // Anything after the `{` on the `key` line is a mistake.
+    let brace = toks[*i..end]
+        .iter()
+        .position(|(t, _)| *t == Tok::LBrace)
+        .map_or(end, |n| *i + n);
+    if let Some((_, span)) = toks.get(brace + 1).filter(|_| brace + 1 < end) {
+        diags.push(scope_error(
+            source,
+            *span,
+            "inside a key scope, write blocks",
+            Some("put the line in a block, such as `block 1 {`"),
+        ));
+    }
+    *i = end;
+    let in_block = "put the line in a block, such as `block 1 {`";
+    loop {
+        match toks.get(*i) {
+            None => {
+                diags.push(scope_error(
+                    source,
+                    keyword_span,
+                    "this key scope has no closing `}`",
+                    Some("end the scope with `}` on its own line"),
+                ));
+                return;
+            }
+            Some((Tok::Newline, _)) => *i += 1,
+            Some((Tok::RBrace, _)) => {
+                *i += 1;
+                if let Some((tok, span)) = toks.get(*i)
+                    && *tok != Tok::Newline
+                {
+                    diags.push(scope_error(
+                        source,
+                        *span,
+                        "a key scope's closing `}` ends its line",
+                        None,
+                    ));
+                    *i = line_end(toks, *i);
+                }
+                return;
+            }
+            Some((Tok::Name(word), _))
+                if word == "block" && !matches!(toks.get(*i + 1), Some((Tok::Colon, _))) =>
+            {
+                let mut b = block(source, toks, i, diags);
+                b.key = key;
+                file.blocks.push(b);
+            }
+            Some((Tok::Name(word), span))
+                if word == "key" && !matches!(toks.get(*i + 1), Some((Tok::Colon, _))) =>
+            {
+                let line_end = line_end(toks, *i);
+                if toks[*i..line_end].iter().any(|(t, _)| *t == Tok::LBrace) {
+                    diags.push(err(
+                        source,
+                        "E0312",
+                        *span,
+                        "key scopes do not nest",
+                        Some("close the outer scope first"),
+                    ));
+                    // Read it as a scope anyway, so its braces stay balanced.
+                    key_scope(source, toks, i, file, diags);
+                } else {
+                    diags.push(scope_error(
+                        source,
+                        *span,
+                        "inside a key scope, write blocks",
+                        Some(in_block),
+                    ));
+                    *i = line_end;
+                }
+            }
+            Some((Tok::Name(word), span))
+                if matches!(word.as_str(), "title" | "time" | "tempo" | "part")
+                    && !matches!(toks.get(*i + 1), Some((Tok::Colon, _))) =>
+            {
+                diags.push(err(
+                    source,
+                    "E0201",
+                    *span,
+                    "header lines come before the music",
+                    Some("move this line above the first staff line"),
+                ));
+                *i = line_end(toks, *i);
+            }
+            Some((Tok::Other(d), _)) => {
+                diags.push((**d).clone());
+                *i = line_end(toks, *i);
+            }
+            Some((_, span)) => {
+                diags.push(scope_error(
+                    source,
+                    *span,
+                    "inside a key scope, write blocks",
+                    Some(in_block),
+                ));
+                *i = line_end(toks, *i);
+            }
+        }
+    }
 }
 
 /// E0311: blocks and top-level staff lines in one file (decision D1).
@@ -238,6 +529,7 @@ fn block(source: &str, toks: &[(Tok, Span)], i: &mut usize, diags: &mut Vec<Diag
         keyword_span,
         range,
         lines: Vec::new(),
+        key: None,
     };
     // Without its `{`, still read the block's lines, so one mistake gives one error.
     let has_brace = matches!(toks.get(*i), Some((Tok::LBrace, _)));
