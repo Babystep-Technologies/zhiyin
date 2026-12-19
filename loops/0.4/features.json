@@ -56,11 +56,14 @@
     },
     {
       "id": "F33",
-      "title": "The MIDI file ends with the score: end-of-track, the end line in the dump (every __midi snapshot), the oracle length check, the playground reader and Play",
+      "title": "The automatic split: a note that runs past the barline into the next bar is split and tied, H0401, the next bar's check counting the held part",
       "fixtures": [
-        "023a-trailing-rest",
-        "023b-only-rest",
-        "every existing fixture (snapshots)"
+        "024a-split-at-barline",
+        "024b-split-in-pieces",
+        "024c-split-then-short",
+        "024d-no-next-bar",
+        "024e-too-long-to-split",
+        "024f-split-carries-sign"
       ],
       "depends_on": [
         "F32"
@@ -70,15 +73,30 @@
     },
     {
       "id": "F34",
-      "title": "Playground: What's new for 0.4; browser tests P17 to P20; verify.py requires P1-P5 and P7-P20; P7 requires the 0.4 topics",
+      "title": "The MIDI file ends with the score: end-of-track, the end line in the dump (every __midi snapshot), the oracle length check, the playground reader and Play",
+      "fixtures": [
+        "023a-trailing-rest",
+        "023b-only-rest",
+        "every existing fixture (snapshots)"
+      ],
+      "depends_on": [
+        "F33"
+      ],
+      "passes": false,
+      "evidence": null
+    },
+    {
+      "id": "F35",
+      "title": "Playground: What's new for 0.4; browser tests P17 to P21; verify.py requires P1-P5 and P7-P21; P7 requires the 0.4 topics",
       "fixtures": [
         "P17",
         "P18",
         "P19",
-        "P20"
+        "P20",
+        "P21"
       ],
       "depends_on": [
-        "F33"
+        "F34"
       ],
       "passes": false,
       "evidence": null

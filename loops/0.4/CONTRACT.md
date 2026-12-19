@@ -1,11 +1,13 @@
 # Version 0.4 contract: ties, and sound that lasts as long as the score
 
-**Status:** draft, waiting for Marshall's approval at Gate A. Nothing below is built, and nothing in it is approved until Marshall says so in his own words.
+**Status:** draft (revised 2026-12-19 to add the automatic split, T12), waiting for Marshall's approval at Gate A. Nothing below is built, and nothing in it is approved until Marshall says so in his own words.
 **Process:** the same loop as 0.1 to 0.3: a contract approved by Marshall (Gate A), one feature per session checked by `./verify`, an independent evaluation, then `VERIFY.md` and Gate B. Scope: iteration 7 of the implementation plan (0.4 Dots and ties), without `zy render` (decision T9) and without the marketing site, which Marshall put aside on 2026-12-19. Hosting the playground is not part of this contract: Marshall runs it himself.
 
 ## 1. Goal
 
 A person writes a note that lasts longer than one written note can show. `C4/2~ C4/2` is one sound of a whole note, drawn as two half notes joined by a curve; a note can be held across a barline (`D/2~ | D/4`); and a length no single note can write, such as five eighths, becomes two notes tied. The score draws the tie, the sound plays one note, and the rules for accidentals follow printed music: a tie carries its sign into the next bar for the tied note only.
+
+A note that runs past the end of its bar needs no explicit tie: `C4/4 D/2. | E/2` in 3/4 splits the D at the barline and ties it into bar 2 by itself, and says so in a hint (T12), as a score-writing program does.
 
 Two smaller goals. The MIDI file now lasts exactly as long as the score, so a rest at the end of a piece is heard (finding E08 of 0.3, which Marshall put in 0.4). And every message this version adds follows the message principles of 0.3 (decision L10 of that contract, now T10).
 
@@ -14,17 +16,18 @@ Dotted lengths (`C4/4.`) have worked since 0.1, so the plan's "dotted lengths" n
 ## 2. In scope
 
 - **Ties** (T1 to T5): `~` written right after a note joins it to the next note of the same pitch, within a bar or across a barline, as a chain of any length.
+- **Automatic split** (T12): a note that runs past the barline into the next bar is split there and tied; a hint says so.
 - **The Core IR** (T6): a note may be several written pieces that make one sound; invariant 2 is reworded and invariant 8 added.
 - **Accidentals through ties** (T4, rule A4): the tied note carries its alteration across the barline and prints no sign; the next note of that letter and octave in that bar gets a reminder.
 - **The score reading** (T7): one MusicXML note per written piece, with `<tie>` and `<tied>`. **The sound reading**: one MIDI note of the total length.
 - **The MIDI file ends where the score ends** (T8, finding E08 of 0.3).
 - **The checker** (T6, T8): `./verify` layer 5 merges tied notes before comparing and checks that every MIDI file ends with the score.
-- **New errors** (T3, T10): `E0109` (a misplaced `~`), `E0313` (a tie with no note to join) and `E0503` (tied notes of different pitch). `E0208`'s "ties arrive in 0.4" goes.
-- The playground's "What's new" gains the 0.4 syntax, with four browser tests (P17 to P20).
+- **New errors and hint** (T3, T10, T12): `E0109` (a misplaced `~`), `E0313` (a tie with no note to join), `E0503` (tied notes of different pitch) and the hint `H0401` (a note was split at a barline). `E0208`'s "ties arrive in 0.4" goes.
+- The playground's "What's new" gains the 0.4 syntax, with five browser tests (P17 to P21).
 
 ## 3. Out of scope (later versions)
 
-`zy render` to SVG or PDF (T9: a new dependency; Marshall decides); ties between notes in different blocks, or from the last note of a line into the next block (the tie then reports `E0313`; a later version may allow it); ties in chords and per-pitch ties (0.5, with chords); slurs, which look alike and mean something else (0.9); tied grace notes (0.7); ties between voices (1.1); a tie to a differently spelled note of the same sound, such as `C#4~ Db4` (an error: different spelling is a different note); SoundFont playback (0.5); the marketing site and the editor component for it (Marshall, 2026-12-19); hosting. Each later construct keeps its clear "arrives in 0.x" error.
+`zy render` to SVG or PDF (T9: a new dependency; Marshall decides); ties between notes in different blocks, or from the last note of a line into the next block (the tie then reports `E0313`). Marshall agreed on 2026-12-19 to design this with `form` (1.2), where blocks are named, repeated and transposed: **a tie is checked at each join in the order the music is played**, so a block that ends on a tie can only be followed by a block that starts on the same pitch, and the form reports a tie error at any join where it does not. Until then the workaround is to put the bars on both sides of the held note in one block; ties in chords and per-pitch ties (0.5, with chords); a note that runs past more than one barline (the next bar must hold the rest of it; otherwise the bar is too long as today and the person ties it by hand); slurs, which look alike and mean something else (0.9); tied grace notes (0.7); ties between voices (1.1); a tie to a differently spelled note of the same sound, such as `C#4~ Db4` (an error: different spelling is a different note); SoundFont playback (0.5); the marketing site and the editor component for it (Marshall, 2026-12-19); hosting. Each later construct keeps its clear "arrives in 0.x" error.
 
 ## 4. Decisions needed at Gate A
 
@@ -40,7 +43,8 @@ Dotted lengths (`C4/4.`) have worked since 0.1, so the plan's "dotted lengths" n
 | T8 | MIDI ends with the score (finding E08) | The MIDI file's end (its end-of-track) is at the end of the last bar, so `C4/4 D E r` lasts 2.0 seconds at tempo 120, not 1.5. The snapshot dump of the MIDI gains a last line `end <ticks>`: **this changes every existing `__midi` snapshot** (43 files), by that one line. The oracle checks, for every compiling fixture, that the MIDI's length equals the length of the score. The playground's reader returns the file's end too, and Play stays on until then. Piano and other later instruments are unaffected |
 | T9 | `zy render` (SVG and PDF), which the implementation plan puts at 0.4 | **Proposal: leave it out of 0.4** and decide it separately. It needs a new dependency (the `verovio` Rust crate, which builds Verovio's C++ into the binary), LGPL-3.0 terms checked before binaries are shared, a C++ build tool on every machine and in CI, and a way to make PDF that the plan has not chosen. None of that touches ties. Options: **A** leave out, and give it its own small version or put it first in 0.5 (recommended); **B** make it the last feature of 0.4, after you approve the dependency and the licence check. Either way it is not built before you say so |
 | T10 | Message principles | The principles of the 0.3 contract (L10) apply to every message and help line this version adds, and `crates/zhiyin/tests/message_style_0_4.rs` (a new file, so unprotected) checks them for the new codes as `message_style.rs` does for 0.3's. The audit of older messages is not repeated; M14 of 0.3 (the leap hint's wording) was not chosen and stays |
-| T11 | Approval scope | Approving this contract also approves the one changed 0.1 expectation in section 6 (`011-E0208`), the 43 changed MIDI snapshots, the spec edits (grammar `NOTE = … [ "~" ]`, rule A4, courtesy rule 3, `EventKind::Note`'s `tied` field, invariants 2 and 8, the 0.4 row, the MIDI-end rule, the codes `E0109`, `E0313`, `E0503`, and a new rule R10 for ties), the T6 and T8 harness changes, and `tools/verify.py` requiring browser tests P1 to P5 and P7 to P20. Nothing else protected changes |
+| T11 | Approval scope | Approving this contract also approves the one changed 0.1 expectation in section 6 (`011-E0208`), the 43 changed MIDI snapshots, the spec edits (grammar `NOTE = … [ "~" ]`, rule A4, courtesy rule 3, `EventKind::Note`'s `tied` field, invariants 2 and 8, the 0.4 row, the MIDI-end rule, the codes `E0109`, `E0313`, `E0503`, and a new rule R10 for ties), the T6 and T8 harness changes, the spec rule R11 and the code `H0401` (T12), and `tools/verify.py` requiring browser tests P1 to P5 and P7 to P21. Nothing else protected changes |
+| T12 | A note longer than the rest of its bar (added at Marshall's request, 2026-12-19) | When the **last note that starts inside a bar** runs past the barline, the compiler **splits it at the barline and ties the pieces**, as if the writer had written the tie. The rest of the note is carried into the next bar, whose check counts it first: in 3/4, `C4/4 D/2. \| E/2` splits the D (a half note in bar 1, a quarter in bar 2) and bar 2 holds that quarter and the E. Each side of the barline is written with the fewest notes that add up exactly (5/8 is a half and an eighth, tied). **A hint `H0401`** is reported once per split note, so the writer sees what happened and how to write it themselves. The split happens only when: the note starts inside the bar; the held part ends inside the **next** bar (not beyond it); and the note is a note (a rest that runs past the barline is a bar-length error as today). Everything else stays an error as today: a note that starts at or after the barline (`C4/4 D E F G` is five quarters in 4/4); a note in the last bar of a line, which has no next bar; a note that would run past two barlines. The tied pieces are one sound with the sign carried (T4), like any tie |
 
 ## 5. Features
 
@@ -49,10 +53,11 @@ Dotted lengths (`C4/4.`) have worked since 0.1, so the plan's "dotted lengths" n
 | F30 | Ties within a bar: parse `~`, the Core IR `tied` field and invariants 2 and 8, bar sums over pieces, MusicXML tie elements, one MIDI note, the oracle joining tied notes; "ties arrive in 0.4" goes and `011-E0208` is re-pointed at chords | `021a`, `021c`, `021d`, `021i`, `011-E0208` (changed) | F29 of 0.3 |
 | F31 | Ties across a barline and accidentals through ties: the same pitch including the carried alteration, no sign on the joined note, the reminder on the next note | `021b`, `021e`, `021f`, `021g` | F30 |
 | F32 | The tie errors `E0109`, `E0313`, `E0503`, with the style test | `022-E0109-space`, `022-E0109-double`, `022-E0109-rest`, `022-E0313-end`, `022-E0313-rest`, `022-E0313-block-end`, `022-E0503-pitch`, `022-E0503-key`, the style unit test | F31 |
-| F33 | The MIDI file ends with the score: the end-of-track, the `end` line in the dump (every `__midi` snapshot), the oracle's length check, the playground's reader and Play | `023a`, `023b`, every existing fixture (snapshots) | F32 |
-| F34 | Playground: "What's new" for 0.4; browser tests P17 to P20; `tools/verify.py` requires P1 to P5 and P7 to P20; P7 requires the 0.4 topics | P17 to P20 | F33 |
+| F33 | The automatic split (T12): a note that runs past the barline into the next bar is split and tied, `H0401`, the next bar's check counting the held part | `024a`, `024b`, `024c`, `024d`, `024e`, `024f` | F32 |
+| F34 | The MIDI file ends with the score: the end-of-track, the `end` line in the dump (every `__midi` snapshot), the oracle's length check, the playground's reader and Play | `023a`, `023b`, every existing fixture (snapshots) | F33 |
+| F35 | Playground: "What's new" for 0.4; browser tests P17 to P21; `tools/verify.py` requires P1 to P5 and P7 to P21; P7 requires the 0.4 topics | P17 to P21 | F34 |
 
-`./verify` layers 1 to 10 apply as before. Fixtures `021`, `022` and `023` are checked by layers 2 to 6, 9 and 10 and rendered by layer 7. The **look** of a tie (its curve above or below, across a barline, at a line break) is checked by the approved snapshots and by looking (`VERIFY.md`); layer 4 checks that the MusicXML is valid.
+`./verify` layers 1 to 10 apply as before. Fixtures `021` to `024` are checked by layers 2 to 6, 9 and 10 and rendered by layer 7. The **look** of a tie (its curve above or below, across a barline, at a line break) is checked by the approved snapshots and by looking (`VERIFY.md`); layer 4 checks that the MusicXML is valid.
 
 ## 6. Expected results (to be approved)
 
@@ -138,6 +143,54 @@ Printed: bar 1's F has a sharp; bar 2's first F (tied) no sign; bar 2's second F
 
 After `E0109` the word is read as a tie on the note before (or on the rest), and after `E0503` the tie is kept, so no bar-length or second tie error follows.
 
+### 024 the automatic split (T12)
+
+**024a-split-at-barline** `time 3/4` ⏎ `melody: C4/4 D/2. \| E/2`. The D starts in bar 1 and runs a quarter into bar 2.
+
+| bar | start | length | pitch | MIDI |
+| --- | --- | --- | --- | --- |
+| 1 | 0 | 1/4 | C4 | 60 |
+| 1 | 1/4 | 3/4 | D4 | 62 |
+| 2 | 1 | 1/2 | E4 | 64 |
+
+Hint **H0401** at 2:14: message "`D/2.` runs past the end of bar 1, so it is split and tied into bar 2", help "write the tie yourself, such as `D/2~ \| D/4`". Printed: a half D in bar 1 tied to a quarter D in bar 2.
+
+**024b-split-in-pieces** `melody: C4/4. D/1 \| E/2 F/8`. The D is a whole note from 3/8: 5/8 fit in bar 1 and 3/8 go into bar 2. Five eighths is not one note, so bar 1 holds a half and an eighth.
+
+| bar | start | length | pitch | MIDI |
+| --- | --- | --- | --- | --- |
+| 1 | 0 | 3/8 | C4 | 60 |
+| 1 | 3/8 | 1 | D4 | 62 |
+| 2 | 11/8 | 1/2 | E4 | 64 |
+| 2 | 15/8 | 1/8 | F4 | 65 |
+
+Hint **H0401** at 1:15: message "`D/1` runs past the end of bar 1, so it is split and tied into bar 2", help "write the tie yourself, such as `D/2~ D/8~ \| D/4.`". Printed: three D notes joined by two ties.
+
+**024c-split-then-short** `time 3/4` ⏎ `melody: C4/4 D/2. \| E/4`. The held quarter and the E make only a half bar.
+
+Exactly one diagnostic: **E0401** at 3:9, message "bar 2 of melody lasts 1/2; 3/4 needs 1/4 more", help "add a quarter note of silence, such as `r/4`" (the hint is reported only for a piece that compiles; confirmed at implementation).
+
+**024d-no-next-bar** `time 3/4` ⏎ `melody: C4/4 D/2.`. The last bar has no next bar to take the rest, so nothing changes from today.
+
+Exactly one diagnostic: **E0402** at 2:14, message "bar 1 of melody lasts 1 whole note; 3/4 is 1/4 shorter", help "shorten the bar by a quarter note, or end it earlier with `|`".
+
+**024e-too-long-to-split** `time 2/4` ⏎ `melody: C4/1. \| D/2`. The C would run past two barlines.
+
+Exactly one diagnostic: **E0402** at 2:9, message "bar 1 of melody lasts 3/2; 2/4 is 1 whole note shorter", help "shorten the bar by a whole note, or end it earlier with `|`" (confirmed at implementation).
+
+**024f-split-carries-sign** `melody: C4/4 F#/1 \| G/2 A/4`. The F-sharp runs a quarter into bar 2 and keeps its sign.
+
+| bar | start | length | pitch | MIDI |
+| --- | --- | --- | --- | --- |
+| 1 | 0 | 1/4 | C4 | 60 |
+| 1 | 1/4 | 1 | F#4 | 66 |
+| 2 | 5/4 | 1/2 | G4 | 67 |
+| 2 | 7/4 | 1/4 | A4 | 69 |
+
+Hint **H0401** at 1:14, message "`F#/1` runs past the end of bar 1, so it is split and tied into bar 2", help "write the tie yourself, such as `F#/2~ F#/4~ \| F#/4`" (three-quarters in bar 1 is a half and a quarter). Printed: a sharp on bar 1's F; no sign on bar 2's held piece.
+
+Check of `024f`: bar 1 holds C (1/4) and F-sharp's first 3/4; bar 2 holds the last 1/4, G/2 and A/4.
+
 ### 023 sound that lasts as long as the score
 
 **023a-trailing-rest** `melody: C4/4 D E r`.
@@ -170,19 +223,21 @@ The spec's rule A4 and its courtesy rule 3 stop saying "from 0.4" and "will"; in
 | P18 | Type `time 3/4` ⏎ `melody: C4/4 D/2~ \| D/4 E F` | Five notes drawn and one tie across the barline. The MIDI has four notes: C at 0, D at 0.5 for 1.5 seconds, E at 2.0, F at 2.5 |
 | P19 | Type `melody: C4/2~ D/2` | The problems panel lists one item with code E0503 and severity error; the last good score stays on screen |
 | P20 | Type `melody: C4/4 D E r` | The reader's end of the file is 2.0 seconds, and the end Play schedules for stopping is 2.0 seconds after the lead-in (the implementer records how the test observes it in `progress.md`) |
+| P21 | Type `time 3/4` ⏎ `melody: C4/4 D/2. \| E/2` | The score draws four notes and one tie across the barline. The problems panel lists one item with code H0401 and severity hint, and the score is current. The MIDI has three notes: C at 0, D at 0.5 for 1.5 seconds, E at 2.0 |
 
-`./verify` layer 8 requires its browser tests by name. The required list changes from P1–P5 and P7–P16 to P1–P5 and P7–P20. That is a change to `tools/verify.py`, approved here, made in F34.
+`./verify` layer 8 requires its browser tests by name. The required list changes from P1–P5 and P7–P16 to P1–P5 and P7–P21. That is a change to `tools/verify.py`, approved here, made in F35.
 
-### "What's new" for 0.4 (F34)
+### "What's new" for 0.4 (F35)
 
-The 0.4 entry has three items, each with an example that compiles with no error (P7 checks that, and requires the topics below):
+The 0.4 entry has four items, each with an example that compiles with no error (P7 checks that, and requires the topics below):
 
 | Topic | Example |
 | --- | --- |
 | `tie` | `melody: C4/2~ C/2` |
 | `tie-barline` | `time 3/4` ⏎ `melody: C4/4 D/2~ \| D/4 E F` |
 | `tie-sign` | `melody: F#4/1~ \| F/1` |
+| `tie-auto` | `time 3/4` ⏎ `melody: C4/4 D/2. \| E/2` (compiles with the hint H0401) |
 
 ## 7. Done means
 
-All five features (F30 to F34) pass `./verify` with evidence; the evaluator's findings are fixed or accepted by Marshall; `VERIFY.md` is written; Marshall completes it at Gate B; the version is set to 0.4.0 in the same commit as his approval, the playground builds to `/v0.4/`, and the tag `v0.4.0` is made only when Marshall asks.
+All six features (F30 to F35) pass `./verify` with evidence; the evaluator's findings are fixed or accepted by Marshall; `VERIFY.md` is written; Marshall completes it at Gate B; the version is set to 0.4.0 in the same commit as his approval, the playground builds to `/v0.4/`, and the tag `v0.4.0` is made only when Marshall asks.
