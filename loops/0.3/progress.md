@@ -52,3 +52,11 @@
 - **The test found a fault in my own work:** an empty block with two parts gave two E0309 messages (one per staff). It now gives one, "block 1 has no lines". No approved fixture covers it.
 - **Evidence:** `./verify` PASS 720/720 and `--selftest` PASS 2/2 at 0fa1f95.
 - **Next:** the evaluator for 0.3, then `VERIFY.md` and Gate B. Marshall chooses which of M1 to M16 to apply, now or in 0.4.
+
+## 2026-12-19 F29 (second commit): the approved message rewrites
+
+- **Applied:** M1, M2, M12, M13, M16 and all of M3 to M11, as Marshall approved them. 21 approved expectations and their snapshots changed: help text added, plus the message text of E0301 (`005c-first-note`, `012-first-note-alone`) and E0305. M14 and M15 were not chosen.
+- **Wording notes:** M1 and M2 name the missing amount as a note ("a quarter note of silence", "a dotted quarter note", or "5/8" when no single note fits) and write the rest from it (`r/4`, `r/4.`, `r/2 r/8`). E0301 also gives help when both the octave and the length are missing (`write both after the letter, such as C4/4`).
+- **Evidence:** `./verify` PASS 720/720 and `--selftest` PASS 2/2 at 4503f53. Every changed diagnostics snapshot was read: only the lines above changed.
+- **Flaky test:** one earlier full run failed `P8` (share link follows edits) while nothing it touches had changed; the next run passed 720/720. Worth watching in the evaluator step.
+- **Next:** the evaluator for 0.3, then `VERIFY.md` and Gate B.
