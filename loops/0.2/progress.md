@@ -20,3 +20,10 @@
   - The contract is silent on a natural sign as a tonic (`key G= major`). It gets E0210 with the "at most one `#` or `b`" message, the conservative reading of K3; no fixture covers it.
   - A `key` scope's closing `}` followed by text, or text after the opening `{`, has no contract message; both use E0211 wording.
 - **Next:** F19, the key errors.
+
+## 2026-12-19 F19: key errors
+
+- **Changed:** only fixtures and snapshots. The eleven `015-*` fixtures were copied from the contract; the parser written in F18 already gave each approved diagnostic exactly (layer 6 passed on the first run, so there was no failing state to watch; the missing snapshots were the only failure).
+- **Evidence:** `./verify` PASS 536/536 and `--selftest` PASS 2/2 at e1c9e5f. Each of the 11 new snapshots holds the single approved diagnostic and nothing else; no existing snapshot changed.
+- **Checked by hand, not fixtured:** the enharmonic help for `key B# major` ("C major sounds the same and has no sharps or flats"), `Fb major` (E major, 4 sharps) and `Db minor` (C# minor, 4 sharps); `key G= major` gives E0210.
+- **Next:** F20, courtesy accidentals, which also changes the approved `002b` and `002c` expectations (K5, K7).
