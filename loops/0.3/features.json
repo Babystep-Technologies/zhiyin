@@ -90,7 +90,7 @@
         "F28"
       ],
       "passes": true,
-      "evidence": "verify PASS 720/720 and selftest PASS 2/2 at 4503f53"
+      "evidence": "verify PASS 756/756 and selftest PASS 4/4 at 71b1c20"
     }
   ]
 }

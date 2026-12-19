@@ -60,3 +60,15 @@
 - **Evidence:** `./verify` PASS 720/720 and `--selftest` PASS 2/2 at 4503f53. Every changed diagnostics snapshot was read: only the lines above changed.
 - **Flaky test:** one earlier full run failed `P8` (share link follows edits) while nothing it touches had changed; the next run passed 720/720. Worth watching in the evaluator step.
 - **Next:** the evaluator for 0.3, then `VERIFY.md` and Gate B.
+
+## 2026-12-19 Evaluator findings (loops/0.3/EVALUATION.md) and what was done
+
+The evaluator found no blocker and no major defect (150 hand inputs, a 3,000-input fuzz, music21 and mido agreeing, WASM identical to the CLI). Marshall decided on its minor findings ("Yes fix them all now" for E01 to E04, E06, E09, E11; E05 to 0.4; E07 yes; E08 to 0.4):
+
+- **E01 fixed:** the E0401 rests are found by an exact search (fewest written lengths, up to six). A brute-force run over 266 random short bars found 0 wrong sums (it was 57 of 393). Ten amounts cannot be written at all (1/256 and the like); there the help gives the amount and no "such as".
+- **E02, E03, E04, E11 fixed:** `_/4` helps with `r/4`; a bare `r4` with `r/4`; a long bar says "shorten the bar by …"; a lone `R` in a longer block says to write one `R` per bar.
+- **E06, E09 fixed:** the 0.1 Blocks entry; spec R7.
+- **E07 fixed:** P7 requires the 0.3 topics (checked by a mutation: renaming one topic fails P7); `000-harness-broken-rests-wrong` and `-missing` prove layer 5 catches a wrong and a missing `expected.rests`.
+- **Deferred to 0.4 (Marshall):** **E05** (`r.` and `rest` still say "is not a note"; there is no 0.4 contract yet, so it goes on the 0.4 candidate list with the next message audit) and **E08** (MIDI drops a trailing rest). **E10** (header says 0.2) is part of Gate B.
+- **Evidence:** `./verify` PASS 756/756 and `--selftest` PASS 4/4 at 71b1c20.
+- **Next:** `loops/0.3/VERIFY.md` for Marshall's Gate B.
