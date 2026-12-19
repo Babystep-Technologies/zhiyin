@@ -1,6 +1,6 @@
 # Version 0.2 contract: key signatures and courtesy accidentals
 
-**Status:** DRAFT, waiting for Marshall's approval at Gate A. Nothing below is approved until this line says so.
+**Status:** approved by Marshall at Gate A on 2026-12-19, with decisions K1 to K7 and the two changed 0.1 expectations in section 6.
 **Process:** the same loop as 0.1: a contract approved by Marshall (Gate A), one feature per session checked by `./verify`, an independent evaluation, then `VERIFY.md` and Gate B. Scope: iteration 5 of the implementation plan (0.2 Pitch). Hosting the playground is not part of this contract: Marshall sets it up himself.
 
 ## 1. Goal

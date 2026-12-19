@@ -1,7 +1,7 @@
 {
   "version": "0.2",
-  "status": "draft",
-  "rules": "Agents may change only `passes` and `evidence`. Everything else changes only in a commit marked approved-by: Marshall. DRAFT: do not start these features until the contract's status line says approved.",
+  "status": "approved",
+  "rules": "Agents may change only `passes` and `evidence`. Everything else changes only in a commit marked approved-by: Marshall.",
   "features": [
     {
       "id": "F18",
