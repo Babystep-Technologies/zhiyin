@@ -56,7 +56,8 @@ test("P7: What's new lists 0.1's syntax with one example each", async ({ page })
     await expect(item.locator("code.example")).toHaveCount(1);
     const example = await item.locator("code.example").textContent();
     const out = await page.evaluate((src) => window.zhiyinPlayground.compile(src), example);
-    expect(out.diagnostics, `example: ${example}`).toEqual([]);
+    // Hints are allowed: an example may show one on purpose (0.3, Q2). Errors are not.
+    expect(out.diagnostics.filter((d) => d.severity === "error"), `example: ${example}`).toEqual([]);
     expect(out.musicxml).not.toBeNull();
   }
 

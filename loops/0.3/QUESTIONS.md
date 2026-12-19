@@ -13,7 +13,7 @@
 
 **Answer (2026-12-19, Marshall in the conversation).** "agree, empty block should return an error": option A. An empty block keeps `E0309`, with the help `give the block a line, such as `vc: R``. No code change.
 
-## Q2 · 2026-12-19 · F28 · open, blocks F28
+## Q2 · 2026-12-19 · F28 · answered
 
 **Question.** The contract's third What's new example, **A staff left out** (`part vn violin` ⏎ `part vc cello` ⏎ `block 1 {` ⏎ `  vn: C4/1` ⏎ `}`), compiles with no error but with one **hint**, `H0302`. The contract says P7 checks that every example "compiles with no error". The approved test `P7` (`playground/tests/share.spec.mjs`, line 59) is stricter: it requires `out.diagnostics` to equal `[]`, so a hint fails it. Both cannot hold. Changing a protected test needs your approval, so I have stopped before writing anything for F28.
 
@@ -22,4 +22,4 @@
 - **B.** Keep P7 as it is and change the example to compile with no hint, for instance by adding `  vc: R`. That loses the point of the entry (the left-out staff), so it would no longer show the hint it is about.
 - **C.** Drop the third What's new entry; the contract's "three items" becomes two.
 
-**Answer.** (waiting)
+**Answer (2026-12-19, Marshall in the conversation).** "Ah, yes, go ahead with A". P7 now fails only on errors; hints are allowed.

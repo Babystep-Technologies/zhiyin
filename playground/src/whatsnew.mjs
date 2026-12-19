@@ -1,7 +1,16 @@
 // "What's new" (F15, F21): each version's new syntax, newest first, with one example to try.
-// Every example must compile with no diagnostics; browser test P7 checks it.
+// Every example must compile with no errors (a hint is allowed); browser test P7 checks it.
 
 export const WHATS_NEW = [
+  {
+    version: "0.3",
+    summary: "Rests: silence you write, and silence the compiler fills in.",
+    items: [
+      { topic: "rest", name: "Rests", text: "r is a rest. It takes the running length, or write one: r/4 or r/8. A rest never changes the octave, so the next note carries on from the last one.", example: "melody: C4/4 r D E" },
+      { topic: "bar-rest", name: "Whole-bar rest", text: "R is a whole bar of silence in any time signature. It stands alone in its bar and takes no length.", example: "time 3/4\nmelody: C4/4 D E | R | F/2." },
+      { topic: "left-out", name: "A staff left out", text: "If a block has no line for a staff, that staff rests for the block and a hint tells you. Write the staff with R to rest on purpose.", example: "part vn violin\npart vc cello\nblock 1 {\n  vn: C4/1\n}" },
+    ],
+  },
   {
     version: "0.2",
     summary: "Key signatures, and the reminder signs that go with them.",
