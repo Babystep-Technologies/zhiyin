@@ -68,11 +68,10 @@ att.rehearsal@reh.enclose    att.tuplet.vis@num.format   rend@glyph.auth
 | 016-E0210-extra | `key G major major` ⏎ `melody: C4/1` | E0210 | 1:13 | `key` takes one tonic and one mode | write `key G major` |
 | 016-E0210-lower | `key g major` ⏎ `melody: C4/1` | E0210 | 1:5 | a key's tonic is a capital letter A to G | write `key G major` |
 | 016-E0210-mode-case | `key G Major` ⏎ `melody: C4/1` | E0210 | 1:7 | `Major` is not a mode | write major or minor, in lower case |
-| 016-E0210-natural | `key G= major` ⏎ `melody: C4/1` | E0210 | 1:5 | a key's tonic has no natural sign | write `key G major` |
 | 016-E0211-brace-line | `key G major` ⏎ `{` ⏎ `  block 1 {` ⏎ `    melody: F4/1` ⏎ `  }` ⏎ `}` | E0211 | 2:1 | a key scope's `{` goes at the end of the `key` line | write `key G major {` |
 | 016-IR-keyspan | an `.ir.json` with an 8-sharp key | IR error | (IR path) | a key signature has at most 7 sharps or flats | (as for E0502) |
 
-(Positions are my best reading of the evaluation's observed output; the implementer confirms each against the code and asks if one disagrees. `key G ♯ major` keeps its current E0210 message; Unicode accidentals stay out of scope.)
+(Marshall dropped `016-E0210-natural` on 2026-12-19: `key G= major` keeps its current E0210 message and gets no fixture. Positions are my best reading of the evaluation's observed output; the implementer confirms each against the code and asks if one disagrees. `key G ♯ major` keeps its current E0210 message; Unicode accidentals stay out of scope.)
 
 **New IR invariants for `validate` (this changes a Core IR invariant, so it needs Marshall's approval):** a staff's key spans are ordered by `from_bar`, each `from_bar` is within the staff's bars, and a key's signature has at most 7 sharps or flats (`|fifths| <= 7`, tonic alteration -1, 0 or 1). `compile(source)` is unchanged.
 
