@@ -47,8 +47,8 @@
       "depends_on": [
         "F24"
       ],
-      "passes": false,
-      "evidence": ""
+      "passes": true,
+      "evidence": "verify PASS 699/699 and selftest PASS 2/2 at ced4364"
     },
     {
       "id": "F27",
