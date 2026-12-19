@@ -1,6 +1,6 @@
 # Version 0.3 contract: rests, and friendlier error messages
 
-**Status:** DRAFT for Marshall's Gate A. Not approved. Nothing here is built until Marshall approves it in his own words. On approval the agent creates `features.json` from section 5, with every feature `"passes": false`.
+**Status:** approved by Marshall at Gate A on 2026-12-19, with decisions L1 to L11, the three changed 0.1 expectations and the harness and spec changes listed in decision L9.
 **Process:** the same loop as 0.1 and 0.2: a contract approved by Marshall (Gate A), one feature per session checked by `./verify`, an independent evaluation, then `VERIFY.md` and Gate B. Scope: iteration 6 of the implementation plan (0.3 Rests). Hosting the playground is not part of this contract: Marshall runs it himself.
 
 ## 1. Goal

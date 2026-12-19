@@ -1,0 +1,96 @@
+{
+  "version": "0.3",
+  "status": "approved",
+  "rules": "Agents may change only `passes` and `evidence`. Everything else changes only in a commit marked approved-by: Marshall.",
+  "features": [
+    {
+      "id": "F24",
+      "title": "Rests with a written length: parse r/4, the Core IR rest event and invariant 7, bar sums, MusicXML rests, the oracle reading expected.rests",
+      "fixtures": [
+        "017a-rest",
+        "017b-explicit-lengths",
+        "017c-dotted-rest",
+        "017h-short",
+        "017h-long",
+        "018-E0208-hidden"
+      ],
+      "depends_on": [],
+      "passes": false,
+      "evidence": ""
+    },
+    {
+      "id": "F25",
+      "title": "Carried rests and the first-event rules: running length and octave, E0107, the two E0301 forms, courtesy state through a rest",
+      "fixtures": [
+        "017f-octave-through-rest",
+        "017g-courtesy-through-rest",
+        "018-E0107-octave",
+        "018-E0301-first-rest",
+        "018-E0301-octave-after-rest"
+      ],
+      "depends_on": [
+        "F24"
+      ],
+      "passes": false,
+      "evidence": ""
+    },
+    {
+      "id": "F26",
+      "title": "The whole-bar rest R: E0108, E0404, the changed E0403 help",
+      "fixtures": [
+        "017d-whole-bar-rest",
+        "017e-whole-bar-first",
+        "018-E0108-length",
+        "018-E0404-alone",
+        "011-E0403"
+      ],
+      "depends_on": [
+        "F24"
+      ],
+      "passes": false,
+      "evidence": ""
+    },
+    {
+      "id": "F27",
+      "title": "A staff left out of a block: full-bar rests and the hint H0302; E0309 goes; 011-E0208 is re-pointed at ties",
+      "fixtures": [
+        "019a-omitted-staff",
+        "019b-omitted-two-bars",
+        "019c-written-silence",
+        "011-E0309",
+        "011-E0208"
+      ],
+      "depends_on": [
+        "F26"
+      ],
+      "passes": false,
+      "evidence": ""
+    },
+    {
+      "id": "F28",
+      "title": "Playground: What's new for 0.3; browser tests P14 to P16",
+      "fixtures": [
+        "P14",
+        "P15",
+        "P16"
+      ],
+      "depends_on": [
+        "F27"
+      ],
+      "passes": false,
+      "evidence": ""
+    },
+    {
+      "id": "F29",
+      "title": "Error message principles: the audit loops/0.3/MESSAGES.md and the message-style unit test",
+      "fixtures": [
+        "message-style unit test"
+      ],
+      "depends_on": [
+        "F28"
+      ],
+      "passes": false,
+      "evidence": ""
+    }
+  ]
+}
