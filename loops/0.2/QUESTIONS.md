@@ -2,6 +2,33 @@
 
 Newest first. Each question: date, feature, the question, what is blocked, and the answer once given.
 
+## Q2 · 2026-12-19 · new feature F22 · open
+
+**Question.** You asked for the playground to carry no email address and no feedback button, and to put that in the loop. Do you approve this addition to the 0.2 contract?
+
+**Where the email is today.** `playground/src/index.html` (the Feedback link), `playground/src/app.mjs` (`FEEDBACK_TO`, and the code that fills the email body), and the browser tests P6 and P8 of the approved 0.1 contract. It is also in the **live** `/v0.1/` on `playground.zhiyin-lang.org` and on the old bucket address, because 0.1 shipped with the button.
+
+**Proposed feature F22: no Feedback, no email** (depends on F20; built after F21).
+
+- Remove the Feedback link, its code and the email address from `playground/src/`.
+- **Changes to approved 0.1 tests** (they live in `playground/tests/`, which is protected):
+  - **P6** ("Press Feedback: an email opens …") is deleted.
+  - **P8** ("Feedback always links the text on screen; after Share the address bar follows edits") keeps only its second half: after Share, the address bar follows later edits.
+  - P5 and P7 are unchanged.
+- **New test P13:** open the playground. There is no element `#feedback` and no link starting `mailto:`; and every file the page serves for its version (the HTML, the scripts, the style sheet, the text files) contains no `mailto:` and no `@` between letters, such as an email address.
+- `loops/0.2/VERIFY.md` will not mention Feedback.
+- The 0.1 contract, its `VERIFY.md` and its progress notes are history and stay as written.
+
+**The live `/v0.1/`.** Its published files still contain the email until they are replaced. Options:
+
+- **A (recommended).** Take `/v0.1/` offline now (delete its files from the site and the archive bucket). `/v0.2/` replaces it when 0.2 ships, and nothing is lost: the tag `v0.1.0` can rebuild it. The root page would point to nothing until 0.2 ships; that is fine while there are no testers.
+- **B.** Publish a patch version of 0.1 without the button (tag `v0.1.1`). This needs the same test changes and a second release, to keep a version nobody uses.
+- **C.** Leave it until 0.2 ships.
+
+**Git history.** The address is also in earlier commits and in the tag `v0.1.0` of the private repository. Your git commits already carry it as the author address, so I would not rewrite history for it; tell me if you want that anyway.
+
+**Answer.** (waiting)
+
 ## Q1 · 2026-12-03 · hosting · answered
 
 **Question.** How should the playground be hosted on Google Cloud, with what login, and who sets it up?
