@@ -77,8 +77,8 @@
       "depends_on": [
         "F27"
       ],
-      "passes": false,
-      "evidence": ""
+      "passes": true,
+      "evidence": "verify PASS 720/720 and selftest PASS 2/2 at f6b18f8"
     },
     {
       "id": "F29",

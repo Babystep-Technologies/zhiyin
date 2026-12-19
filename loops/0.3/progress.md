@@ -37,3 +37,11 @@
 - **Decision I made and asked about (QUESTIONS.md Q1):** the contract is silent on a block with no lines at all. I kept `E0309` for it (new help: `give the block a line, such as `vc: R``), because `block 1..4000000000 {` ⏎ `}` would otherwise ask for billions of rests. The cap also holds when other lines make the range wrong: rests are only built when no error has been found, so `block 1..4000000000` with a one-bar line gives just E0303, instantly.
 - **Surprise:** `019c` (written `R | R` for the cello) passed before any F27 code, since F26 already made `R` work.
 - **Next:** F28, the playground's What's new for 0.3 and browser tests P14 to P16.
+
+## 2026-12-19 F28: What's new for 0.3, and P14 to P16
+
+- **Changed:** the 0.3 What's new entry (Rests, Whole-bar rest, A staff left out), each with its contract example. `playground/tests/rests.spec.mjs` holds P14 to P16. `tools/verify.py` requires P1-P5 and P7-P16. **P7 now fails only on errors** (Q2, option A, Marshall: "go ahead with A"), because the left-out-staff example compiles with the hint H0302.
+- **Verovio markers (recorded as the contract asks):** a rest is `g.rest`; a whole-bar rest is `g.mRest`; notes `g.note`; staves `g.staff`. P14: 3 notes, 1 `g.rest`, MIDI starts 0, 1.0, 1.5 s. P15: one `g.mRest` in the first `g.measure`, one note at 1.5 s. P16: one diagnostics item (H0302, hint), 2 staves, one `g.mRest`.
+- **Evidence:** `./verify` PASS 720/720 and `--selftest` PASS 2/2 at f6b18f8.
+- **Surprise:** all three new tests passed on the first run, with exact counts asserted, so the selectors were right the first time.
+- **Next:** F29, the message audit (`MESSAGES.md`) and the message-style unit test.
