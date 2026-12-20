@@ -71,16 +71,18 @@
     },
     {
       "id": "F41",
-      "title": "Ties with chords (D8): per pitch, the whole chord, signs through them, E0503 for a missing pitch, E0505, E0313",
+      "title": "Ties with chords (D8): per pitch, the whole chord, between a note and a chord, signs through them, E0503 for a missing pitch, E0313",
       "fixtures": [
         "029a-chord-tie-whole",
         "029b-chord-tie-one-pitch",
         "029c-chord-tie-across-barline",
         "029d-chord-sign-carried",
         "029e-E0503-missing",
-        "029f-E0505-note-to-chord",
-        "029g-E0505-chord-to-note",
-        "029h-E0313-chord-end"
+        "029f-note-to-chord",
+        "029g-chord-to-note",
+        "029h-E0313-chord-end",
+        "029i-E0503-note-chord",
+        "029j-E0503-chord-note"
       ],
       "depends_on": [
         "F38"
