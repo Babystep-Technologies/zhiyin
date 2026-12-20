@@ -175,7 +175,7 @@ The resolver and checker walk the tree and enforce the rules that a context-free
 
 | # | Rule | Error when broken |
 | --- | --- | --- |
-| R1 | Each part is declared once, with a known instrument. With no `part` line at all, the piece has one default part, `melody`, with one treble staff, so a first piece can be one line: `melody: C4/4 D E F`. In 0.1–0.2 the instrument table is small: `piano` has staves `rh` (treble clef) and `lh` (bass clef); `violin`, `flute` and `cello` have one staff | Unknown instrument; duplicate part |
+| R1 | Each part is declared once, with a known instrument. With no `part` line at all, the piece has one default part, `melody`, with one treble staff, so a first piece can be one line: `melody: C4/4 D E F`. The instrument table is small: `piano` (from 0.5) has two staves, `rh` (treble clef) and `lh` (bass clef), written `pno.rh:` and `pno.lh:` for a part named `pno`; `violin`, `flute` and `cello` have one staff | Unknown instrument; duplicate part |
 | R2 | A staff reference names a declared staff: `pno.rh` for a piano, the bare part name for a one-staff part | Unknown staff, with the nearest correct name suggested |
 | R3 | Header defaults: `time 4/4` and `tempo 120` when omitted | None; the defaults are shown as hints in the editor |
 | R4 | Blocks cover bars 1, 2, 3… in order with no gap or overlap; a written range must match, and each staff line has as many bars as its block | "Block 2 starts at bar 4; the previous block ended at bar 2" |
@@ -185,6 +185,7 @@ The resolver and checker walk the tree and enforce the rules that a context-free
 | R8 | Key scopes do not nest, and a key's tonic has no octave or length (`key G major`, `key F# minor`) | Nested key scope; `key G4 major` |
 | R9 | Every pitch fits MIDI's range: at most G9 (key 127). MIDI's lowest key is C−1 (0), and the lowest pitch Zhiyin can write, Cbb0, is key 10, so only the top can be exceeded. Once transposing instruments or octave marks arrive, the check applies to the sounding pitch | "A9 is above the highest MIDI note, G9" (E0501) |
 | R10 | A `~` is written directly after a note and ties it to the next note on the line, after any number of `\|`; the two must be the same pitch, a plain letter after a tie keeps the tied note's alteration (A4), a rest cannot be tied, and a tie reaches only into the same line of the same block (0.4) | `C4/2 ~ C/2` (E0109); `C4/2~~` (E0109); `r~` (E0109); a `~` with no note after it (E0313); `C4/2~ D/2` (E0503) |
+| R12 | A part whose instrument has two staves (the piano) is written with one line per staff, `pno.rh:` and `pno.lh:`; a bare `pno:` or an unknown staff is an error. A staff left out of a block rests, as in R5. In the score the two staves are one part (a grand staff); in the sound they are one track | `pno:` alone; `pno.ll:` |
 | R11 | A note that is the last in its bar and runs past the barline, but not past the whole of the next bar, is split at the barline and tied, each side written with the fewest notes that add up exactly; the held part counts first in the next bar, and the hint H0401 says how to write the tie. A note in the last bar of a line, one that would pass two barlines, a rest, or a note that starts at or after the barline is a bar-length error as before (0.4) | `time 3/4` ⏎ `C4/4 D/2. \| E/2` (H0401); `C4/1. \| D/2` in 2/4 (E0402) |
 
 **What a part is.** A *part* is the music of one player on one instrument. It has one or more staves (a piano part has two), and the score lists parts in the order they are declared. This is the meaning the word has in notation: in MusicXML a `<part>` holds one player's music, with several staves where the instrument needs them, and an orchestral "violin I part" is the music one section plays. Other tools use different words for the same idea or a neighbouring one:
@@ -249,6 +250,8 @@ In MusicXML a printed sign is an explicit `<accidental>` element; the pitch itse
 | E0404 | error | `R` must be alone in its bar | 0.3 |
 | H0302 | hint | a block has no line for a staff, so that staff rests | 0.3 |
 | E0109 | error | a `~` in the wrong place: after a space, doubled, leading the next note, inside its note, or on a rest or `R`; read as the tie meant, so no second error follows | 0.4 |
+| E0314 | error | a line names a two-staff part without a staff (`pno:` for a piano) | 0.5 |
+| E0315 | error | a line names a staff the part does not have (`pno.ll:`) | 0.5 |
 | E0313 | error | a tie with no note to join: the line or block ends, or a rest or `R` follows | 0.4 |
 | E0503 | error | the joined note is not the same pitch, or is spelled differently (`C#` then `Db`) | 0.4 |
 | H0401 | hint | the last note of a bar ran past the barline and was split and tied into the next bar | 0.4 |
@@ -443,7 +446,7 @@ Each later version should add rules and types without changing the meaning of an
 | --- | --- | --- |
 | 0.3 Rests | `r` and `R` as events (the hidden rest `_` waits for voices, 1.1); an omitted staff becomes full-bar rests, with a hint | `EventKind::Rest { length, written, style }`, `RestStyle::{Normal, FullBar}` |
 | 0.4 Ties | `~` after a note | `tied: Vec<Duration>` on a note: one sounding note, several written pieces (`written` is the first); accidentals carried through ties |
-| 0.5 Chords | `[G3 B D4]/2.`, `q`, `let` for constant chords | `Note { pitches: Vec<Pitch>, … }`, ties per pitch; a symbol table for `let` names, scoped to key scopes |
+| 0.5 Piano and chords | `part pno piano` with `pno.rh:` and `pno.lh:`; `[G3 B D4]/2.`, `q`; ties per pitch; sound from a SoundFont (`let` moves to 0.6) | A `Chord` event with per-pitch ties; a part with two staves |
 | 0.6 Named chords | \[C4 maj7 bass E\] (absolute roots, short quality names, alterations such as b9); the header line chord-symbols on; the marks !sym and !nosym | An optional written chord name on the chord, used only to print it; an interval speller that stacks chord tones by letter name |
 | 0.7 Grace notes | `grace { … }`, short and long | `EventKind::Grace`, `Position.order` below zero; the `ornaments` setting |
 | 0.8 Ornaments | `!tr`, `!mordent`, `!prall`, `!turn` | `Mark::Ornament`; the sound reading expands it using the key |

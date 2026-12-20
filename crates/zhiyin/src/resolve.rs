@@ -33,9 +33,13 @@ pub fn resolve(source: &str, file: &File) -> (Option<Piece>, Vec<Diagnostic>) {
     }
 }
 
-/// A part that can receive music: id, the instrument as written, its sound and clef.
+/// A staff that can receive music: its id (`vn`, or `pno.rh` for a piano's hand), the part it
+/// belongs to, the instrument as written, its sound and clef. A piano is two of these.
 struct PartInfo {
     id: String,
+    part: String,
+    /// True for the staves of an instrument with two (the piano).
+    two_staff: bool,
     written: String,
     instrument: Instrument,
     clef: Clef,
@@ -506,21 +510,28 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
     let piece = Piece {
         title: file.title.clone(),
         tempo: file.tempo.unwrap_or(DEFAULT_TEMPO),
-        parts: parts
-            .into_iter()
-            .zip(events)
-            .map(|(p, events)| Part {
-                id: p.id.clone(),
-                instrument: p.instrument,
-                staves: vec![Staff {
+        parts: {
+            // A piano's two staves are one part (R12).
+            let mut out: Vec<Part> = Vec::new();
+            for (p, events) in parts.into_iter().zip(events) {
+                let staff = Staff {
                     id: p.id,
                     clef: p.clef,
                     bars: bars.clone(),
                     keys: keys.clone(),
                     voices: vec![Voice { events }],
-                }],
-            })
-            .collect(),
+                };
+                match out.last_mut() {
+                    Some(last) if p.two_staff && last.id == p.part => last.staves.push(staff),
+                    _ => out.push(Part {
+                        id: p.part,
+                        instrument: p.instrument,
+                        staves: vec![staff],
+                    }),
+                }
+            }
+            out
+        },
     };
     match piece.validate() {
         Ok(()) => Ok((piece, hints)),
@@ -605,6 +616,8 @@ fn declare_parts(source: &str, file: &File) -> (Vec<PartInfo>, HashSet<String>, 
     if file.parts.is_empty() {
         let melody = PartInfo {
             id: "melody".into(),
+            part: "melody".into(),
+            two_staff: false,
             written: "melody".into(),
             instrument: Instrument {
                 name: "Melody".into(),
@@ -631,16 +644,24 @@ fn declare_parts(source: &str, file: &File) -> (Vec<PartInfo>, HashSet<String>, 
                 Some("give the part another name".into()),
             ));
         } else if p.instrument == "piano" {
-            errors.push(error(
-                source,
-                "E0302",
-                p.instrument_span,
-                "piano needs two staves; two-staff instruments arrive in 0.5".into(),
-                Some("use violin, flute or cello for now".into()),
-            ));
+            for (staff, clef) in [("rh", Clef::Treble), ("lh", Clef::Bass)] {
+                parts.push(PartInfo {
+                    id: format!("{}.{staff}", p.name),
+                    part: p.name.clone(),
+                    two_staff: true,
+                    written: p.instrument.clone(),
+                    instrument: Instrument {
+                        name: "Piano".into(),
+                        midi_program: 1,
+                    },
+                    clef,
+                });
+            }
         } else if let Some((name, program, clef)) = instrument(&p.instrument) {
             parts.push(PartInfo {
                 id: p.name.clone(),
+                part: p.name.clone(),
+                two_staff: false,
                 written: p.instrument.clone(),
                 instrument: Instrument {
                     name: name.into(),
@@ -654,7 +675,7 @@ fn declare_parts(source: &str, file: &File) -> (Vec<PartInfo>, HashSet<String>, 
                 "E0305",
                 p.instrument_span,
                 format!("`{}` is not an instrument Zhiyin knows", p.instrument),
-                Some("use violin, flute or cello".into()),
+                Some("use violin, flute, cello or piano".into()),
             ));
         }
     }
@@ -678,8 +699,24 @@ fn line_part(
         Some((part, staff)) => (part, Some(staff)),
         None => (line.staff.as_str(), None),
     };
-    if let Some(k) = parts.iter().position(|p| p.id == part_name) {
+    if let Some(k) = parts.iter().position(|p| p.id == line.staff) {
+        return Ok(Some(k));
+    }
+    if let Some(k) = parts.iter().position(|p| p.part == part_name) {
+        let two = parts[k].two_staff;
         return match staff_name {
+            Some(staff) if two => Err(fail(
+                "E0315",
+                format!("`{part_name}.{staff}` is not a staff of the piano"),
+                format!("use `{part_name}.rh` or `{part_name}.lh`"),
+            )),
+            None if two => Err(fail(
+                "E0314",
+                format!("`{part_name}` is a piano with two staves, so its line names one of them"),
+                format!(
+                    "write `{part_name}.rh:` for the right hand or `{part_name}.lh:` for the left"
+                ),
+            )),
             Some(staff) => Err(fail(
                 "E0308",
                 format!(

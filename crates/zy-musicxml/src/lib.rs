@@ -53,14 +53,19 @@ pub fn write(piece: &Piece) -> String {
 
     let divisions = divisions(piece);
     for part in &piece.parts {
-        // One staff per part until two-staff instruments arrive in 0.5.
+        // A piano has two staves in one part (R12); every staff has the same bars and keys.
         let staff = &part.staves[0];
+        let multi = part.staves.len() > 1;
         let _ = writeln!(out, "  <part id=\"{}\">", escape(&part.id));
-        let slots = slots(&staff.voices[0].events);
+        let all_slots: Vec<Vec<Placed>> = part
+            .staves
+            .iter()
+            .map(|s| slots(&s.voices[0].events))
+            .collect();
         let mut prev_time_sig = None;
         // Letters and octaves that ended the previous bar altered away from their
-        // key, which earns a courtesy sign in the next bar (C1).
-        let mut ended_altered: HashSet<(Letter, i8)> = HashSet::new();
+        // key, which earns a courtesy sign in the next bar (C1), for each staff.
+        let mut ended: Vec<HashSet<(Letter, i8)>> = vec![HashSet::new(); part.staves.len()];
         for bar in &staff.bars {
             let _ = writeln!(out, "    <measure number=\"{}\">", bar.number);
             // The key in force: the last span that starts at or before this bar.
@@ -99,15 +104,25 @@ pub fn write(piece: &Piece) -> String {
                         bar.time.beats, bar.time.unit
                     );
                 }
+                if bar.number == 1 && multi {
+                    let _ = writeln!(out, "        <staves>{}</staves>", part.staves.len());
+                }
                 if bar.number == 1 {
-                    let (sign, line) = match staff.clef {
-                        Clef::Treble => ("G", 2),
-                        Clef::Bass => ("F", 4),
-                    };
-                    let _ = writeln!(
-                        out,
-                        "        <clef><sign>{sign}</sign><line>{line}</line></clef>"
-                    );
+                    for (si, st) in part.staves.iter().enumerate() {
+                        let (sign, line) = match st.clef {
+                            Clef::Treble => ("G", 2),
+                            Clef::Bass => ("F", 4),
+                        };
+                        let number = if multi {
+                            format!(" number=\"{}\"", si + 1)
+                        } else {
+                            String::new()
+                        };
+                        let _ = writeln!(
+                            out,
+                            "        <clef{number}><sign>{sign}</sign><line>{line}</line></clef>"
+                        );
+                    }
                 }
                 out.push_str("      </attributes>\n");
                 prev_time_sig = Some(bar.time);
@@ -115,108 +130,135 @@ pub fn write(piece: &Piece) -> String {
             if bar.number == 1 {
                 let _ = writeln!(out, "      <sound tempo=\"{}\"/>", piece.tempo);
             }
-            let end = bar.start + bar.length;
-            // Alteration in force per letter and octave; the barline resets it (A4).
-            // A plain letter starts with the key's alteration (A1).
-            let mut in_force: HashMap<(Letter, i8), i8> = HashMap::new();
-            // Tied-over notes that sound away from the key: they count as altered at the
-            // barline, so the next bar's first plain note of that letter gets a reminder.
-            let mut carried: HashSet<(Letter, i8)> = HashSet::new();
-            for slot in slots.iter().filter(|e| e.at >= bar.start && e.at < end) {
-                if let Slot::Note {
-                    pitch,
-                    written,
-                    tie_start,
-                    tie_stop,
-                } = slot.what
-                {
-                    out.push_str("      <note>\n");
-                    out.push_str("        <pitch>");
-                    let _ = write!(out, "<step>{}</step>", pitch.letter.as_str());
-                    if pitch.alter != 0 {
-                        let _ = write!(out, "<alter>{}</alter>", pitch.alter);
-                    }
-                    let _ = writeln!(out, "<octave>{}</octave></pitch>", pitch.octave);
+            for (si, staff) in part.staves.iter().enumerate() {
+                if si > 0 {
                     let _ = writeln!(
                         out,
-                        "        <duration>{}</duration>",
-                        ticks(written.value(), divisions)
+                        "      <backup><duration>{}</duration></backup>",
+                        ticks(bar.length, divisions)
                     );
-                    if tie_stop {
-                        out.push_str("        <tie type=\"stop\"/>\n");
-                    }
-                    if tie_start {
-                        out.push_str("        <tie type=\"start\"/>\n");
-                    }
-                    out.push_str("        <voice>1</voice>\n");
-                    let _ = writeln!(out, "        <type>{}</type>", type_name(written.base));
-                    for _ in 0..written.dots {
-                        out.push_str("        <dot/>\n");
-                    }
-                    let at = (pitch.letter, pitch.octave);
-                    let from_key = key.map_or(0, |k| k.alter_for(pitch.letter));
-                    if tie_stop {
-                        // The tie carries the sign: this piece prints none and changes
-                        // nothing about the signs in force (A4).
-                        if pitch.alter != key.map_or(0, |k| k.alter_for(pitch.letter)) {
-                            carried.insert(at);
+                }
+                let slots = &all_slots[si];
+                let ended_altered = &ended[si];
+                let key = staff
+                    .keys
+                    .iter()
+                    .rfind(|k| k.from_bar <= bar.number)
+                    .and_then(|k| k.key);
+                let voice_no = si + 1;
+                let staff_tag = if multi {
+                    format!("        <staff>{}</staff>\n", si + 1)
+                } else {
+                    String::new()
+                };
+                let end = bar.start + bar.length;
+                // Alteration in force per letter and octave; the barline resets it (A4).
+                // A plain letter starts with the key's alteration (A1).
+                let mut in_force: HashMap<(Letter, i8), i8> = HashMap::new();
+                // Tied-over notes that sound away from the key: they count as altered at the
+                // barline, so the next bar's first plain note of that letter gets a reminder.
+                let mut carried: HashSet<(Letter, i8)> = HashSet::new();
+                for slot in slots.iter().filter(|e| e.at >= bar.start && e.at < end) {
+                    if let Slot::Note {
+                        pitch,
+                        written,
+                        tie_start,
+                        tie_stop,
+                    } = slot.what
+                    {
+                        out.push_str("      <note>\n");
+                        out.push_str("        <pitch>");
+                        let _ = write!(out, "<step>{}</step>", pitch.letter.as_str());
+                        if pitch.alter != 0 {
+                            let _ = write!(out, "<alter>{}</alter>", pitch.alter);
                         }
-                        write_tied(&mut out, tie_start, tie_stop);
-                        out.push_str("      </note>\n");
-                        continue;
-                    }
-                    let first_here = !in_force.contains_key(&at);
-                    // C2: an earlier note of this letter, in another octave, was altered.
-                    let other_octave_altered = in_force.iter().any(|(&(l, o), &a)| {
-                        l == pitch.letter && o != pitch.octave && a != from_key
-                    });
-                    let current = in_force.insert(at, pitch.alter);
-                    let sign = accidental_name(pitch.alter);
-                    if current.unwrap_or(from_key) != pitch.alter {
-                        // Required: the pitch differs from what a plain letter gives here.
-                        let _ = writeln!(out, "        <accidental>{sign}</accidental>");
-                    } else if first_here && (ended_altered.contains(&at) || other_octave_altered) {
-                        // K5: a reminder, in parentheses.
+                        let _ = writeln!(out, "<octave>{}</octave></pitch>", pitch.octave);
                         let _ = writeln!(
                             out,
-                            "        <accidental parentheses=\"yes\">{sign}</accidental>"
+                            "        <duration>{}</duration>",
+                            ticks(written.value(), divisions)
                         );
-                    }
-                    write_tied(&mut out, tie_start, tie_stop);
-                    out.push_str("      </note>\n");
-                } else if let Slot::Rest {
-                    length,
-                    style,
-                    written,
-                } = slot.what
-                {
-                    // Silence: no pitch, and no accidental state to update (L7).
-                    out.push_str("      <note>\n");
-                    out.push_str(match style {
-                        RestStyle::FullBar => "        <rest measure=\"yes\"/>\n",
-                        RestStyle::Normal => "        <rest/>\n",
-                    });
-                    let _ = writeln!(
-                        out,
-                        "        <duration>{}</duration>",
-                        ticks(length, divisions)
-                    );
-                    out.push_str("        <voice>1</voice>\n");
-                    if let Some(w) = written {
-                        let _ = writeln!(out, "        <type>{}</type>", type_name(w.base));
-                        for _ in 0..w.dots {
+                        if tie_stop {
+                            out.push_str("        <tie type=\"stop\"/>\n");
+                        }
+                        if tie_start {
+                            out.push_str("        <tie type=\"start\"/>\n");
+                        }
+                        let _ = writeln!(out, "        <voice>{voice_no}</voice>");
+                        let _ = writeln!(out, "        <type>{}</type>", type_name(written.base));
+                        for _ in 0..written.dots {
                             out.push_str("        <dot/>\n");
                         }
+                        let at = (pitch.letter, pitch.octave);
+                        let from_key = key.map_or(0, |k| k.alter_for(pitch.letter));
+                        if tie_stop {
+                            // The tie carries the sign: this piece prints none and changes
+                            // nothing about the signs in force (A4).
+                            if pitch.alter != key.map_or(0, |k| k.alter_for(pitch.letter)) {
+                                carried.insert(at);
+                            }
+                            out.push_str(&staff_tag);
+                            write_tied(&mut out, tie_start, tie_stop);
+                            out.push_str("      </note>\n");
+                            continue;
+                        }
+                        let first_here = !in_force.contains_key(&at);
+                        // C2: an earlier note of this letter, in another octave, was altered.
+                        let other_octave_altered = in_force.iter().any(|(&(l, o), &a)| {
+                            l == pitch.letter && o != pitch.octave && a != from_key
+                        });
+                        let current = in_force.insert(at, pitch.alter);
+                        let sign = accidental_name(pitch.alter);
+                        if current.unwrap_or(from_key) != pitch.alter {
+                            // Required: the pitch differs from what a plain letter gives here.
+                            let _ = writeln!(out, "        <accidental>{sign}</accidental>");
+                        } else if first_here
+                            && (ended_altered.contains(&at) || other_octave_altered)
+                        {
+                            // K5: a reminder, in parentheses.
+                            let _ = writeln!(
+                                out,
+                                "        <accidental parentheses=\"yes\">{sign}</accidental>"
+                            );
+                        }
+                        out.push_str(&staff_tag);
+                        write_tied(&mut out, tie_start, tie_stop);
+                        out.push_str("      </note>\n");
+                    } else if let Slot::Rest {
+                        length,
+                        style,
+                        written,
+                    } = slot.what
+                    {
+                        // Silence: no pitch, and no accidental state to update (L7).
+                        out.push_str("      <note>\n");
+                        out.push_str(match style {
+                            RestStyle::FullBar => "        <rest measure=\"yes\"/>\n",
+                            RestStyle::Normal => "        <rest/>\n",
+                        });
+                        let _ = writeln!(
+                            out,
+                            "        <duration>{}</duration>",
+                            ticks(length, divisions)
+                        );
+                        let _ = writeln!(out, "        <voice>{voice_no}</voice>");
+                        if let Some(w) = written {
+                            let _ = writeln!(out, "        <type>{}</type>", type_name(w.base));
+                            for _ in 0..w.dots {
+                                out.push_str("        <dot/>\n");
+                            }
+                        }
+                        out.push_str(&staff_tag);
+                        out.push_str("      </note>\n");
                     }
-                    out.push_str("      </note>\n");
                 }
+                ended[si] = in_force
+                    .iter()
+                    .filter(|&(&(l, _), &a)| a != key.map_or(0, |k| k.alter_for(l)))
+                    .map(|(&at, _)| at)
+                    .chain(carried)
+                    .collect();
             }
-            ended_altered = in_force
-                .iter()
-                .filter(|&(&(l, _), &a)| a != key.map_or(0, |k| k.alter_for(l)))
-                .map(|(&at, _)| at)
-                .chain(carried)
-                .collect();
             out.push_str("    </measure>\n");
         }
         out.push_str("  </part>\n");

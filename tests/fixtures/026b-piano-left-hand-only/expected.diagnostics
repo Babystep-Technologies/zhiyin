@@ -1,0 +1,10 @@
+[
+  {
+    "code": "H0302",
+    "severity": "hint",
+    "line": 2,
+    "column": 1,
+    "message": "block 1 has no line for pno.rh, so pno.rh rests",
+    "help": "write `pno.rh: R` to rest on purpose"
+  }
+]

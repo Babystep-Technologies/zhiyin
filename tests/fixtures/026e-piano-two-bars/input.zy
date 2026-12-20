@@ -1,0 +1,6 @@
+time 3/4
+part pno piano
+block 1..2 {
+  pno.rh: E5/4 D C | C/2.
+  pno.lh: C3/2. | G2/2.
+}

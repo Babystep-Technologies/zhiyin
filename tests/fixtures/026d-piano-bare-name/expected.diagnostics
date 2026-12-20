@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0314",
+    "severity": "error",
+    "line": 2,
+    "column": 1,
+    "message": "`pno` is a piano with two staves, so its line names one of them",
+    "help": "write `pno.rh:` for the right hand or `pno.lh:` for the left"
+  }
+]

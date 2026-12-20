@@ -1,0 +1,4 @@
+# Contract 0.5, section 6, 009b-piano-two-hands-later (changed expectation, D11).
+# staff   bar  start  length  pitch
+pno.rh    1    0      1       C4
+pno.lh    1    0      1       C3

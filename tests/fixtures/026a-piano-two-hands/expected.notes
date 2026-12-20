@@ -1,0 +1,4 @@
+# Contract 0.5, section 6, 026a-piano-two-hands.
+# staff   bar  start  length  pitch
+pno.rh    1    0      1       C5
+pno.lh    1    0      1       C3

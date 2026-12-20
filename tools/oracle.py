@@ -102,13 +102,35 @@ def check_schema(xml: Path) -> dict:
 
 # ---------- layer 5: independent readers ----------
 
+def staff_names(root) -> list[str]:
+    """One name per staff, in the order music21 lists them: a part with `<staves>2</staves>` (the
+    piano) gives `id.rh` and `id.lh` for its staves 1 and 2 (contract 0.5, D3)."""
+    names = []
+    for part_el in root.iter("part"):
+        staves = part_el.find(".//staves")
+        count = int(staves.text) if staves is not None else 1
+        pid = part_el.get("id")
+        names += [pid] if count == 1 else [f"{pid}.{'rh' if k == 1 else 'lh'}" for k in range(1, count + 1)]
+    return names
+
+
+def staff_names_of(part_el) -> list[str]:
+    staves = part_el.find(".//staves")
+    return ["x"] * (int(staves.text) if staves is not None else 1)
+
+
+def part_of(staff: str) -> str:
+    """The part a staff belongs to: `pno.rh` is part `pno`, and `vn` is part `vn`."""
+    return staff.split(".")[0]
+
+
 def notes_from_musicxml(xml: Path) -> list[dict]:
     import music21  # imported here so layers 4 and 6 run without it
 
     score = music21.converter.parse(str(xml), format="musicxml")
     printed = printed_accidentals(xml)
     # music21 renames parts after their part-name, so take the ids from the file itself, in order.
-    part_ids = [p.get("id") for p in ET.parse(xml).getroot().iter("part")]
+    part_ids = staff_names(ET.parse(xml).getroot())
     rows = []
     for part, staff in zip(score.parts, part_ids):
         notes = [n for n in part.flatten().notes]
@@ -145,13 +167,15 @@ def rests_from_musicxml(xml: Path) -> list[dict]:
 
     score = music21.converter.parse(str(xml), format="musicxml")
     root = ET.parse(xml).getroot()
-    part_ids = [p.get("id") for p in root.iter("part")]
+    part_ids = staff_names(root)
+    part_els = [p for p in root.iter("part") for _ in staff_names_of(p)]
     rows = []
-    for part, part_el, staff in zip(score.parts, root.iter("part"), part_ids):
+    for part, part_el, staff in zip(score.parts, part_els, part_ids):
+        number = "2" if staff.endswith(".lh") else "1"
         styles = [
             "fullbar" if n.find("rest").get("measure") == "yes" else "normal"
             for n in part_el.iter("note")
-            if n.find("rest") is not None
+            if n.find("rest") is not None and (n.findtext("staff") or "1") == number
         ]
         for i, r in enumerate(part.flatten().getElementsByClass(music21.note.Rest)):
             rows.append({
@@ -169,13 +193,15 @@ def printed_accidentals(xml: Path) -> dict[str, list[str | None]]:
     tree = ET.parse(xml)
     out: dict[str, list[str | None]] = {}
     for part in tree.getroot().iter("part"):
-        signs = []
+        multi = part.find(".//staves") is not None
         for note in part.iter("note"):
             if note.find("rest") is not None:
                 continue
             acc = note.find("accidental")
-            signs.append(acc.text if acc is not None else None)
-        out[part.get("id")] = signs
+            name = part.get("id")
+            if multi:
+                name += ".rh" if (note.findtext("staff") or "1") == "1" else ".lh"
+            out.setdefault(name, []).append(acc.text if acc is not None else None)
     return out
 
 
@@ -261,7 +287,7 @@ def check_reader(fixture: Path, out: Path) -> dict:
 
     midi = notes_from_midi(mid)
     exp_midi = sorted(
-        ({"staff": e["staff"], "start": e["start"], "length": e["length"], "key": midi_of(*e["pitch"])} for e in expected),
+        ({"staff": part_of(e["staff"]), "start": e["start"], "length": e["length"], "key": midi_of(*e["pitch"])} for e in expected),
         key=lambda r: (r["staff"], r["start"], r["key"]),
     )
     if midi != exp_midi:
@@ -278,8 +304,16 @@ def check_reader(fixture: Path, out: Path) -> dict:
         problems.append(f"the MIDI file ends at {sound_ends} but the score ends at {score_ends}")
 
     for r in exp_rests:
-        for n in midi:
-            if n["staff"] == r["staff"] and n["start"] < r["start"] + r["length"] and r["start"] < n["start"] + n["length"]:
+        # The sound has one track per part, so for a staff of a two-staff part, first take away
+        # the notes the other staff of that part is expected to play (contract 0.5, D3).
+        pool = [n for n in midi if n["staff"] == part_of(r["staff"])]
+        for e in expected:
+            if part_of(e["staff"]) == part_of(r["staff"]) and e["staff"] != r["staff"]:
+                gone = {"staff": part_of(e["staff"]), "start": e["start"], "length": e["length"], "key": midi_of(*e["pitch"])}
+                if gone in pool:
+                    pool.remove(gone)
+        for n in pool:
+            if n["start"] < r["start"] + r["length"] and r["start"] < n["start"] + n["length"]:
                 problems.append(f"MIDI note {n['key']} sounds at {n['start']} inside the rest {fmt_rest(r)}")
 
     return result("5-reader", not problems, "\n".join(problems[:10]))

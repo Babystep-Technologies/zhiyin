@@ -1,0 +1,8 @@
+# Contract 0.5, section 6, 026e-piano-two-bars.
+# staff   bar  start  length  pitch
+pno.rh    1    0      1/4     E5
+pno.rh    1    1/4    1/4     D5
+pno.rh    1    1/2    1/4     C5
+pno.rh    2    3/4    3/4     C5
+pno.lh    1    0      3/4     C3
+pno.lh    2    3/4    3/4     G2
