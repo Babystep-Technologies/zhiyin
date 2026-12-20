@@ -1,0 +1,16 @@
+[package]
+name = "zy-synth"
+description = "MIDI and a SoundFont to sound: samples, WAV files, and the browser build"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+rustysynth = "=1.3.8"
+
+[profile.release]
+opt-level = "s"

@@ -104,6 +104,19 @@ def check_fixture(d: Path, render: bool) -> list[dict]:
         results.extend(json.loads(proc.stdout))
     except json.JSONDecodeError:
         results.append({"layer": "oracle", "ok": False, "detail": tail(proc.stdout + proc.stderr)})
+    # Layer 5b (contract 0.5, Revision 1, D19): listen to the notes and the rests.
+    if not (d / ".selftest").exists() and (d / "expected.notes").exists():
+        wav = OUT / "sound" / f"{d.name}.wav"
+        wav.parent.mkdir(parents=True, exist_ok=True)
+        wav.unlink(missing_ok=True)
+        proc = subprocess.run([str(ZY), "play", str(inp), "--out", str(wav)], cwd=ROOT, capture_output=True, text=True)
+        if proc.returncode != 0 or not wav.exists():
+            results.append({"layer": "5b-sound", "ok": False, "detail": f"zy play exited {proc.returncode}: {tail(proc.stderr)}"})
+        else:
+            results.append(check_sound_wav(d, out_a, wav.read_bytes()))
+    # Layer 7b-play (contract 0.5, Revision 1, D17): `zy play` as the fixture says it should.
+    if (d / "expected.play").exists():
+        results.append(check_zy_play(d, inp))
     # Layer 7b (contract 0.4, Revision 1, R4): `zy render` draws what the fixture says it should.
     if render and (d / "expected.render").exists():
         results.append(check_zy_render(d, inp))
@@ -151,6 +164,125 @@ def check_zy_render(d: Path, inp: Path) -> dict:
     if other != [p.name for p in svgs] or any(not filecmp.cmp(a, outs[1][0] / a.name, shallow=False) for a in svgs):
         problems.append("two runs of zy render differ")
     return {"layer": layer, "ok": not problems, "detail": "; ".join(problems)}
+
+
+SOUND_RATE = 44100
+NOTE_FLOOR = 0.003  # a note is heard: loudness (RMS) from 50 ms to 150 ms after it starts
+REST_CEILING = 0.002  # a rest is quiet: loudness from 300 ms to 400 ms after it starts
+
+
+def read_wav(data: bytes) -> tuple[int, int, int, list[float]]:
+    """(sample rate, channels, bits, left channel as floats) of a 16-bit PCM WAV file."""
+    import array
+    import io
+    import wave
+
+    with wave.open(io.BytesIO(data)) as w:
+        rate, channels, bits, frames = w.getframerate(), w.getnchannels(), w.getsampwidth() * 8, w.getnframes()
+        raw = w.readframes(frames)
+    samples = array.array("h")
+    samples.frombytes(raw)
+    return rate, channels, bits, [x / 32768 for x in samples[0::channels]]
+
+
+def rms(left: list[float], start: float, end: float) -> float:
+    a, b = int(start * SOUND_RATE), min(len(left), int(end * SOUND_RATE))
+    window = left[a:b]
+    return (sum(x * x for x in window) / len(window)) ** 0.5 if window else 0.0
+
+
+def check_sound_wav(d: Path, out: Path, wav: bytes) -> dict:
+    """Layer 5b (contract 0.5, Revision 1, D19): the notes are heard and the rests are quiet."""
+    sys.path.insert(0, str(ROOT / "tools"))
+    import oracle
+
+    layer = "5b-sound"
+    try:
+        left = read_wav(wav)[3]
+        tempo = json.loads((out / "ir.json").read_text())["tempo"]
+    except Exception as e:  # noqa: BLE001
+        return {"layer": layer, "ok": False, "detail": f"cannot read the sound: {e}"}
+    seconds = lambda whole: float(whole) * 4 * 60 / tempo  # a whole note is four quarters
+    notes = oracle.load_expected(d / "expected.notes")
+    rests = oracle.load_expected_rests(d / "expected.rests") if (d / "expected.rests").exists() else []
+    problems = []
+    for n in notes:
+        t, length = seconds(n["start"]), seconds(n["length"])
+        end = t + min(0.15, length)
+        if end - (t + 0.05) < 0.02:
+            continue  # too short to measure
+        loud = rms(left, t + 0.05, end)
+        if loud < NOTE_FLOOR:
+            problems.append(f"{n['staff']} bar {n['bar']}: the note at {t:.2f} s is not heard (loudness {loud:.4f}, needs {NOTE_FLOOR})")
+    for r in rests:
+        t, length = seconds(r["start"]), seconds(r["length"])
+        if length < 0.4:
+            continue
+        if any(seconds(n["start"]) < t + length and t < seconds(n["start"]) + seconds(n["length"]) for n in notes):
+            continue  # something else sounds in this rest
+        loud = rms(left, t + 0.3, t + 0.4)
+        if loud >= REST_CEILING:
+            problems.append(f"{r['staff']} bar {r['bar']}: the rest at {t:.2f} s is not quiet (loudness {loud:.4f}, needs below {REST_CEILING})")
+    return {"layer": layer, "ok": not problems, "detail": "\n".join(problems[:6])}
+
+
+def check_zy_play(d: Path, inp: Path) -> dict:
+    """Layer 7b-play: `zy play --out` as `expected.play` says (status, WAV format, length), and two
+    runs give the same file."""
+    layer = "7b-zy-play"
+    lines = [l.split(None, 1) for l in (d / "expected.play").read_text().splitlines() if l.strip() and not l.startswith("#")]
+    spec = {l[0]: (l[1] if len(l) > 1 else "") for l in lines}
+    wavs = []
+    for tag in ("a", "b"):
+        wav = OUT / "play" / tag / f"{d.name}.wav"
+        wav.parent.mkdir(parents=True, exist_ok=True)
+        wav.unlink(missing_ok=True)
+        proc = subprocess.run([str(ZY), "play", str(inp), *spec.get("args", "").split(), "--out", str(wav)], cwd=ROOT, capture_output=True, text=True)
+        wavs.append((wav, proc))
+    wav, proc = wavs[0]
+    want = int(spec["status"])
+    if proc.returncode != want:
+        return {"layer": layer, "ok": False, "detail": f"expected exit {want}, got {proc.returncode}: {tail(proc.stderr)}"}
+    if "nothing" in spec:
+        return {"layer": layer, "ok": not wav.exists(), "detail": "" if not wav.exists() else "a WAV file was written"}
+    if not wav.exists():
+        return {"layer": layer, "ok": False, "detail": "no WAV file was written"}
+    rate, channels, bits, left = read_wav(wav.read_bytes())
+    problems = []
+    if f"{rate} {channels} {bits}" != spec["wav"].replace("wav ", ""):
+        problems.append(f"the WAV is {rate} Hz, {channels} channels, {bits} bits; expected {spec['wav']}")
+    seconds = float(spec["seconds"])
+    if abs(len(left) - round(seconds * rate)) > 1:
+        problems.append(f"the WAV has {len(left)} frames ({len(left) / rate:.3f} s); expected {seconds} s")
+    if not filecmp.cmp(wavs[0][0], wavs[1][0], shallow=False):
+        problems.append("two runs of zy play give different files")
+    return {"layer": layer, "ok": not problems, "detail": "; ".join(problems)}
+
+
+def sound_selftests() -> list[tuple[str, bool, str]]:
+    """The listening check must itself fail on silence where there are notes, and on sound where
+    there is a rest (contract 0.5, Revision 1, D19). Each case is a made-up WAV."""
+    import array
+    import math
+    import struct
+
+    def make_wav(amplitude: float, seconds: float) -> bytes:
+        frames = int(seconds * SOUND_RATE)
+        data = array.array("h", [int(amplitude * 32767 * math.sin(2 * math.pi * 440 * i / SOUND_RATE)) for i in range(frames) for _ in (0, 1)])
+        header = b"RIFF" + struct.pack("<I", 36 + len(data) * 2) + b"WAVEfmt " + struct.pack("<IHHIIHH", 16, 1, 2, SOUND_RATE, SOUND_RATE * 4, 4, 16) + b"data" + struct.pack("<I", len(data) * 2)
+        return header + data.tobytes()
+
+    d = FIXTURES / "017a-rest"  # C4/4 r D E: a rest from 0.5 s to 1.0 s
+    out = OUT / "fixtures" / d.name
+    shutil.rmtree(out, ignore_errors=True)
+    subprocess.run([str(ZY), "build", str(input_of(d)), "--out", str(out)], cwd=ROOT, capture_output=True, text=True)
+    silent = check_sound_wav(d, out, make_wav(0.0, 3.0))
+    loud = check_sound_wav(d, out, make_wav(0.5, 3.0))
+    return [
+        ("silence-where-notes-are", not silent["ok"], "a silent WAV passed the listening check" if silent["ok"] else ""),
+        ("sound-in-a-rest", not loud["ok"] and "rest" in loud["detail"], "a loud WAV passed the rest check" if loud["ok"] or "rest" not in loud["detail"] else ""),
+    ]
+
 
 
 def tampered_tie_checks() -> list[tuple[str, bool, str]]:
@@ -207,6 +339,12 @@ def main() -> int:
             print("        " + detail.replace("\n", "\n        "), flush=True)
 
     print("Zhiyin verify", flush=True)
+    # The SoundFont the sound is made from (contract 0.5, Revision 1, D15): fetched and checked.
+    sound = subprocess.run([sys.executable, str(ROOT / "tools" / "fetch_soundfont.py")], cwd=ROOT, capture_output=True, text=True)
+    record("soundfont", "0-soundfont", sound.returncode == 0, tail(sound.stderr + sound.stdout) if sound.returncode else "")
+    if sound.returncode:
+        return finish(report)
+    soundfont_path = Path(sound.stdout.strip().splitlines()[-1])
     if not selftest:
         ok, out = run(["cargo", "build", "--workspace", "--all-targets"])
         record("workspace", "1-build", ok, "" if ok else tail(out))
@@ -244,6 +382,8 @@ def main() -> int:
     if selftest and not only:
         for what, ok, detail in tampered_tie_checks():
             record("oracle-tied-piece", f"selftest-{what}", ok, detail)
+        for what, ok, detail in sound_selftests():
+            record("listening-check", f"selftest-{what}", ok, detail)
     # Layer 10: needs the `zy build` outputs the fixture loop just wrote.
     if wasm_built:
         cmd = ["node", str(ROOT / "tools" / "wasm_check.mjs"), str(WASM), str(FIXTURES), str(OUT / "fixtures")] + ([only] if only else [])
@@ -256,6 +396,27 @@ def main() -> int:
             checks = [{"fixture": "wasm", "ok": False, "detail": tail(proc.stdout + proc.stderr)}]
         for r in checks:
             record(r["fixture"], "10-wasm", r["ok"], r.get("detail", ""))
+    # Layer 10, sound (D20): the WebAssembly synthesizer and `zy play` make the same WAV file.
+    if wasm_built and not only:
+        ok, out = run(["cargo", "build", "-p", "zy-synth", "--target", "wasm32-unknown-unknown", "--release"])
+        record("workspace", "10-synth-build", ok, "" if ok else tail(out))
+        if ok:
+            names = ["026a-piano-two-hands", "027a-chord-triad", "029b-chord-tie-one-pitch"]
+            wavs = OUT / "sound-equal"
+            wavs.mkdir(parents=True, exist_ok=True)
+            for n in names:
+                subprocess.run([str(ZY), "play", str(FIXTURES / n / "input.zy"), "--out", str(wavs / f"{n}.wav")], cwd=ROOT, capture_output=True, text=True)
+            synth = ROOT / "target" / "wasm32-unknown-unknown" / "release" / "zy_synth.wasm"
+            cmd = ["node", str(ROOT / "tools" / "synth_check.mjs"), str(synth), str(soundfont_path), str(OUT / "fixtures"), str(wavs), *names]
+            try:
+                proc = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
+                checks = json.loads(proc.stdout)
+            except FileNotFoundError:
+                checks = [{"fixture": "synth", "ok": False, "detail": "node is not installed"}]
+            except json.JSONDecodeError:
+                checks = [{"fixture": "synth", "ok": False, "detail": tail(proc.stdout + proc.stderr)}]
+            for r in checks:
+                record(r["fixture"], "10-synth-equal", r["ok"], r.get("detail", ""))
     # Layer 8: the playground in a real browser. Needs the wasm build (layer 10).
     if wasm_built and render and not only:
         for r in playground_checks():

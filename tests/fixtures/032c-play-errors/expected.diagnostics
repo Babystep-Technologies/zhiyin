@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0401",
+    "severity": "error",
+    "line": 1,
+    "column": 9,
+    "message": "bar 1 of melody lasts 3/4; 4/4 needs 1/4 more",
+    "help": "add a quarter note of silence, such as `r/4`"
+  }
+]

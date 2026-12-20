@@ -12,3 +12,4 @@ path = "src/main.rs"
 
 [dependencies]
 zhiyin = { path = "../zhiyin" }
+zy-synth = { path = "../zy-synth" }

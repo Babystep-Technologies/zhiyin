@@ -1,0 +1,4 @@
+# Contract 0.5, Revision 1, 032a-play-wav: 2.0 s of score and 1.0 s of tail.
+status 0
+wav 44100 2 16
+seconds 3.0

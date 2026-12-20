@@ -3,10 +3,15 @@
 //! zy build <input.zy | input.ir.json> --out <dir>
 //!     Writes score.musicxml, score.mid, ir.json and diagnostics.json into <dir>.
 //!     Exits 1 when there are errors.
+//! zy play <input.zy> [--soundfont <file.sf2>] [--out <file.wav>]
+//!     Makes the sound with a SoundFont and plays it, or with --out writes the WAV file only.
+//!     Exits 1 when there are errors; exits 2 when the sound cannot be made.
 //! zy render <input.zy> --out <dir>
 //!     Draws the score with the `verovio` program: score.svg, and score-2.svg and so on for
 //!     later pages. Writes nothing and exits 1 when there are errors; exits 2 when the
 //!     `verovio` program is missing.
+
+mod play;
 
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -20,9 +25,13 @@ fn main() -> ExitCode {
         [cmd, input, flag, out] if cmd == "render" && flag == "--out" => {
             render(PathBuf::from(input), PathBuf::from(out))
         }
+        [cmd, rest @ ..] if cmd == "play" && play::parse(rest).is_some() => {
+            play::run(play::parse(rest).expect("parsed"))
+        }
         _ => {
             eprintln!("usage: zy build <input.zy | input.ir.json> --out <dir>");
             eprintln!("       zy render <input.zy> --out <dir>");
+            eprintln!("       zy play <input.zy> [--soundfont <file.sf2>] [--out <file.wav>]");
             ExitCode::from(2)
         }
     }

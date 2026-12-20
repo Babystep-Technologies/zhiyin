@@ -1,0 +1,4 @@
+# Contract 0.5, Revision 1, 032d-play-no-sound: the sound file is not found.
+args --soundfont /no/such/file.sf2
+status 2
+nothing

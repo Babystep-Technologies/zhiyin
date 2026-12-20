@@ -30,3 +30,15 @@ The spike (`loops/0.5/SPIKE.md`) found RustySynth works, in WebAssembly and nati
 Also decide when convenient: whether the tests that listen (loudness of notes and rests, as in the spike) belong in `./verify` layer 5 or a new layer.
 
 **Answers (2026-12-20, Marshall).** 1 and 2: "approve both" (RustySynth, and GeneralUser GS with the first-Play download). 3: "wav file sounds good". 4: "it should go into ./verify". Revision 1 was written from these and approved ("approve Revision 1").
+
+## Q4 · 2026-12-20 · F44 · open, blocks F44
+
+**D20 cannot hold as written.** It says the WebAssembly synthesizer and `zy play` make the same WAV file "byte for byte". I built both and compared three fixtures. They are the same length and sound the same, but not byte for byte: in `027a-chord-triad`, **5 of 264,600 samples differ, each by 1 out of 32,768** (the browser's and the Mac's maths libraries round a few values differently; this is normal for floating-point sound code and cannot be removed). The same happens with `026a` and `029b`.
+
+I did not change the check. Choose one:
+
+- **A (recommended).** The two files must have the same header and length, and **every sample may differ by at most 1 step (of 32,768)**. It still catches any real difference (a wrong instrument, a missing note, a different length) and is the right test for "the same sound".
+- **B.** Compare only loudness in 100 ms windows (the same listening check as layer 5b, run on the WebAssembly sound). Looser than A.
+- **C.** Drop the equality check and rely on layer 5b for the command line and P27 to P29 for the browser.
+
+Everything else in F44 is built and green: `zy-synth`, `zy play`, `tools/fetch_soundfont.py`, the listening check on all 82 fixtures with notes (no floor had to move), the selftest cases (both caught), and the `zy play` fixtures `032a` to `032d`. Only the three `10-synth-equal` checks fail. F44 stays `passes: false` until you answer.

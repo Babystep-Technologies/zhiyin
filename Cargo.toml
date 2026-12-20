@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/zy-ir", "crates/zy-musicxml", "crates/zy-midi", "crates/zhiyin", "crates/zy-cli", "crates/zy-wasm"]
+members = ["crates/zy-ir", "crates/zy-musicxml", "crates/zy-midi", "crates/zhiyin", "crates/zy-cli", "crates/zy-wasm", "crates/zy-synth"]
 
 [workspace.package]
 version = "0.4.0"
