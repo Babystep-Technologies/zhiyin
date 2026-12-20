@@ -216,7 +216,7 @@ for note in bar {
 }
 ```
 
-Outside any key scope there is no signature, so plain letters are naturals. In 0.4, a tie will also carry an accidental across the barline for the tied note only.
+Outside any key scope there is no signature, so plain letters are naturals. A tie also carries an accidental across the barline for the tied note only (0.4).
 
 **Accidental rules.** One rule, read in two directions: the resolver uses it to turn what is written into a pitch, and the engraver uses it to decide which signs to print. It follows modern engraving practice, standard since the early nineteenth century.
 
@@ -225,7 +225,7 @@ Outside any key scope there is no signature, so plain letters are naturals. In 0
 | A1 | A plain letter takes its alteration from the key signature: in G major, `F` is F-sharp |
 | A2 | A written accidental (`#`, `##`, `b`, `bb`, `=`) applies to that note and to every later note of the same letter and octave on the same staff until the barline, unless another accidental replaces it: in G major, `F=/8 G A F` is F-natural twice, and `F=/8 F#` returns to F-sharp |
 | A3 | It does not apply in another octave or on another staff: a natural on the right hand's F4 leaves F5, and the left hand's F3, as F-sharp |
-| A4 | The barline cancels it, except that a tie carries it into the next bar for the tied note only (from 0.4) |
+| A4 | The barline cancels it, except that a tie carries it into the next bar for the tied note only: the joined note keeps the tied note's alteration, prints no sign, and starts no new alteration for later notes (0.4) |
 | A5 | From 1.1, it applies to every voice on the same staff, as in printed scores |
 
 **Printing accidentals.** The engraving step prints a sign wherever a note's pitch differs from what A1–A4 would give a plain letter at that point, so a reader of the score always arrives at the same pitch as the compiler:

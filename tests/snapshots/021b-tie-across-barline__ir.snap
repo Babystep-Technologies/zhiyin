@@ -1,0 +1,148 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: ir.to_json()
+---
+{
+  "title": null,
+  "tempo": 120,
+  "parts": [
+    {
+      "id": "melody",
+      "instrument": {
+        "name": "Melody",
+        "midi_program": 1
+      },
+      "staves": [
+        {
+          "id": "melody",
+          "clef": "treble",
+          "bars": [
+            {
+              "number": 1,
+              "start": "0",
+              "length": "3/4",
+              "time": {
+                "beats": 3,
+                "unit": 4
+              }
+            },
+            {
+              "number": 2,
+              "start": "3/4",
+              "length": "3/4",
+              "time": {
+                "beats": 3,
+                "unit": 4
+              }
+            }
+          ],
+          "keys": [],
+          "voices": [
+            {
+              "events": [
+                {
+                  "id": 1,
+                  "at": {
+                    "time": "0",
+                    "order": 0
+                  },
+                  "kind": {
+                    "type": "note",
+                    "pitch": {
+                      "letter": "C",
+                      "alter": 0,
+                      "octave": 4
+                    },
+                    "written": {
+                      "base": 4,
+                      "dots": 0
+                    }
+                  },
+                  "src": {
+                    "start": 17,
+                    "end": 21
+                  }
+                },
+                {
+                  "id": 2,
+                  "at": {
+                    "time": "1/4",
+                    "order": 0
+                  },
+                  "kind": {
+                    "type": "note",
+                    "pitch": {
+                      "letter": "D",
+                      "alter": 0,
+                      "octave": 4
+                    },
+                    "written": {
+                      "base": 2,
+                      "dots": 0
+                    },
+                    "tied": [
+                      {
+                        "base": 4,
+                        "dots": 0
+                      }
+                    ]
+                  },
+                  "src": {
+                    "start": 22,
+                    "end": 26
+                  }
+                },
+                {
+                  "id": 3,
+                  "at": {
+                    "time": "1",
+                    "order": 0
+                  },
+                  "kind": {
+                    "type": "note",
+                    "pitch": {
+                      "letter": "E",
+                      "alter": 0,
+                      "octave": 4
+                    },
+                    "written": {
+                      "base": 4,
+                      "dots": 0
+                    }
+                  },
+                  "src": {
+                    "start": 33,
+                    "end": 34
+                  }
+                },
+                {
+                  "id": 4,
+                  "at": {
+                    "time": "5/4",
+                    "order": 0
+                  },
+                  "kind": {
+                    "type": "note",
+                    "pitch": {
+                      "letter": "F",
+                      "alter": 0,
+                      "octave": 4
+                    },
+                    "written": {
+                      "base": 4,
+                      "dots": 0
+                    }
+                  },
+                  "src": {
+                    "start": 35,
+                    "end": 36
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+# Contract 0.4, section 6, 021g-reminder-after-tie. The first F of bar 2 is the tied F-sharp; the second is a plain F, natural, with a reminder.
+# staff   bar  start  length  pitch
+melody    1    0      1/2     C4
+melody    1    1/2      1     F#4
+melody    2    3/2      1/2     F4

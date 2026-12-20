@@ -310,11 +310,18 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                         }
                         Item::Note(n, octave, length) => (n, octave, length),
                     };
+                    // A note right after a `~`, on the same letter and octave, is the tied note
+                    // going on: it keeps that note's alteration (A4) and starts no new one.
+                    let tie_carry = pending
+                        .map(|(_, p)| p)
+                        .filter(|p| p.letter == n.letter && p.octave == *octave);
                     let alter = match n.accidental {
+                        Some(a) if tie_carry.is_some() => a,
                         Some(a) => {
                             in_bar.insert((n.letter, *octave), a);
                             a
                         }
+                        None if tie_carry.is_some() => tie_carry.map_or(0, |p| p.alter),
                         // Else the key signature (A1): natural when there is no key.
                         None => in_bar
                             .get(&(n.letter, *octave))

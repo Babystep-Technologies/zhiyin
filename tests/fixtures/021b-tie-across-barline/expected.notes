@@ -1,0 +1,6 @@
+# Contract 0.4, section 6, 021b-tie-across-barline. The D starts in bar 1 and ends in bar 2.
+# staff   bar  start  length  pitch
+melody    1    0      1/4     C4
+melody    1    1/4      3/4     D4
+melody    2    1      1/4     E4
+melody    2    5/4      1/4     F4

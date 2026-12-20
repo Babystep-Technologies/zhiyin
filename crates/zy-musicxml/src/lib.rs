@@ -119,6 +119,9 @@ pub fn write(piece: &Piece) -> String {
             // Alteration in force per letter and octave; the barline resets it (A4).
             // A plain letter starts with the key's alteration (A1).
             let mut in_force: HashMap<(Letter, i8), i8> = HashMap::new();
+            // Tied-over notes that sound away from the key: they count as altered at the
+            // barline, so the next bar's first plain note of that letter gets a reminder.
+            let mut carried: HashSet<(Letter, i8)> = HashSet::new();
             for slot in slots.iter().filter(|e| e.at >= bar.start && e.at < end) {
                 if let Slot::Note {
                     pitch,
@@ -155,6 +158,9 @@ pub fn write(piece: &Piece) -> String {
                     if tie_stop {
                         // The tie carries the sign: this piece prints none and changes
                         // nothing about the signs in force (A4).
+                        if pitch.alter != key.map_or(0, |k| k.alter_for(pitch.letter)) {
+                            carried.insert(at);
+                        }
                         write_tied(&mut out, tie_start, tie_stop);
                         out.push_str("      </note>\n");
                         continue;
@@ -209,6 +215,7 @@ pub fn write(piece: &Piece) -> String {
                 .iter()
                 .filter(|&(&(l, _), &a)| a != key.map_or(0, |k| k.alter_for(l)))
                 .map(|(&at, _)| at)
+                .chain(carried)
                 .collect();
             out.push_str("    </measure>\n");
         }
