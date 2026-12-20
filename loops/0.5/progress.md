@@ -67,3 +67,9 @@
 
 - RustySynth 1.3.8 builds to a 176 KB WebAssembly module and renders the same sound as the native build (identical loudness values); a 2.5 s piano piece takes 46 ms in Node and 66 MiB of memory. Loudness in 100 ms windows shows silence in rests and sound at notes, and different instruments differ. GeneralUser GS 2.0.3 (32 MB, free to use in software, own copy, sample-origin caveat) is the candidate; \`zy play\` can render to WAV and use the system player, so no audio crate. Details: \`SPIKE.md\`. Questions for Marshall: Q3.
 - No product change. Verify unchanged (PASS 1212/1212 at 275a578). F44 and F45 wait for Q3 and Revision 1.
+
+## F44 · 2026-12-20 · the synthesizer and `zy play`
+
+New crate `zy-synth` (RustySynth 1.3.8, WAV writer, hand-written SHA-256, wasm exports), `zy play` (`--soundfont`, `--out`, system player, curl fetch with SHA check), `tools/fetch_soundfont.py`, fixtures 032a-d, layer 5b (listening check on all 82 fixtures with notes; floors 0.003 / 0.002 held without change), layer 7b-play, layer 10 sound equality, two selftest cases. CI caches the SoundFont.
+Surprising: wasm and native samples differ by 1 step in about 5 of 264,600 samples, so D20 "byte for byte" became "within 1 step" (Q4, answer A). A clean-cache `zy play` download worked and matched the cached run.
+Evidence: verify PASS 1327/1327, selftest 9/9.

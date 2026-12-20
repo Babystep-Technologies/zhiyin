@@ -33,6 +33,13 @@ jobs:
           python3 -m venv .venv
           .venv/bin/pip install -q -r tools/requirements.txt
 
+      # The SoundFont (32 MB) is fetched and SHA-256 checked by ./verify; keep it between runs (Revision 1, D15).
+      - name: Cache the SoundFont
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/zhiyin
+          key: soundfont-generaluser-gs-2.0.3
+
       # `zy render` runs the verovio program; layer 7 checks it on main only (Revision 1, F36).
       - name: Cache the verovio program
         if: github.ref == 'refs/heads/main'
