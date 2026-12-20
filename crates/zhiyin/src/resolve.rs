@@ -444,7 +444,6 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                             continue;
                         }
                         Item::Repeat(r, (base, dots)) => {
-                            diags.extend(no_note_to_join(source, std::mem::take(&mut pending)));
                             // E0317 was reported by `carry`, so there is no chord to build.
                             let Some(mut notes) = last_chord.clone() else {
                                 continue;

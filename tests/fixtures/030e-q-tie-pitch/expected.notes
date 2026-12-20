@@ -1,0 +1,5 @@
+# Evaluator finding E01 (loops/0.5/EVALUATION.md): D7 and R15 say q can be tied and tied into.
+# staff   bar  start  length  pitch
+melody 1 0 1 C4
+melody 1 0 1/2 E4
+melody 1 1/2 1/2 E4

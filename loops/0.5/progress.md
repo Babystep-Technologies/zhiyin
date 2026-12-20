@@ -80,3 +80,8 @@ Evidence: verify PASS 1327/1327, selftest 9/9.
 Surprising: my first version showed `loading` on later Plays while rendering; P28 caught it, so loading now means the download only.
 Not checked: the deploy workflow change has not run on GitHub; the version label stays 0.4 until Marshall approves 0.5.0.
 Evidence: verify PASS 1330/1330, selftest 9/9.
+
+## F41 fix (evaluator E01) · 2026-12-20 · a tie into `q`
+
+The evaluator found that `[C4 E4]/2~ q`, `[C4~ E4]/2 q` and `q~ q` all gave E0313: the `q` branch threw away the open ties before matching them. Removed that line; fixtures 030d, 030e, 030f (tie into q, one pitch into q, q~ q) written first and watched fail. Snapshots read: a whole-note C4 and E4; E4 held across two chords; `q~ q` one half note.
+Evidence: verify PASS 1351/1351, selftest 9/9.
