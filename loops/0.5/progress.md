@@ -27,3 +27,9 @@
 - `011-E0208` now tests grace notes (chords no longer arrive later), so grace notes say 0.7 in the code already; the rest of the version table is F42.
 - Temporary until later features: a `~` in a chord says E0208 "ties with chords are not built yet" (F41), and an unclosed, empty or length-carrying chord gets a generic not-a-note error (F39). A note tied into a chord gives E0313 until F41.
 - Evidence: verify PASS 1051/1051, selftest 6/6 at 4c9fd2f. Read: 027a IR (one chord event, three notes), 027f MusicXML (sharp on the first F, natural on the second F, `<chord/>` on the upper pitches), 027g MIDI (62, 66, 69).
+
+## 2026-12-20 F39: chord errors
+
+- Syntax errors E0110 (unclosed; the chord is read as closed at the end of the line, so one message), E0111 (a length inside the brackets; the pitch is read without it), E0112 (empty). Resolver error E0504 (same pitch, same sound spelled two ways, same line or space) at the later pitch, with the three messages from the contract. New test file `message_style_0_5.rs` checks the 0.5 codes so far (E0314, E0315, E0110, E0111, E0112, E0504); F40 and F41 add theirs.
+- The temporary "not a note" errors for malformed chords from F38 are gone.
+- Evidence: verify PASS 1087/1087, selftest 6/6 at 9d67378.
