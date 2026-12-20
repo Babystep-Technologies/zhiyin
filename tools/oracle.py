@@ -147,13 +147,20 @@ def notes_from_musicxml(xml: Path) -> list[dict]:
             # A note that continues a tie is the same sound as the note before it (contract 0.4,
             # T6): one row, from the first piece's start, as long as all the pieces together.
             if n.tie is not None and n.tie.type in ("stop", "continue") and rows:
-                rows[-1]["length"] += length
+                # The note this one continues: the row of the same pitch that ends where this one
+                # starts (a chord has several rows to choose from); failing that, the row before,
+                # which a tie between different notes then reports.
+                target = next(
+                    (r for r in reversed(rows) if r["staff"] == staff and r["pitch"] == (p.step, alter, p.octave) and r["start"] + r["length"] == start),
+                    rows[-1],
+                )
+                target["length"] += length
                 # A joined piece must be the same pitch and print no sign (T4); a score that
                 # draws a tie between different notes is wrong even if the sound is right.
-                if (p.step, alter, p.octave) != rows[-1]["pitch"]:
-                    rows[-1].setdefault("bad_tie", []).append(f"a tied piece is {p.step}{alter:+d}/{p.octave} but the note is {rows[-1]['pitch']}")
+                if (p.step, alter, p.octave) != target["pitch"]:
+                    target.setdefault("bad_tie", []).append(f"a tied piece is {p.step}{alter:+d}/{p.octave} but the note is {target['pitch']}")
                 if i < len(signs) and signs[i] is not None:
-                    rows[-1].setdefault("bad_tie", []).append(f"a tied piece prints the sign {signs[i]}")
+                    target.setdefault("bad_tie", []).append(f"a tied piece prints the sign {signs[i]}")
                 continue
             row = {
                 "staff": staff,

@@ -50,6 +50,8 @@ pub struct ChordSyntax {
 pub struct RepeatSyntax {
     /// Base and dots.
     pub length: Option<(u8, u8)>,
+    /// The `~` after it, which ties every pitch.
+    pub tie: Option<Span>,
     pub span: Span,
 }
 
@@ -820,6 +822,26 @@ fn staff_line(
                             break;
                         }
                         Tok::Newline | Tok::RBrace | Tok::Pipe => break,
+                        // E0109: `[C4 ~E4]` or `[C4 ~ E4]`: the `~` belongs to the pitch before it.
+                        Tok::StrayTie => {
+                            let help = match notes.last_mut() {
+                                Some(n) if n.tie.is_none() => {
+                                    n.tie = Some(*sp);
+                                    format!(
+                                        "write `~` with no space, such as `{}~`",
+                                        pitch_text(source, n)
+                                    )
+                                }
+                                _ => "write `~` right after the pitch it joins".to_string(),
+                            };
+                            diags.push(err(
+                                source,
+                                "E0109",
+                                *sp,
+                                "a tie goes right after its note",
+                                Some(&help),
+                            ));
+                        }
                         _ => {
                             let text = &source[sp.start as usize..sp.end as usize];
                             diags.push(not_a_note(source, text, *sp));
@@ -930,6 +952,16 @@ fn staff_line(
                             format!("write `~` with no space, such as `{text}~`")
                         }
                     }
+                    Some(BarItem::Chord(c)) if c.tie.is_none() => {
+                        c.tie = Some(*span);
+                        let text = &source[c.span.start as usize..c.span.end as usize];
+                        format!("write `~` with no space, such as `{text}~`")
+                    }
+                    Some(BarItem::Repeat(r)) if r.tie.is_none() => {
+                        r.tie = Some(*span);
+                        let text = &source[r.span.start as usize..r.span.end as usize];
+                        format!("write `~` with no space, such as `{text}~`")
+                    }
                     _ => "write `~` right after the note it joins, such as `C4/2~`".to_string(),
                 };
                 diags.push(err(
@@ -977,6 +1009,7 @@ fn staff_line(
                     .expect("one bar")
                     .push(BarItem::Repeat(RepeatSyntax {
                         length: None,
+                        tie: None,
                         span: *span,
                     }))
             }
@@ -1232,7 +1265,7 @@ fn sub_span(span: Span, from: usize, to: usize) -> Span {
 
 /// True for `WORD` characters: everything but whitespace and punctuation tokens.
 /// A pitch as written, without its length or tie: `C4` for `C4/4~`.
-fn pitch_text<'a>(source: &'a str, n: &NoteSyntax) -> &'a str {
+pub(crate) fn pitch_text<'a>(source: &'a str, n: &NoteSyntax) -> &'a str {
     let text = source[n.span.start as usize..n.span.end as usize].trim_end_matches('~');
     text.split('/').next().unwrap_or(text)
 }
@@ -1422,16 +1455,26 @@ fn lex(source: &str) -> (Vec<(Tok, Span)>, Vec<Diagnostic>) {
                         length: rest_length(&format!("r{suffix}")).and_then(Result::ok),
                         span: span(i),
                     })
-                } else if let Some(suffix) = word.strip_prefix("q/") {
-                    // `q/4.`: a repeated chord with its own length.
-                    match note(&format!("C/{suffix}"), span(i)) {
+                } else if word == "q~" || word.starts_with("q/") {
+                    // `q/4.`, `q~`, `q/4~`: a repeated chord with its own length, maybe tied.
+                    let rest = &word[1..];
+                    let (rest, tie) = match rest.strip_suffix('~') {
+                        Some(r) => (r, true),
+                        None => (rest, false),
+                    };
+                    let tie = tie.then(|| Span {
+                        start: (i - 1) as u32,
+                        end: i as u32,
+                    });
+                    match note(&format!("C{rest}"), span(i)) {
                         Ok(n) => Tok::Repeat(RepeatSyntax {
                             length: n.length,
+                            tie,
                             span: span(i),
                         }),
                         Err(e) => Tok::Other(Box::new(word_error(
                             source,
-                            &format!("C/{suffix}"),
+                            &format!("C{rest}"),
                             span(i),
                             e,
                         ))),

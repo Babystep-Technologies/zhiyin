@@ -227,7 +227,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
             hints.extend(found.extract_if(.., |d| d.severity != Severity::Error));
             diags.append(&mut found);
             // The note a `~` has just tied: its index in `events[k]` and its pitch.
-            let mut pending: Option<Tied> = None;
+            let mut pending: Vec<Tied> = Vec::new();
             // The last chord of this line, for `q`: what it sounds, not how it was written.
             let mut last_chord: Option<Vec<ChordNote>> = None;
             // T12: how much of a note split at the last barline runs on into this bar.
@@ -288,7 +288,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                 for (at, item) in written.iter().enumerate() {
                     let (n, octave, (base, dots)) = match item {
                         Item::BarRest(span) => {
-                            diags.extend(pending.take().map(|t| no_note_to_join(source, &t)));
+                            diags.extend(no_note_to_join(source, std::mem::take(&mut pending)));
                             events[k].push(Event {
                                 id: next_id,
                                 at: Position {
@@ -307,7 +307,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                             continue;
                         }
                         Item::Rest(r, (base, dots)) => {
-                            diags.extend(pending.take().map(|t| no_note_to_join(source, &t)));
+                            diags.extend(no_note_to_join(source, std::mem::take(&mut pending)));
                             let dur = Duration {
                                 base: *base,
                                 dots: *dots,
@@ -330,17 +330,6 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                             continue;
                         }
                         Item::Chord(c, octaves, (base, dots)) => {
-                            diags.extend(pending.take().map(|t| no_note_to_join(source, &t)));
-                            // Until ties with chords are built, a `~` in a chord is an error.
-                            if let Some(tie) = c.tie.or(c.notes.iter().find_map(|n| n.tie)) {
-                                diags.push(error(
-                                    source,
-                                    "E0208",
-                                    tie,
-                                    "ties with chords are not built yet".into(),
-                                    None,
-                                ));
-                            }
                             if c.notes.is_empty() {
                                 diags.push(error(
                                     source,
@@ -354,11 +343,19 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                             let mut notes = Vec::new();
                             let mut seen: Vec<(Pitch, String)> = Vec::new();
                             for (n, octave) in c.notes.iter().zip(octaves) {
+                                // A pitch of the same letter and octave as a tied one is that tie
+                                // going on: it keeps the tied pitch's alteration (A4).
+                                let tie_carry = pending
+                                    .iter()
+                                    .map(|t| t.pitch)
+                                    .find(|p| p.letter == n.letter && p.octave == *octave);
                                 let alter = match n.accidental {
+                                    Some(a) if tie_carry.is_some() => a,
                                     Some(a) => {
                                         in_bar.insert((n.letter, *octave), a);
                                         a
                                     }
+                                    None if tie_carry.is_some() => tie_carry.map_or(0, |p| p.alter),
                                     None => {
                                         in_bar.get(&(n.letter, *octave)).copied().unwrap_or_else(
                                             || block.key.map_or(0, |k| k.alter_for(n.letter)),
@@ -384,7 +381,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                                 seen.push((pitch, name));
                                 notes.push(ChordNote {
                                     pitch,
-                                    tie_next: false,
+                                    tie_next: n.tie.is_some() || c.tie.is_some(),
                                 });
                             }
                             // Stored low to high (D5).
@@ -393,7 +390,43 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                                 base: *base,
                                 dots: *dots,
                             };
-                            last_chord = Some(notes.clone());
+                            // The ties waiting for this chord must find their pitch in it (D8).
+                            diags.extend(match_ties(source, &pending, &seen, true, c.span));
+                            set_note_ties(&pending, &seen, &mut events[k]);
+                            pending.clear();
+                            // The ties this chord starts, one per tied pitch.
+                            let chord_text = source[c.span.start as usize..c.span.end as usize]
+                                .trim_end_matches('~')
+                                .to_string();
+                            for (n, octave) in c.notes.iter().zip(octaves) {
+                                let Some(tie) = n.tie.or(c.tie) else { continue };
+                                if let Some((pitch, name)) = seen
+                                    .iter()
+                                    .find(|(p, _)| p.letter == n.letter && p.octave == *octave)
+                                {
+                                    pending.push(Tied {
+                                        event: events[k].len(),
+                                        pitch: *pitch,
+                                        name: name.clone(),
+                                        tie,
+                                        text: if n.tie.is_some() {
+                                            crate::syntax::pitch_text(source, n).to_string()
+                                        } else {
+                                            chord_text.clone()
+                                        },
+                                        from_note: false,
+                                    });
+                                }
+                            }
+                            last_chord = Some(
+                                notes
+                                    .iter()
+                                    .map(|n| ChordNote {
+                                        pitch: n.pitch,
+                                        tie_next: false,
+                                    })
+                                    .collect(),
+                            );
                             events[k].push(Event {
                                 id: next_id,
                                 at: Position {
@@ -411,11 +444,40 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                             continue;
                         }
                         Item::Repeat(r, (base, dots)) => {
-                            diags.extend(pending.take().map(|t| no_note_to_join(source, &t)));
+                            diags.extend(no_note_to_join(source, std::mem::take(&mut pending)));
                             // E0317 was reported by `carry`, so there is no chord to build.
-                            let Some(notes) = last_chord.clone() else {
+                            let Some(mut notes) = last_chord.clone() else {
                                 continue;
                             };
+                            for n in &mut notes {
+                                n.tie_next = r.tie.is_some();
+                            }
+                            let names: Vec<(Pitch, String)> = notes
+                                .iter()
+                                .map(|n| {
+                                    let key_alter =
+                                        block.key.map_or(0, |k| k.alter_for(n.pitch.letter));
+                                    (n.pitch, spell(n.pitch, false, key_alter))
+                                })
+                                .collect();
+                            diags.extend(match_ties(source, &pending, &names, true, r.span));
+                            set_note_ties(&pending, &names, &mut events[k]);
+                            pending.clear();
+                            if let Some(tie) = r.tie {
+                                let text = source[r.span.start as usize..r.span.end as usize]
+                                    .trim_end_matches('~')
+                                    .to_string();
+                                for (pitch, name) in &names {
+                                    pending.push(Tied {
+                                        event: events[k].len(),
+                                        pitch: *pitch,
+                                        name: name.clone(),
+                                        tie,
+                                        text: text.clone(),
+                                        from_note: false,
+                                    });
+                                }
+                            }
                             // The signs follow the usual rules for the new position (D7).
                             for n in &notes {
                                 in_bar.insert((n.pitch.letter, n.pitch.octave), n.pitch.alter);
@@ -445,9 +507,9 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                     // A note right after a `~`, on the same letter and octave, is the tied note
                     // going on: it keeps that note's alteration (A4) and starts no new one.
                     let tie_carry = pending
-                        .as_ref()
+                        .iter()
                         .map(|t| t.pitch)
-                        .filter(|p| p.letter == n.letter && p.octave == *octave);
+                        .find(|p| p.letter == n.letter && p.octave == *octave);
                     let alter = match n.accidental {
                         Some(a) if tie_carry.is_some() => a,
                         Some(a) => {
@@ -484,43 +546,27 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                     // A note after a `~` of the same pitch is another piece of the tied note.
                     let key_alter = block.key.map_or(0, |k| k.alter_for(n.letter));
                     let name = spell(pitch, n.accidental == Some(0), key_alter);
-                    let joined = match &pending {
-                        Some(t) if t.pitch == pitch => {
+                    let joined = match pending.as_slice() {
+                        [t] if t.from_note && t.pitch == pitch => {
                             if let EventKind::Note { tied, .. } = &mut events[k][t.event].kind {
                                 tied.push(dur);
                                 tied.extend(&more);
                             }
                             true
                         }
-                        Some(t) => {
-                            // E0503: a tie joins notes of one pitch. The note is read as a new one,
-                            // so no second error follows. Two spellings of one sound (`C#` and
-                            // `Db`) are told to spell the second note as the first.
-                            let (message, help) = if t.pitch.midi() == pitch.midi() {
-                                let spelled = t.name.trim_end_matches(|c: char| c.is_ascii_digit());
-                                (
-                                    format!(
-                                        "`{name}` is spelled differently from the `{}` it is tied to",
-                                        t.name
-                                    ),
-                                    format!(
-                                        "write it as `{spelled}`, the way the tied note is spelled"
-                                    ),
-                                )
-                            } else {
-                                (
-                                    format!(
-                                        "`{name}` is not the same pitch as the `{}` it is tied to",
-                                        t.name
-                                    ),
-                                    "tie notes of one pitch, or remove the `~` to play two notes"
-                                        .to_string(),
-                                )
-                            };
-                            diags.push(error(source, "E0503", n.span, message, Some(help)));
+                        [] => false,
+                        // E0503: a tie joins notes of one pitch. The note is read as a new one,
+                        // so no second error follows.
+                        _ => {
+                            diags.extend(match_ties(
+                                source,
+                                &pending,
+                                &[(pitch, name.clone())],
+                                false,
+                                n.span,
+                            ));
                             false
                         }
-                        None => false,
                     };
                     if !joined {
                         events[k].push(Event {
@@ -533,30 +579,36 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                                 pitch,
                                 written: dur,
                                 tied: more,
+                                tie_next: false,
                             },
                             src: Some(n.span),
                         });
                         next_id += 1;
                     }
-                    let before = pending.take();
-                    let chain_name = match before {
-                        Some(t) if joined => t.name,
+                    let before = std::mem::take(&mut pending);
+                    let chain_name = match before.first() {
+                        Some(t) if joined => t.name.clone(),
                         _ => name,
                     };
-                    pending = n.tie.map(|tie| Tied {
-                        event: events[k].len() - 1,
-                        pitch,
-                        name: chain_name,
-                        tie,
-                        text: source[n.span.start as usize..n.span.end as usize]
-                            .trim_end_matches('~')
-                            .to_string(),
-                    });
+                    pending = n
+                        .tie
+                        .map(|tie| Tied {
+                            event: events[k].len() - 1,
+                            pitch,
+                            name: chain_name,
+                            tie,
+                            text: source[n.span.start as usize..n.span.end as usize]
+                                .trim_end_matches('~')
+                                .to_string(),
+                            from_note: true,
+                        })
+                        .into_iter()
+                        .collect();
                     now += dur.value();
                 }
             }
-            // A `~` on the line's last note has nothing to join.
-            diags.extend(pending.take().map(|t| no_note_to_join(source, &t)));
+            // A `~` on the line's last note or chord has nothing to join.
+            diags.extend(no_note_to_join(source, std::mem::take(&mut pending)));
         }
         // R5: a staff left out of a block rests (L6): one whole-bar rest per bar, and a hint.
         for (k, part) in parts.iter().enumerate() {
@@ -1076,28 +1128,107 @@ fn carry<'a>(source: &str, line: &'a StaffLine) -> (Vec<Vec<Item<'a>>>, Vec<Diag
     (bars, diags)
 }
 
-/// A note that a `~` has just tied, while the next note is awaited.
+/// A note or chord pitch that a `~` has just tied, while the next event is awaited.
 struct Tied {
-    /// Its index in the staff's events.
+    /// Its event's index in the staff's events.
     event: usize,
     pitch: Pitch,
     /// How it is spelled in a message: `F#4`, or `F=4` for a natural the key would alter.
     name: String,
     /// The `~`.
     tie: Span,
-    /// The note as written, without the `~`.
+    /// What the tie follows, as written, without the `~`: a note, a pitch of a chord, or a chord.
     text: String,
+    /// True for a single note; false for a pitch of a chord.
+    from_note: bool,
 }
 
-/// E0313: the tie after a note has no note to join.
-fn no_note_to_join(source: &str, t: &Tied) -> Diagnostic {
-    error(
-        source,
-        "E0313",
-        t.tie,
-        format!("the tie after `{}` has no note to join", t.text),
-        Some("remove the `~`, or write the note it joins".into()),
-    )
+/// E0313: the ties of a note or chord have nothing to join. A tie on a whole chord is one
+/// mistake, so it gives one message.
+fn no_note_to_join(source: &str, ties: Vec<Tied>) -> Vec<Diagnostic> {
+    let mut seen: Vec<Span> = Vec::new();
+    let mut out = Vec::new();
+    for t in ties {
+        if seen.contains(&t.tie) {
+            continue;
+        }
+        seen.push(t.tie);
+        out.push(error(
+            source,
+            "E0313",
+            t.tie,
+            format!("the tie after `{}` has no note to join", t.text),
+            Some(if t.from_note {
+                "remove the `~`, or write the note it joins".into()
+            } else {
+                "remove the `~`, or write the chord it joins".into()
+            }),
+        ));
+    }
+    out
+}
+
+/// A single note tied to a chord that has its pitch: the note's last piece is tied on.
+fn set_note_ties(pending: &[Tied], next: &[(Pitch, String)], events: &mut [Event]) {
+    for t in pending.iter().filter(|t| t.from_note) {
+        if next.iter().any(|(p, _)| *p == t.pitch)
+            && let EventKind::Note { tie_next, .. } = &mut events[t.event].kind
+        {
+            *tie_next = true;
+        }
+    }
+}
+
+/// E0503: every tied pitch must be in the next event. `next` is that event's pitches, as pitch
+/// and spelled name; `chord` is true when it is a chord.
+fn match_ties(
+    source: &str,
+    pending: &[Tied],
+    next: &[(Pitch, String)],
+    chord: bool,
+    at: Span,
+) -> Vec<Diagnostic> {
+    let mut out = Vec::new();
+    for t in pending {
+        if next.iter().any(|(p, _)| *p == t.pitch) {
+            continue;
+        }
+        let (message, help) = if !chord && pending.len() == 1 {
+            // A single tied pitch and a single note: say how the note differs.
+            let (pitch, name) = (&next[0].0, &next[0].1);
+            if t.pitch.midi() == pitch.midi() {
+                // Two spellings of one sound (`C#` and `Db`) are told to spell the second
+                // note as the first.
+                let spelled = t.name.trim_end_matches(|c: char| c.is_ascii_digit());
+                (
+                    format!(
+                        "`{name}` is spelled differently from the `{}` it is tied to",
+                        t.name
+                    ),
+                    format!("write it as `{spelled}`, the way the tied note is spelled"),
+                )
+            } else {
+                (
+                    format!(
+                        "`{name}` is not the same pitch as the `{}` it is tied to",
+                        t.name
+                    ),
+                    "tie notes of one pitch, or remove the `~` to play two notes".to_string(),
+                )
+            }
+        } else {
+            let what = if chord { "chord" } else { "note" };
+            (
+                format!(
+                    "`{}` is tied, but the next {what} has no `{}`",
+                    t.name, t.name
+                ),
+                format!("tie only notes the next {what} repeats, or remove the `~`"),
+            )
+        };
+        out.push(error(source, "E0503", at, message, Some(help)));
+    }
+    out
 }
 
 /// E0504: why `pitch` cannot join a chord that already has `other`, as message and help.

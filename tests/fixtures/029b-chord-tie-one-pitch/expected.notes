@@ -1,0 +1,7 @@
+# Contract 0.5, section 6, 029b-chord-tie-one-pitch.
+# staff   bar  start  length  pitch
+melody 1 0 1 C4
+melody 1 0 1/2 E4
+melody 1 0 1/2 G4
+melody 1 1/2 1/2 F4
+melody 1 1/2 1/2 A4

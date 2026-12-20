@@ -226,6 +226,10 @@ pub enum EventKind {
         written: Duration,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         tied: Vec<Duration>,
+        /// Its last piece is tied to the same pitch of the next event, a chord or a note
+        /// (invariant 10).
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        tie_next: bool,
     },
     /// Notes struck together, with one written length (contract 0.5, D9). The notes are in
     /// strictly rising pitch (invariant 9). A chord lies in one bar, so it has one written piece.
@@ -287,6 +291,7 @@ impl EventKind {
                 pitch,
                 written,
                 tied,
+                ..
             } => Some((
                 *pitch,
                 std::iter::once(*written)
@@ -521,6 +526,7 @@ fn validate_staff(staff: &Staff, ids: &mut std::collections::HashSet<u32>) -> Re
                     pitch,
                     written,
                     tied,
+                    ..
                 } => {
                     if !(-2..=2).contains(&pitch.alter) {
                         return err(format!("event {} has alteration {}", event.id, pitch.alter));
@@ -636,6 +642,41 @@ fn validate_staff(staff: &Staff, ids: &mut std::collections::HashSet<u32>) -> Re
                 at += piece;
             }
             cursor = end;
+        }
+        // Invariant 10: a tie from a note or chord note goes to the same pitch of the very next
+        // event, and no tie is left open at the end.
+        let mut wanted: Vec<Pitch> = Vec::new();
+        for event in &voice.events {
+            let here: Vec<Pitch> = match &event.kind {
+                EventKind::Note { pitch, .. } => vec![*pitch],
+                EventKind::Chord { notes, .. } => notes.iter().map(|n| n.pitch).collect(),
+                EventKind::Rest { .. } => Vec::new(),
+            };
+            if let Some(missing) = wanted.iter().find(|w| !here.contains(w)) {
+                return err(format!(
+                    "event {} does not have {}{}{}, which is tied to it",
+                    event.id,
+                    missing.letter.as_str(),
+                    missing.alter,
+                    missing.octave
+                ));
+            }
+            wanted = match &event.kind {
+                EventKind::Note {
+                    pitch,
+                    tie_next: true,
+                    ..
+                } => vec![*pitch],
+                EventKind::Chord { notes, .. } => notes
+                    .iter()
+                    .filter(|n| n.tie_next)
+                    .map(|n| n.pitch)
+                    .collect(),
+                _ => Vec::new(),
+            };
+        }
+        if !wanted.is_empty() {
+            return err("the last event is tied to nothing".to_string());
         }
         // Invariant 3: the bars are filled exactly.
         if cursor != expected_start {
@@ -756,6 +797,7 @@ mod tests {
             },
             written: Duration { base: 4, dots: 0 },
             tied: Vec::new(),
+            tie_next: false,
         };
         let notes = vec![note.clone(), quarter_rest(), note.clone(), note.clone()];
         assert!(one_bar(notes).validate().is_ok());
@@ -821,12 +863,14 @@ mod tests {
             pitch: c4,
             written: Duration { base: 2, dots: 0 },
             tied: vec![quarter],
+            tie_next: false,
         };
         assert_eq!(tied.length(), Ratio::new(3, 4));
         let single = EventKind::Note {
             pitch: c4,
             written: quarter,
             tied: Vec::new(),
+            tie_next: false,
         };
         assert!(one_bar(vec![tied, single]).validate().is_ok());
     }
@@ -856,6 +900,7 @@ mod tests {
             pitch: c4,
             written: whole,
             tied: vec![whole],
+            tie_next: false,
         };
         assert!(two(ok).validate().is_ok());
         // A piece of a whole starting half-way through a bar crosses the barline: invalid.
@@ -863,6 +908,7 @@ mod tests {
             pitch: c4,
             written: half,
             tied: vec![whole, half],
+            tie_next: false,
         };
         assert!(two(bad).validate().is_err());
     }
@@ -877,6 +923,7 @@ mod tests {
             },
             written: Duration { base: 4, dots: 0 },
             tied: Vec::new(),
+            tie_next: false,
         })
         .unwrap();
         assert!(!json.contains("tied"), "{json}");
@@ -917,5 +964,61 @@ mod tests {
     fn an_untied_chord_note_has_no_tie_field_in_json() {
         let json = serde_json::to_string(&chord(&[(Letter::C, 0, 4)])).unwrap();
         assert!(!json.contains("tie_next"), "{json}");
+    }
+
+    #[test]
+    fn a_tie_goes_to_the_same_pitch_of_the_next_event() {
+        // Invariant 10.
+        let c4 = Pitch {
+            letter: Letter::C,
+            alter: 0,
+            octave: 4,
+        };
+        let e4 = Pitch {
+            letter: Letter::E,
+            alter: 0,
+            octave: 4,
+        };
+        let half = Duration { base: 2, dots: 0 };
+        let note = |pitch, tie_next| EventKind::Note {
+            pitch,
+            written: half,
+            tied: Vec::new(),
+            tie_next,
+        };
+        let chord = |pitches: &[(Pitch, bool)]| EventKind::Chord {
+            notes: pitches
+                .iter()
+                .map(|&(pitch, tie_next)| ChordNote { pitch, tie_next })
+                .collect(),
+            written: half,
+        };
+        // A note tied to a chord that has its pitch, and a chord pitch tied to a note.
+        assert!(
+            one_bar(vec![note(c4, true), chord(&[(c4, false), (e4, false)])])
+                .validate()
+                .is_ok()
+        );
+        assert!(
+            one_bar(vec![chord(&[(c4, true), (e4, false)]), note(c4, false)])
+                .validate()
+                .is_ok()
+        );
+        // The next event lacks the pitch, or there is no next event.
+        assert!(
+            one_bar(vec![note(c4, true), chord(&[(e4, false)])])
+                .validate()
+                .is_err()
+        );
+        assert!(
+            one_bar(vec![chord(&[(c4, true)]), note(e4, false)])
+                .validate()
+                .is_err()
+        );
+        assert!(
+            one_bar(vec![note(c4, false), note(c4, true)])
+                .validate()
+                .is_err()
+        );
     }
 }

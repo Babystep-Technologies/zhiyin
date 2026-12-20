@@ -1,0 +1,5 @@
+# Contract 0.5, section 6, 029d-chord-sign-carried.
+# staff   bar  start  length  pitch sign
+melody 1 0 2 F#4 sharp
+melody 1 0 1 A4 -
+melody 2 1 1 A4 -

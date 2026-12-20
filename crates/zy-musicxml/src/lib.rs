@@ -10,7 +10,9 @@
 use num_integer::Integer;
 use std::collections::{HashMap, HashSet};
 use std::fmt::Write;
-use zy_ir::{Clef, Duration, Event, Letter, Mode, Piece, Pitch, RestStyle, Time, midi_channel};
+use zy_ir::{
+    Clef, Duration, Event, EventKind, Letter, Mode, Piece, Pitch, RestStyle, Time, midi_channel,
+};
 
 /// Lowers a piece to a MusicXML 4.0 document.
 pub fn write(piece: &Piece) -> String {
@@ -297,8 +299,12 @@ enum Slot {
 
 fn slots(events: &[Event]) -> Vec<Placed> {
     let mut out = Vec::new();
+    // The pitches the event before ties on into this one.
+    let mut tied_in: Vec<Pitch> = Vec::new();
     for event in events {
+        let mut tied_out: Vec<Pitch> = Vec::new();
         if let Some((pitch, pieces)) = event.kind.as_note_pieces() {
+            let tie_next = matches!(event.kind, EventKind::Note { tie_next: true, .. });
             let mut at = event.at.time;
             let last = pieces.len() - 1;
             for (i, written) in pieces.into_iter().enumerate() {
@@ -307,12 +313,15 @@ fn slots(events: &[Event]) -> Vec<Placed> {
                     what: Slot::Note {
                         pitch,
                         written,
-                        tie_start: i < last,
-                        tie_stop: i > 0,
+                        tie_start: i < last || tie_next,
+                        tie_stop: i > 0 || tied_in.contains(&pitch),
                         chord: false,
                     },
                 });
                 at += written.value();
+            }
+            if tie_next {
+                tied_out.push(pitch);
             }
         } else if let Some((notes, written)) = event.kind.as_chord() {
             for (i, n) in notes.iter().enumerate() {
@@ -321,11 +330,14 @@ fn slots(events: &[Event]) -> Vec<Placed> {
                     what: Slot::Note {
                         pitch: n.pitch,
                         written,
-                        tie_start: false,
-                        tie_stop: false,
+                        tie_start: n.tie_next,
+                        tie_stop: tied_in.contains(&n.pitch),
                         chord: i > 0,
                     },
                 });
+                if n.tie_next {
+                    tied_out.push(n.pitch);
+                }
             }
         } else if let Some((length, style, written)) = event.kind.as_rest() {
             out.push(Placed {
@@ -337,6 +349,7 @@ fn slots(events: &[Event]) -> Vec<Placed> {
                 },
             });
         }
+        tied_in = tied_out;
     }
     out
 }

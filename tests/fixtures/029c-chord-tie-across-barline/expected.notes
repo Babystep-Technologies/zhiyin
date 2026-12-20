@@ -1,0 +1,5 @@
+# Contract 0.5, section 6, 029c-chord-tie-across-barline.
+# staff   bar  start  length  pitch
+melody 1 0 3/2 C4
+melody 1 0 3/4 G4
+melody 2 3/4 3/4 E4

@@ -4,7 +4,7 @@
 //! Track 0 holds the tempo and time signature; each part gets its own track,
 //! named after the part, on its own channel, with its General MIDI program.
 
-use zy_ir::{Piece, Time, midi_channel};
+use zy_ir::{EventKind, Piece, Pitch, Time, midi_channel};
 
 pub const TICKS_PER_QUARTER: i64 = 960;
 const VELOCITY: u8 = 80;
@@ -27,26 +27,54 @@ fn to_ticks(t: Time) -> i64 {
 
 /// The notes the MIDI file will contain, in track order, then time order.
 pub fn notes(piece: &Piece) -> Vec<MidiNote> {
-    let mut out = Vec::new();
+    let mut out: Vec<MidiNote> = Vec::new();
     for (i, part) in piece.parts.iter().enumerate() {
         for staff in &part.staves {
             for voice in &staff.voices {
+                // Notes tied into the next event, as indexes into `out`: that event's note of the
+                // same key goes on sounding instead of starting again.
+                let mut open: Vec<(u8, usize)> = Vec::new();
                 for event in &voice.events {
                     // A chord is one note for each of its pitches, all starting together.
-                    let pitches: Vec<_> = match event.kind.as_chord() {
-                        Some((notes, _)) => notes.iter().map(|n| n.pitch).collect(),
-                        None => event.kind.as_note().map(|(p, _)| p).into_iter().collect(),
+                    let pitches: Vec<(Pitch, bool)> = match event.kind.as_chord() {
+                        Some((notes, _)) => notes.iter().map(|n| (n.pitch, n.tie_next)).collect(),
+                        None => event
+                            .kind
+                            .as_note()
+                            .map(|(p, _)| {
+                                let tie =
+                                    matches!(event.kind, EventKind::Note { tie_next: true, .. });
+                                (p, tie)
+                            })
+                            .into_iter()
+                            .collect(),
                     };
-                    for pitch in pitches {
-                        out.push(MidiNote {
-                            track: part.id.clone(),
-                            channel: midi_channel(i),
-                            key: pitch.midi() as u8,
-                            start: to_ticks(event.at.time),
+                    let length = to_ticks(event.kind.length());
+                    let mut next_open = Vec::new();
+                    for (pitch, tie_next) in pitches {
+                        let key = pitch.midi() as u8;
+                        let index = match open.iter().find(|(k, _)| *k == key) {
                             // A tied note is one sound as long as all its pieces.
-                            length: to_ticks(event.kind.length()),
-                        });
+                            Some(&(_, index)) => {
+                                out[index].length += length;
+                                index
+                            }
+                            None => {
+                                out.push(MidiNote {
+                                    track: part.id.clone(),
+                                    channel: midi_channel(i),
+                                    key,
+                                    start: to_ticks(event.at.time),
+                                    length,
+                                });
+                                out.len() - 1
+                            }
+                        };
+                        if tie_next {
+                            next_open.push((key, index));
+                        }
                     }
+                    open = next_open;
                 }
             }
         }

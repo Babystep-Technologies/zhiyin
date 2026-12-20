@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0503",
+    "severity": "error",
+    "line": 1,
+    "column": 20,
+    "message": "`C4` is tied, but the next chord has no `C4`",
+    "help": "tie only notes the next chord repeats, or remove the `~`"
+  }
+]
