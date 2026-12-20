@@ -1026,7 +1026,7 @@ fn staff_line(
             Tok::Name(word) => {
                 if let Some(message) = later_name(word) {
                     // `grace { … }` and the like: one error, then skip the construct's line.
-                    diags.push(later(source, *span, message, None));
+                    diags.push(later(source, *span, &message, None));
                     *i = line_end(toks, *i);
                     break;
                 }
@@ -1151,10 +1151,7 @@ fn header(source: &str, file: &mut File, line: &[(Tok, Span)]) -> Option<Diagnos
         }
         ("tempo", Some((Tok::Int(bpm), span))) => {
             if file.tempo.is_some() {
-                return twice(
-                    "the tempo is already set",
-                    Some("tempo changes arrive in 0.8"),
-                );
+                return twice("the tempo is already set", Some(&arrives("tempo changes")));
             }
             // MIDI stores 60,000,000 / tempo in 24 bits, so 4 is the slowest it can hold.
             let text = &source[span.start as usize..span.end as usize];
@@ -1225,33 +1222,53 @@ fn later(source: &str, span: Span, message: &str, help: Option<&str>) -> Diagnos
     err(source, "E0208", span, message, help)
 }
 
+/// The version in which each construct that is not built yet arrives. Every "arrives in"
+/// message takes its version from here, so the numbers are changed in one place.
+const ARRIVES: &[(&str, &str)] = &[
+    ("hidden rests", "1.1"),
+    ("tuplets", "1.1"),
+    ("grace notes", "0.7"),
+    ("ornaments", "0.8"),
+    ("marks and slurs", "0.9"),
+    ("tempo changes", "0.9"),
+];
+
+/// "grace notes arrive in 0.7", for a construct in the table.
+fn arrives(what: &str) -> String {
+    let (_, version) = ARRIVES
+        .iter()
+        .find(|(name, _)| *name == what)
+        .expect("a construct in the table");
+    format!("{what} arrive in {version}")
+}
+
 /// A name inside a bar that starts a construct from a later version.
-fn later_name(word: &str) -> Option<&'static str> {
+fn later_name(word: &str) -> Option<String> {
     match word {
-        "grace" => Some("grace notes arrive in 0.7"),
+        "grace" => Some(arrives("grace notes")),
         _ => None,
     }
 }
 
 /// Where in `word` a construct from a later version starts, and its message.
-fn later_in_word(word: &str) -> Option<(usize, &'static str)> {
+fn later_in_word(word: &str) -> Option<(usize, String)> {
     let base = word.split('/').next().unwrap_or(word);
     if base == "_" {
-        return Some((0, "hidden rests arrive in 1.1"));
+        return Some((0, arrives("hidden rests")));
     }
     if let Some(name) = word.strip_prefix('!') {
         let ornament = matches!(name, "tr" | "mordent" | "prall" | "turn");
         return Some((
             0,
-            if ornament {
-                "ornaments arrive in 0.7"
+            arrives(if ornament {
+                "ornaments"
             } else {
-                "marks and slurs arrive in 0.8"
-            },
+                "marks and slurs"
+            }),
         ));
     }
     word.char_indices().find_map(|(at, c)| match c {
-        '(' | ')' => Some((at, "marks and slurs arrive in 0.8")),
+        '(' | ')' => Some((at, arrives("marks and slurs"))),
         _ => None,
     })
 }
@@ -1559,7 +1576,12 @@ fn word_error(source: &str, word: &str, span: Span, e: NoteError) -> Diagnostic 
                 .map_or("/4".to_string(), |(_, l)| format!("/{l}"));
             format!("write `r{length}` for a rest the score draws")
         });
-        return later(source, sub_span(span, at, at + c), message, help.as_deref());
+        return later(
+            source,
+            sub_span(span, at, at + c),
+            &message,
+            help.as_deref(),
+        );
     }
     let first = word.chars().next().unwrap_or(' ');
     match e {

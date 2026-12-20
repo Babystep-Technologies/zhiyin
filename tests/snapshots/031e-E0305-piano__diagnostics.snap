@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0305",
+    "severity": "error",
+    "line": 1,
+    "column": 9,
+    "message": "`tuba` is not an instrument Zhiyin knows",
+    "help": "use violin, flute, cello or piano"
+  }
+]

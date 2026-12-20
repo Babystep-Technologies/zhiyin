@@ -1,0 +1,20 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0208",
+    "severity": "error",
+    "line": 1,
+    "column": 9,
+    "message": "marks and slurs arrive in 0.9"
+  },
+  {
+    "code": "E0208",
+    "severity": "error",
+    "line": 1,
+    "column": 16,
+    "message": "marks and slurs arrive in 0.9"
+  }
+]

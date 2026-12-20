@@ -14,3 +14,7 @@ Decisions in the draft that need your eye (each has a proposal in the contract):
 2. D5: agreed. `[F#4 F=4]` stays an error for now.
 3. D6: agreed, and "we should also name the octave rule in the zhiyin language". Proposed name: **the running octave** (partner of **the running length**), written into D6; Marshall may pick another.
 4. D12: "SoundFont file sounds good". The sound comes from a SoundFont file; the spike picks which one.
+
+## Q2 · 2026-12-20 · F42 · open, does not block
+
+Contract section 6, `031d-E0208-slur` (`melody: (C4/2 D)`), expected one diagnostic ("positions and the absence of a second diagnostic are confirmed at implementation"). The compiler has always reported **each** parenthesis, so it gives two: E0208 at 1:9 (the `(`) and at 1:16 (the `)`), both "marks and slurs arrive in 0.9". I wrote the fixture with both, since that is what 0.2 onward does and F42 only changes the version number. If you want one message per slur instead, that is a small change in a later version (0.9, when slurs arrive anyway).
