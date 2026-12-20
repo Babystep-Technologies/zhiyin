@@ -48,3 +48,10 @@
 - The F38 stopgaps (E0208 for ties in chords, E0313 for a note tied into a chord) are gone.
 - New test file `message_style_0_5_ties.rs` (E0503, E0313, E0109 with chords, one diagnostic each). I added F40's and F41's cases as new files rather than editing `message_style_0_5.rs`, because editing an existing test file needs approval.
 - Evidence: verify PASS 1183/1183, selftest 6/6 at 0a0c5d2.
+
+## 2026-12-20 F42: housekeeping
+
+- Every "arrives in" message now takes its version from one table in `syntax.rs` (hidden rests and tuplets 1.1, grace notes 0.7, ornaments 0.8, marks and slurs 0.9, tempo changes 0.9). The README example is `melody: C4/4 D E F`; the E0305 help already listed the piano (F37); `009b` and `011-E0208` were re-pointed in F37 and F38 because those features made the old versions wrong.
+- Fixtures 031b to 031e. 031a is left out, as the contract says (011-E0208 is that test). 031d gives two diagnostics, one per parenthesis, not one: see QUESTIONS Q2 (does not block).
+- Changed approved expectation: `011-E0203-tempo` help "0.9".
+- Evidence: verify PASS 1207/1207, selftest 6/6 at acf5190.
