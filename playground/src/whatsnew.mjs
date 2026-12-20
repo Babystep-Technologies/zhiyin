@@ -3,6 +3,16 @@
 
 export const WHATS_NEW = [
   {
+    version: "0.4",
+    summary: "Ties: one sound held across notes and barlines.",
+    items: [
+      { topic: "tie", name: "Tie", text: "~ right after a note ties it to the next note of the same pitch: one sound, drawn as two notes joined by a curve. Chains work: C4/4~ C/4~ C/2.", example: "melody: C4/2~ C/2" },
+      { topic: "tie-barline", name: "A tie across a barline", text: "The next note may start the next bar. The first note keeps sounding.", example: "time 3/4\nmelody: C4/4 D/2~ | D/4 E F" },
+      { topic: "tie-sign", name: "A sign through a tie", text: "A tie carries its sharp or flat into the next bar, so the tied note prints no sign. The next plain note of that letter gets a reminder.", example: "melody: F#4/1~ | F/1" },
+      { topic: "tie-auto", name: "A note that runs past the barline", text: "If the last note of a bar is too long, Zhiyin splits it at the barline and ties it, and a hint shows how to write the tie yourself.", example: "time 3/4\nmelody: C4/4 D/2. | E/2" },
+    ],
+  },
+  {
     version: "0.3",
     summary: "Rests: silence you write, and silence the compiler fills in.",
     items: [
