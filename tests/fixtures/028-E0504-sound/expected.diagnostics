@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0504",
+    "severity": "error",
+    "line": 1,
+    "column": 14,
+    "message": "`Db4` sounds the same as the `C#4` in this chord",
+    "help": "write the note once"
+  }
+]

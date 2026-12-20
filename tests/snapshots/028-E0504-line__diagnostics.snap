@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0504",
+    "severity": "error",
+    "line": 1,
+    "column": 14,
+    "message": "`F=4` is on the same line or space as the `F#4` in this chord",
+    "help": "a chord holds one note on each line or space; remove one"
+  }
+]

@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0110",
+    "severity": "error",
+    "line": 1,
+    "column": 9,
+    "message": "the chord opened here is not closed",
+    "help": "write `]` after the last pitch, such as `G4]`"
+  }
+]

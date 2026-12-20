@@ -816,7 +816,42 @@ fn staff_line(
                     j += 1;
                 }
                 match closed {
+                    Some(_) if notes.is_empty() => {
+                        diags.push(err(
+                            source,
+                            "E0112",
+                            open,
+                            "a chord needs at least one note",
+                            Some("write the notes between the brackets, such as `[C4 E4 G4]`"),
+                        ));
+                        *i = j;
+                    }
                     Some((length, tie, end)) => {
+                        // E0111: a chord has one length, written after the `]`. The pitch is
+                        // read without its length, so no bar error follows.
+                        let pitches: Vec<&str> =
+                            notes.iter().map(|n| pitch_text(source, n)).collect();
+                        let shown = length
+                            .or_else(|| notes.iter().find_map(|n| n.length))
+                            .map_or(String::new(), |(base, dots)| {
+                                format!("/{base}{}", ".".repeat(dots as usize))
+                            });
+                        for n in notes.iter().filter(|n| n.length.is_some()) {
+                            let text = source[n.span.start as usize..n.span.end as usize]
+                                .trim_end_matches('~');
+                            diags.push(err(
+                                source,
+                                "E0111",
+                                n.span,
+                                &format!(
+                                    "`{text}` has a length, but a chord has one length, after the `]`"
+                                ),
+                                Some(&format!(
+                                    "write the length once, after the `]`, such as `[{}]{shown}`",
+                                    pitches.join(" ")
+                                )),
+                            ));
+                        }
                         line.bars
                             .last_mut()
                             .expect("one bar")
@@ -833,7 +868,22 @@ fn staff_line(
                         *i = j;
                     }
                     None => {
-                        diags.push(not_a_note(source, "[", open));
+                        // E0110. The chord is read as closed at the end of the line, so no
+                        // second error follows (a length it lacks is not reported either).
+                        let help = match notes.last() {
+                            Some(n) => format!(
+                                "write `]` after the last pitch, such as `{}]`",
+                                pitch_text(source, n)
+                            ),
+                            None => "write `]` to close it".to_string(),
+                        };
+                        diags.push(err(
+                            source,
+                            "E0110",
+                            open,
+                            "the chord opened here is not closed",
+                            Some(&help),
+                        ));
                         *i = j - 1;
                     }
                 }
@@ -1154,6 +1204,12 @@ fn sub_span(span: Span, from: usize, to: usize) -> Span {
 }
 
 /// True for `WORD` characters: everything but whitespace and punctuation tokens.
+/// A pitch as written, without its length or tie: `C4` for `C4/4~`.
+fn pitch_text<'a>(source: &'a str, n: &NoteSyntax) -> &'a str {
+    let text = source[n.span.start as usize..n.span.end as usize].trim_end_matches('~');
+    text.split('/').next().unwrap_or(text)
+}
+
 /// The part of a chord after `]`: an optional length, then an optional `~`. The error is
 /// what `note` says about a bad length.
 fn chord_end(suffix: &str) -> (Option<(u8, u8)>, bool, Option<NoteError>) {

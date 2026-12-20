@@ -348,6 +348,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                                 continue;
                             }
                             let mut notes = Vec::new();
+                            let mut seen: Vec<(Pitch, String)> = Vec::new();
                             for (n, octave) in c.notes.iter().zip(octaves) {
                                 let alter = match n.accidental {
                                     Some(a) => {
@@ -366,6 +367,17 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                                     octave: *octave,
                                 };
                                 diags.extend(midi_range(source, n.span, pitch));
+                                let key_alter = block.key.map_or(0, |k| k.alter_for(n.letter));
+                                let name = spell(pitch, n.accidental == Some(0), key_alter);
+                                // E0504: a chord holds each sound, and each line or space, once.
+                                if let Some((message, help)) =
+                                    seen.iter().find_map(|(other, other_name)| {
+                                        chord_clash(pitch, &name, *other, other_name)
+                                    })
+                                {
+                                    diags.push(error(source, "E0504", n.span, message, Some(help)));
+                                }
+                                seen.push((pitch, name));
                                 notes.push(ChordNote {
                                     pitch,
                                     tie_next: false,
@@ -1020,6 +1032,37 @@ fn no_note_to_join(source: &str, t: &Tied) -> Diagnostic {
         format!("the tie after `{}` has no note to join", t.text),
         Some("remove the `~`, or write the note it joins".into()),
     )
+}
+
+/// E0504: why `pitch` cannot join a chord that already has `other`, as message and help.
+fn chord_clash(
+    pitch: Pitch,
+    name: &str,
+    other: Pitch,
+    other_name: &str,
+) -> Option<(String, String)> {
+    if pitch.letter == other.letter && pitch.octave == other.octave {
+        Some(if pitch.alter == other.alter {
+            (
+                format!("`{name}` is written twice in one chord"),
+                "write it once".to_string(),
+            )
+        } else {
+            (
+                format!(
+                    "`{name}` is on the same line or space as the `{other_name}` in this chord"
+                ),
+                "a chord holds one note on each line or space; remove one".to_string(),
+            )
+        })
+    } else if pitch.midi() == other.midi() {
+        Some((
+            format!("`{name}` sounds the same as the `{other_name}` in this chord"),
+            "write the note once".to_string(),
+        ))
+    } else {
+        None
+    }
 }
 
 /// A pitch as a message spells it: `C4`, `F#4`, and `F=4` when the natural needs its sign.

@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0112",
+    "severity": "error",
+    "line": 1,
+    "column": 9,
+    "message": "a chord needs at least one note",
+    "help": "write the notes between the brackets, such as `[C4 E4 G4]`"
+  }
+]

@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0504",
+    "severity": "error",
+    "line": 1,
+    "column": 16,
+    "message": "`C4` is written twice in one chord",
+    "help": "write it once"
+  }
+]

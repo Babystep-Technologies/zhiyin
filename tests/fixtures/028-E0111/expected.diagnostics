@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0111",
+    "severity": "error",
+    "line": 1,
+    "column": 10,
+    "message": "`C4/4` has a length, but a chord has one length, after the `]`",
+    "help": "write the length once, after the `]`, such as `[C4 E4]/4`"
+  }
+]
