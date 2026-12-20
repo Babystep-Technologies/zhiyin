@@ -39,3 +39,12 @@
 - `q` and `q/4` repeat the last chord of the line, as sounding pitches (not as written, so a changed sign in between does not leak in); signs are reprinted by the usual rules (030c: sharp in bar 1 once, again in bar 2). E0317 when no chord came before on the line; like E0301 it stops the bar checks so the contract's one-diagnostic fixtures hold. Spec R14 and E0317 added (small spec edit under D13).
 - `q~` (tied repeat) waits for F41.
 - Evidence: verify PASS 1117/1117, selftest 6/6 at d000576.
+
+## 2026-12-20 F41: ties with chords
+
+- Ties work between chords, per pitch or for the whole chord (`[C4 E4]/2~`, `q~`), and between a note and a chord in either direction (D8, as you decided). Core IR: `tie_next` on `Note` and on chord notes; invariant 10 (the next event has the same pitch; nothing left open). A tied note that is followed by another note is still one event with pieces, as in 0.4.
+- MusicXML writes `<tie>` and `<tied>` per pitch (stop on the pitch that continues, start on the one that goes on); MIDI follows the tie links, so a tied pitch is one MIDI note. The oracle joins a tied piece to the row of the same pitch that ends where it starts.
+- E0503 now has two more wordings ("`C4` is tied, but the next chord has no `C4`", and the same for a note); E0313 says "write the chord it joins" for a chord, and a tie on a whole chord with nothing to join is one message, not three. A stray `~` after a chord or inside one is E0109 as for notes.
+- The F38 stopgaps (E0208 for ties in chords, E0313 for a note tied into a chord) are gone.
+- New test file `message_style_0_5_ties.rs` (E0503, E0313, E0109 with chords, one diagnostic each). I added F40's and F41's cases as new files rather than editing `message_style_0_5.rs`, because editing an existing test file needs approval.
+- Evidence: verify PASS 1183/1183, selftest 6/6 at 0a0c5d2.
