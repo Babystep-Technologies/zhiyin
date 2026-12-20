@@ -84,4 +84,4 @@ Evidence: verify PASS 1330/1330, selftest 9/9.
 ## F41 fix (evaluator E01) · 2026-12-20 · a tie into `q`
 
 The evaluator found that `[C4 E4]/2~ q`, `[C4~ E4]/2 q` and `q~ q` all gave E0313: the `q` branch threw away the open ties before matching them. Removed that line; fixtures 030d, 030e, 030f (tie into q, one pitch into q, q~ q) written first and watched fail. Snapshots read: a whole-note C4 and E4; E4 held across two chords; `q~ q` one half note.
-Evidence: verify PASS 1351/1351, selftest 9/9.
+Evidence: verify PASS 1351/1351 at 102fc58, selftest 9/9.
