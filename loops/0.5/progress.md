@@ -62,3 +62,8 @@
 - For P22, Verovio's markers: the brace is one \`g.grpSym\`; staves are \`g.staff\` per staff per bar (two bars of a grand staff give four \`g.staff\` in one \`g.system\`); a chord is \`g.chord\`. The contract's "two staves" is therefore checked as two bars with two staves each.
 - The sound's browser tests are added with F44 and F45 (Revision 1). The playground heading stays 0.4 until Gate B.
 - Evidence: verify PASS 1212/1212, selftest 6/6 at 6d55bd9.
+
+## 2026-12-20 F43: sound spike
+
+- RustySynth 1.3.8 builds to a 176 KB WebAssembly module and renders the same sound as the native build (identical loudness values); a 2.5 s piano piece takes 46 ms in Node and 66 MiB of memory. Loudness in 100 ms windows shows silence in rests and sound at notes, and different instruments differ. GeneralUser GS 2.0.3 (32 MB, free to use in software, own copy, sample-origin caveat) is the candidate; \`zy play\` can render to WAV and use the system player, so no audio crate. Details: \`SPIKE.md\`. Questions for Marshall: Q3.
+- No product change. Verify unchanged (PASS 1212/1212 at 275a578). F44 and F45 wait for Q3 and Revision 1.
