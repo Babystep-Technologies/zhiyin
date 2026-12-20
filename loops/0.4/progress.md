@@ -27,3 +27,10 @@
 - **Surprises:** (1) `011-E0208` already passed with `melody: [C4]/1` at 1:9, as the contract expected. (2) The MusicXML divisions had to be computed from each written piece, not from the note's total, or an eighth tied to an eighth would not be a whole number of divisions.
 - **Interim behaviour (changed in F32):** a tied note followed by a note of a different pitch is not joined and gives no error yet; a `~` at a line's end or before a rest is dropped. A doubled `~` reads as a malformed note until `E0109` arrives.
 - **Next:** F31, ties across a barline and accidentals through ties.
+
+## 2026-12-19 F31: ties across a barline and accidentals through ties
+
+- **Changed:** a note right after a `~` on the same letter and octave keeps the tied note's alteration, whether carried by the key, a written sign or an earlier tie, and does not enter the bar's signs (A4). MusicXML: a continuing piece prints no sign; a tied-over note that sounds away from the key counts as altered at the barline, so the next plain note of that letter and octave gets the reminder, also after a tie chain over several bars. Spec A4 and its prose.
+- **Evidence:** `./verify` PASS 816/816 and `--selftest` PASS 4/4 at 1888970. Every new snapshot was read: 021b sounds D at 960 for 2880 ticks and E, F at 3840 and 4800; 021e and 021f sound one F-sharp (66) and one F (65) of 7680 ticks, with the sign in bar 1 only; 021g prints a sharp in bar 1, no sign on bar 2's tied piece and a natural in parentheses on bar 2's second F. I also tried a three-bar chain (`F#4/1~ | F/1~ | F/1 | F/1`: sign in bar 1 only, a parenthesised natural on the fourth bar's F) and a key sharp (`key G major`, `F4/1~ | F/1`: both F-sharp, no signs).
+- **Surprises:** `021b` and the reminder in `021g` already worked after F30; only the carried alteration (021e to 021g) needed new code.
+- **Next:** F32, the tie errors `E0109`, `E0313`, `E0503`.
