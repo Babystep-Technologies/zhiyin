@@ -16,7 +16,8 @@ Zhiyin ships as one binary named `zy`. Where a package registry needs a name, th
 | `zy --version`, `zy help [command]` | Version and help | 0.x |
 | `zy fmt`, `zy import song.musicxml` | Formatter; MusicXML import | 1.5 |
 | `zy init`, `zy add`, `zy install`, `zy update`, `zy vendor`, `zy bao build`, `zy bao push` | Baos (packages) | First bao release |
-| `zy render piece.zy` (`--svg`, `--pdf`) | Draws the score with Verovio | 0.4 |
+| `zy render piece.zy --out dir` | Draws the score as SVG with the `verovio` program (found on the PATH): `score.svg`, then `score-2.svg` and so on for more pages. Prints the diagnostics as `zy build` does; with an error it writes nothing and exits 1; without `verovio` it says so and exits 2. SVG ids are fixed by the score, so one score gives one file | 0.4 |
+| `zy render piece.zy --pdf` | PDF output | later |
 | `zy play piece.zy` | Plays through the speakers with the SoundFont (downloaded on first use) | 0.5 |
 
 ## Rules
@@ -42,5 +43,5 @@ Windows gets a one-line PowerShell installer. Prebuilt binaries cover macOS (App
 
 ## Open
 
-- Verovio is LGPL-3.0 and is built into the binary for `zy render`: check its terms against Zhiyin's licence before binaries are shared.
+- Verovio is LGPL-3.0. Since 0.4 `zy render` runs the separate `verovio` program rather than building it into the binary, so Zhiyin's binary does not contain Verovio; the playground serves Verovio with its own notice.
 - Which SoundFont, and where `zy play` caches it.

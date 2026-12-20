@@ -1,0 +1,4 @@
+# Contract 0.4, section 6, 025a-render-ties. The D is two pieces, one sound.
+# staff   bar  start  length  pitch
+melody    1    0      1/4     C4
+melody    1    1/4      3/4     D4

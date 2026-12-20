@@ -3,6 +3,10 @@
 //! zy build <input.zy | input.ir.json> --out <dir>
 //!     Writes score.musicxml, score.mid, ir.json and diagnostics.json into <dir>.
 //!     Exits 1 when there are errors.
+//! zy render <input.zy> --out <dir>
+//!     Draws the score with the `verovio` program: score.svg, and score-2.svg and so on for
+//!     later pages. Writes nothing and exits 1 when there are errors; exits 2 when the
+//!     `verovio` program is missing.
 
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -13,8 +17,12 @@ fn main() -> ExitCode {
         [cmd, input, flag, out] if cmd == "build" && flag == "--out" => {
             build(PathBuf::from(input), PathBuf::from(out))
         }
+        [cmd, input, flag, out] if cmd == "render" && flag == "--out" => {
+            render(PathBuf::from(input), PathBuf::from(out))
+        }
         _ => {
             eprintln!("usage: zy build <input.zy | input.ir.json> --out <dir>");
+            eprintln!("       zy render <input.zy> --out <dir>");
             ExitCode::from(2)
         }
     }
@@ -46,6 +54,107 @@ fn build(input: PathBuf, out: PathBuf) -> ExitCode {
         ExitCode::from(1)
     } else {
         ExitCode::SUCCESS
+    }
+}
+
+/// `zy render`: compile, then let Verovio draw the MusicXML as SVG pages.
+fn render(input: PathBuf, out: PathBuf) -> ExitCode {
+    let output = match zhiyin::build_file(&input) {
+        Ok(o) => o,
+        Err(e) => {
+            eprintln!("cannot read {}: {e}", input.display());
+            return ExitCode::from(2);
+        }
+    };
+    report(&output);
+    let Some(xml) = output.musicxml.as_ref().filter(|_| !has_errors(&output)) else {
+        return ExitCode::from(1);
+    };
+    let work = std::env::temp_dir().join(format!("zy-render-{}", std::process::id()));
+    let result = draw(xml, &work, &out);
+    let _ = std::fs::remove_dir_all(&work);
+    match result {
+        Ok(pages) => {
+            eprintln!(
+                "drew {pages} {} in {}",
+                if pages == 1 { "page" } else { "pages" },
+                out.display()
+            );
+            ExitCode::SUCCESS
+        }
+        Err(message) => {
+            eprintln!("{message}");
+            ExitCode::from(2)
+        }
+    }
+}
+
+/// Runs `verovio` on the MusicXML in a scratch folder, then moves the pages into `out`.
+fn draw(xml: &str, work: &std::path::Path, out: &std::path::Path) -> Result<usize, String> {
+    let io = |e: std::io::Error| format!("cannot write to {}: {e}", out.display());
+    std::fs::create_dir_all(work).map_err(io)?;
+    let source = work.join("score.musicxml");
+    std::fs::write(&source, xml).map_err(io)?;
+    let run = std::process::Command::new("verovio")
+        .arg(&source)
+        // The ids in the SVG come from the score, not from chance: one score, one file.
+        .args(["--all-pages", "--xml-id-checksum", "--outfile"])
+        .arg(work.join("score.svg"))
+        .output();
+    let run = match run {
+        Ok(run) => run,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            return Err("zy render needs the `verovio` program, and it is not installed; get it from https://www.verovio.org and put it on your PATH".to_string());
+        }
+        Err(e) => return Err(format!("cannot run `verovio`: {e}")),
+    };
+    if !run.status.success() {
+        return Err(format!(
+            "`verovio` failed: {}",
+            String::from_utf8_lossy(&run.stderr).trim()
+        ));
+    }
+    // One page is score.svg; several are score_001.svg, score_002.svg, and so on.
+    let mut pages: Vec<PathBuf> = std::fs::read_dir(work)
+        .map_err(io)?
+        .filter_map(|e| e.ok().map(|e| e.path()))
+        .filter(|p| p.extension().is_some_and(|x| x == "svg"))
+        .collect();
+    pages.sort();
+    if pages.is_empty() {
+        return Err("`verovio` drew no pages".to_string());
+    }
+    std::fs::create_dir_all(out).map_err(io)?;
+    for entry in std::fs::read_dir(out).map_err(io)?.flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if name == "score.svg" || (name.starts_with("score-") && name.ends_with(".svg")) {
+            let _ = std::fs::remove_file(entry.path());
+        }
+    }
+    for (i, page) in pages.iter().enumerate() {
+        let name = if i == 0 {
+            "score.svg".to_string()
+        } else {
+            format!("score-{}.svg", i + 1)
+        };
+        std::fs::copy(page, out.join(name)).map_err(io)?;
+    }
+    Ok(pages.len())
+}
+
+fn has_errors(output: &zhiyin::Output) -> bool {
+    output
+        .diagnostics
+        .iter()
+        .any(|d| d.severity == zhiyin::Severity::Error)
+}
+
+fn report(output: &zhiyin::Output) {
+    for d in &output.diagnostics {
+        eprintln!(
+            "{}: {:?} {}:{} {}",
+            d.code, d.severity, d.line, d.column, d.message
+        );
     }
 }
 

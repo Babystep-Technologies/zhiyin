@@ -104,7 +104,53 @@ def check_fixture(d: Path, render: bool) -> list[dict]:
         results.extend(json.loads(proc.stdout))
     except json.JSONDecodeError:
         results.append({"layer": "oracle", "ok": False, "detail": tail(proc.stdout + proc.stderr)})
+    # Layer 7b (contract 0.4, Revision 1, R4): `zy render` draws what the fixture says it should.
+    if render and (d / "expected.render").exists():
+        results.append(check_zy_render(d, inp))
     return results
+
+
+def check_zy_render(d: Path, inp: Path) -> dict:
+    """Runs `zy render` twice. `expected.render` is `nothing` (exit 1, no SVG) or `pages N`,
+    `notes N`, `ties N` for the SVG: well-formed XML with that many note heads and ties, and two
+    runs give identical files. A missing `verovio` program fails the check; it is never skipped."""
+    import xml.etree.ElementTree as ET
+
+    wanted = [l.split() for l in (d / "expected.render").read_text().splitlines() if l.strip() and not l.startswith("#")]
+    spec = {w[0]: int(w[1]) if len(w) > 1 else 0 for w in wanted}
+    outs = []
+    for tag in ("a", "b"):
+        out = OUT / "render" / tag / d.name
+        shutil.rmtree(out, ignore_errors=True)
+        env = {**os.environ, "PATH": str(Path.home() / ".local" / "bin") + os.pathsep + os.environ.get("PATH", "")}
+        proc = subprocess.run([str(ZY), "render", str(inp), "--out", str(out)], cwd=ROOT, capture_output=True, text=True, env=env)
+        outs.append((out, proc))
+    layer = "7-zy-render"
+    out, proc = outs[0]
+    svgs = sorted(out.glob("score*.svg")) if out.exists() else []
+    if "nothing" in spec:
+        ok = proc.returncode == 1 and not svgs
+        return {"layer": layer, "ok": ok, "detail": "" if ok else f"expected exit 1 and no SVG, got exit {proc.returncode} and {len(svgs)} file(s)"}
+    if proc.returncode != 0:
+        return {"layer": layer, "ok": False, "detail": f"zy render exited {proc.returncode}: {tail(proc.stderr)}"}
+    notes = ties = 0
+    for svg in svgs:
+        try:
+            root = ET.parse(svg).getroot()
+        except ET.ParseError as e:
+            return {"layer": layer, "ok": False, "detail": f"{svg.name} is not well-formed XML: {e}"}
+        for el in root.iter():
+            classes = el.get("class", "").split()
+            notes += "note" in classes and el.tag.endswith("g")
+            ties += "tie" in classes and el.tag.endswith("g")
+    problems = []
+    for key, got in (("pages", len(svgs)), ("notes", notes), ("ties", ties)):
+        if key in spec and spec[key] != got:
+            problems.append(f"expected {spec[key]} {key}, the SVG has {got}")
+    other = sorted(p.name for p in outs[1][0].glob("score*.svg"))
+    if other != [p.name for p in svgs] or any(not filecmp.cmp(a, outs[1][0] / a.name, shallow=False) for a in svgs):
+        problems.append("two runs of zy render differ")
+    return {"layer": layer, "ok": not problems, "detail": "; ".join(problems)}
 
 
 def main() -> int:

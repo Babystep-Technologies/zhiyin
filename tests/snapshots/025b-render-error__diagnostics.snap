@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0503",
+    "severity": "error",
+    "line": 1,
+    "column": 15,
+    "message": "`D4` is not the same pitch as the `C4` it is tied to",
+    "help": "tie notes of one pitch, or remove the `~` to play two notes"
+  }
+]
