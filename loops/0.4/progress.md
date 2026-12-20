@@ -58,3 +58,9 @@
 - **Mutation checks:** ending every track at its last note made 023a fail layer 5 ("the MIDI file ends at 3/4 but the score ends at 1"). Ending only the part tracks did not fail, because the tempo track already ends at the score's end, and that is fine: the file's end is the longest track.
 - **Surprise:** `./verify --fixture` reuses the built `zy`; a mutation needs `cargo build -p zy-cli` first or it checks the old binary.
 - **Next:** F35, the playground (What's new for 0.4, P17 to P21).
+
+## 2026-12-19 Revision 1: `zy render` added to 0.4
+
+- Marshall: "approve the render revision". The draft is merged into the contract (Revision 1: R1 to R5, feature F36, fixtures 025a and 025b, T9 marked superseded) and the draft file is removed. F36 is added to `features.json` and is built last, after F35.
+- **To confirm at F36:** R3 relies on a `verovio` command on the PATH. None is installed on this machine, and `./verify` uses the Python package instead. If F36 cannot get the program, it stops and asks.
+- **Next:** F35, the playground.

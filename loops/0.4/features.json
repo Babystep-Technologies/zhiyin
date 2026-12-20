@@ -100,6 +100,19 @@
       ],
       "passes": false,
       "evidence": null
+    },
+    {
+      "id": "F36",
+      "title": "zy render (Revision 1): SVG from a .zy file with the verovio program, the new layer-7 check, the spec's command list",
+      "fixtures": [
+        "025a-render-ties",
+        "025b-render-error"
+      ],
+      "depends_on": [
+        "F35"
+      ],
+      "passes": false,
+      "evidence": null
     }
   ]
 }

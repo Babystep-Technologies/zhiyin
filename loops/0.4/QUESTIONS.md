@@ -18,6 +18,8 @@ Two expected results in section 6 of the contract cannot be produced as written.
 
 **Answer (2026-12-19, Marshall in the conversation).** "2. Choose A. 3. Choose A." So `024f` has the help `F#/2.~ | F#/4` and `024c` reports E0401 at 2:21. The contract's section 6 is corrected in both places, quoting this answer.
 
-## Q2 · 2026-12-19 · `zy render` · open
+## Q2 · 2026-12-19 · `zy render` · answered
 
 Marshall: "Revise the contract yes" (about adding `zy render` to 0.4). The draft revision is in `loops/0.4/REVISION-1-DRAFT.md`. It changes the approved contract, so it waits for his approval of the draft.
+
+**Answer (2026-12-19, Marshall in the conversation).** "approve the render revision". R1 to R5 are merged into the contract as Revision 1, with feature F36 and fixtures `025a` and `025b`. Open for F36: whether the `verovio` program can be installed (R3 says so).
