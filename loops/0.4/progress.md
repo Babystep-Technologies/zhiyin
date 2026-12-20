@@ -64,3 +64,11 @@
 - Marshall: "approve the render revision". The draft is merged into the contract (Revision 1: R1 to R5, feature F36, fixtures 025a and 025b, T9 marked superseded) and the draft file is removed. F36 is added to `features.json` and is built last, after F35.
 - **To confirm at F36:** R3 relies on a `verovio` command on the PATH. None is installed on this machine, and `./verify` uses the Python package instead. If F36 cannot get the program, it stops and asks.
 - **Next:** F35, the playground.
+
+## 2026-12-19 F35: the playground for 0.4
+
+- **Changed:** `playground/src/whatsnew.mjs` has a 0.4 section with the four topics `tie`, `tie-barline`, `tie-sign`, `tie-auto`; P7 requires them; new `playground/tests/ties.spec.mjs` holds P17 to P21; `tools/verify.py` requires P1 to P5 and P7 to P21. The playground heading stays 0.3 until Marshall approves 0.4 (then 0.4.0 in the same commit).
+- **Evidence:** `./verify` PASS 917/917 and `--selftest` PASS 4/4 at c311390; P17 to P21 each ran and passed in layer 8.
+- **How the tests observe things (recorded as the contract asks):** Verovio draws a tie as `g.tie` (and a note as `g.note`). P20 wraps `window.setTimeout` before the page loads and looks for the stop timer Play sets: 2100 ms, which is the 0.05 s lead-in plus the file's 2.0 s end plus the 50 ms margin; the reader's end comes from `readMidi(...).end`. P19 uses the `stale` state of the score for "last good score stays".
+- **Mutation check:** making Play wait only for the last note (not the file's end) failed P20 and nothing else.
+- **Next:** F36, `zy render`. R3 needs the `verovio` program; none is installed here, so F36 starts by checking whether it can be had.
