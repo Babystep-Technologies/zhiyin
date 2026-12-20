@@ -19,3 +19,11 @@
 
 - Marshall approved the 0.4 contract ("approve 0.4"), with decisions T1 to T12 and the expected results of section 6. `zy render` stays out of 0.4 (T9, option A); ties across blocks wait for `form` (1.2); the automatic split (T12) is in. `features.json` is now `"status": "approved"`: F30 to F35, all `"passes": false`.
 - Next: F30, ties within a bar.
+
+## 2026-12-19 F30: ties within a bar
+
+- **Changed:** `~` right after a note (`C4/2~`) ties it to the next note of the same pitch; chains work. Core IR: `Note { pitch, written, tied }`, `tied` left out of the JSON when empty (every existing IR snapshot unchanged); invariants 2 and 8 as in the contract; `as_note_pieces()` and a summed `length()`. MusicXML: one `<note>` per piece with `<tie>` and `<tied>`, divisions computed over pieces, no accidental on a continuing piece. MIDI: one note of the total length. `tools/oracle.py` joins music21 notes linked by a tie (T6). Spec: the `EventKind` sketch and invariants 2 and 8.
+- **Evidence:** `./verify` PASS 792/792 and `--selftest` PASS 4/4 at ecf7dd5. Every new snapshot was read: 021a sounds D at 960 for 2880 ticks; 021c one C of 3840; 021d C for 2400 then D at 2400 for 1440; 021i one C at 960 for 1920 with two rests. The IR snapshots hold `tied` only where a tie was written (021c: a quarter, then a quarter and a half). A mutation check (MIDI cut to the first piece) made verify fail.
+- **Surprises:** (1) `011-E0208` already passed with `melody: [C4]/1` at 1:9, as the contract expected. (2) The MusicXML divisions had to be computed from each written piece, not from the note's total, or an eighth tied to an eighth would not be a whole number of divisions.
+- **Interim behaviour (changed in F32):** a tied note followed by a note of a different pitch is not joined and gives no error yet; a `~` at a line's end or before a rest is dropped. A doubled `~` reads as a malformed note until `E0109` arrives.
+- **Next:** F31, ties across a barline and accidentals through ties.
