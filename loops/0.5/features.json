@@ -144,7 +144,7 @@
         "F44"
       ],
       "passes": true,
-      "evidence": "verify PASS 1330/1330, selftest 9/9, at PENDING"
+      "evidence": "verify PASS 1330/1330, selftest 9/9, at 292c270"
     },
     {
       "id": "F46",
