@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0109",
+    "severity": "error",
+    "line": 1,
+    "column": 15,
+    "message": "a rest cannot be tied",
+    "help": "remove the `~`, or write one longer rest, such as `r/2`"
+  }
+]

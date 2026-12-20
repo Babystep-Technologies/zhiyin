@@ -1,0 +1,7 @@
+part vn violin
+block 1 {
+  vn: C4/1~
+}
+block 2 {
+  vn: C4/1
+}

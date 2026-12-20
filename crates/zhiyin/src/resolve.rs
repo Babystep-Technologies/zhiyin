@@ -221,7 +221,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
             hints.extend(found.extract_if(.., |d| d.severity != Severity::Error));
             diags.append(&mut found);
             // The note a `~` has just tied: its index in `events[k]` and its pitch.
-            let mut pending: Option<(usize, Pitch)> = None;
+            let mut pending: Option<Tied> = None;
             for (j, written) in full.iter().enumerate() {
                 // Fits u32: a block's bar count matches its lines, or it was reported above.
                 let number = (start + j as u64) as u32;
@@ -267,7 +267,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                 for item in written {
                     let (n, octave, (base, dots)) = match item {
                         Item::BarRest(span) => {
-                            pending = None;
+                            diags.extend(pending.take().map(|t| no_note_to_join(source, &t)));
                             events[k].push(Event {
                                 id: next_id,
                                 at: Position {
@@ -286,7 +286,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                             continue;
                         }
                         Item::Rest(r, (base, dots)) => {
-                            pending = None;
+                            diags.extend(pending.take().map(|t| no_note_to_join(source, &t)));
                             let dur = Duration {
                                 base: *base,
                                 dots: *dots,
@@ -313,7 +313,8 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                     // A note right after a `~`, on the same letter and octave, is the tied note
                     // going on: it keeps that note's alteration (A4) and starts no new one.
                     let tie_carry = pending
-                        .map(|(_, p)| p)
+                        .as_ref()
+                        .map(|t| t.pitch)
                         .filter(|p| p.letter == n.letter && p.octave == *octave);
                     let alter = match n.accidental {
                         Some(a) if tie_carry.is_some() => a,
@@ -339,14 +340,34 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                         dots: *dots,
                     };
                     // A note after a `~` of the same pitch is another piece of the tied note.
-                    let joined = match pending {
-                        Some((at, tied_pitch)) if tied_pitch == pitch => {
-                            if let EventKind::Note { tied, .. } = &mut events[k][at].kind {
+                    let key_alter = block.key.map_or(0, |k| k.alter_for(n.letter));
+                    let name = spell(pitch, n.accidental == Some(0), key_alter);
+                    let joined = match &pending {
+                        Some(t) if t.pitch == pitch => {
+                            if let EventKind::Note { tied, .. } = &mut events[k][t.event].kind {
                                 tied.push(dur);
                             }
                             true
                         }
-                        _ => false,
+                        Some(t) => {
+                            // E0503: a tie joins notes of one pitch. The note is read as a new one,
+                            // so no second error follows.
+                            diags.push(error(
+                                source,
+                                "E0503",
+                                n.span,
+                                format!(
+                                    "`{name}` is not the same pitch as the `{}` it is tied to",
+                                    t.name
+                                ),
+                                Some(
+                                    "tie notes of one pitch, or remove the `~` to play two notes"
+                                        .into(),
+                                ),
+                            ));
+                            false
+                        }
+                        None => false,
                     };
                     if !joined {
                         events[k].push(Event {
@@ -364,10 +385,25 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                         });
                         next_id += 1;
                     }
-                    pending = n.tie.map(|_| (events[k].len() - 1, pitch));
+                    let before = pending.take();
+                    let chain_name = match before {
+                        Some(t) if joined => t.name,
+                        _ => name,
+                    };
+                    pending = n.tie.map(|tie| Tied {
+                        event: events[k].len() - 1,
+                        pitch,
+                        name: chain_name,
+                        tie,
+                        text: source[n.span.start as usize..n.span.end as usize]
+                            .trim_end_matches('~')
+                            .to_string(),
+                    });
                     now += dur.value();
                 }
             }
+            // A `~` on the line's last note has nothing to join.
+            diags.extend(pending.take().map(|t| no_note_to_join(source, &t)));
         }
         // R5: a staff left out of a block rests (L6): one whole-bar rest per bar, and a hint.
         for (k, part) in parts.iter().enumerate() {
@@ -767,6 +803,43 @@ fn carry<'a>(source: &str, line: &'a StaffLine) -> (Vec<Vec<Item<'a>>>, Vec<Diag
         })
         .collect();
     (bars, diags)
+}
+
+/// A note that a `~` has just tied, while the next note is awaited.
+struct Tied {
+    /// Its index in the staff's events.
+    event: usize,
+    pitch: Pitch,
+    /// How it is spelled in a message: `F#4`, or `F=4` for a natural the key would alter.
+    name: String,
+    /// The `~`.
+    tie: Span,
+    /// The note as written, without the `~`.
+    text: String,
+}
+
+/// E0313: the tie after a note has no note to join.
+fn no_note_to_join(source: &str, t: &Tied) -> Diagnostic {
+    error(
+        source,
+        "E0313",
+        t.tie,
+        format!("the tie after `{}` has no note to join", t.text),
+        Some("remove the `~`, or write the note it joins".into()),
+    )
+}
+
+/// A pitch as a message spells it: `C4`, `F#4`, and `F=4` when the natural needs its sign.
+fn spell(pitch: Pitch, written_natural: bool, key_alter: i8) -> String {
+    let sign = match pitch.alter {
+        2 => "##",
+        1 => "#",
+        -1 => "b",
+        -2 => "bb",
+        _ if written_natural || key_alter != 0 => "=",
+        _ => "",
+    };
+    format!("{}{sign}{}", pitch.letter.as_str(), pitch.octave)
 }
 
 /// R6: a bar's written lengths add up exactly to its time signature. A short bar

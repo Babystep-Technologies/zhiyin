@@ -51,7 +51,7 @@ The lexer turns characters into a flat list of tokens, and it decides one thing 
 
 ```ebnf
 (* a note: capital letter, accidental, octave, length, in that order *)
-NOTE       = LETTER [ ACCIDENTAL ] [ OCTAVE ] [ LENGTH ] ;
+NOTE       = LETTER [ ACCIDENTAL ] [ OCTAVE ] [ LENGTH ] [ "~" ] ;   (* a `~` directly after the note ties it to the next note (0.4) *)
 LETTER     = "A" | "B" | "C" | "D" | "E" | "F" | "G" ;   (* capitals only *)
 ACCIDENTAL = "##" | "#" | "bb" | "b" | "=" ;      (* double sharp, sharp, double flat, flat, natural *)
 OCTAVE     = digit ;                              (* 0 to 9; C4 is middle C *)
@@ -184,6 +184,7 @@ The resolver and checker walk the tree and enforce the rules that a context-free
 | R7 | The first note of every staff line states its octave, and the first event states its length (a rest before the first note may give the length); later notes and rests may carry them | "The first note of a staff line needs an octave", "needs a length", or "an octave and a length"; "the first rest of a staff line needs a length" |
 | R8 | Key scopes do not nest, and a key's tonic has no octave or length (`key G major`, `key F# minor`) | Nested key scope; `key G4 major` |
 | R9 | Every pitch fits MIDI's range: at most G9 (key 127). MIDI's lowest key is C−1 (0), and the lowest pitch Zhiyin can write, Cbb0, is key 10, so only the top can be exceeded. Once transposing instruments or octave marks arrive, the check applies to the sounding pitch | "A9 is above the highest MIDI note, G9" (E0501) |
+| R10 | A `~` is written directly after a note and ties it to the next note on the line, after any number of `\|`; the two must be the same pitch, a plain letter after a tie keeps the tied note's alteration (A4), a rest cannot be tied, and a tie reaches only into the same line of the same block (0.4) | `C4/2 ~ C/2` (E0109); `C4/2~~` (E0109); `r~` (E0109); a `~` with no note after it (E0313); `C4/2~ D/2` (E0503) |
 
 **What a part is.** A *part* is the music of one player on one instrument. It has one or more staves (a piano part has two), and the score lists parts in the order they are declared. This is the meaning the word has in notation: in MusicXML a `<part>` holds one player's music, with several staves where the instrument needs them, and an orchestral "violin I part" is the music one section plays. Other tools use different words for the same idea or a neighbouring one:
 
