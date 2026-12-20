@@ -33,6 +33,27 @@ jobs:
           python3 -m venv .venv
           .venv/bin/pip install -q -r tools/requirements.txt
 
+      # `zy render` runs the verovio program; layer 7 checks it on main only (Revision 1, F36).
+      - name: Cache the verovio program
+        if: github.ref == 'refs/heads/main'
+        id: verovio-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.local
+          key: verovio-6.4.1-${{ runner.os }}
+
+      - name: Build the verovio program
+        if: github.ref == 'refs/heads/main' && steps.verovio-cache.outputs.cache-hit != 'true'
+        run: |
+          git clone -q --depth 1 --branch version-6.4.1 https://github.com/rism-digital/verovio /tmp/verovio
+          cmake -S /tmp/verovio/cmake -B /tmp/verovio/build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$HOME/.local" -DCMAKE_POLICY_VERSION_MINIMUM=3.5
+          cmake --build /tmp/verovio/build -j4
+          cmake --install /tmp/verovio/build
+
+      - name: Put verovio on the PATH
+        if: github.ref == 'refs/heads/main'
+        run: echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
       # Layer 8 runs the playground in headless Chromium (Q8).
       - name: Install the playground's packages and Chromium
         working-directory: playground

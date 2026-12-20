@@ -153,6 +153,42 @@ def check_zy_render(d: Path, inp: Path) -> dict:
     return {"layer": layer, "ok": not problems, "detail": "; ".join(problems)}
 
 
+def tampered_tie_checks() -> list[tuple[str, bool, str]]:
+    """Self-test of layer 5 on tied notes (evaluator finding E01 of 0.4): the oracle must catch a
+    score whose second tied piece is a different pitch, or prints a sign. Builds `021a` and
+    changes its MusicXML on purpose."""
+    fixture = FIXTURES / "021a-tie-in-bar"
+    results = []
+    for what, _unused in (
+        ("different-pitch", None),
+        ("printed-sign", None),
+    ):
+        out = OUT / "selftest-tie" / what
+        shutil.rmtree(out, ignore_errors=True)
+        subprocess.run([str(ZY), "build", str(fixture / "input.zy"), "--out", str(out)], cwd=ROOT, capture_output=True, text=True)
+        xml = out / "score.musicxml"
+        text = xml.read_text()
+        if what == "different-pitch":
+            # Only the second D (the piece that stops the tie) becomes an E.
+            first = text.index("<step>D</step>")
+            second = text.index("<step>D</step>", first + 1)
+            text = text[:second] + "<step>E</step>" + text[second + len("<step>D</step>"):]
+        else:
+            stop = text.index('<tie type="stop"/>')
+            at = text.index("<notations>", stop)
+            text = text[:at] + "<accidental>sharp</accidental>" + text[at:]
+        xml.write_text(text)
+        proc = subprocess.run([str(PY), str(ROOT / "tools" / "oracle.py"), str(fixture), str(out)], cwd=ROOT, capture_output=True, text=True)
+        try:
+            layers = {r["layer"]: r for r in json.loads(proc.stdout)}
+            caught = not layers["5-reader"]["ok"]
+            detail = "caught by 5-reader" if caught else "NOT caught: layer 5 accepted a wrong tied piece"
+        except (json.JSONDecodeError, KeyError):
+            caught, detail = False, tail(proc.stdout + proc.stderr)
+        results.append((what, caught, detail))
+    return results
+
+
 def main() -> int:
     args = sys.argv[1:]
     render = "--no-render" not in args
@@ -205,6 +241,9 @@ def main() -> int:
         else:
             for r in results:
                 record(d.name, r["layer"], r["ok"], r.get("detail", "") if not r["ok"] else "")
+    if selftest and not only:
+        for what, ok, detail in tampered_tie_checks():
+            record("oracle-tied-piece", f"selftest-{what}", ok, detail)
     # Layer 10: needs the `zy build` outputs the fixture loop just wrote.
     if wasm_built:
         cmd = ["node", str(ROOT / "tools" / "wasm_check.mjs"), str(WASM), str(FIXTURES), str(OUT / "fixtures")] + ([only] if only else [])

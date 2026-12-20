@@ -4,7 +4,7 @@ Nov 18, 2026 · @Marshall
 
 ## Purpose and scope
 
-This draft defines Zhiyin precisely enough to write the lexer, parser, checker and Core IR for versions **0.1 (playground), 0.2 (pitch) and 0.3 (rests)**: notes, rests, bars, blocks, staves, parts, key-signature scopes and accidentals. Ties (0.4), chords (0.5) and everything later are sketched only as extensions. It turns the decisions in the white paper and the implementation plan into rules; where they leave a gap, the gap is listed as an open question rather than filled silently.
+This draft defines Zhiyin precisely enough to write the lexer, parser, checker and Core IR for versions **0.1 (playground), 0.2 (pitch), 0.3 (rests) and 0.4 (ties)**: notes, rests, bars, blocks, staves, parts, key-signature scopes and accidentals. Chords (0.5) and everything later are sketched only as extensions. It turns the decisions in the white paper and the implementation plan into rules; where they leave a gap, the gap is listed as an open question rather than filled silently.
 
 **A note on the title.** Strictly, only source text has a grammar in the everyday sense. The Core IR is data, not text, so it is defined by an *abstract grammar*: a set of data types saying which shapes are valid. This document covers both, because they are designed together.
 
@@ -227,7 +227,7 @@ Outside any key scope there is no signature, so plain letters are naturals. A ti
 | A1 | A plain letter takes its alteration from the key signature: in G major, `F` is F-sharp |
 | A2 | A written accidental (`#`, `##`, `b`, `bb`, `=`) applies to that note and to every later note of the same letter and octave on the same staff until the barline, unless another accidental replaces it: in G major, `F=/8 G A F` is F-natural twice, and `F=/8 F#` returns to F-sharp |
 | A3 | It does not apply in another octave or on another staff: a natural on the right hand's F4 leaves F5, and the left hand's F3, as F-sharp |
-| A4 | The barline cancels it, except that a tie carries it into the next bar for the tied note only: the joined note keeps the tied note's alteration, prints no sign, and starts no new alteration for later notes (0.4) |
+| A4 | The barline cancels it, except that a tie carries it into the next bar for the tied note only: the joined note keeps the tied note's alteration, prints no sign, and starts no new alteration for later notes (0.4) A sign written on the joined note itself (`F#4/2 F#/2~ \| F#/4 F/4`) starts no alteration for later notes: they read the key again, as T4 says |
 | A5 | From 1.1, it applies to every voice on the same staff, as in printed scores |
 
 **Printing accidentals.** The engraving step prints a sign wherever a note's pitch differs from what A1–A4 would give a plain letter at that point, so a reader of the score always arrives at the same pitch as the compiler:
@@ -239,6 +239,19 @@ Outside any key scope there is no signature, so plain letters are naturals. A ti
 In MusicXML a printed sign is an explicit `<accidental>` element; the pitch itself is always given in full by `<step>`, `<alter>` and `<octave>`.
 
 **Diagnostics are data.** Every error has a stable code, a source span, a message and an optional help line, so the playground, the command line and an AI agent all read the same structure. The codes are grouped by layer: `E01xx` lexical, `E02xx` syntactic, `E03xx` names and structure, `E04xx` bar lengths, `E05xx` pitch.
+
+### Codes added in 0.3 and 0.4
+
+| Code | Kind | Meaning | Since |
+| --- | --- | --- | --- |
+| E0107 | error | a rest has no octave (`r4/4`) | 0.3 |
+| E0108 | error | `R` takes no length (`R/1`) | 0.3 |
+| E0404 | error | `R` must be alone in its bar | 0.3 |
+| H0302 | hint | a block has no line for a staff, so that staff rests | 0.3 |
+| E0109 | error | a `~` in the wrong place: after a space, doubled, leading the next note, inside its note, or on a rest or `R`; read as the tie meant, so no second error follows | 0.4 |
+| E0313 | error | a tie with no note to join: the line or block ends, or a rest or `R` follows | 0.4 |
+| E0503 | error | the joined note is not the same pitch, or is spelled differently (`C#` then `Db`) | 0.4 |
+| H0401 | hint | the last note of a bar ran past the barline and was split and tied into the next bar | 0.4 |
 
 ## Core IR
 
@@ -429,7 +442,7 @@ Each later version should add rules and types without changing the meaning of an
 | Version | Grammar adds | Core IR adds |
 | --- | --- | --- |
 | 0.3 Rests | `r` and `R` as events (the hidden rest `_` waits for voices, 1.1); an omitted staff becomes full-bar rests, with a hint | `EventKind::Rest { length, written, style }`, `RestStyle::{Normal, FullBar}` |
-| 0.4 Dots and ties | `~` after a note | `written: Vec<Duration>`: one sounding note, several written pieces; accidentals carried through ties |
+| 0.4 Ties | `~` after a note | `tied: Vec<Duration>` on a note: one sounding note, several written pieces (`written` is the first); accidentals carried through ties |
 | 0.5 Chords | `[G3 B D4]/2.`, `q`, `let` for constant chords | `Note { pitches: Vec<Pitch>, … }`, ties per pitch; a symbol table for `let` names, scoped to key scopes |
 | 0.6 Named chords | \[C4 maj7 bass E\] (absolute roots, short quality names, alterations such as b9); the header line chord-symbols on; the marks !sym and !nosym | An optional written chord name on the chord, used only to print it; an interval speller that stacks chord tones by letter name |
 | 0.7 Grace notes | `grace { … }`, short and long | `EventKind::Grace`, `Position.order` below zero; the `ornaments` setting |

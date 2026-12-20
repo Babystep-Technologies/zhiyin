@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0503",
+    "severity": "error",
+    "line": 1,
+    "column": 16,
+    "message": "`Db4` is spelled differently from the `C#4` it is tied to",
+    "help": "write it as `C#`, the way the tied note is spelled"
+  }
+]

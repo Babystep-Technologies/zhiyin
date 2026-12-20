@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0109",
+    "severity": "error",
+    "line": 1,
+    "column": 11,
+    "message": "a tie goes at the end of its note",
+    "help": "write `C4/2~`"
+  }
+]

@@ -15,6 +15,14 @@ const NEW_IN_0_4: &[(&str, &str)] = &[
     ("E0313", "melody: C4/2~ r/2\n"),
     ("E0503", "melody: C4/2~ D/2\n"),
     ("E0503", "key G major\nmelody: F4/1~ | F=/1\n"),
+    // Added after the evaluation (E02 to E06).
+    ("E0109", "melody: C4/2~C/2\n"),
+    ("E0109", "melody: C4/2 ~C/2\n"),
+    ("E0109", "melody: C4~/2 C/2\n"),
+    ("E0109", "melody: R~\n"),
+    ("E0109", "melody: C4/1 | ~ C/1\n"),
+    ("E0503", "melody: C#4/2~ Db/2\n"),
+    ("H0401", "time 3/4\nmelody: C4/4 D/2. | E/2\n"),
 ];
 
 /// Words that belong to the compiler, not to the person writing music (L10(4)).

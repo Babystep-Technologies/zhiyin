@@ -358,7 +358,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                     if let Some(s) = split.as_ref().filter(|_| at + 1 == written.len()) {
                         let text = source[n.span.start as usize..n.span.end as usize]
                             .trim_end_matches('~');
-                        hints.push(split_hint(source, n.span, text, number, s));
+                        hints.push(split_hint(source, n.span, text, number, n.tie.is_some(), s));
                         dur = s.inside[0];
                         more = s.inside[1..].iter().chain(&s.outside).copied().collect();
                     }
@@ -375,20 +375,30 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                         }
                         Some(t) => {
                             // E0503: a tie joins notes of one pitch. The note is read as a new one,
-                            // so no second error follows.
-                            diags.push(error(
-                                source,
-                                "E0503",
-                                n.span,
-                                format!(
-                                    "`{name}` is not the same pitch as the `{}` it is tied to",
-                                    t.name
-                                ),
-                                Some(
+                            // so no second error follows. Two spellings of one sound (`C#` and
+                            // `Db`) are told to spell the second note as the first.
+                            let (message, help) = if t.pitch.midi() == pitch.midi() {
+                                let spelled = t.name.trim_end_matches(|c: char| c.is_ascii_digit());
+                                (
+                                    format!(
+                                        "`{name}` is spelled differently from the `{}` it is tied to",
+                                        t.name
+                                    ),
+                                    format!(
+                                        "write it as `{spelled}`, the way the tied note is spelled"
+                                    ),
+                                )
+                            } else {
+                                (
+                                    format!(
+                                        "`{name}` is not the same pitch as the `{}` it is tied to",
+                                        t.name
+                                    ),
                                     "tie notes of one pitch, or remove the `~` to play two notes"
-                                        .into(),
-                                ),
-                            ));
+                                        .to_string(),
+                                )
+                            };
+                            diags.push(error(source, "E0503", n.span, message, Some(help)));
                             false
                         }
                         None => false,
@@ -974,7 +984,14 @@ fn split_last_note(
 }
 
 /// H0401: a note was cut at the barline. Says how to write the tie by hand.
-fn split_hint(source: &str, span: Span, text: &str, number: u32, split: &Split) -> Diagnostic {
+fn split_hint(
+    source: &str,
+    span: Span,
+    text: &str,
+    number: u32,
+    tied_on: bool,
+    split: &Split,
+) -> Diagnostic {
     let name = text.split('/').next().unwrap_or(text);
     let write = |ds: &[Duration], last_tied: bool| -> String {
         let n = ds.len();
@@ -999,7 +1016,7 @@ fn split_hint(source: &str, span: Span, text: &str, number: u32, split: &Split) 
         Some(format!(
             "write the tie yourself, such as `{} | {}`",
             write(&split.inside, true),
-            write(&split.outside, false)
+            write(&split.outside, tied_on)
         )),
     )
 }

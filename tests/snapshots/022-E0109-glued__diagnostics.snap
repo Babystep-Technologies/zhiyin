@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0109",
+    "severity": "error",
+    "line": 1,
+    "column": 13,
+    "message": "`C4/2~C/2` runs two notes together",
+    "help": "put a space after the `~`, such as `C4/2~ C/2`"
+  }
+]

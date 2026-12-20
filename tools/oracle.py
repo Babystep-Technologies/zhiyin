@@ -120,6 +120,12 @@ def notes_from_musicxml(xml: Path) -> list[dict]:
             # T6): one row, from the first piece's start, as long as all the pieces together.
             if n.tie is not None and n.tie.type in ("stop", "continue") and rows:
                 rows[-1]["length"] += Fraction(n.quarterLength) / 4
+                # A joined piece must be the same pitch and print no sign (T4); a score that
+                # draws a tie between different notes is wrong even if the sound is right.
+                if (p.step, alter, p.octave) != rows[-1]["pitch"]:
+                    rows[-1].setdefault("bad_tie", []).append(f"a tied piece is {p.step}{alter:+d}/{p.octave} but the note is {rows[-1]['pitch']}")
+                if i < len(signs) and signs[i] is not None:
+                    rows[-1].setdefault("bad_tie", []).append(f"a tied piece prints the sign {signs[i]}")
                 continue
             row = {
                 "staff": staff,
@@ -238,6 +244,9 @@ def check_reader(fixture: Path, out: Path) -> dict:
             break
 
     got = notes_from_musicxml(xml)
+    for i, g in enumerate(got):
+        for why in g.get("bad_tie", []):
+            problems.append(f"MusicXML note {i + 1}: {why}")
     check_sign = any("sign" in r for r in expected)
     for i in range(max(len(expected), len(got))):
         e = expected[i] if i < len(expected) else None

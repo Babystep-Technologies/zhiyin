@@ -1,0 +1,4 @@
+# Evaluator finding E04 (0.4): a note that carries its own tie and is split is still one sound.
+# staff   bar  start  length  pitch
+melody    1    0      1/4     C4
+melody    1    1/4    5/4     D4

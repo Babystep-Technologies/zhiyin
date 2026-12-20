@@ -68,6 +68,8 @@ fn render(input: PathBuf, out: PathBuf) -> ExitCode {
     };
     report(&output);
     let Some(xml) = output.musicxml.as_ref().filter(|_| !has_errors(&output)) else {
+        // Nothing is drawn, and an older picture would be mistaken for this one's.
+        remove_pages(&out);
         return ExitCode::from(1);
     };
     let work = std::env::temp_dir().join(format!("zy-render-{}", std::process::id()));
@@ -125,12 +127,7 @@ fn draw(xml: &str, work: &std::path::Path, out: &std::path::Path) -> Result<usiz
         return Err("`verovio` drew no pages".to_string());
     }
     std::fs::create_dir_all(out).map_err(io)?;
-    for entry in std::fs::read_dir(out).map_err(io)?.flatten() {
-        let name = entry.file_name().to_string_lossy().into_owned();
-        if name == "score.svg" || (name.starts_with("score-") && name.ends_with(".svg")) {
-            let _ = std::fs::remove_file(entry.path());
-        }
-    }
+    remove_pages(out);
     for (i, page) in pages.iter().enumerate() {
         let name = if i == 0 {
             "score.svg".to_string()
@@ -140,6 +137,23 @@ fn draw(xml: &str, work: &std::path::Path, out: &std::path::Path) -> Result<usiz
         std::fs::copy(page, out.join(name)).map_err(io)?;
     }
     Ok(pages.len())
+}
+
+/// Removes the pages an earlier `zy render` left in `out`: `score.svg` and `score-<n>.svg`.
+fn remove_pages(out: &std::path::Path) {
+    let Ok(entries) = std::fs::read_dir(out) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        let numbered = name
+            .strip_prefix("score-")
+            .and_then(|r| r.strip_suffix(".svg"))
+            .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()));
+        if name == "score.svg" || numbered {
+            let _ = std::fs::remove_file(entry.path());
+        }
+    }
 }
 
 fn has_errors(output: &zhiyin::Output) -> bool {

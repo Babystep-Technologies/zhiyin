@@ -1,0 +1,10 @@
+[
+  {
+    "code": "H0401",
+    "severity": "hint",
+    "line": 2,
+    "column": 14,
+    "message": "`D/2.` runs past the end of bar 1, so it is split and tied into bar 2",
+    "help": "write the tie yourself, such as `D/2~ | D/4~`"
+  }
+]

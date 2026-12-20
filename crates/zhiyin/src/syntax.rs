@@ -782,12 +782,19 @@ fn staff_line(
                 .push(BarItem::Rest(r.clone())),
             Tok::StrayTie => {
                 // E0109: the `~` belongs to the note before it, which is read as tied.
+                let across_barline = line.bars.last().is_some_and(Vec::is_empty);
                 let before = line.bars.iter_mut().rev().find_map(|b| b.last_mut());
                 let help = match before {
                     Some(BarItem::Note(n)) if n.tie.is_none() => {
                         n.tie = Some(*span);
                         let text = &source[n.span.start as usize..n.span.end as usize];
-                        format!("write `~` with no space, such as `{text}~`")
+                        if across_barline {
+                            format!(
+                                "write the `~` right after the note, before the `|`, such as `{text}~ |`"
+                            )
+                        } else {
+                            format!("write `~` with no space, such as `{text}~`")
+                        }
                     }
                     _ => "write `~` right after the note it joins, such as `C4/2~`".to_string(),
                 };
@@ -1194,8 +1201,10 @@ fn lex(source: &str) -> (Vec<(Tok, Span)>, Vec<Diagnostic>) {
                         Some(t) => t,
                         None => Tok::Other(Box::new(unknown_word(source, word, span(i)))),
                     }
-                } else if let Some(tok) = tied_word(source, word, start, &mut diags) {
-                    tok
+                } else if let Some(mut many) = tilde_word(source, word, start, &mut diags) {
+                    let (last, _) = many.pop().expect("at least one token");
+                    toks.extend(many);
+                    last
                 } else if let Some(suffix) =
                     rest_octave_suffix(word).filter(|rest| rest.starts_with('/'))
                 {
@@ -1367,54 +1376,134 @@ fn lowercase_note(source: &str, word: &str, span: Span) -> Option<Diagnostic> {
     ))
 }
 
-/// Reads a whole word as `NOTE = LETTER [ACCIDENTAL] [OCTAVE] [LENGTH]`.
-/// A word that ends in `~`: a note or rest tied to what follows, or a `~` standing alone.
-/// `None` when the word is something else, which the other branches read.
-fn tied_word(source: &str, word: &str, start: usize, diags: &mut Vec<Diagnostic>) -> Option<Tok> {
+/// A word with a `~` in it: a note or rest tied to what follows (`C4/2~`), or a `~` in the wrong
+/// place (E0109), read as the tie the writer meant so no second error follows. The tokens come
+/// with their own spans. `None` when the word has no `~`, or is something else the other
+/// branches read.
+fn tilde_word(
+    source: &str,
+    word: &str,
+    start: usize,
+    diags: &mut Vec<Diagnostic>,
+) -> Option<Vec<(Tok, Span)>> {
+    let at = |from: usize, to: usize| Span {
+        start: (start + from) as u32,
+        end: (start + to) as u32,
+    };
+    let first = word.find('~')?;
+    // `~` or `~~` standing alone: it belongs on the note before.
+    if word.chars().all(|c| c == '~') {
+        return Some(vec![(Tok::StrayTie, at(0, word.len()))]);
+    }
+    // `~C/2`: the `~` leads the next note instead of ending the one before.
+    if first == 0 {
+        let rest = word.trim_start_matches('~');
+        let skipped = word.len() - rest.len();
+        let n = note(rest, at(skipped, word.len())).ok()?;
+        return Some(vec![
+            (Tok::StrayTie, at(0, skipped)),
+            (Tok::Note(n), at(skipped, word.len())),
+        ]);
+    }
     let stem = word.trim_end_matches('~');
     let tildes = word.len() - stem.len();
-    if tildes == 0 || stem.contains('~') {
-        return None;
+    if !stem.contains('~') {
+        let tilde = |k: usize| at(stem.len() + k, stem.len() + k + 1);
+        if stem == "r" || stem == "R" || matches!(rest_length(stem), Some(Ok(_))) {
+            // E0109: a rest cannot be tied. It is read as the rest.
+            let help = if stem == "R" {
+                "remove the `~`"
+            } else {
+                "remove the `~`, or write one longer rest, such as `r/2`"
+            };
+            diags.push(err(
+                source,
+                "E0109",
+                tilde(0),
+                "a rest cannot be tied",
+                Some(help),
+            ));
+            let tok = if stem == "R" {
+                Tok::BarRest
+            } else {
+                Tok::Rest(RestSyntax {
+                    length: rest_length(stem).and_then(Result::ok),
+                    span: at(0, word.len()),
+                })
+            };
+            return Some(vec![(tok, at(0, word.len()))]);
+        }
+        let n = note(stem, at(0, word.len())).ok()?;
+        if tildes > 1 {
+            diags.push(err(
+                source,
+                "E0109",
+                tilde(1),
+                "a note can be tied only once",
+                Some("remove the extra `~`"),
+            ));
+        }
+        let tok = Tok::Note(NoteSyntax {
+            tie: Some(tilde(0)),
+            ..n
+        });
+        return Some(vec![(tok, at(0, word.len()))]);
     }
-    let whole = Span {
-        start: start as u32,
-        end: (start + word.len()) as u32,
-    };
-    let tilde = |k: usize| Span {
-        start: (start + stem.len() + k) as u32,
-        end: (start + stem.len() + k + 1) as u32,
-    };
-    if stem.is_empty() {
-        return (tildes == 1).then_some(Tok::StrayTie);
-    }
-    if stem == "r" || matches!(rest_length(stem), Some(Ok(_))) {
-        // E0109: a rest cannot be tied. It is read as the rest, so no second error follows.
+    // A `~` inside the word. Either two notes run together (`C4/2~C/2`), or the `~` is before
+    // the end of its own note (`C4~/4`, `C4/2~.`).
+    let (left, right) = (&word[..first], &word[first + 1..]);
+    let tilde = at(first, first + 1);
+    let right_stem = right.trim_end_matches('~');
+    if let (Ok(a), Ok(b)) = (
+        note(left, at(0, first)),
+        note(right_stem, at(first + 1, first + 1 + right_stem.len())),
+    ) && !right_stem.contains('~')
+    {
         diags.push(err(
             source,
             "E0109",
-            tilde(0),
-            "a rest cannot be tied",
-            Some("remove the `~`, or write one longer rest, such as `r/2`"),
+            tilde,
+            &format!("`{word}` runs two notes together"),
+            Some(&format!(
+                "put a space after the `~`, such as `{left}~ {right}`"
+            )),
         ));
-        return Some(Tok::Rest(RestSyntax {
-            length: rest_length(stem).and_then(Result::ok),
-            span: whole,
-        }));
+        let b_tie =
+            (right.len() > right_stem.len()).then(|| at(first + 1 + right_stem.len(), word.len()));
+        return Some(vec![
+            (
+                Tok::Note(NoteSyntax {
+                    tie: Some(tilde),
+                    ..a
+                }),
+                at(0, first),
+            ),
+            (
+                Tok::Note(NoteSyntax { tie: b_tie, ..b }),
+                at(first + 1, word.len()),
+            ),
+        ]);
     }
-    let n = note(stem, whole).ok()?;
-    if tildes > 1 {
+    let fixed = format!("{left}{right}");
+    if !right.contains('~')
+        && let Ok(n) = note(&fixed, at(0, word.len()))
+    {
         diags.push(err(
             source,
             "E0109",
-            tilde(1),
-            "a note can be tied only once",
-            Some("remove the extra `~`"),
+            tilde,
+            "a tie goes at the end of its note",
+            Some(&format!("write `{fixed}~`")),
         ));
+        return Some(vec![(
+            Tok::Note(NoteSyntax {
+                tie: Some(tilde),
+                ..n
+            }),
+            at(0, word.len()),
+        )]);
     }
-    Some(Tok::Note(NoteSyntax {
-        tie: Some(tilde(0)),
-        ..n
-    }))
+    None
 }
 
 /// What follows the octave digit of a rest written with one (`r4/4` gives `/4`, `r4` gives
@@ -1433,6 +1522,7 @@ fn rest_length(word: &str) -> Option<Result<(u8, u8), NoteError>> {
     Some(note(&as_note, Span { start: 0, end: 0 }).map(|n| n.length.expect("a length was written")))
 }
 
+/// Reads a whole word as `NOTE = LETTER [ACCIDENTAL] [OCTAVE] [LENGTH]`.
 fn note(word: &str, span: Span) -> Result<NoteSyntax, NoteError> {
     let mut rest = word;
     let letter = match rest.as_bytes().first() {
