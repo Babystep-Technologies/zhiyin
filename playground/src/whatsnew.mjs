@@ -3,6 +3,16 @@
 
 export const WHATS_NEW = [
   {
+    version: "0.5",
+    summary: "The piano, and chords: notes struck together.",
+    items: [
+      { topic: "piano", name: "Piano", text: "part pno piano gives two staves, pno.rh for the right hand and pno.lh for the left, drawn as one grand staff and played as one instrument. A hand you leave out of a block rests, with a hint.", example: "part pno piano\npno.rh: C5/2 E5\npno.lh: C3/1" },
+      { topic: "chord", name: "Chords", text: "Notes in square brackets sound together, with one length written after the bracket. A pitch without an octave takes the octave of the pitch before it, in the chord or outside it: the running octave.", example: "melody: [C4 E4 G4]/2 [D4 F4 A4]/2" },
+      { topic: "chord-q", name: "q repeats the chord", text: "q plays the last chord of the line again. Write a length after it (q/4) or let the running length carry.", example: "melody: [C4 E4 G4]/4 q q q" },
+      { topic: "chord-tie", name: "Ties with chords", text: "~ after a pitch inside the chord ties that pitch to the same pitch of the next chord (or note); ~ after the chord's length ties every pitch. A note can be tied to a chord that has its pitch.", example: "melody: [C4~ E4]/2 [C4 F4]/2" },
+    ],
+  },
+  {
     version: "0.4",
     summary: "Ties: one sound held across notes and barlines.",
     items: [
@@ -45,7 +55,7 @@ export const WHATS_NEW = [
       { topic: "title", name: "title", text: "The piece's title, printed above the score.", example: 'title "Ode to Joy"\nmelody: E4/4 E F G' },
       { topic: "time", name: "time", text: "The time signature; 4/4 if you leave it out.", example: "time 3/4\nmelody: C4/4 D E | F/2." },
       { topic: "tempo", name: "tempo", text: "Quarter notes per minute; 120 if you leave it out.", example: "tempo 90\nmelody: C4/4 E G C5" },
-      { topic: "part", name: "part", text: "A name and an instrument: violin, flute or cello. Without a part line, the piece has one staff, melody.", example: "part vc cello\nvc: C3/2 G" },
+      { topic: "part", name: "part", text: "A name and an instrument: violin, flute, cello or piano. Without a part line, the piece has one staff, melody.", example: "part vc cello\nvc: C3/2 G" },
       { topic: "blocks", name: "Blocks", text: "Bars written together for every part, with an optional bar range. A part left out of a block rests for it, with a hint.", example: "part vn violin\npart vc cello\nblock 1..2 {\n  vn: G4/2 A | B/1\n  vc: G2/1 | D3/1\n}" },
       { topic: "comments", name: "Comments", text: "// starts a comment that runs to the end of the line.", example: "// the first phrase\nmelody: C4/4 D E F" },
     ],
