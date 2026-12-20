@@ -19,3 +19,11 @@
 - Evidence: verify PASS 1003/1003, selftest 6/6 at 3606c07. Snapshots read: grand staff XML has `<staves>2</staves>`, clef numbers 1 and 2, one `<backup>` per bar; MIDI has one track `pno`.
 - For P22: Verovio draws the brace as `class="grpSym"` (one per system). Oddity: the first full verify run of the session failed 972/973 once and passed on rerun (not reproduced).
 - Spec: R1, R12, codes E0314 and E0315, the 0.5 row (`let` removed).
+
+## 2026-12-20 F38: chords
+
+- `[G3 B D4]/2.` parses (the lexer makes `[` and `]` their own tokens; the length and a `~` touch the `]`), resolves to a new `Chord` event (pitches stored low to high, one written length, per-pitch `tie_next` flag not yet used) and is checked by invariant 9. MusicXML writes the first pitch as a note and the others with `<chord/>`; MIDI writes one note per pitch. The oracle reads a chord as one row per pitch.
+- The running octave is the last pitch written, inside a chord too; the leap hint looks only at the chord's first pitch (D6).
+- `011-E0208` now tests grace notes (chords no longer arrive later), so grace notes say 0.7 in the code already; the rest of the version table is F42.
+- Temporary until later features: a `~` in a chord says E0208 "ties with chords are not built yet" (F41), and an unclosed, empty or length-carrying chord gets a generic not-a-note error (F39). A note tied into a chord gives E0313 until F41.
+- Evidence: verify PASS 1051/1051, selftest 6/6 at 4c9fd2f. Read: 027a IR (one chord event, three notes), 027f MusicXML (sharp on the first F, natural on the second F, `<chord/>` on the upper pitches), 027g MIDI (62, 66, 69).
