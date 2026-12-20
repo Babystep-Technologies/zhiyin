@@ -19,7 +19,7 @@ Decisions in the draft that need your eye (each has a proposal in the contract):
 
 Contract section 6, `031d-E0208-slur` (`melody: (C4/2 D)`), expected one diagnostic ("positions and the absence of a second diagnostic are confirmed at implementation"). The compiler has always reported **each** parenthesis, so it gives two: E0208 at 1:9 (the `(`) and at 1:16 (the `)`), both "marks and slurs arrive in 0.9". I wrote the fixture with both, since that is what 0.2 onward does and F42 only changes the version number. If you want one message per slur instead, that is a small change in a later version (0.9, when slurs arrive anyway).
 
-## Q3 · 2026-12-20 · F43 spike done · open, needed before Revision 1 (F44, F45)
+## Q3 · 2026-12-20 · F43 spike done · answered
 
 The spike (`loops/0.5/SPIKE.md`) found RustySynth works, in WebAssembly and natively. I need three answers before I write Revision 1:
 
@@ -28,3 +28,5 @@ The spike (`loops/0.5/SPIKE.md`) found RustySynth works, in WebAssembly and nati
 3. **How `zy play` makes sound:** (A, recommended) render to a WAV file and hand it to the system player (`afplay`, `aplay`/`paplay`, PowerShell), plus `zy play --out file.wav` for tests; no audio library. (B) a real-time audio library (`cpal`): smoother but a bigger dependency and system headers on Linux.
 
 Also decide when convenient: whether the tests that listen (loudness of notes and rests, as in the spike) belong in `./verify` layer 5 or a new layer.
+
+**Answers (2026-12-20, Marshall).** 1 and 2: "approve both" (RustySynth, and GeneralUser GS with the first-Play download). 3: "wav file sounds good". 4: "it should go into ./verify". Revision 1 was written from these and approved ("approve Revision 1").

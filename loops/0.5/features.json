@@ -118,8 +118,13 @@
     },
     {
       "id": "F44",
-      "title": "SoundFont playback in the playground (outline; exact in Revision 1 after the spike)",
-      "fixtures": [],
+      "title": "The synthesizer and zy play (Revision 1, D14 to D17, D19, D20): zy-synth, tools/fetch_soundfont.py, zy play, layer 5b, the layer-10 equality check, selftest cases",
+      "fixtures": [
+        "032a-play-wav",
+        "032b-play-piano",
+        "032c-play-errors",
+        "032d-play-no-sound"
+      ],
       "depends_on": [
         "F43"
       ],
@@ -128,8 +133,13 @@
     },
     {
       "id": "F45",
-      "title": "zy play (outline; exact in Revision 1 after the spike)",
-      "fixtures": [],
+      "title": "SoundFont playback in the playground (Revision 1, D18): loading state, buffer player, P4 changed, P27 to P29, What's new sound item, footer notice",
+      "fixtures": [
+        "P4",
+        "P27",
+        "P28",
+        "P29"
+      ],
       "depends_on": [
         "F44"
       ],
