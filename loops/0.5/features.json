@@ -14,8 +14,8 @@
         "026e-piano-two-bars"
       ],
       "depends_on": [],
-      "passes": false,
-      "evidence": null
+      "passes": true,
+      "evidence": "verify PASS 1003/1003 and selftest PASS 6/6 at 3606c07"
     },
     {
       "id": "F38",
