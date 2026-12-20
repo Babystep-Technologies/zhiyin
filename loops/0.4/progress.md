@@ -50,3 +50,11 @@
 - **Evidence:** `./verify` PASS 900/900 and `--selftest` PASS 4/4 at 63d5ad5. Read: 024a D at 960 for 2880 ticks, a half tied to a quarter; 024b three tied D pieces (half, eighth, dotted quarter); 024f a sharp in bar 1 only, a dotted half then a quarter, no sign on the held piece.
 - **Open:** Q2, the draft revision for `zy render` (`REVISION-1-DRAFT.md`), waits for Marshall.
 - **Next:** F34, the MIDI end.
+
+## 2026-12-19 F34: the MIDI file ends with the score
+
+- **Changed:** every track's end-of-track is at the end of the last bar (`end_tick` in `zy-midi`); the dump ends with `end <ticks>`. `tools/oracle.py` compares the MIDI's end (longest track, in whole notes) with the score's end from music21. The playground's `readMidi` still returns the array of notes and now also sets `notes.end` (seconds); Play waits for it. Spec: "Where the file ends". Fixtures 023a (ends at 3840) and 023b (`R` alone: no notes, ends at 3840).
+- **Evidence:** `./verify` PASS 912/912 and `--selftest` PASS 4/4 at b47a8ce. All 54 changed `__midi` snapshots differ by exactly one added `end` line (checked with `git diff --numstat`: 1 insertion, 0 deletions each). Spot checks: 017a 3840, 017d (three bars of 3/4) 8640, 019b (two bars of 3/4) 5760. The contract said 43 snapshots; 11 more were added by F30 to F33.
+- **Mutation checks:** ending every track at its last note made 023a fail layer 5 ("the MIDI file ends at 3/4 but the score ends at 1"). Ending only the part tracks did not fail, because the tempo track already ends at the score's end, and that is fine: the file's end is the longest track.
+- **Surprise:** `./verify --fixture` reuses the built `zy`; a mutation needs `cargo build -p zy-cli` first or it checks the old binary.
+- **Next:** F35, the playground (What's new for 0.4, P17 to P21).
