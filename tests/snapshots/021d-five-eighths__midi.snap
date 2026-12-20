@@ -7,3 +7,4 @@ tempo-us-per-quarter 500000
 track melody channel 1 program 1
 note melody key 60 start 0 length 2400
 note melody key 62 start 2400 length 1440
+end 3840

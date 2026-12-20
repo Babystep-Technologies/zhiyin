@@ -22,7 +22,7 @@ export class Player {
   /**
    * Plays a MIDI file from the start, replacing anything already playing.
    * @param {Uint8Array} midi
-   * @param {() => void} onEnd called when the last note has finished, or on stop
+   * @param {() => void} onEnd called when the file has ended, or on stop
    */
   async play(midi, onEnd) {
     this.stop();
@@ -49,7 +49,8 @@ export class Player {
       osc.stop(end);
       this.#voices.push(osc);
     }
-    const last = notes.reduce((m, n) => Math.max(m, n.end), 0);
+    // Stay on until the file ends, not just until the last note: a rest at the end is heard.
+    const last = notes.reduce((m, n) => Math.max(m, n.end), notes.end ?? 0);
     this.#onEnd = onEnd;
     this.#timer = setTimeout(() => this.stop(), (LEAD_IN + last) * 1000 + 50);
   }

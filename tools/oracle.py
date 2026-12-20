@@ -194,6 +194,22 @@ def notes_from_midi(mid: Path) -> list[dict]:
     return rows
 
 
+def midi_end(mid: Path) -> Fraction:
+    """Where the MIDI file ends, in whole notes: the longest track up to its end-of-track."""
+    import mido
+
+    f = mido.MidiFile(str(mid))
+    return Fraction(max(sum(m.time for m in track) for track in f.tracks), TICKS_PER_WHOLE)
+
+
+def score_end(xml: Path) -> Fraction:
+    """Where the score ends, in whole notes: the end of its last bar (contract 0.4, T8)."""
+    import music21
+
+    score = music21.converter.parse(str(xml), format="musicxml")
+    return Fraction(score.highestTime) / 4
+
+
 def check_reader(fixture: Path, out: Path) -> dict:
     expected_path = fixture / "expected.notes"
     rests_path = fixture / "expected.rests"
@@ -246,6 +262,11 @@ def check_reader(fixture: Path, out: Path) -> dict:
             if e != g:
                 problems.append(f"MIDI note {i + 1}: expected {e}, got {g}")
                 break
+
+    # The sound lasts as long as the score, so a rest at the end is heard (contract 0.4, T8).
+    sound_ends, score_ends = midi_end(mid), score_end(xml)
+    if sound_ends != score_ends:
+        problems.append(f"the MIDI file ends at {sound_ends} but the score ends at {score_ends}")
 
     for r in exp_rests:
         for n in midi:

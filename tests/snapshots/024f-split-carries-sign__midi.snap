@@ -9,3 +9,4 @@ note melody key 60 start 0 length 960
 note melody key 66 start 960 length 3840
 note melody key 67 start 4800 length 1920
 note melody key 69 start 6720 length 960
+end 7680

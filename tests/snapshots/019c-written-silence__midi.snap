@@ -8,3 +8,4 @@ track vn channel 1 program 41
 track vc channel 2 program 43
 note vn key 60 start 0 length 3840
 note vn key 62 start 3840 length 3840
+end 7680

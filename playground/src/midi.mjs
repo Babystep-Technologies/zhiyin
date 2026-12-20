@@ -8,7 +8,8 @@
 /**
  * @param {Uint8Array} bytes a Standard MIDI File
  * @returns {{ key: number, velocity: number, channel: number, start: number, end: number }[]}
- *   notes sorted by start time, in seconds
+ *   notes sorted by start time, in seconds. The array's `end` property is where the file ends, in
+ *   seconds: the score's end, which can be later than the last note (a rest at the end is heard)
  */
 export function readMidi(bytes) {
   const data = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -38,6 +39,7 @@ export function readMidi(bytes) {
 
   const tempos = []; // { tick, usPerQuarter }
   const raw = []; // { key, velocity, channel, startTick, endTick }
+  let fileEndTick = 0; // the latest end-of-track of any track
   for (let t = 0; t < trackCount; t++) {
     if (text(4) !== "MTrk") throw new Error(`track ${t + 1}: missing MTrk`);
     const end = u32() + at;
@@ -79,6 +81,7 @@ export function readMidi(bytes) {
         }
       }
     }
+    fileEndTick = Math.max(fileEndTick, tick);
     at = end;
   }
 
@@ -97,7 +100,9 @@ export function readMidi(bytes) {
     return time + ((tick - lastTick) * usPerQuarter) / division / 1e6;
   };
 
-  return raw
+  const notes = raw
     .map((n) => ({ key: n.key, velocity: n.velocity, channel: n.channel, start: seconds(n.startTick), end: seconds(n.endTick) }))
     .sort((a, b) => a.start - b.start || a.key - b.key);
+  notes.end = seconds(fileEndTick);
+  return notes;
 }

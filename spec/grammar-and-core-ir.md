@@ -407,6 +407,8 @@ where step is C 0, D 2, E 4, F 5, G 7, A 9, B 11. So F-sharp 4 is 12 × 5 + 5 + 
 
 **The score reading in 0.1–0.2.** A *lowering* to MusicXML: each `Duration` becomes a note type and dots, each `Pitch` a step, alteration and octave, each `KeySpan` a key signature given as a count of sharps or flats, each `Staff` its clef. MusicXML's `divisions` (units per quarter note) is computed from the shortest length used. Printed accidentals are computed here, not stored.
 
+**Where the file ends (0.4).** The MIDI file ends where the score ends: the end-of-track of every track is at the end of the last bar, so a rest at the end of a piece is heard as silence (`C4/4 D E r` lasts 2.0 seconds at 120, not 1.5). A tied note is one note-on and one note-off, as long as all its pieces. The text dump of the file ends with a line `end <ticks>`.
+
 **The agreement property.** Both readings must agree on which notes exist, when they start, how long they last and what pitch they sound. Drawn as a diagram, the two paths from a Core IR value to "a list of sounding notes" must give the same answer: directly through the sound reading, or through the score and a MusicXML reader. In CS terms this is a *commuting diagram*. It is also check 3 of the implementation plan: music21 reads Zhiyin's MusicXML, and its notes are compared with the MIDI dump and the hand-written expected list. Every fixture runs it.
 
 ## How it extends

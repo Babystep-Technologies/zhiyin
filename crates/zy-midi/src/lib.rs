@@ -50,6 +50,18 @@ pub fn notes(piece: &Piece) -> Vec<MidiNote> {
     out
 }
 
+/// The tick at which the file ends: the end of the last bar, so a rest at the end is heard (T8).
+pub fn end_tick(piece: &Piece) -> i64 {
+    piece
+        .parts
+        .iter()
+        .flat_map(|p| &p.staves)
+        .flat_map(|s| &s.bars)
+        .map(|b| to_ticks(b.start + b.length))
+        .max()
+        .unwrap_or(0)
+}
+
 /// A readable dump of the file's musical content, for snapshots.
 pub fn dump(piece: &Piece) -> String {
     let mut s = format!(
@@ -70,6 +82,7 @@ pub fn dump(piece: &Piece) -> String {
             n.track, n.key, n.start, n.length
         ));
     }
+    s.push_str(&format!("end {}\n", end_tick(piece)));
     s
 }
 
@@ -95,7 +108,9 @@ pub fn write(piece: &Piece) -> Vec<u8> {
         let dd = bar.time.unit.trailing_zeros() as u8;
         push_meta(&mut conductor, 0, 0x58, &[bar.time.beats, dd, 24, 8]);
     }
-    push_meta(&mut conductor, 0, 0x2F, &[]);
+    // Every track ends with the score, not with its last note.
+    let end = end_tick(piece);
+    push_meta(&mut conductor, end as u32, 0x2F, &[]);
     tracks.push(conductor);
 
     let all = notes(piece);
@@ -121,7 +136,7 @@ pub fn write(piece: &Piece) -> Vec<u8> {
             track.extend_from_slice(&[status, key, velocity]);
             last = tick;
         }
-        push_meta(&mut track, 0, 0x2F, &[]);
+        push_meta(&mut track, (end - last) as u32, 0x2F, &[]);
         tracks.push(track);
     }
 

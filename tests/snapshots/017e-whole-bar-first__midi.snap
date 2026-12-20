@@ -6,3 +6,4 @@ ticks-per-quarter 960
 tempo-us-per-quarter 500000
 track melody channel 1 program 1
 note melody key 60 start 3840 length 3840
+end 7680
