@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0402",
+    "severity": "error",
+    "line": 2,
+    "column": 14,
+    "message": "bar 1 of melody lasts 1 whole note; 3/4 is 1/4 shorter",
+    "help": "shorten the bar by a quarter note, or end it earlier with `|`"
+  }
+]

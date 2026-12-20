@@ -1,0 +1,5 @@
+# Contract 0.4, section 6, 024a-split-at-barline. The D runs a quarter into bar 2.
+# staff   bar  start  length  pitch
+melody    1    0      1/4     C4
+melody    1    1/4      3/4     D4
+melody    2    1      1/2     E4

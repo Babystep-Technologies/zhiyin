@@ -222,6 +222,8 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
             diags.append(&mut found);
             // The note a `~` has just tied: its index in `events[k]` and its pitch.
             let mut pending: Option<Tied> = None;
+            // T12: how much of a note split at the last barline runs on into this bar.
+            let mut held = Time::from_integer(0);
             for (j, written) in full.iter().enumerate() {
                 // Fits u32: a block's bar count matches its lines, or it was reported above.
                 let number = (start + j as u64) as u32;
@@ -258,13 +260,24 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                     continue;
                 }
                 let whole_bar = matches!(written.as_slice(), [Item::BarRest(_)]);
-                if !first_note_error && !whole_bar {
-                    diags.extend(bar_check(source, &line.staff, number, time, written));
+                let next = full.get(j + 1);
+                let split = if first_note_error || whole_bar {
+                    None
+                } else {
+                    split_last_note(time, held, written, next.map(Vec::as_slice))
+                };
+                if !first_note_error && !whole_bar && split.is_none() {
+                    diags.extend(bar_check(source, &line.staff, number, time, held, written));
                 }
-                let mut now = Time::from_integer((number - 1) as i64) * time.bar_length();
+                let incoming = std::mem::replace(&mut held, Time::from_integer(0));
+                let mut now =
+                    Time::from_integer((number - 1) as i64) * time.bar_length() + incoming;
+                if let Some(s) = &split {
+                    held = s.over;
+                }
                 // A2-A4: a written accidental lasts to the barline, for the same letter and octave.
                 let mut in_bar: HashMap<(Letter, i8), i8> = HashMap::new();
-                for item in written {
+                for (at, item) in written.iter().enumerate() {
                     let (n, octave, (base, dots)) = match item {
                         Item::BarRest(span) => {
                             diags.extend(pending.take().map(|t| no_note_to_join(source, &t)));
@@ -335,10 +348,20 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                         octave: *octave,
                     };
                     diags.extend(midi_range(source, n.span, pitch));
-                    let dur = Duration {
+                    let mut dur = Duration {
                         base: *base,
                         dots: *dots,
                     };
+                    // T12: the bar's last note runs past the barline: it is cut there and the
+                    // pieces are tied, the first on this side, the rest on both sides.
+                    let mut more: Vec<Duration> = Vec::new();
+                    if let Some(s) = split.as_ref().filter(|_| at + 1 == written.len()) {
+                        let text = source[n.span.start as usize..n.span.end as usize]
+                            .trim_end_matches('~');
+                        hints.push(split_hint(source, n.span, text, number, s));
+                        dur = s.inside[0];
+                        more = s.inside[1..].iter().chain(&s.outside).copied().collect();
+                    }
                     // A note after a `~` of the same pitch is another piece of the tied note.
                     let key_alter = block.key.map_or(0, |k| k.alter_for(n.letter));
                     let name = spell(pitch, n.accidental == Some(0), key_alter);
@@ -346,6 +369,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                         Some(t) if t.pitch == pitch => {
                             if let EventKind::Note { tied, .. } = &mut events[k][t.event].kind {
                                 tied.push(dur);
+                                tied.extend(&more);
                             }
                             true
                         }
@@ -379,7 +403,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                             kind: EventKind::Note {
                                 pitch,
                                 written: dur,
-                                tied: Vec::new(),
+                                tied: more,
                             },
                             src: Some(n.span),
                         });
@@ -850,11 +874,13 @@ fn bar_check(
     staff: &str,
     number: u32,
     time: TimeSig,
+    held: Time,
     items: &[Item<'_>],
 ) -> Option<Diagnostic> {
     let full = time.bar_length();
     let meter = format!("{}/{}", time.beats, time.unit);
-    let mut total = Time::from_integer(0);
+    // The part of a split note held over from the bar before counts first (T12).
+    let mut total = held;
     let mut first_over = None;
     for item in items {
         total += item.length().map_or(Time::from_integer(0), Duration::value);
@@ -897,6 +923,85 @@ fn bar_check(
             )
         })
     }
+}
+
+/// How a note is cut at the barline (T12).
+struct Split {
+    /// The pieces that fit in this bar, longest first.
+    inside: Vec<Duration>,
+    /// The pieces that go into the next bar.
+    outside: Vec<Duration>,
+    /// The length of the part in the next bar.
+    over: Time,
+}
+
+/// T12: when the bar's last note starts inside the bar and runs past its end, but not past the
+/// whole of the next bar, and both parts can be written, how to cut it. `None` for anything else
+/// (the bar is then checked as it always was).
+fn split_last_note(
+    time: TimeSig,
+    held: Time,
+    items: &[Item<'_>],
+    next: Option<&[Item<'_>]>,
+) -> Option<Split> {
+    let full = time.bar_length();
+    let Some(Item::Note(_, _, (base, dots))) = items.last() else {
+        return None;
+    };
+    // The next bar must exist and be written out in notes and rests, not empty or an `R`.
+    let next = next?;
+    if next.is_empty() || next.iter().any(|i| matches!(i, Item::BarRest(_))) {
+        return None;
+    }
+    let last = Duration {
+        base: *base,
+        dots: *dots,
+    }
+    .value();
+    let before = items[..items.len() - 1].iter().fold(held, |t, i| {
+        t + i.length().map_or(Time::from_integer(0), Duration::value)
+    });
+    let total = before + last;
+    let over = total - full;
+    if before >= full || over <= Time::from_integer(0) || over > full {
+        return None;
+    }
+    Some(Split {
+        inside: pieces(full - before)?,
+        outside: pieces(over)?,
+        over,
+    })
+}
+
+/// H0401: a note was cut at the barline. Says how to write the tie by hand.
+fn split_hint(source: &str, span: Span, text: &str, number: u32, split: &Split) -> Diagnostic {
+    let name = text.split('/').next().unwrap_or(text);
+    let write = |ds: &[Duration], last_tied: bool| -> String {
+        let n = ds.len();
+        ds.iter()
+            .enumerate()
+            .map(|(i, d)| {
+                let tie = if i + 1 < n || last_tied { "~" } else { "" };
+                format!("{name}/{}{}{tie}", d.base, ".".repeat(usize::from(d.dots)))
+            })
+            .collect::<Vec<_>>()
+            .join(" ")
+    };
+    diagnostic(
+        source,
+        Severity::Hint,
+        "H0401",
+        span,
+        format!(
+            "`{text}` runs past the end of bar {number}, so it is split and tied into bar {}",
+            number + 1
+        ),
+        Some(format!(
+            "write the tie yourself, such as `{} | {}`",
+            write(&split.inside, true),
+            write(&split.outside, false)
+        )),
+    )
 }
 
 /// The fewest written lengths that add up to `amount` exactly, longest first: 3/8 is a dotted
