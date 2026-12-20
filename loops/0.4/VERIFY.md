@@ -17,33 +17,30 @@ Expect **`PASS: 973/973 checks`** (it may differ by a few if fixtures were added
 
 - [ ] `./verify` ends with `PASS` and `--selftest` with `PASS: 6/6`
 
-## 2. See the scores
+## 2. See the scores (in the playground)
 
-```bash
-export PATH="$HOME/.local/bin:$PATH"
-for f in 021a-tie-in-bar 021b-tie-across-barline 021e-sharp-carried 021g-reminder-after-tie 024a-split-at-barline 024b-split-in-pieces 024f-split-carries-sign; do
-  cargo run -q -p zy-cli -- render tests/fixtures/$f/input.zy --out target/look/$f 2>/dev/null
-done
-open target/look/*/score.svg
-```
+Start the playground as in section 4 and paste each text into the editor. Judge by eye: does each tie look like a tie in a printed score (a curve above or below, not crossing other notes), and is each reminder sign placed and sized right?
 
-| Score | Source | Look for |
-| --- | --- | --- |
-| `021a-tie-in-bar` | `melody: C4/4 D/2~ D/4` | A quarter C, then a **half D tied to a quarter D** with a curve between them |
-| `021b-tie-across-barline` | `time 3/4` ⏎ `melody: C4/4 D/2~ \| D/4 E F` | The D's tie **crosses the barline** and curves clearly |
-| `021e-sharp-carried` | `melody: F#4/1~ \| F/1` | A sharp on the first F only; the second, tied F has **no sign** |
-| `021g-reminder-after-tie` | `melody: C4/2 F#/2~ \| F/2 F/2` | Bar 2: the tied F-sharp has no sign; the **second F has a natural in parentheses** |
-| `024a-split-at-barline` | `time 3/4` ⏎ `melody: C4/4 D/2. \| E/2` | A **half D in bar 1 tied to a quarter D in bar 2**, then E |
-| `024b-split-in-pieces` | `melody: C4/4. D/1 \| E/2 F/8` | Three D pieces joined by **two ties**: a half and an eighth in bar 1, a dotted quarter in bar 2 |
-| `024f-split-carries-sign` | `melody: C4/4 F#/1 \| G/2 A/4` | A sharp on the F in bar 1; a **dotted half tied to a quarter**; no sign on the held piece |
-
-Judge by eye: does each tie look like a tie in a printed score (above or below the notes, not crossing other notes), and is the reminder natural placed and sized right? Also try a long score (`python3 -c "print('melody: C4/1' + ' | D/1' * 149)" > /tmp/long.zy`, then `zy render /tmp/long.zy --out /tmp/long`): the pages should be `score.svg`, `score-2.svg`, and so on.
+| Paste | Look for |
+| --- | --- |
+| `melody: C4/4 D/2~ D/4` | A quarter C, then a **half D tied to a quarter D** with a curve between them |
+| `time 3/4` ⏎ `melody: C4/4 D/2~ \| D/4 E F` | The D's tie **crosses the barline** and curves clearly |
+| `melody: F#4/1~ \| F/1` | A sharp on the first F only; the second, tied F has **no sign** |
+| `melody: C4/2 F#/2~ \| F/2 F/2` | Bar 2: the tied F-sharp has no sign; the **second F has a natural in parentheses** |
+| `key G major` ⏎ `melody: F=4/1~ \| F/1` | The natural sign on the first F only; the second F is natural too, with no sign (the key would make it sharp, the tie keeps it natural) |
+| `key G major` ⏎ `melody: F4/1~ \| F/1` | Both Fs are F-sharp from the key; **no signs at all** |
+| `time 3/4` ⏎ `melody: C4/4 D/2. \| E/2` | A **half D in bar 1 tied to a quarter D in bar 2**, then E; one blue hint |
+| `melody: C4/4. D/1 \| E/2 F/8` | Three D pieces joined by **two ties**: a half and an eighth in bar 1, a dotted quarter in bar 2 |
+| `melody: C4/4 F#/1 \| G/2 A/4` | A sharp on the F in bar 1; a **dotted half tied to a quarter**; no sign on the held piece |
+| `melody: C4/1~ \| C/1~ \| C/1~ \| C/1` | One note held over **four bars**: three ties, none crossing another note |
+| `part vn violin` ⏎ `part vc cello` ⏎ `block 1..2 {` ⏎ `  vn: C5/1~ \| C/2 D` ⏎ `  vc: C3/2~ C/2 \| G2/1` ⏎ `}` | Two staves, a tie in each, one above the other: the curves must not collide |
+| `melody: C4/1~ \| C/1 \| D/1~ \| D/1 \| E/1~ \| E/1 \| F/1~ \| F/1 \| G/1~ \| G/1 \| A/1~ \| A/1 \| B/1~ \| B/1 \| C5/1~ \| C/1` | A long line: look at a tie that falls **at the end of a system** (the line break). It should continue sensibly on the next line |
 
 - [ ] Every tie and reminder looks right in every row
 
 ## 3. Hear the music
 
-`open target/verify/fixtures/<name>/score.mid` after `./verify` has run (GarageBand or QuickTime).
+Press **Play** in the playground for each text below, or `open target/verify/fixtures/<name>/score.mid` after `./verify` has run (GarageBand or QuickTime).
 
 | File | What you should hear |
 | --- | --- |
