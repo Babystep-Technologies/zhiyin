@@ -34,16 +34,24 @@ let lastGoodMidi = null; // and its MIDI file, which Play sounds
 const player = new Player();
 
 function showPlayState() {
-  playButton.disabled = lastGoodMidi === null && !player.playing;
-  playButton.textContent = player.playing ? "■ Stop" : "▶ Play";
-  playButton.setAttribute("aria-label", player.playing ? "Stop playback" : "Play the score");
+  const state = player.loading ? "loading" : player.playing ? "playing" : "idle";
+  playButton.dataset.state = state;
+  playButton.disabled = lastGoodMidi === null && state === "idle";
+  playButton.textContent = state === "loading" ? player.loadingText : state === "playing" ? "■ Stop" : "▶ Play";
+  playButton.setAttribute("aria-busy", String(state === "loading"));
+  playButton.setAttribute("aria-label", state === "playing" ? "Stop playback" : state === "loading" ? "Loading the sound" : "Play the score");
 }
 
 playButton.addEventListener("click", async () => {
+  if (player.busy) return;
   if (player.playing) {
     player.stop();
   } else if (lastGoodMidi !== null) {
-    await player.play(lastGoodMidi, showPlayState);
+    try {
+      await player.play(lastGoodMidi, showPlayState);
+    } catch {
+      say("The sound could not be loaded; press Play to try again");
+    }
   }
   showPlayState();
 });
@@ -244,7 +252,18 @@ window.addEventListener("resize", () => {
 });
 
 // For the browser tests and for curious users in the console.
-window.zhiyinPlayground = { toolkit, compile: zy.compile, player };
+window.zhiyinPlayground = {
+  toolkit,
+  compile: zy.compile,
+  player,
+  /** The sound of a source text, as plain arrays (waits for the sounds to load). */
+  async renderSound(text) {
+    const out = zy.compile(text);
+    if (out.midi === null) throw new Error("the text does not compile");
+    const sound = await player.render(out.midi);
+    return { rate: sound.rate, left: Array.from(sound.left), right: Array.from(sound.right) };
+  },
+};
 
 buildWhatsNew();
 

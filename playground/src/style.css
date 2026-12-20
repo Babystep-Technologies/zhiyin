@@ -194,3 +194,6 @@ textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
 #play:disabled { opacity: 0.4; cursor: default; }
 #play:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 .score-note { text-transform: none; letter-spacing: 0; margin-left: 0.4rem; }
+.notice { padding: 0 1.25rem 1rem; color: var(--muted); font-size: 0.8rem; }
+.notice a { color: inherit; }
+#play[data-state="loading"] { cursor: progress; }

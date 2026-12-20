@@ -10,6 +10,7 @@ export const WHATS_NEW = [
       { topic: "chord", name: "Chords", text: "Notes in square brackets sound together, with one length written after the bracket. A pitch without an octave takes the octave of the pitch before it, in the chord or outside it: the running octave.", example: "melody: [C4 E4 G4]/2 [D4 F4 A4]/2" },
       { topic: "chord-q", name: "q repeats the chord", text: "q plays the last chord of the line again. Write a length after it (q/4) or let the running length carry.", example: "melody: [C4 E4 G4]/4 q q q" },
       { topic: "chord-tie", name: "Ties with chords", text: "~ after a pitch inside the chord ties that pitch to the same pitch of the next chord (or note); ~ after the chord's length ties every pitch. A note can be tied to a chord that has its pitch.", example: "melody: [C4~ E4]/2 [C4 F4]/2" },
+      { topic: "sound", name: "Sound", text: "Play now sounds like the instrument: piano, violin, flute or cello. The first Play downloads the sounds once (32 MB). On the command line, zy play does the same.", example: "part vn violin\npart vc cello\nblock 1 {\n  vn: G4/4 A B C5\n  vc: C3/2 G2\n}" },
     ],
   },
   {

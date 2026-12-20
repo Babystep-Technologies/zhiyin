@@ -1,18 +1,29 @@
-// Contract 0.1, section 6, "Playground browser tests": P4 (F14).
+// Contract 0.1, section 6, "Playground browser tests": P4 (F14); changed by contract 0.5,
+// Revision 1 (F45): Play now plays the rendered sound of the SoundFont, not a simple tone.
 //
-// Before the page loads, OscillatorNode.start is wrapped so the test can see what
-// the page schedules in Web Audio: each oscillator's frequency and start time.
+// Before the page loads, AudioBufferSourceNode.start is wrapped so the test can see the audio
+// buffer the page plays: its rate, length, samples, and when it starts.
 import { test, expect } from "@playwright/test";
 
-const midiHz = (key) => 440 * 2 ** ((key - 69) / 12);
-
-test("P4: Play schedules MIDI 60, 62, 64, 65, each 0.5 seconds apart at tempo 120", async ({ page }) => {
+test("P4: Play plays one sound buffer, 3.0 s at 44,100 Hz, loud at each of the four notes", async ({ page }) => {
   await page.addInitScript(() => {
-    window.__scheduled = [];
-    const start = OscillatorNode.prototype.start;
-    OscillatorNode.prototype.start = function (when = 0) {
-      window.__scheduled.push({ frequency: this.frequency.value, when });
+    window.__sources = [];
+    window.__oscillators = 0;
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (when = 0) {
+      const b = this.buffer;
+      window.__sources.push({
+        lead: when - this.context.currentTime,
+        rate: b.sampleRate,
+        seconds: b.duration,
+        left: Array.from(b.getChannelData(0)),
+      });
       return start.call(this, when);
+    };
+    const osc = OscillatorNode.prototype.start;
+    OscillatorNode.prototype.start = function (...a) {
+      window.__oscillators++;
+      return osc.apply(this, a);
     };
   });
   await page.goto("/");
@@ -21,11 +32,17 @@ test("P4: Play schedules MIDI 60, 62, 64, 65, each 0.5 seconds apart at tempo 12
   await expect(page.locator("#score svg g.note")).toHaveCount(4);
 
   await page.locator("#play").click();
-  await expect.poll(() => page.evaluate(() => window.__scheduled.length)).toBe(4);
-  const scheduled = await page.evaluate(() => window.__scheduled);
+  await expect.poll(() => page.evaluate(() => window.__sources.length), { timeout: 30_000 }).toBe(1);
+  const s = await page.evaluate(() => ({ ...window.__sources[0], oscillators: window.__oscillators }));
 
-  const expected = [60, 62, 64, 65].map(midiHz);
-  scheduled.forEach((s, i) => expect(s.frequency).toBeCloseTo(expected[i], 2));
-  const first = scheduled[0].when;
-  scheduled.forEach((s, i) => expect(s.when - first).toBeCloseTo(i * 0.5, 6));
+  expect(s.rate).toBe(44100);
+  expect(s.seconds).toBeCloseTo(3.0, 3);
+  expect(s.lead).toBeGreaterThan(0.0);
+  expect(s.lead).toBeLessThan(0.1);
+  expect(s.oscillators).toBe(0);
+  const rms = (from, to) => {
+    const w = s.left.slice(Math.round(from * 44100), Math.round(to * 44100));
+    return Math.sqrt(w.reduce((a, x) => a + x * x, 0) / w.length);
+  };
+  for (const t of [0, 0.5, 1.0, 1.5]) expect(rms(t + 0.05, t + 0.15), `note at ${t} s`).toBeGreaterThanOrEqual(0.003);
 });

@@ -36,6 +36,7 @@ jobs:
       - name: Build the playground
         run: |
           cargo build -p zy-wasm --target wasm32-unknown-unknown --release
+          cargo build -p zy-synth --target wasm32-unknown-unknown --release
           cd playground
           npm ci --no-audit --no-fund
           npm run build
@@ -57,6 +58,8 @@ jobs:
           gcloud storage objects update "gs://${{ vars.GCP_BUCKET }}/$version/**.mjs" --content-type=text/javascript
           gcloud storage objects update "gs://${{ vars.GCP_BUCKET }}/$version/**.wasm" --content-type=application/wasm
           gcloud storage objects update "gs://${{ vars.GCP_BUCKET }}/$version/**" --cache-control="public, max-age=300"
+          # The SoundFont is shared by every version: one copy at /sounds/.
+          gcloud storage rsync --recursive playground/dist/sounds "gs://${{ vars.GCP_BUCKET }}/sounds"
           echo "Archived $version in the bucket"
 
       # Firebase Hosting serves one site, so publish every archived version together.

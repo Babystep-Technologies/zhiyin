@@ -1,76 +1,112 @@
-// Simple playback (F14, decision D7): a plain Web Audio tone for every part.
-// Each part's own instrument sound arrives with SoundFont playback in 0.5; the
-// MIDI file already names each part's General MIDI instrument.
+// Playback (F45, contract 0.5 Revision 1, D18): the whole piece is rendered to sound with the
+// SoundFont, then the sound is played as one audio buffer. The MIDI file names each part's
+// General MIDI instrument, so every part sounds like its instrument.
 import { readMidi } from "./midi.mjs";
+import { renderSound, ready, SOUNDFONT_MB } from "./sound.mjs";
 
-const LEAD_IN = 0.05; // seconds between pressing Play and the first note
-const FADE = 0.01; // seconds of fade in and out, so notes do not click
-const LEVEL = 0.18; // per-note gain; leaves headroom when parts overlap
-
-const frequency = (key) => 440 * 2 ** ((key - 69) / 12);
+const LEAD_IN = 0.05; // seconds between pressing Play and the first sound
 
 export class Player {
   #context = null;
-  #voices = [];
+  #source = null;
   #timer = 0;
+  #onChange = null;
+  #token = 0;
+  #loading = false;
+  #soundsHere = false;
+  #busy = false;
 
-  /** True while notes are scheduled or sounding. */
+  /** True while the sounds download (the first Play only). */
+  get loading() {
+    return this.#loading;
+  }
+
+  /** True from pressing Play until the sound starts: a second press must wait. */
+  get busy() {
+    return this.#busy;
+  }
+
+  /** True while the sound is playing. */
   get playing() {
-    return this.#voices.length > 0;
+    return this.#source !== null;
+  }
+
+  /** What the Play button says while it waits. */
+  get loadingText() {
+    return `Loading sounds (${SOUNDFONT_MB} MB)…`;
   }
 
   /**
    * Plays a MIDI file from the start, replacing anything already playing.
    * @param {Uint8Array} midi
-   * @param {() => void} onEnd called when the file has ended, or on stop
+   * @param {() => void} onChange called when loading starts, when playing starts, and when it ends
    */
-  async play(midi, onEnd) {
+  async play(midi, onChange) {
     this.stop();
+    this.#onChange = onChange;
+    const token = ++this.#token;
     this.#context ??= new AudioContext();
     const ctx = this.#context;
     if (ctx.state === "suspended") await ctx.resume();
 
-    const notes = readMidi(midi);
-    const t0 = ctx.currentTime + LEAD_IN;
-    for (const note of notes) {
-      const start = t0 + note.start;
-      const end = t0 + note.end;
-      const osc = ctx.createOscillator();
-      osc.type = "triangle";
-      osc.frequency.value = frequency(note.key);
-      const gain = ctx.createGain();
-      const peak = LEVEL * (note.velocity / 127);
-      gain.gain.setValueAtTime(0, start);
-      gain.gain.linearRampToValueAtTime(peak, start + FADE);
-      gain.gain.setValueAtTime(peak, Math.max(start + FADE, end - FADE));
-      gain.gain.linearRampToValueAtTime(0, end);
-      osc.connect(gain).connect(ctx.destination);
-      osc.start(start);
-      osc.stop(end);
-      this.#voices.push(osc);
+    // Only the first Play waits for a download; after that the sound takes a moment to make.
+    this.#loading = !this.#soundsHere;
+    this.#busy = true;
+    onChange?.();
+    let sound;
+    try {
+      sound = await renderSound(midi);
+      this.#soundsHere = true;
+    } catch (e) {
+      this.#loading = false;
+      this.#busy = false;
+      onChange?.();
+      throw e;
     }
+    this.#loading = false;
+    this.#busy = false;
+    if (token !== this.#token) return; // stopped while loading
+
+    const buffer = ctx.createBuffer(2, sound.left.length, sound.rate);
+    buffer.copyToChannel(sound.left, 0);
+    buffer.copyToChannel(sound.right, 1);
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.connect(ctx.destination);
+    source.start(ctx.currentTime + LEAD_IN);
+    this.#source = source;
     // Stay on until the file ends, not just until the last note: a rest at the end is heard.
+    // The browser cuts the release tail that the WAV file of `zy play` keeps.
+    const notes = readMidi(midi);
     const last = notes.reduce((m, n) => Math.max(m, n.end), notes.end ?? 0);
-    this.#onEnd = onEnd;
     this.#timer = setTimeout(() => this.stop(), (LEAD_IN + last) * 1000 + 50);
+    onChange?.();
   }
 
-  #onEnd = null;
+  /** Makes the sound of a MIDI file without playing it. */
+  async render(midi) {
+    return renderSound(midi);
+  }
 
-  /** Stops every note at once. */
+  /** Stops the sound at once. */
   stop() {
     clearTimeout(this.#timer);
-    for (const osc of this.#voices) {
+    this.#token++;
+    const source = this.#source;
+    this.#source = null;
+    if (source) {
       try {
-        osc.stop();
+        source.stop();
       } catch {
         // already stopped
       }
-      osc.disconnect();
+      source.disconnect();
     }
-    this.#voices = [];
-    const onEnd = this.#onEnd;
-    this.#onEnd = null;
-    onEnd?.();
+    const had = source !== null || this.#loading;
+    this.#loading = false;
+    this.#busy = false;
+    if (had) this.#onChange?.();
   }
 }
+
+export { ready };

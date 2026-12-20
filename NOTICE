@@ -1,0 +1,10 @@
+Zhiyin sound
+
+The playground and `zy play` make sound with:
+
+- GeneralUser GS 2.0.3, a SoundFont by S. Christian Collins
+  (https://github.com/mrbumpy409/GeneralUser-GS). Its licence allows free use, including in
+  software, and asks that you host your own copy rather than link to his; the playground does.
+  Some of its samples have origins that its licence document describes (documentation/LICENSE.txt
+  in his repository); read it before redistributing the file elsewhere.
+- RustySynth 1.3.8 (https://github.com/sinshu/rustysynth), MIT licence.

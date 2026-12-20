@@ -73,3 +73,10 @@
 New crate `zy-synth` (RustySynth 1.3.8, WAV writer, hand-written SHA-256, wasm exports), `zy play` (`--soundfont`, `--out`, system player, curl fetch with SHA check), `tools/fetch_soundfont.py`, fixtures 032a-d, layer 5b (listening check on all 82 fixtures with notes; floors 0.003 / 0.002 held without change), layer 7b-play, layer 10 sound equality, two selftest cases. CI caches the SoundFont.
 Surprising: wasm and native samples differ by 1 step in about 5 of 264,600 samples, so D20 "byte for byte" became "within 1 step" (Q4, answer A). A clean-cache `zy play` download worked and matched the cached run.
 Evidence: verify PASS 1327/1327, selftest 9/9.
+
+## F45 · 2026-12-20 · SoundFont playback in the playground
+
+`playground/src/sound.mjs` loads the zy-synth WebAssembly and the SoundFont once; `Player` renders the piece and plays one audio buffer (the oscillator tone is gone). The Play button has `data-state` idle / loading / playing; only the first Play shows loading (with the 32 MB size). P4 changed as Revision 1 says; P27 to P29 added; P7 requires the `sound` topic; footer and `NOTICE` carry the licence note; build copies the SoundFont to `dist/sounds/`; deploy builds zy-synth and publishes `sounds/` once for all versions.
+Surprising: my first version showed `loading` on later Plays while rendering; P28 caught it, so loading now means the download only.
+Not checked: the deploy workflow change has not run on GitHub; the version label stays 0.4 until Marshall approves 0.5.0.
+Evidence: verify PASS 1330/1330, selftest 9/9.

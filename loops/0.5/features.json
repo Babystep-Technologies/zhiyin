@@ -143,8 +143,8 @@
       "depends_on": [
         "F44"
       ],
-      "passes": false,
-      "evidence": null
+      "passes": true,
+      "evidence": "verify PASS 1330/1330, selftest 9/9, at PENDING"
     },
     {
       "id": "F46",
