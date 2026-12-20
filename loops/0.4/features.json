@@ -68,8 +68,8 @@
       "depends_on": [
         "F32"
       ],
-      "passes": false,
-      "evidence": null
+      "passes": true,
+      "evidence": "verify PASS 900/900 and selftest PASS 4/4 at 63d5ad5"
     },
     {
       "id": "F34",

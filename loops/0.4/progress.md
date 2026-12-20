@@ -42,3 +42,11 @@
 - **Edge cases tried:** `~ C4/1` (E0109 at 1:9, generic help); `C4/2~~~ C/2` (one E0109); `C4/2~ R` (only E0404: the misplaced `R` already skips its bar); `C#4/2~ Db4/2` (E0503, naming both spellings); `tempo 90~` (E0202, as before); a tie before a note in the next bar of a different pitch (E0503 in addition to the bar-sum errors my own bad input caused).
 - **One choice:** a stray `~` after a note that already has one reads as a stray tie with generic help ("write `~` right after the note it joins"), not "only once". Rare; the F29-style audit can reword it.
 - **Next:** F33, the automatic split.
+
+## 2026-12-19 F33: the automatic split
+
+- **Changed:** the last note of a bar that runs past the barline, but not past the whole next bar, is cut there and tied, each side in the fewest notes (5/8 is a half and an eighth; 3/4 is a dotted half). The held part counts first in the next bar's check. Hint `H0401` quotes the note and shows the tie written by hand. Rests, `R`, the last bar of a line, an empty or `R` next bar and overruns of two barlines stay errors as before. Spec rule R11.
+- **Stopped once (Q1):** two expected results in the contract were wrong (024f's help against T12's "fewest notes"; 024c's position 3:9 on a line that does not exist). Marshall chose option A for both; the contract is corrected with his words quoted.
+- **Evidence:** `./verify` PASS 900/900 and `--selftest` PASS 4/4 at 63d5ad5. Read: 024a D at 960 for 2880 ticks, a half tied to a quarter; 024b three tied D pieces (half, eighth, dotted quarter); 024f a sharp in bar 1 only, a dotted half then a quarter, no sign on the held piece.
+- **Open:** Q2, the draft revision for `zy render` (`REVISION-1-DRAFT.md`), waits for Marshall.
+- **Next:** F34, the MIDI end.
