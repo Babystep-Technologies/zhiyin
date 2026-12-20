@@ -1,0 +1,154 @@
+{
+  "version": "0.5",
+  "status": "draft",
+  "rules": "Agents may change only `passes` and `evidence`. Everything else changes only in a commit marked approved-by: Marshall.",
+  "features": [
+    {
+      "id": "F37",
+      "title": "Piano and two staves (D1 to D3): the instrument, pno.rh and pno.lh, E0314, E0315, the grand staff in MusicXML, one MIDI track, the oracle's staff joining",
+      "fixtures": [
+        "026a-piano-two-hands",
+        "026b-piano-left-hand-only",
+        "026c-piano-no-such-staff",
+        "026d-piano-bare-name",
+        "026e-piano-two-bars"
+      ],
+      "depends_on": [],
+      "passes": false,
+      "evidence": null
+    },
+    {
+      "id": "F38",
+      "title": "Chords (D4 to D6, D9, D10): syntax, carried octave and length, any order, accidentals and keys, the Chord event and invariants 9 and 10, MusicXML chords, MIDI notes, the oracle expanding chords",
+      "fixtures": [
+        "027a-chord-triad",
+        "027b-chord-carried-octave",
+        "027c-chord-any-order",
+        "027d-chord-length-carries",
+        "027e-chords-notes-rests",
+        "027f-chord-accidentals",
+        "027g-chord-in-key",
+        "027h-one-note-chord"
+      ],
+      "depends_on": [
+        "F37"
+      ],
+      "passes": false,
+      "evidence": null
+    },
+    {
+      "id": "F39",
+      "title": "Chord errors and the style test (D5): E0110, E0111, E0112, E0504, and the new message-style test file",
+      "fixtures": [
+        "028-E0110",
+        "028-E0111",
+        "028-E0112",
+        "028-E0504-repeat",
+        "028-E0504-sound",
+        "028-E0504-line"
+      ],
+      "depends_on": [
+        "F38"
+      ],
+      "passes": false,
+      "evidence": null
+    },
+    {
+      "id": "F40",
+      "title": "q (D7) and its error E0317",
+      "fixtures": [
+        "030a-q-repeats",
+        "030b-q-new-length",
+        "030c-q-signs",
+        "030-E0317-first",
+        "030-E0317-note"
+      ],
+      "depends_on": [
+        "F38"
+      ],
+      "passes": false,
+      "evidence": null
+    },
+    {
+      "id": "F41",
+      "title": "Ties with chords (D8): per pitch, the whole chord, signs through them, E0503 for a missing pitch, E0505, E0313",
+      "fixtures": [
+        "029a-chord-tie-whole",
+        "029b-chord-tie-one-pitch",
+        "029c-chord-tie-across-barline",
+        "029d-chord-sign-carried",
+        "029e-E0503-missing",
+        "029f-E0505-note-to-chord",
+        "029g-E0505-chord-to-note",
+        "029h-E0313-chord-end"
+      ],
+      "depends_on": [
+        "F38"
+      ],
+      "passes": false,
+      "evidence": null
+    },
+    {
+      "id": "F42",
+      "title": "Housekeeping (D11): the arrives-in table and the four version fixes, 009b and 011-E0208 re-pointed, the README, the E0305 help",
+      "fixtures": [
+        "031a-E0208-grace",
+        "031b-E0208-ornament",
+        "031c-E0208-mark",
+        "031d-E0208-slur",
+        "031e-E0305-piano"
+      ],
+      "depends_on": [
+        "F41"
+      ],
+      "passes": false,
+      "evidence": null
+    },
+    {
+      "id": "F43",
+      "title": "The sound spike (D12): SPIKE.md and a question for Marshall; no product change",
+      "fixtures": [],
+      "depends_on": [
+        "F42"
+      ],
+      "passes": false,
+      "evidence": null
+    },
+    {
+      "id": "F44",
+      "title": "SoundFont playback in the playground (outline; exact in Revision 1 after the spike)",
+      "fixtures": [],
+      "depends_on": [
+        "F43"
+      ],
+      "passes": false,
+      "evidence": null
+    },
+    {
+      "id": "F45",
+      "title": "zy play (outline; exact in Revision 1 after the spike)",
+      "fixtures": [],
+      "depends_on": [
+        "F44"
+      ],
+      "passes": false,
+      "evidence": null
+    },
+    {
+      "id": "F46",
+      "title": "Playground: What's new for 0.5; browser tests P22 to P26; verify.py requires P1-P5 and P7-P26; P7 requires the 0.5 topics",
+      "fixtures": [
+        "P22",
+        "P23",
+        "P24",
+        "P25",
+        "P26"
+      ],
+      "depends_on": [
+        "F42"
+      ],
+      "passes": false,
+      "evidence": null
+    }
+  ]
+}
