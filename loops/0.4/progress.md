@@ -72,3 +72,11 @@
 - **How the tests observe things (recorded as the contract asks):** Verovio draws a tie as `g.tie` (and a note as `g.note`). P20 wraps `window.setTimeout` before the page loads and looks for the stop timer Play sets: 2100 ms, which is the 0.05 s lead-in plus the file's 2.0 s end plus the 50 ms margin; the reader's end comes from `readMidi(...).end`. P19 uses the `stale` state of the score for "last good score stays".
 - **Mutation check:** making Play wait only for the last note (not the file's end) failed P20 and nothing else.
 - **Next:** F36, `zy render`. R3 needs the `verovio` program; none is installed here, so F36 starts by checking whether it can be had.
+
+## 2026-12-19 F36: zy render
+
+- **Changed:** `zy render <file.zy> --out <dir>` in `crates/zy-cli`; it runs the `verovio` program (`--all-pages --xml-id-checksum`) in a scratch folder and moves the pages to `score.svg`, `score-2.svg`, and so on. An error: diagnostics printed, nothing written, exit 1. No `verovio`: a plain message, exit 2. Fixtures `025a` and `025b` carry an `expected.render` file (`pages`, `notes`, `ties`, or `nothing`); `tools/verify.py` has a new check `7-zy-render` that runs it twice. Spec `cli.md`: the command, and the LGPL line (verovio is a separate program, not built into `zy`).
+- **Evidence:** `./verify` PASS 931/931 and `--selftest` PASS 4/4 at 87ac7ab. Mutation checks: with the `verovio` program moved away the check failed with the install message (it does not skip); expecting 2 ties instead of 1 failed with "expected 2 ties, the SVG has 1".
+- **Surprises:** (1) Homebrew would not install verovio (no bottle for this Mac; Command Line Tools too old), so I built 6.4.1 from source into `~/.local`. (2) Two runs of verovio gave different SVGs because it picks random element ids; `--xml-id-checksum` fixes it. (3) Verovio names pages `score_001.svg` only when there are several; `zy render` renames them to the contract's `score.svg`, `score-2.svg`. (4) The check adds `~/.local/bin` to the PATH it gives `zy render`, so it works from a shell that lacks it.
+- **Open:** the CI step is a draft (`CI-VEROVIO-DRAFT.md`); until Marshall approves it, the main-branch job on GitHub fails layer 7 because `verovio` is not installed there.
+- **0.4 features are all done.** Next: the independent evaluation, then `VERIFY.md` and Gate B.

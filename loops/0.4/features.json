@@ -111,8 +111,8 @@
       "depends_on": [
         "F35"
       ],
-      "passes": false,
-      "evidence": null
+      "passes": true,
+      "evidence": "verify PASS 931/931 and selftest PASS 4/4 at 87ac7ab (local, with verovio 6.4.1 installed; the CI step awaits Marshall's approval)"
     }
   ]
 }

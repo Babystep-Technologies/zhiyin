@@ -24,7 +24,7 @@ Marshall: "Revise the contract yes" (about adding `zy render` to 0.4). The draft
 
 **Answer (2026-12-19, Marshall in the conversation).** "approve the render revision". R1 to R5 are merged into the contract as Revision 1, with feature F36 and fixtures `025a` and `025b`. Open for F36: whether the `verovio` program can be installed (R3 says so).
 
-## Q3 · 2026-12-19 · F36 · open
+## Q3 · 2026-12-19 · F36 · answered
 
 **Question.** R3 says `zy render` calls the `verovio` command-line program. I checked before writing any code. The program can be had on this Mac (`brew info verovio` shows stable 6.4.1, the same version `./verify` pins for Python; I have **not** installed it). The CI cannot get it as things stand: `.github/workflows/verify.yml` installs only the Python package (`pip install -r tools/requirements.txt`), which has no command, and the new layer-7 check must fail, never skip, when the program is missing (R4). Changing a workflow is a protected change that needs your approval, and I do not know that Ubuntu's package list has a `verovio` program (it may need building from source in CI, which is slow). So F36 cannot be green in CI without a decision.
 
@@ -35,3 +35,5 @@ Marshall: "Revise the contract yes" (about adding `zy render` to 0.4). The draft
 - **D.** Leave `zy render` out of 0.4 again and do it in 0.5.
 
 **What I did meanwhile.** Nothing for F36 yet. F30 to F35 are done; F36 is the only feature left in 0.4.
+
+**Answer (2026-12-19, Marshall in the conversation).** "Choose A". Verovio 6.4.1 is built from source into `~/.local` here (Homebrew would not install it: no bottle for this Mac, and the Command Line Tools are too old). The CI step is drafted in `loops/0.4/CI-VEROVIO-DRAFT.md` and waits for his approval.
