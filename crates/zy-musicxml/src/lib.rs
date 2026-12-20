@@ -10,7 +10,7 @@
 use num_integer::Integer;
 use std::collections::{HashMap, HashSet};
 use std::fmt::Write;
-use zy_ir::{Clef, Letter, Mode, Piece, RestStyle, Time, midi_channel};
+use zy_ir::{Clef, Duration, Event, Letter, Mode, Piece, Pitch, RestStyle, Time, midi_channel};
 
 /// Lowers a piece to a MusicXML 4.0 document.
 pub fn write(piece: &Piece) -> String {
@@ -56,7 +56,7 @@ pub fn write(piece: &Piece) -> String {
         // One staff per part until two-staff instruments arrive in 0.5.
         let staff = &part.staves[0];
         let _ = writeln!(out, "  <part id=\"{}\">", escape(&part.id));
-        let events = &staff.voices[0].events;
+        let slots = slots(&staff.voices[0].events);
         let mut prev_time_sig = None;
         // Letters and octaves that ended the previous bar altered away from their
         // key, which earns a courtesy sign in the next bar (C1).
@@ -119,11 +119,14 @@ pub fn write(piece: &Piece) -> String {
             // Alteration in force per letter and octave; the barline resets it (A4).
             // A plain letter starts with the key's alteration (A1).
             let mut in_force: HashMap<(Letter, i8), i8> = HashMap::new();
-            for event in events
-                .iter()
-                .filter(|e| e.at.time >= bar.start && e.at.time < end)
-            {
-                if let Some((pitch, written)) = event.kind.as_note() {
+            for slot in slots.iter().filter(|e| e.at >= bar.start && e.at < end) {
+                if let Slot::Note {
+                    pitch,
+                    written,
+                    tie_start,
+                    tie_stop,
+                } = slot.what
+                {
                     out.push_str("      <note>\n");
                     out.push_str("        <pitch>");
                     let _ = write!(out, "<step>{}</step>", pitch.letter.as_str());
@@ -136,6 +139,12 @@ pub fn write(piece: &Piece) -> String {
                         "        <duration>{}</duration>",
                         ticks(written.value(), divisions)
                     );
+                    if tie_stop {
+                        out.push_str("        <tie type=\"stop\"/>\n");
+                    }
+                    if tie_start {
+                        out.push_str("        <tie type=\"start\"/>\n");
+                    }
                     out.push_str("        <voice>1</voice>\n");
                     let _ = writeln!(out, "        <type>{}</type>", type_name(written.base));
                     for _ in 0..written.dots {
@@ -143,6 +152,13 @@ pub fn write(piece: &Piece) -> String {
                     }
                     let at = (pitch.letter, pitch.octave);
                     let from_key = key.map_or(0, |k| k.alter_for(pitch.letter));
+                    if tie_stop {
+                        // The tie carries the sign: this piece prints none and changes
+                        // nothing about the signs in force (A4).
+                        write_tied(&mut out, tie_start, tie_stop);
+                        out.push_str("      </note>\n");
+                        continue;
+                    }
                     let first_here = !in_force.contains_key(&at);
                     // C2: an earlier note of this letter, in another octave, was altered.
                     let other_octave_altered = in_force.iter().any(|(&(l, o), &a)| {
@@ -160,8 +176,14 @@ pub fn write(piece: &Piece) -> String {
                             "        <accidental parentheses=\"yes\">{sign}</accidental>"
                         );
                     }
+                    write_tied(&mut out, tie_start, tie_stop);
                     out.push_str("      </note>\n");
-                } else if let Some((length, style, written)) = event.kind.as_rest() {
+                } else if let Slot::Rest {
+                    length,
+                    style,
+                    written,
+                } = slot.what
+                {
                     // Silence: no pitch, and no accidental state to update (L7).
                     out.push_str("      <note>\n");
                     out.push_str(match style {
@@ -196,6 +218,74 @@ pub fn write(piece: &Piece) -> String {
     out
 }
 
+/// One printed note or rest, at the time it starts. A tied note becomes one slot per written
+/// piece, in order, so each can fall in its own bar.
+struct Placed {
+    at: Time,
+    what: Slot,
+}
+
+#[derive(Clone, Copy)]
+enum Slot {
+    Note {
+        pitch: Pitch,
+        written: Duration,
+        tie_start: bool,
+        tie_stop: bool,
+    },
+    Rest {
+        length: Time,
+        style: RestStyle,
+        written: Option<Duration>,
+    },
+}
+
+fn slots(events: &[Event]) -> Vec<Placed> {
+    let mut out = Vec::new();
+    for event in events {
+        if let Some((pitch, pieces)) = event.kind.as_note_pieces() {
+            let mut at = event.at.time;
+            let last = pieces.len() - 1;
+            for (i, written) in pieces.into_iter().enumerate() {
+                out.push(Placed {
+                    at,
+                    what: Slot::Note {
+                        pitch,
+                        written,
+                        tie_start: i < last,
+                        tie_stop: i > 0,
+                    },
+                });
+                at += written.value();
+            }
+        } else if let Some((length, style, written)) = event.kind.as_rest() {
+            out.push(Placed {
+                at: event.at.time,
+                what: Slot::Rest {
+                    length,
+                    style,
+                    written,
+                },
+            });
+        }
+    }
+    out
+}
+
+/// The `<notations>` of a note that starts or ends a tie.
+fn write_tied(out: &mut String, tie_start: bool, tie_stop: bool) {
+    if tie_start || tie_stop {
+        out.push_str("        <notations>");
+        if tie_stop {
+            out.push_str("<tied type=\"stop\"/>");
+        }
+        if tie_start {
+            out.push_str("<tied type=\"start\"/>");
+        }
+        out.push_str("</notations>\n");
+    }
+}
+
 /// Divisions per quarter note: the smallest number that makes every length a whole number.
 fn divisions(piece: &Piece) -> i64 {
     let mut d = 1i64;
@@ -203,8 +293,14 @@ fn divisions(piece: &Piece) -> i64 {
         for staff in &part.staves {
             for voice in &staff.voices {
                 for event in &voice.events {
-                    let quarters = event.kind.length() * 4;
-                    d = d.lcm(quarters.denom());
+                    // Each written piece must be a whole number of divisions, not only the sum.
+                    let pieces = event.kind.as_note_pieces().map_or_else(
+                        || vec![event.kind.length()],
+                        |(_, pieces)| pieces.iter().map(|p| p.value()).collect(),
+                    );
+                    for piece in pieces {
+                        d = d.lcm((piece * 4).denom());
+                    }
                 }
             }
         }

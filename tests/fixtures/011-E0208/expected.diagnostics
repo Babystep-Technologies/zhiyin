@@ -3,7 +3,7 @@
     "code": "E0208",
     "severity": "error",
     "line": 1,
-    "column": 13,
-    "message": "ties arrive in 0.4"
+    "column": 9,
+    "message": "chords arrive in 0.5"
   }
 ]

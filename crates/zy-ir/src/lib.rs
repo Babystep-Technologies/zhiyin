@@ -218,8 +218,15 @@ pub struct Position {
 #[serde(tag = "type", rename_all = "lowercase")]
 #[non_exhaustive]
 pub enum EventKind {
-    /// Chords and ties extend this enum in later versions.
-    Note { pitch: Pitch, written: Duration },
+    /// A sounding note. `written` is its first written piece; `tied` holds the pieces tied
+    /// on after it, in order (empty for an untied note). The sound is one note as long as
+    /// all the pieces together. Chords extend this enum in a later version.
+    Note {
+        pitch: Pitch,
+        written: Duration,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        tied: Vec<Duration>,
+    },
     /// Silence. A normal rest has a written length (so its dots print); a full-bar
     /// rest has none and is exactly as long as its bar.
     Rest {
@@ -245,7 +252,24 @@ impl EventKind {
     /// The pitch and written length, when the event is a note.
     pub fn as_note(&self) -> Option<(Pitch, Duration)> {
         match self {
-            EventKind::Note { pitch, written } => Some((*pitch, *written)),
+            EventKind::Note { pitch, written, .. } => Some((*pitch, *written)),
+            EventKind::Rest { .. } => None,
+        }
+    }
+
+    /// The pitch and every written piece, first to last, when the event is a note.
+    pub fn as_note_pieces(&self) -> Option<(Pitch, Vec<Duration>)> {
+        match self {
+            EventKind::Note {
+                pitch,
+                written,
+                tied,
+            } => Some((
+                *pitch,
+                std::iter::once(*written)
+                    .chain(tied.iter().copied())
+                    .collect(),
+            )),
             EventKind::Rest { .. } => None,
         }
     }
@@ -265,7 +289,9 @@ impl EventKind {
     /// How long the event lasts, whatever it is.
     pub fn length(&self) -> Time {
         match self {
-            EventKind::Note { written, .. } => written.value(),
+            EventKind::Note { written, tied, .. } => {
+                written.value() + tied.iter().map(|d| d.value()).sum::<Time>()
+            }
             EventKind::Rest { length, .. } => *length,
         }
     }
@@ -466,12 +492,16 @@ fn validate_staff(staff: &Staff, ids: &mut std::collections::HashSet<u32>) -> Re
             }
             let supported =
                 |d: Duration| matches!(d.base, 1 | 2 | 4 | 8 | 16 | 32 | 64) && d.dots <= 2;
-            match event.kind {
-                EventKind::Note { pitch, written } => {
+            match &event.kind {
+                EventKind::Note {
+                    pitch,
+                    written,
+                    tied,
+                } => {
                     if !(-2..=2).contains(&pitch.alter) {
                         return err(format!("event {} has alteration {}", event.id, pitch.alter));
                     }
-                    if !supported(written) {
+                    if !supported(*written) || !tied.iter().all(|d| supported(*d)) {
                         return err(format!("event {} has an unsupported length", event.id));
                     }
                 }
@@ -479,15 +509,15 @@ fn validate_staff(staff: &Staff, ids: &mut std::collections::HashSet<u32>) -> Re
                     length,
                     written,
                     style,
-                } => match (style, written) {
-                    (RestStyle::Normal, Some(w)) if supported(w) && w.value() == length => {}
+                } => match (style, *written) {
+                    (RestStyle::Normal, Some(w)) if supported(w) && w.value() == *length => {}
                     (RestStyle::Normal, _) => {
                         return err(format!(
                             "rest {} needs a supported written length that equals its length",
                             event.id
                         ));
                     }
-                    (RestStyle::FullBar, None) if length > Ratio::from_integer(0) => {}
+                    (RestStyle::FullBar, None) if *length > Ratio::from_integer(0) => {}
                     (RestStyle::FullBar, _) => {
                         return err(format!(
                             "full-bar rest {} must have no written length and a length above zero",
@@ -506,28 +536,45 @@ fn validate_staff(staff: &Staff, ids: &mut std::collections::HashSet<u32>) -> Re
                 ));
             }
             let end = event.at.time + event.kind.length();
-            // Invariant 2: every event lies inside one bar.
-            let bar = staff
-                .bars
-                .iter()
-                .find(|b| b.start <= event.at.time && event.at.time < b.start + b.length);
-            match bar {
-                Some(b) if end <= b.start + b.length => {
-                    // Invariant 7: a full-bar rest is its bar's only event, and as long as the bar.
-                    if let EventKind::Rest {
-                        style: RestStyle::FullBar,
-                        length,
-                        ..
-                    } = event.kind
-                        && (event.at.time != b.start || length != b.length)
-                    {
+            // Invariants 2 and 8: every written piece lies inside one bar. A rest is one piece;
+            // a note's pieces follow each other, so it reaches a later bar only through a tie.
+            let mut pieces: Vec<Time> = match &event.kind {
+                EventKind::Note { written, tied, .. } => std::iter::once(written.value())
+                    .chain(tied.iter().map(|d| d.value()))
+                    .collect(),
+                EventKind::Rest { length, .. } => vec![*length],
+            };
+            let mut at = event.at.time;
+            for (n, piece) in pieces.drain(..).enumerate() {
+                let bar = staff
+                    .bars
+                    .iter()
+                    .find(|b| b.start <= at && at < b.start + b.length);
+                match bar {
+                    Some(b) if at + piece <= b.start + b.length => {
+                        // Invariant 7: a full-bar rest is its bar's only event, and as long as the bar.
+                        if let EventKind::Rest {
+                            style: RestStyle::FullBar,
+                            length,
+                            ..
+                        } = &event.kind
+                            && (at != b.start || *length != b.length)
+                        {
+                            return err(format!(
+                                "full-bar rest {} must fill bar {} exactly",
+                                event.id, b.number
+                            ));
+                        }
+                    }
+                    _ => {
                         return err(format!(
-                            "full-bar rest {} must fill bar {} exactly",
-                            event.id, b.number
+                            "piece {} of event {} does not fit inside one bar",
+                            n + 1,
+                            event.id
                         ));
                     }
                 }
-                _ => return err(format!("event {} does not fit inside one bar", event.id)),
+                at += piece;
             }
             cursor = end;
         }
@@ -649,6 +696,7 @@ mod tests {
                 octave: 4,
             },
             written: Duration { base: 4, dots: 0 },
+            tied: Vec::new(),
         };
         let notes = vec![note.clone(), quarter_rest(), note.clone(), note.clone()];
         assert!(one_bar(notes).validate().is_ok());
@@ -699,5 +747,79 @@ mod tests {
         let piece = one_bar(vec![full_bar(Ratio::from_integer(1))]);
         let again = Piece::from_json(&piece.to_json()).unwrap();
         assert_eq!(piece, again);
+    }
+
+    #[test]
+    fn a_tied_note_counts_all_its_pieces() {
+        let c4 = Pitch {
+            letter: Letter::C,
+            alter: 0,
+            octave: 4,
+        };
+        let quarter = Duration { base: 4, dots: 0 };
+        // One note of a half and a quarter, then a quarter: a full 4/4 bar.
+        let tied = EventKind::Note {
+            pitch: c4,
+            written: Duration { base: 2, dots: 0 },
+            tied: vec![quarter],
+        };
+        assert_eq!(tied.length(), Ratio::new(3, 4));
+        let single = EventKind::Note {
+            pitch: c4,
+            written: quarter,
+            tied: Vec::new(),
+        };
+        assert!(one_bar(vec![tied, single]).validate().is_ok());
+    }
+
+    #[test]
+    fn a_tied_note_may_reach_the_next_bar_but_not_a_piece() {
+        let c4 = Pitch {
+            letter: Letter::C,
+            alter: 0,
+            octave: 4,
+        };
+        let half = Duration { base: 2, dots: 0 };
+        let whole = Duration { base: 1, dots: 0 };
+        // Two bars of 4/4: a note of a whole and a whole, tied. Each piece fits its bar.
+        let two = |note: EventKind| {
+            let mut p = one_bar(vec![note]);
+            let staff = &mut p.parts[0].staves[0];
+            let bar = staff.bars[0].clone();
+            staff.bars.push(Bar {
+                number: 2,
+                start: bar.length,
+                ..bar
+            });
+            p
+        };
+        let ok = EventKind::Note {
+            pitch: c4,
+            written: whole,
+            tied: vec![whole],
+        };
+        assert!(two(ok).validate().is_ok());
+        // A piece of a whole starting half-way through a bar crosses the barline: invalid.
+        let bad = EventKind::Note {
+            pitch: c4,
+            written: half,
+            tied: vec![whole, half],
+        };
+        assert!(two(bad).validate().is_err());
+    }
+
+    #[test]
+    fn an_untied_note_has_no_tied_field_in_json() {
+        let json = serde_json::to_string(&EventKind::Note {
+            pitch: Pitch {
+                letter: Letter::C,
+                alter: 0,
+                octave: 4,
+            },
+            written: Duration { base: 4, dots: 0 },
+            tied: Vec::new(),
+        })
+        .unwrap();
+        assert!(!json.contains("tied"), "{json}");
     }
 }

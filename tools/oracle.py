@@ -116,6 +116,11 @@ def notes_from_musicxml(xml: Path) -> list[dict]:
         for i, n in enumerate(notes):
             p = n.pitch
             alter = int(p.accidental.alter) if p.accidental is not None else 0
+            # A note that continues a tie is the same sound as the note before it (contract 0.4,
+            # T6): one row, from the first piece's start, as long as all the pieces together.
+            if n.tie is not None and n.tie.type in ("stop", "continue") and rows:
+                rows[-1]["length"] += Fraction(n.quarterLength) / 4
+                continue
             row = {
                 "staff": staff,
                 "bar": n.measureNumber,

@@ -1,0 +1,4 @@
+# Contract 0.4, section 6, 021d-five-eighths. A length no single note writes.
+# staff   bar  start  length  pitch
+melody    1    0      5/8     C4
+melody    1    5/8      3/8     D4

@@ -220,6 +220,8 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
             let first_note_error = found.iter().any(|d| d.code == "E0301");
             hints.extend(found.extract_if(.., |d| d.severity != Severity::Error));
             diags.append(&mut found);
+            // The note a `~` has just tied: its index in `events[k]` and its pitch.
+            let mut pending: Option<(usize, Pitch)> = None;
             for (j, written) in full.iter().enumerate() {
                 // Fits u32: a block's bar count matches its lines, or it was reported above.
                 let number = (start + j as u64) as u32;
@@ -265,6 +267,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                 for item in written {
                     let (n, octave, (base, dots)) = match item {
                         Item::BarRest(span) => {
+                            pending = None;
                             events[k].push(Event {
                                 id: next_id,
                                 at: Position {
@@ -283,6 +286,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                             continue;
                         }
                         Item::Rest(r, (base, dots)) => {
+                            pending = None;
                             let dur = Duration {
                                 base: *base,
                                 dots: *dots,
@@ -327,19 +331,33 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                         base: *base,
                         dots: *dots,
                     };
-                    events[k].push(Event {
-                        id: next_id,
-                        at: Position {
-                            time: now,
-                            order: 0,
-                        },
-                        kind: EventKind::Note {
-                            pitch,
-                            written: dur,
-                        },
-                        src: Some(n.span),
-                    });
-                    next_id += 1;
+                    // A note after a `~` of the same pitch is another piece of the tied note.
+                    let joined = match pending {
+                        Some((at, tied_pitch)) if tied_pitch == pitch => {
+                            if let EventKind::Note { tied, .. } = &mut events[k][at].kind {
+                                tied.push(dur);
+                            }
+                            true
+                        }
+                        _ => false,
+                    };
+                    if !joined {
+                        events[k].push(Event {
+                            id: next_id,
+                            at: Position {
+                                time: now,
+                                order: 0,
+                            },
+                            kind: EventKind::Note {
+                                pitch,
+                                written: dur,
+                                tied: Vec::new(),
+                            },
+                            src: Some(n.span),
+                        });
+                        next_id += 1;
+                    }
+                    pending = n.tie.map(|_| (events[k].len() - 1, pitch));
                     now += dur.value();
                 }
             }

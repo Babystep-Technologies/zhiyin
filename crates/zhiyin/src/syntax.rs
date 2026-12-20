@@ -17,6 +17,8 @@ pub struct NoteSyntax {
     pub octave: Option<i8>,
     /// Base and dots.
     pub length: Option<(u8, u8)>,
+    /// The `~` right after the note, which ties it to the next note.
+    pub tie: Option<Span>,
     pub span: Span,
 }
 
@@ -1042,7 +1044,6 @@ fn later_in_word(word: &str) -> Option<(usize, &'static str)> {
         ));
     }
     word.char_indices().find_map(|(at, c)| match c {
-        '~' => Some((at, "ties arrive in 0.4")),
         '[' | ']' => Some((at, "chords arrive in 0.5")),
         '(' | ')' => Some((at, "marks and slurs arrive in 0.8")),
         _ => None,
@@ -1211,8 +1212,15 @@ fn lex(source: &str) -> (Vec<(Tok, Span)>, Vec<Diagnostic>) {
                         Err(e) => Tok::Other(Box::new(word_error(source, word, span(i), e))),
                     }
                 } else {
-                    match note(word, span(i)) {
-                        Ok(n) => Tok::Note(n),
+                    // `C4/2~`: a `~` right after the note ties it to the next note.
+                    let (body, tie) = match word.strip_suffix('~') {
+                        Some(body) if !body.contains('~') => {
+                            (body, Some(sub_span(span(i), body.len(), word.len())))
+                        }
+                        _ => (word, None),
+                    };
+                    match note(body, span(i)) {
+                        Ok(n) => Tok::Note(NoteSyntax { tie, ..n }),
                         Err(e) => Tok::Other(Box::new(word_error(source, word, span(i), e))),
                     }
                 };
@@ -1428,6 +1436,7 @@ fn note(word: &str, span: Span) -> Result<NoteSyntax, NoteError> {
         accidental,
         octave,
         length,
+        tie: None,
         span,
     })
 }

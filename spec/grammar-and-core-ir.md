@@ -278,7 +278,7 @@ pub struct Event {
 pub struct Position { pub time: Ratio, pub order: i16 }   // order < 0 is reserved for grace notes
 
 pub enum EventKind {
-    Note { pitch: Pitch, written: Duration },  // chords and ties extend this enum
+    Note { pitch: Pitch, written: Duration, tied: Vec<Duration> },  // 0.4: `written` is the first piece, `tied` the pieces tied on after it (empty if untied); the sound is one note as long as all of them. Chords extend this enum
     Rest { length: Ratio, written: Option<Duration>, style: RestStyle },  // 0.3: Normal (written length, dots print) or FullBar (no written length; fills its bar)
 }
 
@@ -302,12 +302,13 @@ pub struct Duration { pub base: Base, pub dots: u8 }       // Base: 1, 2, 4 … 
 **Invariants** are properties every valid Core IR value has. Some are enforced by the types; the rest are checked once, when the IR is built, by a single `validate()` function that the tests also call:
 
 1. Events in a voice are sorted by position and do not overlap.
-2. Every event lies inside one bar; until ties arrive in 0.4, no note crosses a barline.
+2. Every written piece lies inside one bar; a note reaches the next bar only through a tie (changed in 0.4).
 3. A bar's events fill it exactly.
 4. Bars are contiguous: each starts where the previous one ends.
 5. Event ids are unique within the piece.
 6. Key spans are in increasing bar order, each starts within the staff's bars, and each key needs at most 7 sharps or flats (added in 0.2).
 7. A full-bar rest is the only event in its bar and is exactly as long as the bar (added in 0.3). Rests obey invariants 1 to 5 like notes.
+8. A tied note is one event in its voice: its pieces follow each other with no gap, each is a supported length and each lies inside one bar (added in 0.4).
 
 **CS concept: immutability and pure functions.** Once built, a Core IR value is never changed; every transformation returns a new value. This is the coding rule taken from the study of Overtone and Leipzig, and it makes the two output steps independent and safe to test.
 
