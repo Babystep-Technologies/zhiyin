@@ -34,3 +34,11 @@
 - **Evidence:** `./verify` PASS 816/816 and `--selftest` PASS 4/4 at 1888970. Every new snapshot was read: 021b sounds D at 960 for 2880 ticks and E, F at 3840 and 4800; 021e and 021f sound one F-sharp (66) and one F (65) of 7680 ticks, with the sign in bar 1 only; 021g prints a sharp in bar 1, no sign on bar 2's tied piece and a natural in parentheses on bar 2's second F. I also tried a three-bar chain (`F#4/1~ | F/1~ | F/1 | F/1`: sign in bar 1 only, a parenthesised natural on the fourth bar's F) and a key sharp (`key G major`, `F4/1~ | F/1`: both F-sharp, no signs).
 - **Surprises:** `021b` and the reminder in `021g` already worked after F30; only the carried alteration (021e to 021g) needed new code.
 - **Next:** F32, the tie errors `E0109`, `E0313`, `E0503`.
+
+## 2026-12-19 F32: the tie errors
+
+- **Changed:** **E0109** (a `~` after a space, doubled, or on a rest) is read as a tie on the note before, or the rest, so no second error follows. **E0313** (the tie has no note to join: line or block end, or a rest or `R` follows) quotes the note as written. **E0503** (the joined note's pitch differs) names both pitches, with `=` for a natural the key would alter (`F=4` against `F#4`). The F30 stopgap (a mismatched or dangling tie dropped silently) is gone. New file `crates/zhiyin/tests/message_style_0_4.rs` checks the new codes. Spec: the NOTE grammar line and a rule R10.
+- **Evidence:** `./verify` PASS 864/864 and `--selftest` PASS 4/4 at 28b00f8. All eight new diagnostics matched the contract's text and positions on the first run (the fixtures had failed before the code).
+- **Edge cases tried:** `~ C4/1` (E0109 at 1:9, generic help); `C4/2~~~ C/2` (one E0109); `C4/2~ R` (only E0404: the misplaced `R` already skips its bar); `C#4/2~ Db4/2` (E0503, naming both spellings); `tempo 90~` (E0202, as before); a tie before a note in the next bar of a different pitch (E0503 in addition to the bar-sum errors my own bad input caused).
+- **One choice:** a stray `~` after a note that already has one reads as a stray tie with generic help ("write `~` right after the note it joins"), not "only once". Rare; the F29-style audit can reword it.
+- **Next:** F33, the automatic split.
