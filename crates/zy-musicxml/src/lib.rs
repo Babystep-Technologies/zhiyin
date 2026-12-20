@@ -164,9 +164,13 @@ pub fn write(piece: &Piece) -> String {
                         written,
                         tie_start,
                         tie_stop,
+                        chord,
                     } = slot.what
                     {
                         out.push_str("      <note>\n");
+                        if chord {
+                            out.push_str("        <chord/>\n");
+                        }
                         out.push_str("        <pitch>");
                         let _ = write!(out, "<step>{}</step>", pitch.letter.as_str());
                         if pitch.alter != 0 {
@@ -281,6 +285,8 @@ enum Slot {
         written: Duration,
         tie_start: bool,
         tie_stop: bool,
+        /// A later note of a chord: it starts with `<chord/>`.
+        chord: bool,
     },
     Rest {
         length: Time,
@@ -303,9 +309,23 @@ fn slots(events: &[Event]) -> Vec<Placed> {
                         written,
                         tie_start: i < last,
                         tie_stop: i > 0,
+                        chord: false,
                     },
                 });
                 at += written.value();
+            }
+        } else if let Some((notes, written)) = event.kind.as_chord() {
+            for (i, n) in notes.iter().enumerate() {
+                out.push(Placed {
+                    at: event.at.time,
+                    what: Slot::Note {
+                        pitch: n.pitch,
+                        written,
+                        tie_start: false,
+                        tie_stop: false,
+                        chord: i > 0,
+                    },
+                });
             }
         } else if let Some((length, style, written)) = event.kind.as_rest() {
             out.push(Placed {

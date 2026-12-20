@@ -1,0 +1,6 @@
+# Contract 0.5, section 6, 027f-chord-accidentals.
+# staff   bar  start  length  pitch  sign
+melody 1 0 1/2 F#4 sharp
+melody 1 0 1/2 A4 -
+melody 1 1/2 1/2 F4 natural
+melody 1 1/2 1/2 C5 -

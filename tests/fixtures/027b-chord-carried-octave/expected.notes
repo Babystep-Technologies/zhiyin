@@ -1,0 +1,6 @@
+# Contract 0.5, section 6, 027b-chord-carried-octave.
+# staff   bar  start  length  pitch
+melody 1 0 3/4 G3
+melody 1 0 3/4 B3
+melody 1 0 3/4 D4
+melody 1 3/4 1/4 E4

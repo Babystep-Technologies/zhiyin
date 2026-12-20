@@ -125,7 +125,8 @@ block       = "block" [ range ] "{" { NL } { staff_line } "}" ;
 range       = INT [ ".." INT ] ;                  (* block 1..8, or block 9 *)
 staff_line  = staff_ref ":" bar { "|" bar } [ "|" ] NL { NL } ;
 staff_ref   = NAME [ "." NAME ] ;                 (* pno.rh, or vln for a one-staff part *)
-bar         = { NOTE | REST } ;                   (* REST: r, r/4, or R (a whole bar, alone in its bar); an empty bar is still a checker error (E0403) *)
+bar         = { NOTE | REST | chord } ;                   (* REST: r, r/4, or R (a whole bar, alone in its bar); an empty bar is still a checker error (E0403) *)
+chord       = "[" NOTE { NOTE } "]" [ LENGTH ] [ "~" ] ;   (* [G3 B D4]/2. ; each NOTE has no length; 0.5 *)
 ```
 
 A complete 0.2 piece, the opening of the Minuet in G with a simplified left hand:
@@ -185,6 +186,7 @@ The resolver and checker walk the tree and enforce the rules that a context-free
 | R8 | Key scopes do not nest, and a key's tonic has no octave or length (`key G major`, `key F# minor`) | Nested key scope; `key G4 major` |
 | R9 | Every pitch fits MIDI's range: at most G9 (key 127). MIDI's lowest key is C−1 (0), and the lowest pitch Zhiyin can write, Cbb0, is key 10, so only the top can be exceeded. Once transposing instruments or octave marks arrive, the check applies to the sounding pitch | "A9 is above the highest MIDI note, G9" (E0501) |
 | R10 | A `~` is written directly after a note and ties it to the next note on the line, after any number of `\|`; the two must be the same pitch, a plain letter after a tie keeps the tied note's alteration (A4), a rest cannot be tied, and a tie reaches only into the same line of the same block (0.4) | `C4/2 ~ C/2` (E0109); `C4/2~~` (E0109); `r~` (E0109); a `~` with no note after it (E0313); `C4/2~ D/2` (E0503) |
+| R13 | **The running octave.** A pitch written without an octave takes the octave of the pitch written before it on the line, in a chord as well as outside one: the last pitch written in a chord sets the running octave for what follows. The running octave (with its partner, the running length) is *carrying* (R7); it starts fresh on every line and a rest never changes it. A chord is `[` pitches `]` with an optional length touching the `]`: `[G3 B D4]/2.`; a pitch in a chord has no length of its own. The chord's pitches are stored low to high. The carried-octave hint (H0301) looks from the previous note, or chord's last pitch, to the chord's first pitch only | A length inside a chord (E0111, 0.5) |
 | R12 | A part whose instrument has two staves (the piano) is written with one line per staff, `pno.rh:` and `pno.lh:`; a bare `pno:` or an unknown staff is an error. A staff left out of a block rests, as in R5. In the score the two staves are one part (a grand staff); in the sound they are one track | `pno:` alone; `pno.ll:` |
 | R11 | A note that is the last in its bar and runs past the barline, but not past the whole of the next bar, is split at the barline and tied, each side written with the fewest notes that add up exactly; the held part counts first in the next bar, and the hint H0401 says how to write the tie. A note in the last bar of a line, one that would pass two barlines, a rest, or a note that starts at or after the barline is a bar-length error as before (0.4) | `time 3/4` ⏎ `C4/4 D/2. \| E/2` (H0401); `C4/1. \| D/2` in 2/4 (E0402) |
 
@@ -327,6 +329,7 @@ pub struct Duration { pub base: Base, pub dots: u8 }       // Base: 1, 2, 4 … 
 6. Key spans are in increasing bar order, each starts within the staff's bars, and each key needs at most 7 sharps or flats (added in 0.2).
 7. A full-bar rest is the only event in its bar and is exactly as long as the bar (added in 0.3). Rests obey invariants 1 to 5 like notes.
 8. A tied note is one event in its voice: its pieces follow each other with no gap, each is a supported length and each lies inside one bar (added in 0.4).
+9. A chord has at least one note, its pitches rise strictly from low to high by MIDI key, and no two have the same letter and octave (added in 0.5). A chord lies inside one bar.
 
 **CS concept: immutability and pure functions.** Once built, a Core IR value is never changed; every transformation returns a new value. This is the coding rule taken from the study of Overtone and Leipzig, and it makes the two output steps independent and safe to test.
 

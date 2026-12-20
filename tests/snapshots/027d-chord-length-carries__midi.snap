@@ -1,0 +1,16 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: zy_midi_dump(ir)
+---
+ticks-per-quarter 960
+tempo-us-per-quarter 500000
+track melody channel 1 program 1
+note melody key 60 start 0 length 960
+note melody key 64 start 0 length 960
+note melody key 62 start 960 length 960
+note melody key 65 start 960 length 960
+note melody key 64 start 1920 length 960
+note melody key 67 start 1920 length 960
+note melody key 65 start 2880 length 960
+note melody key 69 start 2880 length 960
+end 3840

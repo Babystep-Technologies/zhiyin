@@ -32,17 +32,21 @@ pub fn notes(piece: &Piece) -> Vec<MidiNote> {
         for staff in &part.staves {
             for voice in &staff.voices {
                 for event in &voice.events {
-                    let Some((pitch, _)) = event.kind.as_note() else {
-                        continue;
+                    // A chord is one note for each of its pitches, all starting together.
+                    let pitches: Vec<_> = match event.kind.as_chord() {
+                        Some((notes, _)) => notes.iter().map(|n| n.pitch).collect(),
+                        None => event.kind.as_note().map(|(p, _)| p).into_iter().collect(),
                     };
-                    out.push(MidiNote {
-                        track: part.id.clone(),
-                        channel: midi_channel(i),
-                        key: pitch.midi() as u8,
-                        start: to_ticks(event.at.time),
-                        // A tied note is one sound as long as all its pieces.
-                        length: to_ticks(event.kind.length()),
-                    });
+                    for pitch in pitches {
+                        out.push(MidiNote {
+                            track: part.id.clone(),
+                            channel: midi_channel(i),
+                            key: pitch.midi() as u8,
+                            start: to_ticks(event.at.time),
+                            // A tied note is one sound as long as all its pieces.
+                            length: to_ticks(event.kind.length()),
+                        });
+                    }
                 }
             }
         }

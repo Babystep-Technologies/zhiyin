@@ -1,0 +1,5 @@
+# Contract 0.5, section 6, 027g-chord-in-key.
+# staff   bar  start  length  pitch
+melody 1 0 1 D4
+melody 1 0 1 F#4
+melody 1 0 1 A4

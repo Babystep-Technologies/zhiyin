@@ -227,6 +227,12 @@ pub enum EventKind {
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         tied: Vec<Duration>,
     },
+    /// Notes struck together, with one written length (contract 0.5, D9). The notes are in
+    /// strictly rising pitch (invariant 9). A chord lies in one bar, so it has one written piece.
+    Chord {
+        notes: Vec<ChordNote>,
+        written: Duration,
+    },
     /// Silence. A normal rest has a written length (so its dots print); a full-bar
     /// rest has none and is exactly as long as its bar.
     Rest {
@@ -236,6 +242,15 @@ pub enum EventKind {
         written: Option<Duration>,
         style: RestStyle,
     },
+}
+
+/// One note of a chord.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ChordNote {
+    pub pitch: Pitch,
+    /// Tied to the same pitch of the next event.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub tie_next: bool,
 }
 
 /// How a rest is drawn. Both sound the same: silence is the absence of notes.
@@ -253,7 +268,15 @@ impl EventKind {
     pub fn as_note(&self) -> Option<(Pitch, Duration)> {
         match self {
             EventKind::Note { pitch, written, .. } => Some((*pitch, *written)),
-            EventKind::Rest { .. } => None,
+            EventKind::Rest { .. } | EventKind::Chord { .. } => None,
+        }
+    }
+
+    /// The notes and written length, when the event is a chord.
+    pub fn as_chord(&self) -> Option<(&[ChordNote], Duration)> {
+        match self {
+            EventKind::Chord { notes, written } => Some((notes, *written)),
+            _ => None,
         }
     }
 
@@ -270,7 +293,7 @@ impl EventKind {
                     .chain(tied.iter().copied())
                     .collect(),
             )),
-            EventKind::Rest { .. } => None,
+            EventKind::Rest { .. } | EventKind::Chord { .. } => None,
         }
     }
 
@@ -282,7 +305,7 @@ impl EventKind {
                 written,
                 style,
             } => Some((*length, *style, *written)),
-            EventKind::Note { .. } => None,
+            EventKind::Note { .. } | EventKind::Chord { .. } => None,
         }
     }
 
@@ -292,6 +315,7 @@ impl EventKind {
             EventKind::Note { written, tied, .. } => {
                 written.value() + tied.iter().map(|d| d.value()).sum::<Time>()
             }
+            EventKind::Chord { written, .. } => written.value(),
             EventKind::Rest { length, .. } => *length,
         }
     }
@@ -505,6 +529,40 @@ fn validate_staff(staff: &Staff, ids: &mut std::collections::HashSet<u32>) -> Re
                         return err(format!("event {} has an unsupported length", event.id));
                     }
                 }
+                EventKind::Chord { notes, written } => {
+                    // Invariant 9: at least one note, strictly rising by key, one per letter and octave.
+                    if notes.is_empty() {
+                        return err(format!("chord {} has no notes", event.id));
+                    }
+                    if !notes
+                        .windows(2)
+                        .all(|w| w[0].pitch.midi() < w[1].pitch.midi())
+                    {
+                        return err(format!(
+                            "chord {} is not in strictly rising pitch",
+                            event.id
+                        ));
+                    }
+                    for (i, a) in notes.iter().enumerate() {
+                        if !(-2..=2).contains(&a.pitch.alter) {
+                            return err(format!(
+                                "event {} has alteration {}",
+                                event.id, a.pitch.alter
+                            ));
+                        }
+                        if notes[i + 1..].iter().any(|b| {
+                            b.pitch.letter == a.pitch.letter && b.pitch.octave == a.pitch.octave
+                        }) {
+                            return err(format!(
+                                "chord {} has two notes on the same letter and octave",
+                                event.id
+                            ));
+                        }
+                    }
+                    if !supported(*written) {
+                        return err(format!("event {} has an unsupported length", event.id));
+                    }
+                }
                 EventKind::Rest {
                     length,
                     written,
@@ -542,6 +600,7 @@ fn validate_staff(staff: &Staff, ids: &mut std::collections::HashSet<u32>) -> Re
                 EventKind::Note { written, tied, .. } => std::iter::once(written.value())
                     .chain(tied.iter().map(|d| d.value()))
                     .collect(),
+                EventKind::Chord { written, .. } => vec![written.value()],
                 EventKind::Rest { length, .. } => vec![*length],
             };
             let mut at = event.at.time;
@@ -821,5 +880,42 @@ mod tests {
         })
         .unwrap();
         assert!(!json.contains("tied"), "{json}");
+    }
+
+    fn chord(pitches: &[(Letter, i8, i8)]) -> EventKind {
+        EventKind::Chord {
+            notes: pitches
+                .iter()
+                .map(|&(letter, alter, octave)| ChordNote {
+                    pitch: Pitch {
+                        letter,
+                        alter,
+                        octave,
+                    },
+                    tie_next: false,
+                })
+                .collect(),
+            written: Duration { base: 1, dots: 0 },
+        }
+    }
+
+    #[test]
+    fn a_chord_has_notes_in_strictly_rising_pitch() {
+        // Invariant 9.
+        let c = |p: &[(Letter, i8, i8)]| one_bar(vec![chord(p)]).validate();
+        assert!(c(&[(Letter::C, 0, 4), (Letter::E, 0, 4), (Letter::G, 0, 4)]).is_ok());
+        assert!(c(&[(Letter::C, 0, 4)]).is_ok());
+        assert!(c(&[]).is_err());
+        assert!(c(&[(Letter::E, 0, 4), (Letter::C, 0, 4)]).is_err());
+        assert!(c(&[(Letter::C, 0, 4), (Letter::C, 0, 4)]).is_err());
+        // The same letter and octave twice, even in rising pitch (F-sharp, then F natural reads lower).
+        assert!(c(&[(Letter::F, 0, 4), (Letter::F, 1, 4)]).is_err());
+        assert!(c(&[(Letter::C, 1, 4), (Letter::D, -1, 4)]).is_err());
+    }
+
+    #[test]
+    fn an_untied_chord_note_has_no_tie_field_in_json() {
+        let json = serde_json::to_string(&chord(&[(Letter::C, 0, 4)])).unwrap();
+        assert!(!json.contains("tie_next"), "{json}");
     }
 }

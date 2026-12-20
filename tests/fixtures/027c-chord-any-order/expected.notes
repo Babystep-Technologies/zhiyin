@@ -1,0 +1,5 @@
+# Contract 0.5, section 6, 027c-chord-any-order.
+# staff   bar  start  length  pitch
+melody 1 0 1 C4
+melody 1 0 1 E4
+melody 1 0 1 G4

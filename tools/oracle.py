@@ -133,15 +133,21 @@ def notes_from_musicxml(xml: Path) -> list[dict]:
     part_ids = staff_names(ET.parse(xml).getroot())
     rows = []
     for part, staff in zip(score.parts, part_ids):
-        notes = [n for n in part.flatten().notes]
+        # A chord is read as one note per pitch, low to high as written (contract 0.5, D10); each
+        # keeps the chord's bar, start and length.
+        notes = []
+        for n in part.flatten().notes:
+            where = (n.measureNumber, Fraction(n.getOffsetInHierarchy(part)) / 4, Fraction(n.quarterLength) / 4)
+            for single in (n.notes if n.isChord else [n]):
+                notes.append((single, where))
         signs = printed.get(staff, [])
-        for i, n in enumerate(notes):
+        for i, (n, (bar, start, length)) in enumerate(notes):
             p = n.pitch
             alter = int(p.accidental.alter) if p.accidental is not None else 0
             # A note that continues a tie is the same sound as the note before it (contract 0.4,
             # T6): one row, from the first piece's start, as long as all the pieces together.
             if n.tie is not None and n.tie.type in ("stop", "continue") and rows:
-                rows[-1]["length"] += Fraction(n.quarterLength) / 4
+                rows[-1]["length"] += length
                 # A joined piece must be the same pitch and print no sign (T4); a score that
                 # draws a tie between different notes is wrong even if the sound is right.
                 if (p.step, alter, p.octave) != rows[-1]["pitch"]:
@@ -151,9 +157,9 @@ def notes_from_musicxml(xml: Path) -> list[dict]:
                 continue
             row = {
                 "staff": staff,
-                "bar": n.measureNumber,
-                "start": Fraction(n.getOffsetInHierarchy(part)) / 4,
-                "length": Fraction(n.quarterLength) / 4,
+                "bar": bar,
+                "start": start,
+                "length": length,
                 "pitch": (p.step, alter, p.octave),
                 "sign": signs[i] if i < len(signs) else None,
             }

@@ -30,9 +30,25 @@ pub struct RestSyntax {
     pub span: Span,
 }
 
+/// A chord exactly as written: `[G3 B D4]/2.`, pitches with no length of their own.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ChordSyntax {
+    /// The pitches in written order; each has no length.
+    pub notes: Vec<NoteSyntax>,
+    /// Base and dots, after the `]`.
+    pub length: Option<(u8, u8)>,
+    /// The `~` after the length, which ties every pitch.
+    pub tie: Option<Span>,
+    /// The `[`.
+    pub open: Span,
+    /// From `[` to the end of the length.
+    pub span: Span,
+}
+
 /// One thing in a bar.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum BarItem {
+    Chord(ChordSyntax),
     Note(NoteSyntax),
     Rest(RestSyntax),
     /// `R`: one whole bar of silence.
@@ -115,6 +131,13 @@ enum Tok {
     Rest(RestSyntax),
     /// `R`.
     BarRest,
+    /// `[`: a chord opens.
+    LBracket,
+    /// `]` and what touches it: the chord's length, then a `~` that ties the whole chord.
+    ChordEnd {
+        length: Option<(u8, u8)>,
+        tie: Option<Span>,
+    },
     /// A `~` on its own, after a space: it should have touched the note before it.
     StrayTie,
     Name(String),
@@ -770,6 +793,55 @@ fn staff_line(
                 .last_mut()
                 .expect("one bar")
                 .push(BarItem::Note(n.clone())),
+            Tok::LBracket => {
+                // Notes up to the `]`. A chord that is not closed, or holds anything but
+                // pitches, is reported as a word that is not a note.
+                let open = *span;
+                let mut notes = Vec::new();
+                let mut j = *i + 1;
+                let mut closed = None;
+                while let Some((t, sp)) = toks.get(j) {
+                    match t {
+                        Tok::Note(n) => notes.push(n.clone()),
+                        Tok::ChordEnd { length, tie } => {
+                            closed = Some((*length, *tie, *sp));
+                            break;
+                        }
+                        Tok::Newline | Tok::RBrace | Tok::Pipe => break,
+                        _ => {
+                            let text = &source[sp.start as usize..sp.end as usize];
+                            diags.push(not_a_note(source, text, *sp));
+                        }
+                    }
+                    j += 1;
+                }
+                match closed {
+                    Some((length, tie, end)) => {
+                        line.bars
+                            .last_mut()
+                            .expect("one bar")
+                            .push(BarItem::Chord(ChordSyntax {
+                                notes,
+                                length,
+                                tie,
+                                open,
+                                span: Span {
+                                    start: open.start,
+                                    end: end.end,
+                                },
+                            }));
+                        *i = j;
+                    }
+                    None => {
+                        diags.push(not_a_note(source, "[", open));
+                        *i = j - 1;
+                    }
+                }
+            }
+            Tok::ChordEnd { .. } => {
+                let text = &source[span.start as usize..span.end as usize];
+                diags.push(not_a_note(source, text, *span));
+            }
             Tok::BarRest => line
                 .bars
                 .last_mut()
@@ -1046,7 +1118,7 @@ fn later(source: &str, span: Span, message: &str, help: Option<&str>) -> Diagnos
 /// A name inside a bar that starts a construct from a later version.
 fn later_name(word: &str) -> Option<&'static str> {
     match word {
-        "grace" => Some("grace notes arrive in 0.6"),
+        "grace" => Some("grace notes arrive in 0.7"),
         _ => None,
     }
 }
@@ -1056,9 +1128,6 @@ fn later_in_word(word: &str) -> Option<(usize, &'static str)> {
     let base = word.split('/').next().unwrap_or(word);
     if base == "_" {
         return Some((0, "hidden rests arrive in 1.1"));
-    }
-    if word.starts_with('[') {
-        return Some((0, "chords arrive in 0.5"));
     }
     if let Some(name) = word.strip_prefix('!') {
         let ornament = matches!(name, "tr" | "mordent" | "prall" | "turn");
@@ -1072,7 +1141,6 @@ fn later_in_word(word: &str) -> Option<(usize, &'static str)> {
         ));
     }
     word.char_indices().find_map(|(at, c)| match c {
-        '[' | ']' => Some((at, "chords arrive in 0.5")),
         '(' | ')' => Some((at, "marks and slurs arrive in 0.8")),
         _ => None,
     })
@@ -1086,6 +1154,23 @@ fn sub_span(span: Span, from: usize, to: usize) -> Span {
 }
 
 /// True for `WORD` characters: everything but whitespace and punctuation tokens.
+/// The part of a chord after `]`: an optional length, then an optional `~`. The error is
+/// what `note` says about a bad length.
+fn chord_end(suffix: &str) -> (Option<(u8, u8)>, bool, Option<NoteError>) {
+    let (text, tie) = match suffix.strip_suffix('~') {
+        Some(t) => (t, true),
+        None => (suffix, false),
+    };
+    if text.is_empty() {
+        return (None, tie, None);
+    }
+    match note(&format!("C{text}"), Span { start: 0, end: 0 }) {
+        Ok(n) if n.length.is_some() => (n.length, tie, None),
+        Ok(_) => (None, tie, Some(NoteError::Malformed)),
+        Err(e) => (None, tie, Some(e)),
+    }
+}
+
 fn in_word(b: u8) -> bool {
     !matches!(b, b' ' | b'\t' | b'\r' | b'\n' | b':' | b'|' | b'{' | b'}')
 }
@@ -1147,6 +1232,38 @@ fn lex(source: &str) -> (Vec<(Tok, Span)>, Vec<Diagnostic>) {
                 toks.push((Tok::RBrace, span(i + 1)));
                 i += 1;
             }
+            b'[' => {
+                toks.push((Tok::LBracket, span(i + 1)));
+                i += 1;
+            }
+            b']' => {
+                // `]/2.~`: the chord's length and tie touch the bracket.
+                i += 1;
+                while i < bytes.len() && in_word(bytes[i]) && !matches!(bytes[i], b'[' | b']') {
+                    i += 1;
+                }
+                let suffix = &source[start + 1..i];
+                let (length, tie, bad) = chord_end(suffix);
+                let tok = match bad {
+                    None => Tok::ChordEnd {
+                        length,
+                        tie: tie.then(|| Span {
+                            start: (i - 1) as u32,
+                            end: i as u32,
+                        }),
+                    },
+                    Some(e) => Tok::Other(Box::new(word_error(
+                        source,
+                        &format!("C{suffix}"),
+                        Span {
+                            start: start as u32 + 1,
+                            end: i as u32,
+                        },
+                        e,
+                    ))),
+                };
+                toks.push((tok, span(i)));
+            }
             b'"' => {
                 // STRING: to the next `"` on the same line.
                 let close = source[i + 1..]
@@ -1191,6 +1308,7 @@ fn lex(source: &str) -> (Vec<(Tok, Span)>, Vec<Diagnostic>) {
                 // `//` starts a comment anywhere outside a string, even inside a word.
                 while i < bytes.len()
                     && in_word(bytes[i])
+                    && !matches!(bytes[i], b'[' | b']')
                     && !(bytes[i] == b'/' && bytes.get(i + 1) == Some(&b'/'))
                 {
                     i += 1;
