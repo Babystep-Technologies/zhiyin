@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0317",
+    "severity": "error",
+    "line": 1,
+    "column": 14,
+    "message": "`q` repeats the chord before it, and there is none",
+    "help": "write the chord first, such as `[C4 E4 G4]/1`"
+  }
+]

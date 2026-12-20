@@ -45,9 +45,18 @@ pub struct ChordSyntax {
     pub span: Span,
 }
 
+/// `q` or `q/4`: the last chord again.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RepeatSyntax {
+    /// Base and dots.
+    pub length: Option<(u8, u8)>,
+    pub span: Span,
+}
+
 /// One thing in a bar.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum BarItem {
+    Repeat(RepeatSyntax),
     Chord(ChordSyntax),
     Note(NoteSyntax),
     Rest(RestSyntax),
@@ -131,6 +140,9 @@ enum Tok {
     Rest(RestSyntax),
     /// `R`.
     BarRest,
+    /// `q/4`: the last chord again, with a length. (A bare `q` is a name until the parser
+    /// sees it inside a bar.)
+    Repeat(RepeatSyntax),
     /// `[`: a chord opens.
     LBracket,
     /// `]` and what touches it: the chord's length, then a `~` that ties the whole chord.
@@ -953,6 +965,21 @@ fn staff_line(
                         span: *span,
                     }));
             }
+            Tok::Repeat(r) => line
+                .bars
+                .last_mut()
+                .expect("one bar")
+                .push(BarItem::Repeat(r.clone())),
+            // A bare `q`: the last chord again, with the running length.
+            Tok::Name(word) if word == "q" => {
+                line.bars
+                    .last_mut()
+                    .expect("one bar")
+                    .push(BarItem::Repeat(RepeatSyntax {
+                        length: None,
+                        span: *span,
+                    }))
+            }
             // A bare `r`: a rest whose length carries.
             Tok::Name(word) if word == "r" => {
                 line.bars
@@ -1395,6 +1422,20 @@ fn lex(source: &str) -> (Vec<(Tok, Span)>, Vec<Diagnostic>) {
                         length: rest_length(&format!("r{suffix}")).and_then(Result::ok),
                         span: span(i),
                     })
+                } else if let Some(suffix) = word.strip_prefix("q/") {
+                    // `q/4.`: a repeated chord with its own length.
+                    match note(&format!("C/{suffix}"), span(i)) {
+                        Ok(n) => Tok::Repeat(RepeatSyntax {
+                            length: n.length,
+                            span: span(i),
+                        }),
+                        Err(e) => Tok::Other(Box::new(word_error(
+                            source,
+                            &format!("C/{suffix}"),
+                            span(i),
+                            e,
+                        ))),
+                    }
                 } else if is_name(word) || is_staff_ref(word) {
                     Tok::Name(word.to_string())
                 } else if word == "R" || word.starts_with("R/") {

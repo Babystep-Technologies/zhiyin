@@ -9,7 +9,9 @@
 //! the key in force (the block's `key` scope, else the header's `key`, else C major),
 //! and every bar must fill its time signature (R6). Header defaults are 4/4 and 120 (R3).
 
-use crate::syntax::{BarItem, BarRange, ChordSyntax, File, NoteSyntax, RestSyntax, StaffLine};
+use crate::syntax::{
+    BarItem, BarRange, ChordSyntax, File, NoteSyntax, RepeatSyntax, RestSyntax, StaffLine,
+};
 use crate::{Diagnostic, Severity, diagnostic, error};
 use std::collections::{HashMap, HashSet};
 use zy_ir::{
@@ -221,11 +223,13 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
 
             let (full, mut found) = carry(source, line);
             // After E0301 the line's lengths are stand-ins, so its bars are not checked.
-            let first_note_error = found.iter().any(|d| d.code == "E0301");
+            let first_note_error = found.iter().any(|d| d.code == "E0301" || d.code == "E0317");
             hints.extend(found.extract_if(.., |d| d.severity != Severity::Error));
             diags.append(&mut found);
             // The note a `~` has just tied: its index in `events[k]` and its pitch.
             let mut pending: Option<Tied> = None;
+            // The last chord of this line, for `q`: what it sounds, not how it was written.
+            let mut last_chord: Option<Vec<ChordNote>> = None;
             // T12: how much of a note split at the last barline runs on into this bar.
             let mut held = Time::from_integer(0);
             for (j, written) in full.iter().enumerate() {
@@ -389,6 +393,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                                 base: *base,
                                 dots: *dots,
                             };
+                            last_chord = Some(notes.clone());
                             events[k].push(Event {
                                 id: next_id,
                                 at: Position {
@@ -400,6 +405,36 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                                     written: dur,
                                 },
                                 src: Some(c.span),
+                            });
+                            next_id += 1;
+                            now += dur.value();
+                            continue;
+                        }
+                        Item::Repeat(r, (base, dots)) => {
+                            diags.extend(pending.take().map(|t| no_note_to_join(source, &t)));
+                            // E0317 was reported by `carry`, so there is no chord to build.
+                            let Some(notes) = last_chord.clone() else {
+                                continue;
+                            };
+                            // The signs follow the usual rules for the new position (D7).
+                            for n in &notes {
+                                in_bar.insert((n.pitch.letter, n.pitch.octave), n.pitch.alter);
+                            }
+                            let dur = Duration {
+                                base: *base,
+                                dots: *dots,
+                            };
+                            events[k].push(Event {
+                                id: next_id,
+                                at: Position {
+                                    time: now,
+                                    order: 0,
+                                },
+                                kind: EventKind::Chord {
+                                    notes: notes.clone(),
+                                    written: dur,
+                                },
+                                src: Some(r.span),
                             });
                             next_id += 1;
                             now += dur.value();
@@ -842,6 +877,8 @@ enum Item<'a> {
     Note(&'a NoteSyntax, i8, (u8, u8)),
     /// A chord, the octave of each of its pitches, and its length.
     Chord(&'a ChordSyntax, Vec<i8>, (u8, u8)),
+    /// `q`: the last chord of the line again, and its length.
+    Repeat(&'a RepeatSyntax, (u8, u8)),
     Rest(&'a RestSyntax, (u8, u8)),
     /// A whole-bar rest: as long as its bar, whatever that is.
     BarRest(Span),
@@ -852,6 +889,7 @@ impl Item<'_> {
         match self {
             Item::Note(n, ..) => n.span,
             Item::Chord(c, ..) => c.span,
+            Item::Repeat(r, _) => r.span,
             Item::Rest(r, _) => r.span,
             Item::BarRest(span) => *span,
         }
@@ -860,7 +898,9 @@ impl Item<'_> {
     /// The written length; a whole-bar rest has none of its own.
     fn length(&self) -> Option<Duration> {
         let (base, dots) = match self {
-            Item::Note(_, _, l) | Item::Chord(_, _, l) | Item::Rest(_, l) => *l,
+            Item::Note(_, _, l) | Item::Chord(_, _, l) | Item::Repeat(_, l) | Item::Rest(_, l) => {
+                *l
+            }
             Item::BarRest(_) => return None,
         };
         Some(Duration { base, dots })
@@ -877,6 +917,8 @@ fn carry<'a>(source: &str, line: &'a StaffLine) -> (Vec<Vec<Item<'a>>>, Vec<Diag
     // The previous note and its octave, and the running length.
     let mut previous: Option<(&NoteSyntax, i8)> = None;
     let mut running: Option<(u8, u8)> = None;
+    // True once a chord has been written on this line, for `q`.
+    let mut had_chord = false;
     let bars = line
         .bars
         .iter()
@@ -985,7 +1027,31 @@ fn carry<'a>(source: &str, line: &'a StaffLine) -> (Vec<Vec<Item<'a>>>, Vec<Diag
                         }
                         let length = c.length.or(running).unwrap_or((4, 0));
                         running = Some(length);
+                        had_chord = true;
                         Item::Chord(c, octaves, length)
+                    }
+                    BarItem::Repeat(r) => {
+                        if !had_chord {
+                            diags.push(error(
+                                source,
+                                "E0317",
+                                r.span,
+                                "`q` repeats the chord before it, and there is none".into(),
+                                Some("write the chord first, such as `[C4 E4 G4]/1`".into()),
+                            ));
+                        }
+                        if r.length.is_none() && running.is_none() {
+                            diags.push(error(
+                                source,
+                                "E0301",
+                                r.span,
+                                "the first note of a staff line needs a length".into(),
+                                Some("write the length after the `q`, such as `q/4`".into()),
+                            ));
+                        }
+                        let length = r.length.or(running).unwrap_or((4, 0));
+                        running = Some(length);
+                        Item::Repeat(r, length)
                     }
                     // `R` is one bar of silence: no length to carry, and no octave to change.
                     BarItem::BarRest(span) => Item::BarRest(*span),

@@ -33,3 +33,9 @@
 - Syntax errors E0110 (unclosed; the chord is read as closed at the end of the line, so one message), E0111 (a length inside the brackets; the pitch is read without it), E0112 (empty). Resolver error E0504 (same pitch, same sound spelled two ways, same line or space) at the later pitch, with the three messages from the contract. New test file `message_style_0_5.rs` checks the 0.5 codes so far (E0314, E0315, E0110, E0111, E0112, E0504); F40 and F41 add theirs.
 - The temporary "not a note" errors for malformed chords from F38 are gone.
 - Evidence: verify PASS 1087/1087, selftest 6/6 at 9d67378.
+
+## 2026-12-20 F40: q
+
+- `q` and `q/4` repeat the last chord of the line, as sounding pitches (not as written, so a changed sign in between does not leak in); signs are reprinted by the usual rules (030c: sharp in bar 1 once, again in bar 2). E0317 when no chord came before on the line; like E0301 it stops the bar checks so the contract's one-diagnostic fixtures hold. Spec R14 and E0317 added (small spec edit under D13).
+- `q~` (tied repeat) waits for F41.
+- Evidence: verify PASS 1117/1117, selftest 6/6 at 82cda75.
