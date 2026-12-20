@@ -55,3 +55,10 @@
 - Fixtures 031b to 031e. 031a is left out, as the contract says (011-E0208 is that test). 031d gives two diagnostics, one per parenthesis, not one: see QUESTIONS Q2 (does not block).
 - Changed approved expectation: `011-E0203-tempo` help "0.9".
 - Evidence: verify PASS 1207/1207, selftest 6/6 at acf5190.
+
+## 2026-12-20 F46: playground, notation part
+
+- What's new has a 0.5 entry (piano, chord, chord-q, chord-tie, with the contract's examples) and the 0.1 \`part\` text lists the piano. Browser tests P22 to P26 are in \`playground/tests/chords.spec.mjs\`; P7 requires the 0.5 topics; \`tools/verify.py\` requires P1 to P5 and P7 to P26.
+- For P22, Verovio's markers: the brace is one \`g.grpSym\`; staves are \`g.staff\` per staff per bar (two bars of a grand staff give four \`g.staff\` in one \`g.system\`); a chord is \`g.chord\`. The contract's "two staves" is therefore checked as two bars with two staves each.
+- The sound's browser tests are added with F44 and F45 (Revision 1). The playground heading stays 0.4 until Gate B.
+- Evidence: verify PASS 1212/1212, selftest 6/6 at 6d55bd9.

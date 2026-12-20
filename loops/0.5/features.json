@@ -149,8 +149,8 @@
       "depends_on": [
         "F42"
       ],
-      "passes": false,
-      "evidence": null
+      "passes": true,
+      "evidence": "verify PASS 1212/1212 and selftest PASS 6/6 at 6d55bd9"
     }
   ]
 }
