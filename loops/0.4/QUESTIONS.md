@@ -1,6 +1,6 @@
 # Questions for Marshall, version 0.4
 
-## Q1 · 2026-12-19 · F33 · open
+## Q1 · 2026-12-19 · F33 · answered
 
 Two expected results in section 6 of the contract cannot be produced as written. I built the split and checked it against `024a`, `024b`, `024d` and `024e`, which match exactly. I left `024c` and `024f` out, because their expectations look wrong. F33 stays `"passes": false` until you answer.
 
@@ -15,3 +15,9 @@ Two expected results in section 6 of the contract cannot be produced as written.
 - **B.** 2:9, the start of the line, as the contract's column suggests.
 
 **What I did meanwhile.** Both fixtures are not created yet. Everything else for F33 is built and passes `./verify`. I will add the two fixtures once you answer, then record F33.
+
+**Answer (2026-12-19, Marshall in the conversation).** "2. Choose A. 3. Choose A." So `024f` has the help `F#/2.~ | F#/4` and `024c` reports E0401 at 2:21. The contract's section 6 is corrected in both places, quoting this answer.
+
+## Q2 · 2026-12-19 · `zy render` · open
+
+Marshall: "Revise the contract yes" (about adding `zy render` to 0.4). The draft revision is in `loops/0.4/REVISION-1-DRAFT.md`. It changes the approved contract, so it waits for his approval of the draft.

@@ -1,0 +1,6 @@
+# Contract 0.4, section 6, 024f-split-carries-sign. The F-sharp keeps its sign into bar 2.
+# staff   bar  start  length  pitch
+melody    1    0      1/4     C4
+melody    1    1/4      1     F#4
+melody    2    5/4      1/2     G4
+melody    2    7/4      1/4     A4

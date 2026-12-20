@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "H0401",
+    "severity": "hint",
+    "line": 1,
+    "column": 14,
+    "message": "`F#/1` runs past the end of bar 1, so it is split and tied into bar 2",
+    "help": "write the tie yourself, such as `F#/2.~ | F#/4`"
+  }
+]

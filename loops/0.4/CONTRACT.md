@@ -168,7 +168,7 @@ Hint **H0401** at 1:15: message "`D/1` runs past the end of bar 1, so it is spli
 
 **024c-split-then-short** `time 3/4` ⏎ `melody: C4/4 D/2. \| E/4`. The held quarter and the E make only a half bar.
 
-Exactly one diagnostic: **E0401** at 3:9, message "bar 2 of melody lasts 1/2; 3/4 needs 1/4 more", help "add a quarter note of silence, such as `r/4`" (the hint is reported only for a piece that compiles; confirmed at implementation).
+Exactly one diagnostic: **E0401** at 2:21 (the first note of the short bar; corrected from "3:9", a line that does not exist, by Marshall's answer to Q1 on 2026-12-19), message "bar 2 of melody lasts 1/2; 3/4 needs 1/4 more", help "add a quarter note of silence, such as `r/4`" (the hint is reported only for a piece that compiles; confirmed at implementation).
 
 **024d-no-next-bar** `time 3/4` ⏎ `melody: C4/4 D/2.`. The last bar has no next bar to take the rest, so nothing changes from today.
 
@@ -187,7 +187,7 @@ Exactly one diagnostic: **E0402** at 2:9, message "bar 1 of melody lasts 3/2; 2/
 | 2 | 5/4 | 1/2 | G4 | 67 |
 | 2 | 7/4 | 1/4 | A4 | 69 |
 
-Hint **H0401** at 1:14, message "`F#/1` runs past the end of bar 1, so it is split and tied into bar 2", help "write the tie yourself, such as `F#/2~ F#/4~ \| F#/4`" (three-quarters in bar 1 is a half and a quarter). Printed: a sharp on bar 1's F; no sign on bar 2's held piece.
+Hint **H0401** at 1:14, message "`F#/1` runs past the end of bar 1, so it is split and tied into bar 2", help "write the tie yourself, such as `F#/2.~ \| F#/4`" (three-quarters in bar 1 is one dotted half; corrected from a half and a quarter, by Marshall's answer to Q1 on 2026-12-19). Printed: a sharp on bar 1's F; no sign on bar 2's held piece.
 
 Check of `024f`: bar 1 holds C (1/4) and F-sharp's first 3/4; bar 2 holds the last 1/4, G/2 and A/4.
 
