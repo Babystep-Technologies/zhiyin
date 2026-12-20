@@ -80,3 +80,12 @@
 - **Surprises:** (1) Homebrew would not install verovio (no bottle for this Mac; Command Line Tools too old), so I built 6.4.1 from source into `~/.local`. (2) Two runs of verovio gave different SVGs because it picks random element ids; `--xml-id-checksum` fixes it. (3) Verovio names pages `score_001.svg` only when there are several; `zy render` renames them to the contract's `score.svg`, `score-2.svg`. (4) The check adds `~/.local/bin` to the PATH it gives `zy render`, so it works from a shell that lacks it.
 - **Open:** the CI step is a draft (`CI-VEROVIO-DRAFT.md`); until Marshall approves it, the main-branch job on GitHub fails layer 7 because `verovio` is not installed there.
 - **0.4 features are all done.** Next: the independent evaluation, then `VERIFY.md` and Gate B.
+
+## 2026-12-19 Evaluation of 0.4 and its fixes
+
+- **Evaluator:** no blocker; 1 major, 6 minor, 8 notes (`EVALUATION.md`). Marshall: "fix all, approve the CI step".
+- **Fixed:** E01 (oracle compares a joined piece's pitch and sign; `--selftest` 6/6 with two tampered-score cases, which fail against the old oracle), E02 and E03 (every misplaced `~` is one E0109), E04 (H0401 help keeps the writer's tie), E05 (spelling help), E06 (style test), E07 and E09 (spec), E12 (stale pages removed). New fixtures: 022-E0109-glued, -leading, -inside, -bar-rest, -before-barline, 022-E0503-spelling, 024g-split-own-tie. No existing snapshot changed.
+- **CI:** the verovio build, cache and PATH steps are in `verify.yml` (main job only). It has not run on GitHub's Ubuntu runner yet; the first run may need a fix. Layer 7's `zy render` check counts `g.note` and `g.tie` elements in the SVG (answer to E11b); it proves counts and determinism, not pitch.
+- **Left as they are (noted):** E08 diagnostic order, E10 the `r/1~` help names `r/2`, E11 (a, c, d), E13 playground builds to /v0.3/ until Gate B, E14 the command line prints no help line, E15 compile time grows with the square of the bar count.
+- **Evidence:** `./verify` PASS 973/973 and `--selftest` PASS 6/6 at e2f2234. The stray server on port 4173 (a leftover of the evaluator's run) was stopped with Marshall's go-ahead.
+- **Next:** `VERIFY.md` and Gate B.
