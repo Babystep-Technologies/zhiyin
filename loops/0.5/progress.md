@@ -38,4 +38,4 @@
 
 - `q` and `q/4` repeat the last chord of the line, as sounding pitches (not as written, so a changed sign in between does not leak in); signs are reprinted by the usual rules (030c: sharp in bar 1 once, again in bar 2). E0317 when no chord came before on the line; like E0301 it stops the bar checks so the contract's one-diagnostic fixtures hold. Spec R14 and E0317 added (small spec edit under D13).
 - `q~` (tied repeat) waits for F41.
-- Evidence: verify PASS 1117/1117, selftest 6/6 at 82cda75.
+- Evidence: verify PASS 1117/1117, selftest 6/6 at d000576.
