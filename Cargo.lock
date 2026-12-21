@@ -284,7 +284,7 @@ dependencies = [
 
 [[package]]
 name = "zhiyin"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "insta",
  "serde",
@@ -302,7 +302,7 @@ checksum = "29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b"
 
 [[package]]
 name = "zy-cli"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "zhiyin",
  "zy-synth",
@@ -310,7 +310,7 @@ dependencies = [
 
 [[package]]
 name = "zy-ir"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "num-integer",
  "num-rational",
@@ -320,14 +320,14 @@ dependencies = [
 
 [[package]]
 name = "zy-midi"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "zy-ir",
 ]
 
 [[package]]
 name = "zy-musicxml"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "num-integer",
  "num-rational",
@@ -336,14 +336,14 @@ dependencies = [
 
 [[package]]
 name = "zy-synth"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "rustysynth",
 ]
 
 [[package]]
 name = "zy-wasm"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "serde",
  "serde_json",
