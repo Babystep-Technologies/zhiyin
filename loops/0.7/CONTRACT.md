@@ -1,0 +1,163 @@
+# Version 0.7 contract: grace notes
+
+**Status:** draft for Gate A (2026-12-21). Nothing is built. The open choices are in `QUESTIONS.md` Q1 to Q6; this draft assumes every recommendation.
+
+**Process:** the same loop as 0.1 to 0.6: a contract approved by Marshall (Gate A), one feature per session checked by `./verify`, an independent evaluation, then `VERIFY.md` and Gate B. Scope: iteration 12 of the implementation plan (version 0.7; white paper section 7, "Grace notes", and the grace row of section 8's `ornaments` table), plus the minor findings left over from the 0.6 evaluation (Marshall's Gate B answer). **Gate A approves F53 to F57 in full, the Core IR change (D7), and the changes to approved tests and tools listed in section 6.**
+
+## 1. Goal
+
+A person writes the small notes that decorate a melody. `grace { D4 } C4/4` is a short grace, printed small and slashed, played quickly; `grace long { D5 } C5/4` is a long grace (an appoggiatura), printed small without a slash, which takes half of the note it leans on. Grace notes add nothing to the bar's length. Where a short grace's time comes from is one header line, `ornaments baroque` (on the beat, the default) or `ornaments modern` (before the beat).
+
+The score and sound of everything written before 0.7 are unchanged: every existing snapshot and fixture stays as it is, except the ones section 6 lists.
+
+## 2. In scope
+
+- **Grace notes** (D1 to D5): `grace { … }` (short) and `grace long { … }` (long) before a note, a chord, `q` or a `let` name in a bar; their pitches, written lengths, running octave and accidentals.
+- **The Core IR** (D7): a grace event, `Position.order` below zero, the piece's `ornaments` style, invariant 12.
+- **Score** (D8): MusicXML `<grace>`, slashed or not, beamed in groups.
+- **Sound** (D6, D9): when each grace sounds and what it takes from its neighbour; `ornaments baroque|modern`.
+- **New errors** (D10): `E0119`, `E0212`, `E0213`, `E0214`, `E0215`, `E0320`, `E0321`, `E0322`.
+- **The 0.6 leftovers** (D11): E06, E08 second half, E09, E10 and E12 of `loops/0.6/EVALUATION.md`.
+- The playground's "What's new" gains the 0.7 syntax, with browser tests P35 to P39.
+
+## 3. Out of scope (later versions)
+
+Ornament signs (`!tr`, `!mordent`, `!prall`, `!turn`: 0.8, which keeps its "arrives in 0.8" message); grace chords (`grace { [C4 E4] }`); grace notes after a note (a "Nachschlag") or at the end of a bar; ties to, from or across grace notes; slurs from a grace to its note (0.9, with slurs); dotted grace notes; MusicXML's `steal-time-previous`, `steal-time-following` and `make-time` attributes (the timing is in the MIDI file; Zhiyin's own reading is D6); tutorial lessons (Marshall, 0.6 Gate A: finish building out the language before the tutorial).
+
+## 4. Decisions needed at Gate A
+
+| # | Decision | Proposal |
+| --- | --- | --- |
+| D1 | Writing a grace | Inside a bar, `grace { D4 }` or `grace { C5 B4 }` (a short grace or a group of them) and `grace long { D5 }` (a long grace), followed in the same bar by the note it belongs to: a note, a chord, a named chord, `q` or a `let` name. `grace` and `long` are contextual words (special only there), and the braces open and close on the same line (Q1 is the spelling of the long one) |
+| D2 | What goes in the braces | Pitches only, one or more for a short grace, exactly one for a long grace. A short grace may give a length to each pitch, `/8`, `/16` or `/32` (no dots); otherwise one grace is written as an eighth and a group as sixteenths. A long grace takes no length: it is written as the length it sounds (D6), so before a quarter it is an eighth, before a dotted quarter a quarter |
+| D3 | Running octave and length | Grace pitches take part in the running octave like notes (R13): `E5/4 grace { D } C` is D5 then C5, and the octave carries on from the last grace pitch. Lengths never carry into or out of the braces: the main note's length carries from the note before the grace (`E5/4 grace { D/16 } C` gives C a quarter) |
+| D4 | Accidentals | A grace pitch is a written pitch: plain letters take the key; its written sign lasts to the barline and changes later plain letters in the bar (A2); earlier signs in the bar apply to it. The score prints signs by the same rules, in written order |
+| D5 | Where a grace may be | Before a note, chord, `q` or `let` name in the same bar of the same staff line. A grace at the end of a bar or line, before a rest or before another grace's braces is **E0320**. A tie into the main note (`C4/2~ grace { D4 } C4/2`) is **E0321**: a tie cannot pass over grace notes. Graces themselves cannot be tied (`~` inside the braces is E0213) |
+| D6 | Sound (needs approval of the numbers, Q3) | **Short graces, `ornaments baroque` (on the beat):** each sounds 1/32 of a whole note, one after another from the main note's start; the main note starts after them and is that much shorter. If the group would take more than half of the main note's first written piece, each grace sounds (half of that piece) ÷ (number of graces). **Short graces, `ornaments modern` (before the beat):** the same lengths, but the group ends where the main note starts; the event before it on the same staff is shortened to make room (the cap is half of that event's length), a rest gives up its silence, and the first event of a staff (nothing before it) is played on the beat instead. **Long graces (both settings):** on the beat; half of the main note's first written piece, or two thirds when it has exactly one dot; the main note keeps the rest. A main chord is shortened as a whole. Lengths are rounded down to whole MIDI ticks (960 per quarter), the main note keeping what is left; no fixture needs rounding |
+| D7 | The Core IR (needs approval) | A new event kind, `Grace { pitch, written, slashed }`, one event per grace note, at the main note's time with `order` −k … −1 in written order (white paper 7: a position is a time and an order). A piece gains `ornaments: OrnamentStyle` (`baroque` or `modern`), left out of the JSON when `baroque`, so no existing snapshot changes. **New invariant 12:** on each staff, every grace event is followed directly by the events of the same time with orders up to −1 and then one note or chord event of order 0; non-grace events have order 0; a long grace stands alone (order −1, `slashed` false); grace events add nothing to the bar's length. `compile(source)` keeps its signature |
+| D8 | MusicXML | Each grace is a `<note>` before its main note (before a chord's first note, after any `<harmony>`), with `<grace slash="yes"/>` (short) or `<grace/>` (long), its pitch, `<voice>`, `<type>` from its written length and no `<duration>`; accidentals as D4; a group of two or more is beamed (`<beam number="1">` begin, continue, end, and number 2 for sixteenths and 3 for 32nds). A spike on 2026-12-21 with Verovio 6.4.1 drew a slashed eighth, two unslashed sixteenths and an unslashed eighth correctly small from this shape (without beams; beaming is checked first in F53) |
+| D9 | `ornaments` (Q2 is the default) | A header line, `ornaments baroque` or `ornaments modern`; `baroque` is the default and may be written. In 0.7 it changes only short graces (D6); 0.8 adds the trill's first note. Another value is **E0119**. "ornaments arrive in 0.8" stays for `!tr` and the other signs |
+| D10 | Errors | **E0119** `ornaments` with another value. **E0212** `grace` without braces on its line, or a `{` not closed on the line. **E0213** empty braces, or something in the braces that is not a pitch (a rest, a chord, `q`, a name, a tie, a mark). **E0214** a length on a long grace, or a short grace length other than `/8`, `/16`, `/32`. **E0215** a long grace with more than one pitch. **E0320** a grace with no note after it in its bar (D5). **E0321** a tie over grace notes. **E0322** a long grace before a note too short to lean on (a 64th, whose half cannot be written). One error per mistake, no cascade; the rest of the line is skipped as for other syntax errors |
+| D11 | The 0.6 leftovers (Marshall, Gate B: move to 0.7) | **E06:** a `bass` that would fall below octave 0 is **E0505** at the chord, "`bass E` puts E below C0, the lowest pitch" (R9 gains the bottom). **E08:** a second `!sym` or `!nosym` on one chord is E0116 "this chord is already marked". **E09:** `[C4 bass E]` is one E0113 (help: write a quality before `bass`); `[C4 7b9]` is E0113 with help "write the alteration as its own word: `7 b9`"; `Maj7` and `M7` are E0113 with help `maj7`; E0504 caused by a name (`[C4 m #9 bass G]`) says the clash comes from the name. **E10:** the spec gains `ChordName` with its `quality` field, and invariant 11 also says the quality is one of the nineteen, `text` starts with it, and every alter is −2 to 2. **E12:** `dom/2` with no `let` is E0206 ("is not a note or a name made with `let`"), and a mark written against a length (`]/1!sym`) is E0104 "put a space before `!sym`", quoting only what was written. **E11** stays as it is (Marshall: a tied chord prints its name on both halves) |
+
+## 5. Features
+
+| ID | Feature | Fixtures and tests | Depends on |
+| --- | --- | --- | --- |
+| F53 | Short grace notes (D1 to D8 for short graces, on the beat): syntax, running octave and accidentals, the Core IR kind and invariant 12, MusicXML with slash and beams, MIDI on the beat, the oracle reading `<grace>`, one selftest case, E0212, E0213, E0214, E0320, E0321 | `038a` to `038k`, `038-E0212-braces`, `038-E0212-unclosed`, `038-E0213-empty`, `038-E0213-rest`, `038-E0214-length`, `038-E0320-end`, `038-E0320-rest`, `038-E0321`, `011-E0208` (changed), selftest `000-harness-broken-grace` | none |
+| F54 | Long grace notes (D1, D2, D6): `grace long`, unslashed, written as it sounds, E0214 for a length, E0215, E0322 | `039a` to `039e`, `039-E0214-long-length`, `039-E0215`, `039-E0322` | F53 |
+| F55 | `ornaments baroque|modern` (D6, D9): the header line, the Core IR field, before-the-beat timing in MIDI and in the oracle, E0119 | `040a` to `040h`, `040-E0119` | F53, F54 |
+| F56 | The 0.6 leftovers (D11) | `041-E0505`, `041-E0116-repeat`, `041-E0113-bass`, `041-E0113-joined`, `041-E0113-case`, `041-E0504-name`, `041-E0206-use`, `041-E0104-mark`, a `zy-ir` test for invariant 11 | none |
+| F57 | Playground: What's new for 0.7 and browser tests P35 to P39; `tools/verify.py` requires P1 to P5 and P7 to P39 | P7 (changed), P35 to P39 | F53 to F55 |
+
+## 6. Expected results (to be approved)
+
+Notes lines are `staff bar start length pitch`, as in every earlier fixture: `start` counts from the beginning of the piece, and `bar` is the bar the sound starts in; both in fractions of a whole note. A grace note is a sounding note like any other. Every fixture is `melody:` on the default part unless it says otherwise. Time is 4/4, `ornaments baroque` (the default) unless the fixture says otherwise.
+
+### 038 short grace notes (F53)
+
+| Fixture | Input | Notes (start length pitch, all bar 1 unless written) |
+| --- | --- | --- |
+| 038a one grace | `melody: C4/4 grace { D4 } C4/4 E4/2` | 0 1/4 C4; 1/4 1/32 D4; 9/32 7/32 C4; 1/2 1/2 E4 |
+| 038b a group | `melody: grace { C5 B4 } A4/2 G4/2` | 0 1/32 C5; 1/32 1/32 B4; 1/16 7/16 A4; 1/2 1/2 G4. Score: two slashed sixteenths, beamed |
+| 038c before a chord | `melody: grace { B3 } [C4 E4 G4]/1` | 0 1/32 B3; 1/32 31/32 C4, E4, G4 |
+| 038d the cap | `melody: grace { C5 B4 A4 G4 } F4/16 r/16 r/8 r/4 r/2` | 0 1/128 C5; 1/128 1/128 B4; 1/64 1/128 A4; 3/128 1/128 G4; 1/32 1/32 F4 |
+| 038e a sign lasts | `melody: grace { F#4 } G4/4 F4/4 r/2` | 0 1/32 F#4; 1/32 7/32 G4; 1/4 1/4 F#4. Score: the second F prints no sign |
+| 038f in a key | `key G major {` ⏎ `  block 1 {` ⏎ `    melody: grace { F5 } G5/1` ⏎ `  }` ⏎ `}` | 0 1/32 F#5; 1/32 31/32 G5 |
+| 038g carrying | `melody: E5/4 grace { D/16 } C E/2` | 0 1/4 E5; 1/4 1/32 D5; 9/32 7/32 C5; 1/2 1/2 E5. Score: the grace is a slashed sixteenth |
+| 038h a tied main note | `melody: C4/2 grace { D4 } E4/2~ \| E4/1` | 0 1/2 C4; 1/2 1/32 D4; 17/32 47/32 E4 |
+| 038i piano | `part pno piano` ⏎ `pno.rh: grace { D5 } C5/1` ⏎ `pno.lh: C3/1` | pno.rh 0 1/32 D5; pno.rh 1/32 31/32 C5; pno.lh 0 1 C3 |
+| 038j before `q` | `melody: [C4 E4]/2 grace { D4 } q` | 0 1/2 C4, E4; 1/2 1/32 D4; 17/32 15/32 C4, E4 |
+| 038k before a `let` name | `let tri = [C4 E4 G4]` ⏎ `melody: grace { B3 } tri/2 grace { D4 } tri/2` | 0 1/32 B3; 1/32 15/32 C4, E4, G4; 1/2 1/32 D4; 17/32 15/32 C4, E4, G4 |
+
+| Fixture | Input | Diagnostics |
+| --- | --- | --- |
+| 038-E0212-braces | `melody: grace D4 C4/1` | E0212 1:9 "`grace` needs its notes in braces", help "`grace { D4 }`" |
+| 038-E0212-unclosed | `melody: grace { D4 C4/1` | E0212 1:15 "this `{` is not closed on its line" |
+| 038-E0213-empty | `melody: grace { } C4/1` | E0213 1:9 "`grace { }` needs at least one note" |
+| 038-E0213-rest | `melody: grace { r } C4/1` | E0213 1:17 "`r` cannot be a grace note", help "grace notes are single notes" |
+| 038-E0214-length | `melody: grace { D4/4 } C4/1` | E0214 1:19 "`/4` is not a grace note length", help "use `/8`, `/16` or `/32`" |
+| 038-E0320-end | `melody: C4/1 grace { D4 }` | E0320 1:14 "a grace needs a note after it in the bar" |
+| 038-E0320-rest | `melody: grace { D4 } r/1` | E0320 1:9 "a grace needs a note after it in the bar", help "a rest cannot have grace notes" |
+| 038-E0321 | `melody: C4/2~ grace { D4 } C4/2` | E0321 1:13 "a tie cannot pass over grace notes" |
+| 011-E0208 (changed) | `melody: grace C4/1` | E0212 1:9 "`grace` needs its notes in braces" (was E0208 "grace notes arrive in 0.7") |
+
+**Selftest** `000-harness-broken-grace`: the input of 038a with an `expected.notes` that leaves the main C4 at 1/4 with length 1/4 (not shortened). `./verify --selftest` must catch it (11 checks).
+
+### 039 long grace notes (F54)
+
+| Fixture | Input | Notes |
+| --- | --- | --- |
+| 039a before a quarter | `melody: grace long { D5 } C5/4 r/4 r/2` | 0 1/8 D5; 1/8 1/8 C5. Score: an unslashed eighth |
+| 039b before a dotted quarter | `melody: grace long { D5 } C5/4. r/8 r/2` | 0 1/4 D5; 1/4 1/8 C5. Score: an unslashed quarter |
+| 039c before a half | `melody: grace long { E4 } D4/2 C4/2` | 0 1/4 E4; 1/4 1/4 D4; 1/2 1/2 C4 |
+| 039d before a chord | `melody: grace long { A4 } [E4 G4]/2 r/2` | 0 1/4 A4; 1/4 1/4 E4, G4 |
+| 039e a tied main note | `melody: grace long { D5 } C5/2~ C5/2` | 0 1/4 D5; 1/4 3/4 C5 |
+
+| Fixture | Input | Diagnostics |
+| --- | --- | --- |
+| 039-E0214-long-length | `melody: grace long { D4/8 } C4/1` | E0214 1:24 "a long grace takes its length from the note after it" |
+| 039-E0215 | `melody: grace long { D4 E4 } C4/1` | E0215 1:25 "a long grace is one note" |
+| 039-E0322 | `melody: grace long { D5 } C5/64 r/64 r/32 r/16 r/8 r/4 r/2` | E0322 1:9 "a 64th note is too short to lean on" |
+
+### 040 `ornaments` (F55)
+
+Each input starts with the header line shown.
+
+| Fixture | Input | Notes |
+| --- | --- | --- |
+| 040a before the beat | `ornaments modern` ⏎ `melody: C4/4 grace { D4 } C4/4 E4/2` | 0 7/32 C4; 7/32 1/32 D4; 1/4 1/4 C4; 1/2 1/2 E4 |
+| 040b nothing before | `ornaments modern` ⏎ `melody: grace { D4 } C4/1` | 0 1/32 D4; 1/32 31/32 C4 (on the beat) |
+| 040c after a rest | `ornaments modern` ⏎ `melody: r/2 grace { D4 } C4/2` | 15/32 1/32 D4; 1/2 1/2 C4 |
+| 040d across a barline | `ornaments modern` ⏎ `melody: C4/1 \| grace { D4 } C4/1` | bar 1 0 31/32 C4; bar 1 31/32 1/32 D4; bar 2 1 1 C4 |
+| 040e a long grace is unchanged | `ornaments modern` ⏎ `melody: C4/2 grace long { D4 } C4/2` | 0 1/2 C4; 1/2 1/4 D4; 3/4 1/4 C4 |
+| 040f baroque written | `ornaments baroque` ⏎ `melody: C4/4 grace { D4 } C4/4 E4/2` | as 038a |
+| 040g the cap | `ornaments modern` ⏎ `melody: C4/16 grace { E4 D4 } C4/16 r/8 r/4 r/2` | 0 1/32 C4; 1/32 1/64 E4; 3/64 1/64 D4; 1/16 1/16 C4 |
+| 040h after a chord | `ornaments modern` ⏎ `melody: [C4 E4]/2 grace { D4 } C4/2` | 0 15/32 C4, E4; 15/32 1/32 D4; 1/2 1/2 C4 |
+
+| Fixture | Input | Diagnostics |
+| --- | --- | --- |
+| 040-E0119 | `ornaments classical` ⏎ `melody: C4/1` | E0119 1:11 "`classical` is not an ornaments style", help "`ornaments baroque` or `ornaments modern`" |
+
+### 041 the 0.6 leftovers (F56)
+
+| Fixture | Input | Diagnostics |
+| --- | --- | --- |
+| 041-E0505 | `melody: [C0 maj bass E]/1` | E0505 1:9 "`bass E` puts E below C0, the lowest pitch" |
+| 041-E0116-repeat | `melody: [C4 maj7]/1 !sym !sym` | E0116 1:26 "this chord is already marked" |
+| 041-E0113-bass | `melody: [C4 bass E]/1` | one diagnostic: E0113 1:13 "`bass` is not a chord quality", help "write a quality before `bass`: `[C4 maj bass E]`" |
+| 041-E0113-joined | `melody: [C4 7b9]/1` | E0113 1:13 "`7b9` is not a chord quality", help "write the alteration as its own word: `7 b9`" |
+| 041-E0113-case | `melody: [C4 Maj7]/1` | E0113 1:13 "`Maj7` is not a chord quality", help "qualities are lowercase: `maj7`" |
+| 041-E0504-name | `melody: [C4 m #9 bass G]/1` | E0504 1:10 "the name gives both D#4 (`#9`) and Eb4 (`m`), which sound the same" |
+| 041-E0206-use | `melody: dom/2` | E0206 1:9 "`dom` is not a note or a name made with `let`" |
+| 041-E0104-mark | `melody: [C4 maj7]/1!sym` | E0104 1:20 "put a space before `!sym`" |
+
+`crates/zy-ir` gains a test: a chord name with `quality` `nonsense`, or a root alter of 9, fails `validate` (invariant 11).
+
+### Changed expectations (approved by this contract)
+
+| What | Before | After |
+| --- | --- | --- |
+| `011-E0208` | E0208 "grace notes arrive in 0.7" | E0212 as above; the fixture keeps its name |
+| Browser test **P7** | requires the 0.6 topics | also requires `grace`, `grace-long`, `ornaments` |
+| `tools/oracle.py` | no knowledge of `<grace>` | reads `<grace>` from the MusicXML itself and applies D6 independently, taking the `ornaments` setting from the input's header line |
+| `tools/verify.py` | required browser tests P1 to P5, P7 to P34; 10 selftest checks | P1 to P5 and P7 to P39; the `.selftest` fixture above (11 checks) |
+| `spec/grammar-and-core-ir.md` | grace notes "arrive in 0.7"; R9 checks only the top; no `ChordName` | the 0.7 grammar, D1 to D10, invariant 12, the new codes; R9's bottom (E0505); `ChordName` and invariant 11 as D11 |
+
+### Playground browser tests
+
+| # | Steps | Expected |
+| --- | --- | --- |
+| P35 | Open "What's new" | A 0.7 section above 0.6 with items `grace`, `grace-long`, `ornaments`; each example compiles with no errors; "Try it" puts it in the editor |
+| P36 | Type `melody: C4/4 grace { D4 } C4/4 E4/2` | 4 `g.note` (one of them the grace) |
+| P37 | Type the 038a text and read the MIDI | No diagnostics; key 62 starts at tick 960 and lasts 120 ticks; the second key 60 starts at tick 1080 |
+| P38 | Type the 040a text and read the MIDI | The first key 60 lasts 840 ticks; key 62 starts at tick 840 |
+| P39 | Type `melody: grace { } C4/1` | One error E0213 at 1:9; the last good score stays |
+
+### "What's new" for 0.7 (F57)
+
+A section `0.7`, summary "Grace notes: small notes that decorate a melody." with three items: `grace` ("Grace notes": text "grace { D4 } before a note adds a small, slashed note played quickly. Put several in the braces for a group. They add nothing to the bar.", example `melody: C4/4 grace { D4 } C4/4 grace { F4 E4 } D4/2`), `grace-long` ("Leaning notes": text "grace long { D5 } is a small note without a slash that takes half of the note after it (two thirds if that note is dotted).", example `melody: grace long { D5 } C5/2 grace long { B4 } A4/2`), `ornaments` ("Grace timing": text "Short grace notes are played on the beat. Write ornaments modern at the top to play them just before the beat instead.", example `ornaments modern\nmelody: C4/4 grace { D4 } C4/4 E4/2`).
+
+## 7. Done means
+
+F53 to F57 pass `./verify` with evidence; the evaluator's findings are fixed or accepted by Marshall; `VERIFY.md` is written; Marshall completes it at Gate B; the version is set to 0.7.0 in the same commit as his approval, the playground builds to `/v0.7/`, and the tag `v0.7.0` is made when Marshall asks.

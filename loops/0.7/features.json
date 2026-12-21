@@ -1,0 +1,114 @@
+{
+  "version": "0.7",
+  "status": "draft",
+  "rules": "Agents may change only `passes` and `evidence`. Everything else changes only in a commit marked approved-by: Marshall.",
+  "features": [
+    {
+      "id": "F53",
+      "title": "Short grace notes (D1 to D8, on the beat): syntax, running octave and accidentals, Core IR Grace event and invariant 12, MusicXML with slash and beams, MIDI on the beat, the oracle reading <grace>, selftest case, E0212, E0213, E0214, E0320, E0321",
+      "fixtures": [
+        "038a-one-grace",
+        "038b-group",
+        "038c-before-chord",
+        "038d-cap",
+        "038e-sign-lasts",
+        "038f-in-key",
+        "038g-carrying",
+        "038h-tied-main",
+        "038i-piano",
+        "038j-before-q",
+        "038k-before-let",
+        "038-E0212-braces",
+        "038-E0212-unclosed",
+        "038-E0213-empty",
+        "038-E0213-rest",
+        "038-E0214-length",
+        "038-E0320-end",
+        "038-E0320-rest",
+        "038-E0321",
+        "011-E0208",
+        "000-harness-broken-grace"
+      ],
+      "depends_on": [],
+      "passes": false,
+      "evidence": ""
+    },
+    {
+      "id": "F54",
+      "title": "Long grace notes (D1, D2, D6): grace long, unslashed, written as it sounds, E0214 for a length, E0215, E0322",
+      "fixtures": [
+        "039a-before-quarter",
+        "039b-before-dotted",
+        "039c-before-half",
+        "039d-before-chord",
+        "039e-tied-main",
+        "039-E0214-long-length",
+        "039-E0215",
+        "039-E0322"
+      ],
+      "depends_on": [
+        "F53"
+      ],
+      "passes": false,
+      "evidence": ""
+    },
+    {
+      "id": "F55",
+      "title": "ornaments baroque|modern (D6, D9): the header line, the Core IR field, before-the-beat timing in MIDI and the oracle, E0119",
+      "fixtures": [
+        "040a-before-beat",
+        "040b-nothing-before",
+        "040c-after-rest",
+        "040d-across-barline",
+        "040e-long-unchanged",
+        "040f-baroque-written",
+        "040g-cap",
+        "040h-after-chord",
+        "040-E0119"
+      ],
+      "depends_on": [
+        "F53",
+        "F54"
+      ],
+      "passes": false,
+      "evidence": ""
+    },
+    {
+      "id": "F56",
+      "title": "The 0.6 leftovers (D11): E0505, a repeated !sym, chord-name messages, E0504 from a name, E0206 for an undefined name with a length, a mark against a length, invariant 11 extended",
+      "fixtures": [
+        "041-E0505",
+        "041-E0116-repeat",
+        "041-E0113-bass",
+        "041-E0113-joined",
+        "041-E0113-case",
+        "041-E0504-name",
+        "041-E0206-use",
+        "041-E0104-mark",
+        "zy-ir invariant 11 test"
+      ],
+      "depends_on": [],
+      "passes": false,
+      "evidence": ""
+    },
+    {
+      "id": "F57",
+      "title": "Playground: What's new for 0.7, browser tests P35 to P39, verify.py requires P1 to P5 and P7 to P39",
+      "fixtures": [
+        "P7",
+        "P35",
+        "P36",
+        "P37",
+        "P38",
+        "P39"
+      ],
+      "depends_on": [
+        "F53",
+        "F54",
+        "F55"
+      ],
+      "passes": false,
+      "evidence": ""
+    }
+  ]
+}
