@@ -85,3 +85,7 @@ Evidence: verify PASS 1330/1330, selftest 9/9.
 
 The evaluator found that `[C4 E4]/2~ q`, `[C4~ E4]/2 q` and `q~ q` all gave E0313: the `q` branch threw away the open ties before matching them. Removed that line; fixtures 030d, 030e, 030f (tie into q, one pitch into q, q~ q) written first and watched fail. Snapshots read: a whole-note C4 and E4; E4 held across two chords; `q~ q` one half note.
 Evidence: verify PASS 1351/1351 at 102fc58, selftest 9/9.
+
+## Gate B · 2026-12-20 · Marshall approved 0.5
+
+Marshall approved 0.5 in the conversation ("I approve 0.5 now"). Version set to 0.5.0 (Cargo.toml, playground heading; the playground builds to /v0.5/). verify PASS 1351/1351, selftest 9/9. No tag made; the hosted playground is only updated by a `v*` tag, which Marshall asks for.
