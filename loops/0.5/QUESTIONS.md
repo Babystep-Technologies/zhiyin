@@ -45,7 +45,7 @@ Everything else in F44 is built and green: `zy-synth`, `zy play`, `tools/fetch_s
 
 **Answer (2026-12-20, Marshall):** "A": same header and length, every sample within 1 step. D20 and `tools/synth_check.mjs` changed to match.
 
-## Q5 · 2026-12-20 · evaluation of 0.5 · open, does not block Gate B
+## Q5 · 2026-12-20 · evaluation of 0.5 · answered
 
 The evaluator (loops/0.5/EVALUATION.md) found one major bug, fixed (E01, a tie into `q`, fixtures 030d to 030f). Three findings need your decision; the rest are minor.
 
@@ -53,3 +53,5 @@ The evaluator (loops/0.5/EVALUATION.md) found one major bug, fixed (E01, a tie i
 - **E06.** `zy play x.zy --out x.zy` overwrites the source. Recommended: refuse when `--out` is the input file (exit 2).
 - **E11.** `zy --version` and `zy help` exit 2 as unknown. Recommended: leave for a later version.
 - **Minor, I can fix if you say so (each is a message, not a behaviour change):** E02 a bad chord length gives a false extra E0110; E04 a corrupt SoundFont message names no file; E05 `--soundfont` on a directory says "not found"; E07 `pno.rh.x:` gives E0105 not E0315.
+
+**Answer (2026-12-20, Marshall):** "yes, do all three recommendations now". Done: E03 prints "nothing to play" (exit 1); E06 refuses `--out` equal to the input (exit 2); E11 left for a later version. Tests: `crates/zy-cli/tests/play.rs`. E02, E04, E05, E07 are still unfixed (not asked for).

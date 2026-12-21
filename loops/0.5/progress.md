@@ -89,3 +89,7 @@ Evidence: verify PASS 1351/1351 at 102fc58, selftest 9/9.
 ## Gate B · 2026-12-20 · Marshall approved 0.5
 
 Marshall approved 0.5 in the conversation ("I approve 0.5 now"). Version set to 0.5.0 (Cargo.toml, playground heading; the playground builds to /v0.5/). verify PASS 1351/1351, selftest 9/9. No tag made; the hosted playground is only updated by a `v*` tag, which Marshall asks for.
+
+## After Gate B · 2026-12-20 · Q5 answers
+
+`zy play` says "nothing to play" for a file with no music (E03) and refuses `--out` equal to the input file (E06); two tests in `crates/zy-cli/tests/play.rs`. E11 left for later. E02, E04, E05, E07 not changed.

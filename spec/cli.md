@@ -18,7 +18,7 @@ Zhiyin ships as one binary named `zy`. Where a package registry needs a name, th
 | `zy init`, `zy add`, `zy install`, `zy update`, `zy vendor`, `zy bao build`, `zy bao push` | Baos (packages) | First bao release |
 | `zy render piece.zy --out dir` | Draws the score as SVG with the `verovio` program (found on the PATH): `score.svg`, then `score-2.svg` and so on for more pages. Prints the diagnostics as `zy build` does; with an error it writes nothing and exits 1; without `verovio` it says so and exits 2. SVG ids are fixed by the score, so one score gives one file | 0.4 |
 | `zy render piece.zy --pdf` | PDF output | later |
-| `zy play piece.zy [--soundfont f.sf2] [--out f.wav]` | Makes the sound with a SoundFont (GeneralUser GS, fetched once with `curl` and checked by SHA-256) and plays the WAV file with the system player (`afplay`, `paplay`/`aplay`, PowerShell); with `--out` it writes the WAV and plays nothing. Exit 0 played or written, 1 the piece has errors, 2 the sound could not be made | 0.5 |
+| `zy play piece.zy [--soundfont f.sf2] [--out f.wav]` | Makes the sound with a SoundFont (GeneralUser GS, fetched once with `curl` and checked by SHA-256) and plays the WAV file with the system player (`afplay`, `paplay`/`aplay`, PowerShell); with `--out` it writes the WAV and plays nothing. Exit 0 played or written, 1 the piece has errors or no music (it says "nothing to play"), 2 the sound could not be made, or `--out` names the input file | 0.5 |
 
 ## Rules
 

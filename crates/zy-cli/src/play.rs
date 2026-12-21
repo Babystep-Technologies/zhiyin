@@ -45,9 +45,30 @@ pub fn run(request: Request) -> ExitCode {
         }
     };
     crate::report(&output);
-    let Some(midi) = output.midi.as_ref().filter(|_| !crate::has_errors(&output)) else {
+    if crate::has_errors(&output) {
+        return ExitCode::from(1);
+    }
+    let Some(midi) = output.midi.as_ref() else {
+        eprintln!("nothing to play: {} has no music", request.input.display());
         return ExitCode::from(1);
     };
+    // Never write the sound over the file it was made from.
+    if let Some(out) = &request.out {
+        let same = match (
+            std::fs::canonicalize(out),
+            std::fs::canonicalize(&request.input),
+        ) {
+            (Ok(a), Ok(b)) => a == b,
+            _ => out == &request.input,
+        };
+        if same {
+            eprintln!(
+                "--out {} is the file being played; name a .wav file to write",
+                out.display()
+            );
+            return ExitCode::from(2);
+        }
+    }
     let font = match soundfont(request.soundfont.as_deref()) {
         Ok(bytes) => bytes,
         Err(message) => {
