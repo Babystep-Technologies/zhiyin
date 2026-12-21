@@ -1,0 +1,4 @@
+block 1 {
+  let x = [C4 E4]
+  melody: C4/1
+}

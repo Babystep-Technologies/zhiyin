@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0319",
+    "severity": "error",
+    "line": 9,
+    "column": 13,
+    "message": "`dom` is defined in `key G major`, not here",
+    "help": "define it inside `key C major`, or outside any key with every accidental written"
+  }
+]

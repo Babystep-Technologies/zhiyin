@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0316",
+    "severity": "error",
+    "line": 2,
+    "column": 5,
+    "message": "`tri` is already defined",
+    "help": "choose another name; line 1 defines `tri`"
+  }
+]

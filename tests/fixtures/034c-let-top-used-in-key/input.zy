@@ -1,0 +1,6 @@
+let nat = [D4 F A C5]
+key G major {
+  block 1 {
+    melody: nat/1
+  }
+}

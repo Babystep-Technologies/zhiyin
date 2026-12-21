@@ -1,0 +1,11 @@
+key G major {
+  let dom = [D4 F A C5]
+  block 1 {
+    melody: dom/1
+  }
+}
+key C major {
+  block 2 {
+    melody: dom/1
+  }
+}

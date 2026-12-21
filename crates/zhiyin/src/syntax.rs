@@ -6,6 +6,7 @@
 //! from later versions gets an "arrives in 0.x" error (E0208), never a guess.
 
 use crate::Diagnostic;
+use std::collections::HashSet;
 use zy_ir::{Key, Letter, Mode, Span, TimeSig};
 
 /// A note exactly as written: carried parts stay `None` here.
@@ -43,6 +44,8 @@ pub struct ChordSyntax {
     pub tie: Option<Span>,
     /// The `[`.
     pub open: Span,
+    /// The `]`.
+    pub close: Span,
     /// From `[` to the end of the length.
     pub span: Span,
 }
@@ -125,9 +128,41 @@ pub struct RepeatSyntax {
     pub span: Span,
 }
 
+/// A name defined by `let`, used in a bar: `dom/2.` (contract 0.6, D8).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UseSyntax {
+    pub name: String,
+    /// Base and dots.
+    pub length: Option<(u8, u8)>,
+    /// The `~` after it, which ties every pitch.
+    pub tie: Option<Span>,
+    pub span: Span,
+}
+
+/// `let dom = [D4 F A C5]` (contract 0.6, D7).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LetSyntax {
+    pub name: String,
+    pub name_span: Span,
+    /// The chord, with no length of its own.
+    pub chord: ChordSyntax,
+    /// The key scope it was written in: an index into `File::scopes`; None at the top.
+    pub scope: Option<usize>,
+}
+
+/// A `key … { }` scope, as far as names are concerned.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ScopeInfo {
+    /// The scope's first line as written, without the brace: `key G major`.
+    pub text: String,
+    /// The key it sets.
+    pub key: Option<Key>,
+}
+
 /// One thing in a bar.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum BarItem {
+    Use(UseSyntax),
     Repeat(RepeatSyntax),
     Chord(ChordSyntax),
     Note(NoteSyntax),
@@ -154,6 +189,8 @@ pub struct Block {
     pub lines: Vec<StaffLine>,
     /// The `key … { }` scope this block is inside, if any (K1).
     pub key: Option<Key>,
+    /// Which scope that is: an index into `File::scopes`.
+    pub scope: Option<usize>,
 }
 
 /// `1..8`, or `9` for one bar, as written after `block`.
@@ -195,6 +232,10 @@ pub struct File {
     pub lines: Vec<StaffLine>,
     /// Explicit blocks. A file has top-level lines or blocks, not both.
     pub blocks: Vec<Block>,
+    /// Every `let`, in the order written.
+    pub lets: Vec<LetSyntax>,
+    /// Every key scope, in the order written.
+    pub scopes: Vec<ScopeInfo>,
 }
 
 /// `part NAME NAME`: a part's name and its instrument, as written.
@@ -215,6 +256,10 @@ enum Tok {
     /// `q/4`: the last chord again, with a length. (A bare `q` is a name until the parser
     /// sees it inside a bar.)
     Repeat(RepeatSyntax),
+    /// A name defined by `let`, with a length or a tie: `dom/2.`, `dom~`.
+    Use(UseSyntax),
+    /// `=` on its own.
+    Equals,
     /// `[`: a chord opens.
     LBracket,
     /// `]` and what touches it: the chord's length, then a `~` that ties the whole chord.
@@ -250,7 +295,8 @@ const UNITS: [u32; 7] = [1, 2, 4, 8, 16, 32, 64];
 /// Parses the source. Returns the tree and every error found.
 pub fn parse(source: &str) -> (File, Vec<Diagnostic>) {
     let mut diags = Vec::new();
-    let (toks, lexical) = lex(source);
+    let known = let_names(source);
+    let (toks, lexical) = lex(source, &known);
     diags.extend(lexical);
     let mut file = File::default();
     let mut mixed_reported = false;
@@ -279,6 +325,20 @@ pub fn parse(source: &str) -> (File, Vec<Diagnostic>) {
                 }
                 i = end;
             }
+            Tok::Name(word) if word == "let" && !colon_next => {
+                if !file.lines.is_empty() || !file.blocks.is_empty() {
+                    diags.push(err(
+                        source,
+                        "E0118",
+                        *span,
+                        "a `let` goes at the top of the file or at the start of a key scope",
+                        Some("move it above the first staff line or block"),
+                    ));
+                    i = line_end(&toks, i);
+                } else {
+                    let_line(source, &toks, &mut i, &mut file, None, &mut diags);
+                }
+            }
             Tok::Name(word) if word == "key" && !colon_next => {
                 let end = line_end(&toks, i);
                 if toks[i..end].iter().any(|(t, _)| *t == Tok::LBrace) {
@@ -286,7 +346,7 @@ pub fn parse(source: &str) -> (File, Vec<Diagnostic>) {
                         diags.push(mixed(source, *span));
                         mixed_reported = true;
                     }
-                    key_scope(source, &toks, &mut i, &mut file, &mut diags);
+                    key_scope(source, &toks, &mut i, &mut file, &mut diags, &known);
                 } else if !file.lines.is_empty() || !file.blocks.is_empty() {
                     diags.push(err(
                         source,
@@ -320,7 +380,7 @@ pub fn parse(source: &str) -> (File, Vec<Diagnostic>) {
                     diags.push(mixed(source, *span));
                     mixed_reported = true;
                 }
-                let block = block(source, &toks, &mut i, &mut diags);
+                let block = block(source, &toks, &mut i, &mut diags, &known);
                 file.blocks.push(block);
             }
             Tok::Name(_) if colon_next => {
@@ -328,7 +388,7 @@ pub fn parse(source: &str) -> (File, Vec<Diagnostic>) {
                     diags.push(mixed(source, *span));
                     mixed_reported = true;
                 }
-                let line = staff_line(source, &toks, &mut i, &mut diags);
+                let line = staff_line(source, &toks, &mut i, &mut diags, &known);
                 file.lines.push(line);
             }
             Tok::Other(d) => {
@@ -564,6 +624,7 @@ fn key_scope(
     i: &mut usize,
     file: &mut File,
     diags: &mut Vec<Diagnostic>,
+    known: &HashSet<String>,
 ) {
     let keyword_span = toks[*i].1;
     let end = line_end(toks, *i);
@@ -594,6 +655,18 @@ fn key_scope(
         }
     }
     *i = end;
+    let scope = file.scopes.len();
+    let text_end = toks.get(brace).map_or(end, |_| brace);
+    file.scopes.push(ScopeInfo {
+        text: source[keyword_span.start as usize
+            ..toks
+                .get(text_end)
+                .map_or(source.len(), |(_, s)| s.start as usize)]
+            .trim()
+            .to_string(),
+        key,
+    });
+    let mut seen_block = false;
     let in_block = "put the line in a block, such as `block 1 {`";
     loop {
         match toks.get(*i) {
@@ -625,9 +698,27 @@ fn key_scope(
             Some((Tok::Name(word), _))
                 if word == "block" && !matches!(toks.get(*i + 1), Some((Tok::Colon, _))) =>
             {
-                let mut b = block(source, toks, i, diags);
+                let mut b = block(source, toks, i, diags, known);
+                seen_block = true;
                 b.key = key;
+                b.scope = Some(scope);
                 file.blocks.push(b);
+            }
+            Some((Tok::Name(word), span))
+                if word == "let" && !matches!(toks.get(*i + 1), Some((Tok::Colon, _))) =>
+            {
+                if seen_block {
+                    diags.push(err(
+                        source,
+                        "E0118",
+                        *span,
+                        "a `let` goes at the top of the file or at the start of a key scope",
+                        Some("move it above the first block of the scope"),
+                    ));
+                    *i = line_end(toks, *i);
+                } else {
+                    let_line(source, toks, i, file, Some(scope), diags);
+                }
             }
             Some((Tok::Name(word), span))
                 if word == "key" && !matches!(toks.get(*i + 1), Some((Tok::Colon, _))) =>
@@ -642,7 +733,7 @@ fn key_scope(
                         Some("close the outer scope first"),
                     ));
                     // Read it as a scope anyway, so its braces stay balanced.
-                    key_scope(source, toks, i, file, diags);
+                    key_scope(source, toks, i, file, diags, known);
                 } else {
                     diags.push(scope_error(
                         source,
@@ -704,7 +795,13 @@ fn line_end(toks: &[(Tok, Span)], i: usize) -> usize {
 
 /// `block [range] "{" { NL } { staff_line } "}"`, starting at the `block` keyword.
 /// Leaves `i` after the closing brace.
-fn block(source: &str, toks: &[(Tok, Span)], i: &mut usize, diags: &mut Vec<Diagnostic>) -> Block {
+fn block(
+    source: &str,
+    toks: &[(Tok, Span)],
+    i: &mut usize,
+    diags: &mut Vec<Diagnostic>,
+    known: &HashSet<String>,
+) -> Block {
     let keyword_span = toks[*i].1;
     *i += 1;
     let range = match toks.get(*i) {
@@ -733,6 +830,7 @@ fn block(source: &str, toks: &[(Tok, Span)], i: &mut usize, diags: &mut Vec<Diag
         range,
         lines: Vec::new(),
         key: None,
+        scope: None,
     };
     // Without its `{`, still read the block's lines, so one mistake gives one error.
     let has_brace = matches!(toks.get(*i), Some((Tok::LBrace, _)));
@@ -798,11 +896,29 @@ fn block(source: &str, toks: &[(Tok, Span)], i: &mut usize, diags: &mut Vec<Diag
                 break;
             }
             Some((Tok::Name(_), _)) if matches!(toks.get(*i + 1), Some((Tok::Colon, _))) => {
-                let line = staff_line(source, toks, i, diags);
+                let line = staff_line(source, toks, i, diags, known);
                 block.lines.push(line);
             }
             Some((Tok::Other(d), _)) => {
                 diags.push((**d).clone());
+                *i = line_end(toks, *i);
+            }
+            // E0118: a `let` goes above the blocks.
+            Some((Tok::Name(word), span)) if word == "let" => {
+                let header_end = toks.get(*i).map_or(0, |_| {
+                    toks[..*i]
+                        .iter()
+                        .rposition(|(t, _)| *t == Tok::LBrace)
+                        .map_or(keyword_span.end, |n| toks[n].1.start) as usize
+                });
+                let header = source[keyword_span.start as usize..header_end].trim();
+                diags.push(err(
+                    source,
+                    "E0118",
+                    *span,
+                    "a `let` goes at the top of the file or at the start of a key scope",
+                    Some(&format!("move it above `{header}`")),
+                ));
                 *i = line_end(toks, *i);
             }
             // Another block, or a header, before this one's `}`: it was never closed.
@@ -851,6 +967,312 @@ fn block(source: &str, toks: &[(Tok, Span)], i: &mut usize, diags: &mut Vec<Diag
     block
 }
 
+/// `let NAME = [chord]` (contract 0.6, D7), starting at the `let`. Reads the whole line and
+/// defines the name if the line is right; every mistake is E0118.
+fn let_line(
+    source: &str,
+    toks: &[(Tok, Span)],
+    i: &mut usize,
+    file: &mut File,
+    scope: Option<usize>,
+    diags: &mut Vec<Diagnostic>,
+) {
+    let start = *i;
+    let end = line_end(toks, start);
+    *i = end;
+    let shape = "a `let` is written `let name = [C4 E4 G4]`";
+    let Some((Tok::Name(name), name_span)) = toks.get(start + 1).filter(|_| start + 1 < end) else {
+        diags.push(err(source, "E0118", toks[start].1, shape, None));
+        return;
+    };
+    if reserved(name) || file.parts.iter().any(|p| p.name == *name) {
+        let what = if reserved(name) {
+            "is a word of the language"
+        } else {
+            "is already the name of a part"
+        };
+        diags.push(err(
+            source,
+            "E0118",
+            *name_span,
+            &format!("`{name}` {what}, so it cannot name a chord"),
+            Some("choose another name, such as `tri`"),
+        ));
+        return;
+    }
+    if !matches!(toks.get(start + 2), Some((Tok::Equals, _))) || start + 2 >= end {
+        diags.push(err(source, "E0118", *name_span, shape, None));
+        return;
+    }
+    if start + 3 >= end || !matches!(toks[start + 3].0, Tok::LBracket) {
+        let at = toks
+            .get(start + 3)
+            .filter(|_| start + 3 < end)
+            .map_or(toks[start + 2].1, |t| t.1);
+        diags.push(err(
+            source,
+            "E0118",
+            at,
+            "a `let` names one chord, written in brackets",
+            Some(&format!("write `let {name} = [C4 E4 G4]`")),
+        ));
+        return;
+    }
+    let mut k = start + 3;
+    let Some(mut chord) = parse_chord(source, toks, &mut k, diags) else {
+        return;
+    };
+    if let Some((base, dots)) = chord.length {
+        diags.push(err(
+            source,
+            "E0118",
+            Span {
+                start: chord.close.end,
+                end: chord.span.end,
+            },
+            "a `let` names the notes, not a length",
+            Some(&format!(
+                "write the length where you use it, such as `{name}/{base}{}`",
+                ".".repeat(dots as usize)
+            )),
+        ));
+        chord.length = None;
+    }
+    if let Some(tie) = chord.tie.take() {
+        diags.push(err(
+            source,
+            "E0118",
+            tie,
+            "a `let` names the notes, not a tie",
+            Some(&format!(
+                "write the tie where you use it, such as `{name}~`"
+            )),
+        ));
+    }
+    if let Some((_, extra)) = toks.get(k + 1).filter(|_| k + 1 < end) {
+        diags.push(err(
+            source,
+            "E0118",
+            *extra,
+            "a `let` names one chord and nothing else",
+            Some("remove what follows the `]`"),
+        ));
+    }
+    file.lets.push(LetSyntax {
+        name: name.clone(),
+        name_span: *name_span,
+        chord,
+        scope,
+    });
+}
+
+/// A chord from its `[` at `toks[*i]` to its `]`, with the pitches or the name inside. Leaves
+/// `*i` on the last token it read. None when the chord is empty or not closed (reported).
+fn parse_chord(
+    source: &str,
+    toks: &[(Tok, Span)],
+    i: &mut usize,
+    diags: &mut Vec<Diagnostic>,
+) -> Option<ChordSyntax> {
+    // Notes up to the `]`. A chord that is not closed, or holds anything but
+    // pitches, is reported as a word that is not a note.
+    let open = toks[*i].1;
+    let mut notes: Vec<NoteSyntax> = Vec::new();
+    let mut named: Option<NamedSyntax> = None;
+    let mut want_bass = false;
+    let mut j = *i + 1;
+    let mut closed = None;
+    while let Some((t, sp)) = toks.get(j) {
+        match t {
+            // E0114: a named chord lists no notes, except the one after `bass`.
+            Tok::Note(n) if named.is_some() => {
+                if want_bass {
+                    want_bass = false;
+                    if let Some(named) = named.as_mut() {
+                        named.bass = Some(n.clone());
+                    }
+                } else {
+                    let help = named_notes_help(source, &notes, named.as_ref(), n);
+                    diags.push(err(
+                        source,
+                        "E0114",
+                        *sp,
+                        "a named chord cannot also list notes",
+                        Some(&help),
+                    ));
+                }
+            }
+            Tok::Note(n) => notes.push(n.clone()),
+            // The word after the root: the quality, then alterations, then `bass`.
+            Tok::Name(_) | Tok::Int(_) if notes.len() == 1 => {
+                let text = source[sp.start as usize..sp.end as usize].to_string();
+                match named.as_mut() {
+                    None => {
+                        if !crate::chordname::is_quality(&text) {
+                            let help = match crate::chordname::short_form(&text) {
+                                Some(short) => format!("write `{short}`"),
+                                None => format!(
+                                    "the qualities are {}",
+                                    crate::chordname::quality_names()
+                                ),
+                            };
+                            diags.push(err(
+                                source,
+                                "E0113",
+                                *sp,
+                                &format!("`{text}` is not a chord quality"),
+                                Some(&help),
+                            ));
+                        }
+                        named = Some(NamedSyntax {
+                            quality: WordSyntax { text, span: *sp },
+                            alterations: Vec::new(),
+                            bass: None,
+                        });
+                    }
+                    Some(_) if want_bass => {
+                        diags.push(err(
+                            source,
+                            "E0115",
+                            *sp,
+                            "`bass` needs a note after it",
+                            Some("write the bass note, such as `bass E`"),
+                        ));
+                        want_bass = false;
+                    }
+                    Some(n) if text == "bass" && n.bass.is_none() => want_bass = true,
+                    Some(n) => {
+                        if !crate::chordname::is_alteration(&text) {
+                            diags.push(err(
+                                source,
+                                "E0113",
+                                *sp,
+                                &format!("`{text}` is not a chord alteration"),
+                                Some(&format!(
+                                    "the alterations are {}",
+                                    crate::chordname::alteration_names()
+                                )),
+                            ));
+                        }
+                        n.alterations.push(WordSyntax { text, span: *sp });
+                    }
+                }
+            }
+            Tok::ChordEnd { length, tie } => {
+                closed = Some((*length, *tie, *sp));
+                break;
+            }
+            Tok::Newline | Tok::RBrace | Tok::Pipe => break,
+            // E0109: `[C4 ~E4]` or `[C4 ~ E4]`: the `~` belongs to the pitch before it.
+            Tok::StrayTie => {
+                let help = match notes.last_mut() {
+                    Some(n) if n.tie.is_none() => {
+                        n.tie = Some(*sp);
+                        format!(
+                            "write `~` with no space, such as `{}~`",
+                            pitch_text(source, n)
+                        )
+                    }
+                    _ => "write `~` right after the pitch it joins".to_string(),
+                };
+                diags.push(err(
+                    source,
+                    "E0109",
+                    *sp,
+                    "a tie goes right after its note",
+                    Some(&help),
+                ));
+            }
+            _ => {
+                let text = &source[sp.start as usize..sp.end as usize];
+                diags.push(not_a_note(source, text, *sp));
+            }
+        }
+        j += 1;
+    }
+    if want_bass {
+        diags.push(err(
+            source,
+            "E0115",
+            open,
+            "`bass` needs a note after it",
+            Some("write the bass note, such as `bass E`"),
+        ));
+    }
+    match closed {
+        Some(_) if notes.is_empty() => {
+            diags.push(err(
+                source,
+                "E0112",
+                open,
+                "a chord needs at least one note",
+                Some("write the notes between the brackets, such as `[C4 E4 G4]`"),
+            ));
+            *i = j;
+            None
+        }
+        Some((length, tie, end)) => {
+            // E0111: a chord has one length, written after the `]`. The pitch is
+            // read without its length, so no bar error follows.
+            let pitches: Vec<&str> = notes.iter().map(|n| pitch_text(source, n)).collect();
+            let shown = length
+                .or_else(|| notes.iter().find_map(|n| n.length))
+                .map_or(String::new(), |(base, dots)| {
+                    format!("/{base}{}", ".".repeat(dots as usize))
+                });
+            for n in notes.iter().filter(|n| n.length.is_some()) {
+                let text = source[n.span.start as usize..n.span.end as usize].trim_end_matches('~');
+                diags.push(err(
+                    source,
+                    "E0111",
+                    n.span,
+                    &format!("`{text}` has a length, but a chord has one length, after the `]`"),
+                    Some(&format!(
+                        "write the length once, after the `]`, such as `[{}]{shown}`",
+                        pitches.join(" ")
+                    )),
+                ));
+            }
+            *i = j;
+            Some(ChordSyntax {
+                notes,
+                named,
+                length,
+                tie,
+                open,
+                close: Span {
+                    start: end.start,
+                    end: end.start + 1,
+                },
+                span: Span {
+                    start: open.start,
+                    end: end.end,
+                },
+            })
+        }
+        None => {
+            // E0110. The chord is read as closed at the end of the line, so no
+            // second error follows (a length it lacks is not reported either).
+            let help = match notes.last() {
+                Some(n) => format!(
+                    "write `]` after the last pitch, such as `{}]`",
+                    pitch_text(source, n)
+                ),
+                None => "write `]` to close it".to_string(),
+            };
+            diags.push(err(
+                source,
+                "E0110",
+                open,
+                "the chord opened here is not closed",
+                Some(&help),
+            ));
+            *i = j - 1;
+            None
+        }
+    }
+}
+
 /// `staff_ref ":" bar { "|" bar } [ "|" ]`, starting at the staff name. Stops
 /// before the newline or a closing brace.
 fn staff_line(
@@ -858,6 +1280,7 @@ fn staff_line(
     toks: &[(Tok, Span)],
     i: &mut usize,
     diags: &mut Vec<Diagnostic>,
+    known: &HashSet<String>,
 ) -> StaffLine {
     let (Tok::Name(name), span) = &toks[*i] else {
         unreachable!("called on a staff name")
@@ -878,203 +1301,11 @@ fn staff_line(
                 .expect("one bar")
                 .push(BarItem::Note(n.clone())),
             Tok::LBracket => {
-                // Notes up to the `]`. A chord that is not closed, or holds anything but
-                // pitches, is reported as a word that is not a note.
-                let open = *span;
-                let mut notes: Vec<NoteSyntax> = Vec::new();
-                let mut named: Option<NamedSyntax> = None;
-                let mut want_bass = false;
-                let mut j = *i + 1;
-                let mut closed = None;
-                while let Some((t, sp)) = toks.get(j) {
-                    match t {
-                        // E0114: a named chord lists no notes, except the one after `bass`.
-                        Tok::Note(n) if named.is_some() => {
-                            if want_bass {
-                                want_bass = false;
-                                if let Some(named) = named.as_mut() {
-                                    named.bass = Some(n.clone());
-                                }
-                            } else {
-                                let help = named_notes_help(source, &notes, named.as_ref(), n);
-                                diags.push(err(
-                                    source,
-                                    "E0114",
-                                    *sp,
-                                    "a named chord cannot also list notes",
-                                    Some(&help),
-                                ));
-                            }
-                        }
-                        Tok::Note(n) => notes.push(n.clone()),
-                        // The word after the root: the quality, then alterations, then `bass`.
-                        Tok::Name(_) | Tok::Int(_) if notes.len() == 1 => {
-                            let text = source[sp.start as usize..sp.end as usize].to_string();
-                            match named.as_mut() {
-                                None => {
-                                    if !crate::chordname::is_quality(&text) {
-                                        let help = match crate::chordname::short_form(&text) {
-                                            Some(short) => format!("write `{short}`"),
-                                            None => format!(
-                                                "the qualities are {}",
-                                                crate::chordname::quality_names()
-                                            ),
-                                        };
-                                        diags.push(err(
-                                            source,
-                                            "E0113",
-                                            *sp,
-                                            &format!("`{text}` is not a chord quality"),
-                                            Some(&help),
-                                        ));
-                                    }
-                                    named = Some(NamedSyntax {
-                                        quality: WordSyntax { text, span: *sp },
-                                        alterations: Vec::new(),
-                                        bass: None,
-                                    });
-                                }
-                                Some(_) if want_bass => {
-                                    diags.push(err(
-                                        source,
-                                        "E0115",
-                                        *sp,
-                                        "`bass` needs a note after it",
-                                        Some("write the bass note, such as `bass E`"),
-                                    ));
-                                    want_bass = false;
-                                }
-                                Some(n) if text == "bass" && n.bass.is_none() => want_bass = true,
-                                Some(n) => {
-                                    if !crate::chordname::is_alteration(&text) {
-                                        diags.push(err(
-                                            source,
-                                            "E0113",
-                                            *sp,
-                                            &format!("`{text}` is not a chord alteration"),
-                                            Some(&format!(
-                                                "the alterations are {}",
-                                                crate::chordname::alteration_names()
-                                            )),
-                                        ));
-                                    }
-                                    n.alterations.push(WordSyntax { text, span: *sp });
-                                }
-                            }
-                        }
-                        Tok::ChordEnd { length, tie } => {
-                            closed = Some((*length, *tie, *sp));
-                            break;
-                        }
-                        Tok::Newline | Tok::RBrace | Tok::Pipe => break,
-                        // E0109: `[C4 ~E4]` or `[C4 ~ E4]`: the `~` belongs to the pitch before it.
-                        Tok::StrayTie => {
-                            let help = match notes.last_mut() {
-                                Some(n) if n.tie.is_none() => {
-                                    n.tie = Some(*sp);
-                                    format!(
-                                        "write `~` with no space, such as `{}~`",
-                                        pitch_text(source, n)
-                                    )
-                                }
-                                _ => "write `~` right after the pitch it joins".to_string(),
-                            };
-                            diags.push(err(
-                                source,
-                                "E0109",
-                                *sp,
-                                "a tie goes right after its note",
-                                Some(&help),
-                            ));
-                        }
-                        _ => {
-                            let text = &source[sp.start as usize..sp.end as usize];
-                            diags.push(not_a_note(source, text, *sp));
-                        }
-                    }
-                    j += 1;
-                }
-                if want_bass {
-                    diags.push(err(
-                        source,
-                        "E0115",
-                        open,
-                        "`bass` needs a note after it",
-                        Some("write the bass note, such as `bass E`"),
-                    ));
-                }
-                match closed {
-                    Some(_) if notes.is_empty() => {
-                        diags.push(err(
-                            source,
-                            "E0112",
-                            open,
-                            "a chord needs at least one note",
-                            Some("write the notes between the brackets, such as `[C4 E4 G4]`"),
-                        ));
-                        *i = j;
-                    }
-                    Some((length, tie, end)) => {
-                        // E0111: a chord has one length, written after the `]`. The pitch is
-                        // read without its length, so no bar error follows.
-                        let pitches: Vec<&str> =
-                            notes.iter().map(|n| pitch_text(source, n)).collect();
-                        let shown = length
-                            .or_else(|| notes.iter().find_map(|n| n.length))
-                            .map_or(String::new(), |(base, dots)| {
-                                format!("/{base}{}", ".".repeat(dots as usize))
-                            });
-                        for n in notes.iter().filter(|n| n.length.is_some()) {
-                            let text = source[n.span.start as usize..n.span.end as usize]
-                                .trim_end_matches('~');
-                            diags.push(err(
-                                source,
-                                "E0111",
-                                n.span,
-                                &format!(
-                                    "`{text}` has a length, but a chord has one length, after the `]`"
-                                ),
-                                Some(&format!(
-                                    "write the length once, after the `]`, such as `[{}]{shown}`",
-                                    pitches.join(" ")
-                                )),
-                            ));
-                        }
-                        line.bars
-                            .last_mut()
-                            .expect("one bar")
-                            .push(BarItem::Chord(ChordSyntax {
-                                notes,
-                                named,
-                                length,
-                                tie,
-                                open,
-                                span: Span {
-                                    start: open.start,
-                                    end: end.end,
-                                },
-                            }));
-                        *i = j;
-                    }
-                    None => {
-                        // E0110. The chord is read as closed at the end of the line, so no
-                        // second error follows (a length it lacks is not reported either).
-                        let help = match notes.last() {
-                            Some(n) => format!(
-                                "write `]` after the last pitch, such as `{}]`",
-                                pitch_text(source, n)
-                            ),
-                            None => "write `]` to close it".to_string(),
-                        };
-                        diags.push(err(
-                            source,
-                            "E0110",
-                            open,
-                            "the chord opened here is not closed",
-                            Some(&help),
-                        ));
-                        *i = j - 1;
-                    }
+                if let Some(chord) = parse_chord(source, toks, i, diags) {
+                    line.bars
+                        .last_mut()
+                        .expect("one bar")
+                        .push(BarItem::Chord(chord));
                 }
             }
             Tok::ChordEnd { .. } => {
@@ -1177,6 +1408,22 @@ fn staff_line(
                         length: None,
                         span: *span,
                     }))
+            }
+            Tok::Use(u) => line
+                .bars
+                .last_mut()
+                .expect("one bar")
+                .push(BarItem::Use(u.clone())),
+            Tok::Name(word) if known.contains(word) => {
+                line.bars
+                    .last_mut()
+                    .expect("one bar")
+                    .push(BarItem::Use(UseSyntax {
+                        name: word.clone(),
+                        length: None,
+                        tie: None,
+                        span: *span,
+                    }));
             }
             Tok::Name(word) => {
                 if let Some(message) = later_name(word) {
@@ -1339,7 +1586,7 @@ fn err(source: &str, code: &str, span: Span, message: &str, help: Option<&str>) 
 }
 
 /// E0206: something other than a note inside a bar.
-fn not_a_note(source: &str, text: &str, span: Span) -> Diagnostic {
+pub(crate) fn not_a_note(source: &str, text: &str, span: Span) -> Diagnostic {
     err(
         source,
         "E0206",
@@ -1479,8 +1726,71 @@ fn is_name(word: &str) -> bool {
             .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || *c == b'-')
 }
 
+/// Names the lexer treats as chord names: every `let NAME` in the file, wherever it is.
+/// Words that mean something else are left out, so `q/4` is still a repeat.
+fn let_names(source: &str) -> HashSet<String> {
+    source
+        .lines()
+        .filter_map(|line| {
+            let rest = line.trim_start().strip_prefix("let ")?;
+            let name: String = rest
+                .trim_start()
+                .chars()
+                .take_while(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || *c == '-')
+                .collect();
+            (is_name(&name) && !reserved(&name)).then_some(name)
+        })
+        .collect()
+}
+
+/// Words that cannot name a chord: the language's own words.
+fn reserved(name: &str) -> bool {
+    matches!(
+        name,
+        "q" | "r"
+            | "bass"
+            | "let"
+            | "key"
+            | "block"
+            | "title"
+            | "time"
+            | "tempo"
+            | "part"
+            | "major"
+            | "minor"
+            | "chord-symbols"
+    )
+}
+
+/// `NAME`, `NAME/LENGTH` or `NAME~` with a name from a `let`: a chord used in a bar.
+fn use_word(word: &str, lets: &HashSet<String>, span: Span) -> Option<UseSyntax> {
+    let at = word.find(['/', '~'])?;
+    let (name, rest) = word.split_at(at);
+    if !lets.contains(name) {
+        return None;
+    }
+    let (rest, tie) = match rest.strip_suffix('~') {
+        Some(r) => (r, true),
+        None => (rest, false),
+    };
+    let length = if rest.is_empty() {
+        None
+    } else {
+        note(&format!("C{rest}"), span).ok()?.length
+    };
+    Some(UseSyntax {
+        name: name.to_string(),
+        length,
+        tie: tie.then_some(Span {
+            start: span.end - 1,
+            end: span.end,
+        }),
+        span,
+    })
+}
+
 /// The tokens, and the lexical errors the parser can't place itself (E0106).
-fn lex(source: &str) -> (Vec<(Tok, Span)>, Vec<Diagnostic>) {
+fn lex(source: &str, lets: &HashSet<String>) -> (Vec<(Tok, Span)>, Vec<Diagnostic>) {
     let bytes = source.as_bytes();
     let mut toks = Vec::new();
     let mut diags = Vec::new();
@@ -1607,6 +1917,11 @@ fn lex(source: &str) -> (Vec<(Tok, Span)>, Vec<Diagnostic>) {
                         Some(t) => t,
                         None => Tok::Other(Box::new(unknown_word(source, word, span(i)))),
                     }
+                } else if let Some(u) = use_word(word, lets, span(i)) {
+                    // `dom/2.`, `dom~`: a name from a `let`, with a length or a tie.
+                    Tok::Use(u)
+                } else if word == "=" {
+                    Tok::Equals
                 } else if let Some(mut many) = tilde_word(source, word, start, &mut diags) {
                     let (last, _) = many.pop().expect("at least one token");
                     toks.extend(many);

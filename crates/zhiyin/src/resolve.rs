@@ -10,7 +10,8 @@
 //! and every bar must fill its time signature (R6). Header defaults are 4/4 and 120 (R3).
 
 use crate::syntax::{
-    BarItem, BarRange, ChordSyntax, File, NoteSyntax, RepeatSyntax, RestSyntax, StaffLine,
+    BarItem, BarRange, ChordSyntax, File, NoteSyntax, RepeatSyntax, RestSyntax, ScopeInfo,
+    StaffLine,
 };
 use crate::{Diagnostic, Severity, diagnostic, error};
 use std::collections::{HashMap, HashSet};
@@ -56,6 +57,8 @@ struct BlockView<'a> {
     lines: &'a [StaffLine],
     /// The key in force for the block: its scope's, else the header's, else none.
     key: Option<Key>,
+    /// The key scope it is in (an index into `File::scopes`), for `let` names.
+    scope: Option<usize>,
 }
 
 fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diagnostic>> {
@@ -70,6 +73,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
             explicit: false,
             lines: &file.lines,
             key: file.key,
+            scope: None,
         }]
     } else {
         file.blocks
@@ -80,10 +84,12 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                 explicit: true,
                 lines: &b.lines,
                 key: b.key.or(file.key),
+                scope: b.scope,
             })
             .collect()
     };
 
+    let names = define_lets(source, file, &mut diags);
     let mut hints = Vec::new();
     let mut events: Vec<Vec<Event>> = parts.iter().map(|_| Vec::new()).collect();
     let mut next_id = 1;
@@ -221,7 +227,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
             }
             let Some(k) = target else { continue };
 
-            let (full, mut found) = carry(source, line);
+            let (full, mut found) = carry(source, line, &names, block.scope);
             // After E0301 the line's lengths are stand-ins, so its bars are not checked.
             let first_note_error = found.iter().any(|d| d.code == "E0301" || d.code == "E0317");
             hints.extend(found.extract_if(.., |d| d.severity != Severity::Error));
@@ -964,7 +970,12 @@ impl Item<'_> {
 /// running length, that of the previous note or rest. Both start fresh on every
 /// line, and a rest never changes the octave. Returns the items bar by bar, with
 /// E0301 when the first note or rest is incomplete and H0301 on leaps the carry causes.
-fn carry<'a>(source: &str, line: &'a StaffLine) -> (Vec<Vec<Item<'a>>>, Vec<Diagnostic>) {
+fn carry<'a>(
+    source: &str,
+    line: &'a StaffLine,
+    names: &'a Names<'a>,
+    scope: Option<usize>,
+) -> (Vec<Vec<Item<'a>>>, Vec<Diagnostic>) {
     let mut diags = Vec::new();
     // The previous note and its octave, and the running length.
     let mut previous: Option<(&NoteSyntax, i8)> = None;
@@ -1090,6 +1101,73 @@ fn carry<'a>(source: &str, line: &'a StaffLine) -> (Vec<Vec<Item<'a>>>, Vec<Diag
                             _ => Item::Chord(std::borrow::Cow::Borrowed(c), octaves, length),
                         }
                     }
+                    BarItem::Use(u) => {
+                        let found = names
+                            .defs
+                            .iter()
+                            .find(|d| d.name == u.name && (d.scope.is_none() || d.scope == scope));
+                        let def = match found {
+                            Some(def) => def,
+                            None => match names.defs.iter().find(|d| d.name == u.name) {
+                                // E0319: the name belongs to another key scope.
+                                Some(other) => {
+                                    let home = other
+                                        .scope
+                                        .map_or(String::new(), |k| names.scopes[k].text.clone());
+                                    let help = match scope {
+                                        Some(k) => format!(
+                                            "define it inside `{}`, or outside any key with every accidental written",
+                                            names.scopes[k].text
+                                        ),
+                                        None => "define it outside any key, with every accidental written"
+                                            .to_string(),
+                                    };
+                                    diags.push(error(
+                                        source,
+                                        "E0319",
+                                        u.span,
+                                        format!("`{}` is defined in `{home}`, not here", u.name),
+                                        Some(help),
+                                    ));
+                                    other
+                                }
+                                // Defined later, or not at all: the word is not a note.
+                                None => {
+                                    diags.push(crate::syntax::not_a_note(
+                                        source,
+                                        &u.name,
+                                        u.span,
+                                    ));
+                                    let length = u.length.or(running).unwrap_or((4, 0));
+                                    running = Some(length);
+                                    return Item::Rest(&names.stand_in, length);
+                                }
+                            },
+                        };
+                        if u.length.is_none() && running.is_none() {
+                            diags.push(error(
+                                source,
+                                "E0301",
+                                u.span,
+                                "the first note of a staff line needs a length".into(),
+                                Some(format!("write the length after the name, such as `{}/4`", u.name)),
+                            ));
+                        }
+                        let length = u.length.or(running).unwrap_or((4, 0));
+                        running = Some(length);
+                        had_chord = true;
+                        previous = Some((&def.last, def.last_octave));
+                        let chord = ChordSyntax {
+                            notes: def.chord.notes.clone(),
+                            named: None,
+                            length: u.length,
+                            tie: u.tie,
+                            open: u.span,
+                            close: u.span,
+                            span: u.span,
+                        };
+                        Item::Chord(std::borrow::Cow::Owned(chord), def.octaves.clone(), length)
+                    }
                     BarItem::Repeat(r) => {
                         if !had_chord {
                             diags.push(error(
@@ -1134,6 +1212,145 @@ fn carry<'a>(source: &str, line: &'a StaffLine) -> (Vec<Vec<Item<'a>>>, Vec<Diag
         })
         .collect();
     (bars, diags)
+}
+
+/// A chord named by `let`, spelled out where it was written (contract 0.6, D7 to D9).
+struct LetDef {
+    name: String,
+    scope: Option<usize>,
+    /// The pitches, each with its alteration and octave written out.
+    chord: ChordSyntax,
+    octaves: Vec<i8>,
+    /// The last pitch written in the definition, and its octave: the running octave after a use.
+    last: NoteSyntax,
+    last_octave: i8,
+}
+
+struct Names<'a> {
+    defs: Vec<LetDef>,
+    scopes: &'a [ScopeInfo],
+    /// A rest to put where a name could not be used, so the bar still adds up.
+    stand_in: RestSyntax,
+}
+
+/// Spells out every `let` of the file, in order (contract 0.6, D7 to D9). A plain letter takes
+/// the signature of the key scope the `let` is in, or none at the top.
+fn define_lets<'a>(source: &str, file: &'a File, diags: &mut Vec<Diagnostic>) -> Names<'a> {
+    let mut defs: Vec<LetDef> = Vec::new();
+    for l in &file.lets {
+        let key = l.scope.and_then(|k| file.scopes[k].key);
+        // E0316: a name is defined once, and a key scope may not reuse a name of the top.
+        if let Some(first) = defs.iter().find(|d| {
+            d.name == l.name && (d.scope == l.scope || d.scope.is_none() || l.scope.is_none())
+        }) {
+            let line = file
+                .lets
+                .iter()
+                .find(|o| o.name == first.name && o.scope == first.scope)
+                .map_or(1, |o| {
+                    source[..o.name_span.start as usize].matches('\n').count() + 1
+                });
+            diags.push(error(
+                source,
+                "E0316",
+                l.name_span,
+                format!("`{}` is already defined", l.name),
+                Some(format!(
+                    "choose another name; line {line} defines `{}`",
+                    l.name
+                )),
+            ));
+            continue;
+        }
+        let c = &l.chord;
+        let first = &c.notes[0];
+        let (chord, octaves): (ChordSyntax, Vec<i8>) = match &c.named {
+            Some(named) => {
+                if first.octave.is_none() {
+                    diags.push(error(
+                        source,
+                        "E0301",
+                        first.span,
+                        "the first note of a `let` needs an octave".into(),
+                        Some(format!(
+                            "write the octave after the letter, such as `{}4`",
+                            first.letter.as_str()
+                        )),
+                    ));
+                }
+                let (spelled, octaves) =
+                    spell_named(source, c, named, first.octave.unwrap_or(4), diags);
+                (spelled.into_owned(), octaves)
+            }
+            None => {
+                let mut octaves = Vec::new();
+                let mut notes = Vec::new();
+                let mut before: Option<i8> = None;
+                for n in &c.notes {
+                    let octave = match (n.octave, before) {
+                        (Some(o), _) => o,
+                        (None, Some(b)) => b,
+                        (None, None) => {
+                            diags.push(error(
+                                source,
+                                "E0301",
+                                n.span,
+                                "the first note of a `let` needs an octave".into(),
+                                Some(format!(
+                                    "write the octave after the letter, such as `{}4`",
+                                    n.letter.as_str()
+                                )),
+                            ));
+                            4
+                        }
+                    };
+                    before = Some(octave);
+                    octaves.push(octave);
+                    let alter = n
+                        .accidental
+                        .unwrap_or_else(|| key.map_or(0, |k| k.alter_for(n.letter)));
+                    notes.push(NoteSyntax {
+                        letter: n.letter,
+                        accidental: Some(alter),
+                        octave: Some(octave),
+                        length: None,
+                        tie: None,
+                        span: n.span,
+                    });
+                }
+                let mut spelled = c.clone();
+                spelled.notes = notes;
+                (spelled, octaves)
+            }
+        };
+        // After a use, the running octave is that of the last pitch written (a named chord: its root).
+        let last_at = if c.named.is_some() {
+            0
+        } else {
+            c.notes.len() - 1
+        };
+        let last_octave = if c.named.is_some() {
+            first.octave.unwrap_or(4)
+        } else {
+            octaves[last_at]
+        };
+        defs.push(LetDef {
+            name: l.name.clone(),
+            scope: l.scope,
+            last: c.notes[last_at].clone(),
+            last_octave,
+            chord,
+            octaves,
+        });
+    }
+    Names {
+        defs,
+        scopes: &file.scopes,
+        stand_in: RestSyntax {
+            length: None,
+            span: Span { start: 0, end: 0 },
+        },
+    }
 }
 
 /// A named chord written out as pitches (contract 0.6, D1 to D6), each with its octave. The
@@ -1182,6 +1399,7 @@ fn spell_named<'a>(
                 length: c.length,
                 tie: c.tie,
                 open: c.open,
+                close: c.close,
                 span: c.span,
             };
             (std::borrow::Cow::Owned(spelled), octaves)

@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0118",
+    "severity": "error",
+    "line": 1,
+    "column": 9,
+    "message": "a `let` names one chord, written in brackets",
+    "help": "write `let x = [C4 E4 G4]`"
+  }
+]

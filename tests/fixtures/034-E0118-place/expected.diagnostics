@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0118",
+    "severity": "error",
+    "line": 2,
+    "column": 3,
+    "message": "a `let` goes at the top of the file or at the start of a key scope",
+    "help": "move it above `block 1`"
+  }
+]

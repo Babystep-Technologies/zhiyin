@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0118",
+    "severity": "error",
+    "line": 1,
+    "column": 21,
+    "message": "a `let` names the notes, not a length",
+    "help": "write the length where you use it, such as `tri/2`"
+  }
+]
