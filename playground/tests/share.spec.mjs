@@ -46,6 +46,8 @@ const TOPICS_0_3 = ["rest", "bar-rest", "left-out"];
 const TOPICS_0_4 = ["tie", "tie-barline", "tie-sign", "tie-auto"];
 // Contract 0.5, section 6, "What's new for 0.5".
 const TOPICS_0_5 = ["piano", "chord", "chord-q", "chord-tie", "sound"];
+// Contract 0.6, section 6, "What's new for 0.6".
+const TOPICS_0_6 = ["named-chord", "let", "chord-symbols"];
 
 test("P7: What's new lists 0.1's syntax with one example each", async ({ page }) => {
   await open(page);
@@ -60,6 +62,7 @@ test("P7: What's new lists 0.1's syntax with one example each", async ({ page })
   for (const topic of TOPICS_0_3) expect(topics, `topic ${topic}`).toContain(topic);
   for (const topic of TOPICS_0_4) expect(topics, `topic ${topic}`).toContain(topic);
   for (const topic of TOPICS_0_5) expect(topics, `topic ${topic}`).toContain(topic);
+  for (const topic of TOPICS_0_6) expect(topics, `topic ${topic}`).toContain(topic);
 
   for (const item of await items.all()) {
     await expect(item.locator("code.example")).toHaveCount(1);

@@ -218,7 +218,7 @@ E04 and E05 are tested in `crates/zy-cli/tests/play.rs`: a SoundFont file that i
 
 ### "What's new" for 0.6 (F51)
 
-A section `0.6`, summary "Named chords, and names for your own chords." with three items: `named-chord` ("Chords by name": text "Write a root, then a quality, inside brackets: [C4 maj7] is C E G B. Add alterations ([G3 7 b9]) or a bass note ([C4 maj7 bass E]). A chord name is absolute: the key never changes it.", example `melody: [D4 m7]/2 [G3 7]/2 [C4 maj7]/1`), `let` ("Name a chord": text "let dom = [D4 F A C5] gives a chord a name; write dom/2. to use it. A name written inside a key belongs to that key.", example `let tri = [C4 E4 G4]\nmelody: tri/2 tri/2`), `chord-symbols` ("Print the names": text "chord-symbols on prints every named chord's name above the staff; !sym and !nosym choose one. Sound is the same.", example `chord-symbols on\nmelody: [C4 maj7]/2 [A3 m7]/2`).
+A section `0.6`, summary "Named chords, and names for your own chords." with three items: `named-chord` ("Chords by name": text "Write a root, then a quality, inside brackets: [C4 maj7] is C E G B. Add alterations ([G3 7 b9]) or a bass note ([C4 maj7 bass E]). A chord name is absolute: the key never changes it.", example `melody: [D4 m7]/2 [G3 7]/2 | [C4 maj7]/1`), `let` ("Name a chord": text "let dom = [D4 F A C5] gives a chord a name; write dom/2. to use it. A name written inside a key belongs to that key.", example `let tri = [C4 E4 G4]\nmelody: tri/2 tri/2`), `chord-symbols` ("Print the names": text "chord-symbols on prints every named chord's name above the staff; !sym and !nosym choose one. Sound is the same.", example `chord-symbols on\nmelody: [C4 maj7]/2 [A3 m7]/2`).
 
 ## 7. Done means
 

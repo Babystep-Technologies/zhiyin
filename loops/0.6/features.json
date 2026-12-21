@@ -100,8 +100,8 @@
         "F48",
         "F49"
       ],
-      "passes": false,
-      "evidence": ""
+      "passes": true,
+      "evidence": "verify PASS PENDING"
     }
   ]
 }

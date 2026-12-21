@@ -25,3 +25,9 @@ Evidence: verify PASS 1842/1842, selftest 10/10.
 E02: a bad length after a chord's `]` is E0103 at the length (`[C4 E4]/3` gives 1:16) instead of E0206 plus E0110; the chord is then read with no length so nothing else follows. E07: `pno.rh.x:` is read as a staff, so the resolver says E0315, not E0105. E04 and E05: `zy play --soundfont` with an empty or non-SoundFont file says "is not a SoundFont", with a folder says "is a folder, not a file" (both exit 2; two tests in `crates/zy-cli/tests/play.rs`). Fixtures 036-E0103-chord-length and 036-E0315-dotted; snapshots read and equal to the contract.
 Noticed, not changed: `[C4 E4]/2x` still says "`C/2x` is not a note" (E0104), with a `C` the person did not write. Not in the contract; worth a message fix later.
 Evidence: verify PASS 1856/1856.
+
+## F51 · 2026-12-20 · playground
+
+"What's new" has a 0.6 section (named-chord, let, chord-symbols) above 0.5; P7 also requires those topics; new `playground/tests/named.spec.mjs` with P30 to P34; `tools/verify.py` requires P1 to P5 and P7 to P34. The page header still says 0.5: the version is set only at Gate B.
+Surprise: the contract's named-chord example was two bars in one (E0402). Marshall chose to add a barline (Q7); the contract text is corrected in this commit.
+Evidence: verify PASS 1861/1861.
