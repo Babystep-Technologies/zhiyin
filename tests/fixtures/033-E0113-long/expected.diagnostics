@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0113",
+    "severity": "error",
+    "line": 1,
+    "column": 13,
+    "message": "`major7` is not a chord quality",
+    "help": "write `maj7`"
+  }
+]

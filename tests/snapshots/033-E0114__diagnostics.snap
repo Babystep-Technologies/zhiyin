@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0114",
+    "severity": "error",
+    "line": 1,
+    "column": 18,
+    "message": "a named chord cannot also list notes",
+    "help": "write every note, such as `[C4 E4 G4 B4 D5]`, or name them all, such as `[C4 maj9]`"
+  }
+]

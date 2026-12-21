@@ -33,8 +33,10 @@ pub struct RestSyntax {
 /// A chord exactly as written: `[G3 B D4]/2.`, pitches with no length of their own.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ChordSyntax {
-    /// The pitches in written order; each has no length.
+    /// The pitches in written order; each has no length. A named chord has its root only.
     pub notes: Vec<NoteSyntax>,
+    /// The quality, alterations and bass of a named chord (`[C4 maj7]`).
+    pub named: Option<NamedSyntax>,
     /// Base and dots, after the `]`.
     pub length: Option<(u8, u8)>,
     /// The `~` after the length, which ties every pitch.
@@ -43,6 +45,74 @@ pub struct ChordSyntax {
     pub open: Span,
     /// From `[` to the end of the length.
     pub span: Span,
+}
+
+/// The help of E0114: the notes of the named chord written out with the extra note, when the
+/// root has an octave, else a general hint.
+fn named_notes_help(
+    source: &str,
+    notes: &[NoteSyntax],
+    named: Option<&NamedSyntax>,
+    extra: &NoteSyntax,
+) -> String {
+    let general = "write every note, or name them all with one quality".to_string();
+    let (Some(root), Some(named)) = (notes.first(), named) else {
+        return general;
+    };
+    let Some(octave) = root.octave else {
+        return general;
+    };
+    if !crate::chordname::is_quality(&named.quality.text) {
+        return general;
+    }
+    let alterations: Vec<String> = named.alterations.iter().map(|w| w.text.clone()).collect();
+    let pitch = zy_ir::Pitch {
+        letter: root.letter,
+        alter: root.accidental.unwrap_or(0),
+        octave,
+    };
+    let Ok(mut pitches) = crate::chordname::expand(pitch, &named.quality.text, &alterations, None)
+    else {
+        return general;
+    };
+    if let (Some(o), a) = (extra.octave, extra.accidental.unwrap_or(0)) {
+        pitches.push(zy_ir::Pitch {
+            letter: extra.letter,
+            alter: a,
+            octave: o,
+        });
+        pitches.sort_by_key(|p| p.midi());
+    }
+    let listed: Vec<String> = pitches
+        .iter()
+        .map(|p| format!("{}{}", crate::chordname::pitch_class(*p), p.octave))
+        .collect();
+    let root_text = pitch_text(source, root);
+    let tail = if named.quality.text == "maj7" && extra.letter == zy_ir::Letter::D {
+        format!("name them all, such as `[{root_text} maj9]`")
+    } else {
+        "name them all with one quality".to_string()
+    };
+    format!(
+        "write every note, such as `[{}]`, or {tail}",
+        listed.join(" ")
+    )
+}
+
+/// A word inside a chord name: a quality or an alteration, with where it is written.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WordSyntax {
+    pub text: String,
+    pub span: Span,
+}
+
+/// What follows the root in a named chord: `[C4 maj7 b9 bass E]` (contract 0.6, D1).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NamedSyntax {
+    pub quality: WordSyntax,
+    pub alterations: Vec<WordSyntax>,
+    /// The note after `bass`: its letter and accidental count, its octave does not.
+    pub bass: Option<NoteSyntax>,
 }
 
 /// `q` or `q/4`: the last chord again.
@@ -811,12 +881,87 @@ fn staff_line(
                 // Notes up to the `]`. A chord that is not closed, or holds anything but
                 // pitches, is reported as a word that is not a note.
                 let open = *span;
-                let mut notes = Vec::new();
+                let mut notes: Vec<NoteSyntax> = Vec::new();
+                let mut named: Option<NamedSyntax> = None;
+                let mut want_bass = false;
                 let mut j = *i + 1;
                 let mut closed = None;
                 while let Some((t, sp)) = toks.get(j) {
                     match t {
+                        // E0114: a named chord lists no notes, except the one after `bass`.
+                        Tok::Note(n) if named.is_some() => {
+                            if want_bass {
+                                want_bass = false;
+                                if let Some(named) = named.as_mut() {
+                                    named.bass = Some(n.clone());
+                                }
+                            } else {
+                                let help = named_notes_help(source, &notes, named.as_ref(), n);
+                                diags.push(err(
+                                    source,
+                                    "E0114",
+                                    *sp,
+                                    "a named chord cannot also list notes",
+                                    Some(&help),
+                                ));
+                            }
+                        }
                         Tok::Note(n) => notes.push(n.clone()),
+                        // The word after the root: the quality, then alterations, then `bass`.
+                        Tok::Name(_) | Tok::Int(_) if notes.len() == 1 => {
+                            let text = source[sp.start as usize..sp.end as usize].to_string();
+                            match named.as_mut() {
+                                None => {
+                                    if !crate::chordname::is_quality(&text) {
+                                        let help = match crate::chordname::short_form(&text) {
+                                            Some(short) => format!("write `{short}`"),
+                                            None => format!(
+                                                "the qualities are {}",
+                                                crate::chordname::quality_names()
+                                            ),
+                                        };
+                                        diags.push(err(
+                                            source,
+                                            "E0113",
+                                            *sp,
+                                            &format!("`{text}` is not a chord quality"),
+                                            Some(&help),
+                                        ));
+                                    }
+                                    named = Some(NamedSyntax {
+                                        quality: WordSyntax { text, span: *sp },
+                                        alterations: Vec::new(),
+                                        bass: None,
+                                    });
+                                }
+                                Some(_) if want_bass => {
+                                    diags.push(err(
+                                        source,
+                                        "E0115",
+                                        *sp,
+                                        "`bass` needs a note after it",
+                                        Some("write the bass note, such as `bass E`"),
+                                    ));
+                                    want_bass = false;
+                                }
+                                Some(n) if text == "bass" && n.bass.is_none() => want_bass = true,
+                                Some(n) => {
+                                    if !crate::chordname::is_alteration(&text) {
+                                        diags.push(err(
+                                            source,
+                                            "E0113",
+                                            *sp,
+                                            &format!("`{text}` is not a chord alteration"),
+                                            Some(&format!(
+                                                "the alterations are {}",
+                                                crate::chordname::alteration_names()
+                                            )),
+                                        ));
+                                    }
+                                    n.alterations.push(WordSyntax { text, span: *sp });
+                                }
+                            }
+                        }
                         Tok::ChordEnd { length, tie } => {
                             closed = Some((*length, *tie, *sp));
                             break;
@@ -848,6 +993,15 @@ fn staff_line(
                         }
                     }
                     j += 1;
+                }
+                if want_bass {
+                    diags.push(err(
+                        source,
+                        "E0115",
+                        open,
+                        "`bass` needs a note after it",
+                        Some("write the bass note, such as `bass E`"),
+                    ));
                 }
                 match closed {
                     Some(_) if notes.is_empty() => {
@@ -891,6 +1045,7 @@ fn staff_line(
                             .expect("one bar")
                             .push(BarItem::Chord(ChordSyntax {
                                 notes,
+                                named,
                                 length,
                                 tie,
                                 open,
@@ -1496,7 +1651,13 @@ fn lex(source: &str) -> (Vec<(Tok, Span)>, Vec<Diagnostic>) {
                             e,
                         ))),
                     }
-                } else if is_name(word) || is_staff_ref(word) {
+                } else if is_name(word)
+                    || is_staff_ref(word)
+                    || (word.len() > 1
+                        && word.starts_with('#')
+                        && word[1..].bytes().all(|b| b.is_ascii_digit()))
+                {
+                    // `#11`, `#9`, `#5`: alterations of a named chord (contract 0.6, D4).
                     Tok::Name(word.to_string())
                 } else if word == "R" || word.starts_with("R/") {
                     if word != "R" {

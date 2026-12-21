@@ -1,0 +1,5 @@
+key G major {
+  block 1 {
+    melody: [F4 maj]/1
+  }
+}

@@ -927,7 +927,8 @@ fn line_part(
 enum Item<'a> {
     Note(&'a NoteSyntax, i8, (u8, u8)),
     /// A chord, the octave of each of its pitches, and its length.
-    Chord(&'a ChordSyntax, Vec<i8>, (u8, u8)),
+    /// A named chord is already spelled out as pitches here, so it is owned.
+    Chord(std::borrow::Cow<'a, ChordSyntax>, Vec<i8>, (u8, u8)),
     /// `q`: the last chord of the line again, and its length.
     Repeat(&'a RepeatSyntax, (u8, u8)),
     Rest(&'a RestSyntax, (u8, u8)),
@@ -1052,7 +1053,8 @@ fn carry<'a>(source: &str, line: &'a StaffLine) -> (Vec<Vec<Item<'a>>>, Vec<Diag
                                 }
                                 Some((before, before_octave)) => {
                                     let octave = n.octave.unwrap_or(before_octave);
-                                    if k == 0 && n.octave.is_none() {
+                                    // A chord name is not a melodic step: no leap hint (0.6).
+                                    if k == 0 && n.octave.is_none() && c.named.is_none() {
                                         diags.extend(leap_hint(
                                             source,
                                             before,
@@ -1079,7 +1081,14 @@ fn carry<'a>(source: &str, line: &'a StaffLine) -> (Vec<Vec<Item<'a>>>, Vec<Diag
                         let length = c.length.or(running).unwrap_or((4, 0));
                         running = Some(length);
                         had_chord = true;
-                        Item::Chord(c, octaves, length)
+                        match &c.named {
+                            Some(named) if c.notes.len() == 1 => {
+                                let (expanded, octaves) =
+                                    spell_named(source, c, named, octaves[0], &mut diags);
+                                Item::Chord(expanded, octaves, length)
+                            }
+                            _ => Item::Chord(std::borrow::Cow::Borrowed(c), octaves, length),
+                        }
                     }
                     BarItem::Repeat(r) => {
                         if !had_chord {
@@ -1125,6 +1134,87 @@ fn carry<'a>(source: &str, line: &'a StaffLine) -> (Vec<Vec<Item<'a>>>, Vec<Diag
         })
         .collect();
     (bars, diags)
+}
+
+/// A named chord written out as pitches (contract 0.6, D1 to D6), each with its octave. The
+/// notes carry their accidental always, so neither the key nor an earlier sign in the bar can
+/// change them: a chord name is absolute. A bass that is not in the chord is E0115, and the
+/// chord then keeps only its root so nothing else is reported.
+fn spell_named<'a>(
+    source: &str,
+    c: &'a ChordSyntax,
+    named: &crate::syntax::NamedSyntax,
+    root_octave: i8,
+    diags: &mut Vec<Diagnostic>,
+) -> (std::borrow::Cow<'a, ChordSyntax>, Vec<i8>) {
+    let root = &c.notes[0];
+    let pitch = Pitch {
+        letter: root.letter,
+        alter: root.accidental.unwrap_or(0),
+        octave: root_octave,
+    };
+    let alterations: Vec<String> = named.alterations.iter().map(|w| w.text.clone()).collect();
+    let bass = named
+        .bass
+        .as_ref()
+        .map(|b| (b.letter, b.accidental.unwrap_or(0)));
+    // An unknown quality was reported by the syntax pass; the chord is then just its root.
+    if !crate::chordname::is_quality(&named.quality.text) {
+        return (std::borrow::Cow::Borrowed(c), vec![root_octave]);
+    }
+    match crate::chordname::expand(pitch, &named.quality.text, &alterations, bass) {
+        Ok(pitches) => {
+            let octaves = pitches.iter().map(|p| p.octave).collect();
+            let notes = pitches
+                .iter()
+                .map(|p| NoteSyntax {
+                    letter: p.letter,
+                    accidental: Some(p.alter),
+                    octave: Some(p.octave),
+                    length: None,
+                    tie: None,
+                    span: root.span,
+                })
+                .collect();
+            let spelled = ChordSyntax {
+                notes,
+                named: None,
+                length: c.length,
+                tie: c.tie,
+                open: c.open,
+                span: c.span,
+            };
+            (std::borrow::Cow::Owned(spelled), octaves)
+        }
+        Err(e) => {
+            let (at, message, help) = match e {
+                crate::chordname::NameError::BassNotInChord(names) => {
+                    let (last, first) = names.split_last().expect("a chord has notes");
+                    let list = if first.is_empty() {
+                        last.clone()
+                    } else {
+                        format!("{} or {last}", first.join(", "))
+                    };
+                    let b = named.bass.as_ref().expect("a bass");
+                    (
+                        b.span,
+                        format!(
+                            "`{}` is not a note of this chord",
+                            crate::syntax::pitch_text(source, b)
+                        ),
+                        format!("the bass is one of the chord's notes: {list}"),
+                    )
+                }
+                crate::chordname::NameError::TooManyAccidentals(name) => (
+                    c.span,
+                    format!("this chord needs `{name}`, which has more than two sharps or flats"),
+                    "write the notes out, or choose another root".to_string(),
+                ),
+            };
+            diags.push(error(source, "E0115", at, message, Some(help)));
+            (std::borrow::Cow::Borrowed(c), vec![root_octave])
+        }
+    }
 }
 
 /// A note or chord pitch that a `~` has just tied, while the next event is awaited.

@@ -25,3 +25,7 @@ Approval of D10 (the optional `name` on a chord, invariant 11) and of the change
 ## Answers · 2026-12-20 · Marshall
 
 "1. Yes, finish building out before we do the tutorial 2. sounds good 3. yes 4. yes, same as 1 5. yes". Q1 to Q5 are all as recommended. F52 and lesson 10 are dropped from 0.6; the tutorial (T1, T2) follows 0.6.
+
+## Q6 · 2026-12-20 · F47 · open, does not block
+
+Contract section 6 says a note line's `start` is "inside the bar". The oracle (and every earlier fixture, such as 029c) counts `start` from the beginning of the piece. For the one-bar fixtures nothing differs; the multi-bar ones (033c to 033f, 033h) use absolute starts, with the same pitches and lengths as the contract. Only that sentence is wrong. **Also decided in F47:** a named chord gives no leap hint (so 033k has no diagnostic, as the contract expects), and `bass` equal to the root changes nothing. If you want the sentence corrected, say so and I will edit it with your approval.

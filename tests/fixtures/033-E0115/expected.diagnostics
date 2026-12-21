@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0115",
+    "severity": "error",
+    "line": 1,
+    "column": 22,
+    "message": "`D` is not a note of this chord",
+    "help": "the bass is one of the chord's notes: C, E or G"
+  }
+]

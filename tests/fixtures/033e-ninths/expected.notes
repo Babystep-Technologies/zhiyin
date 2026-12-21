@@ -1,0 +1,33 @@
+# Contract 0.6, section 6, 033e.
+# staff   bar  start  length  pitch   (start counts from the beginning of the piece, in whole notes)
+melody 1 0 1 C4
+melody 1 0 1 E4
+melody 1 0 1 G4
+melody 1 0 1 Bb4
+melody 1 0 1 D5
+melody 2 1 1 C4
+melody 2 1 1 E4
+melody 2 1 1 G4
+melody 2 1 1 B4
+melody 2 1 1 D5
+melody 3 2 1 C4
+melody 3 2 1 Eb4
+melody 3 2 1 G4
+melody 3 2 1 Bb4
+melody 3 2 1 D5
+melody 4 3 1 C4
+melody 4 3 1 E4
+melody 4 3 1 G4
+melody 4 3 1 Bb4
+melody 4 3 1 D5
+melody 4 3 1 F5
+melody 5 4 1 C4
+melody 5 4 1 E4
+melody 5 4 1 G4
+melody 5 4 1 Bb4
+melody 5 4 1 D5
+melody 5 4 1 A5
+melody 6 5 1 C4
+melody 6 5 1 E4
+melody 6 5 1 G4
+melody 6 5 1 D5

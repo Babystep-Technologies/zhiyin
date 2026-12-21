@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0113",
+    "severity": "error",
+    "line": 1,
+    "column": 15,
+    "message": "`b8` is not a chord alteration",
+    "help": "the alterations are b5, #5, b9, #9, #11, b13, no3 and no5"
+  }
+]

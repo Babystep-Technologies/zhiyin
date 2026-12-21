@@ -4,6 +4,7 @@
 //! WebAssembly build both call it, so they cannot disagree. The pipeline:
 //! source text, syntax tree (`syntax`), Core IR (`resolve`), then both readings.
 
+mod chordname;
 mod resolve;
 mod syntax;
 
