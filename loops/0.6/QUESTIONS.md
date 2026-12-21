@@ -1,0 +1,23 @@
+# Questions for Marshall, version 0.6
+
+Each question has a recommendation. The draft contract assumes the recommendation.
+
+## Q1 · 2026-12-21 · Gate A · order: 0.6 before the tutorial editor T1?
+
+The plan says the order is 0.5, T1 (the tutorial editor), T2 (lessons 1 to 9), then 0.6. You asked for 0.6 now, so this draft is 0.6. **Recommendation:** go ahead with 0.6; the plan is updated to say T1 and T2 follow it.
+
+## Q2 · 2026-12-21 · Gate A · `let` holds one chord only
+
+White paper 3a speaks of `let` for "named chords and phrases". D7 limits 0.6 to one bracketed chord (listed or named); phrases (several notes in a bar) come with 1.2. **Recommendation:** accept. The alternative is to allow any bar content now, which needs rules for length carrying and bar sums inside a `let`.
+
+## Q3 · 2026-12-21 · Gate A · include the four small fixes from the 0.5 evaluation (F50, D13)?
+
+E02 (a bad chord length gives a false second error), E07 (`pno.rh.x:` names the wrong error), E04 (a corrupt SoundFont message names no file; the cached copy is not re-checked), E05 (a directory as SoundFont says "not found"). **Recommendation:** yes, they are small and message-only.
+
+## Q4 · 2026-12-21 · Gate A · tutorial lesson 10 in 0.6 (D14)?
+
+The plan lists "tutorial lesson 10: chords by name" under 0.6, but the tutorial site does not exist yet (T1 and T2 are not started). **Recommendation:** leave lesson 10 out of 0.6 and write it when T2 exists; F52 is then dropped.
+
+## Q5 · 2026-12-21 · Gate A · the Core IR change (D10) and protected tools
+
+Approval of D10 (the optional `name` on a chord, invariant 11) and of the changes to `tools/oracle.py`, `tools/verify.py` and P7 listed in section 6 "Changed expectations". **Recommendation:** approve.

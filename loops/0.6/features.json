@@ -1,0 +1,117 @@
+{
+  "version": "0.6",
+  "status": "draft",
+  "rules": "Agents may change only `passes` and `evidence`. Everything else changes only in a commit marked approved-by: Marshall.",
+  "features": [
+    {
+      "id": "F47",
+      "title": "The interval speller and named chords (D1 to D6): speller module, lexer and syntax for [C4 maj7 ...], qualities, alterations, bass, running octave and length, E0113, E0114, E0115",
+      "fixtures": [
+        "033a-named-chords",
+        "033b-m9",
+        "033c-triads",
+        "033d-sevenths",
+        "033e-ninths",
+        "033f-spelling",
+        "033g-absolute-root-in-key",
+        "033h-alterations",
+        "033i-bass-note",
+        "033j-running-octave",
+        "033k-progression",
+        "033l-q-named",
+        "033m-tie-named",
+        "033-E0113-long",
+        "033-E0113-unknown",
+        "033-E0113-alteration",
+        "033-E0114",
+        "033-E0115"
+      ],
+      "depends_on": [],
+      "passes": false,
+      "evidence": ""
+    },
+    {
+      "id": "F48",
+      "title": "let (D7 to D9): the statement, key scoping, use in a bar, q, ties, E0316, E0319, E0118",
+      "fixtures": [
+        "034a-let-top",
+        "034b-let-in-key",
+        "034c-let-top-used-in-key",
+        "034d-let-length-q",
+        "034e-let-named-chord",
+        "034f-let-running-octave",
+        "034-E0316",
+        "034-E0319",
+        "034-E0118-value",
+        "034-E0118-place",
+        "034-E0118-length"
+      ],
+      "depends_on": [
+        "F47"
+      ],
+      "passes": false,
+      "evidence": ""
+    },
+    {
+      "id": "F49",
+      "title": "Printing names (D10 to D12): the Core IR name field and invariant 11, chord-symbols, !sym, !nosym, MusicXML harmony, the oracle reading harmony, names N in the render check, one selftest case, E0116, E0117",
+      "fixtures": [
+        "035a-names-off",
+        "035b-names-on",
+        "035c-nosym",
+        "035d-sym",
+        "035e-let-and-q",
+        "035-E0116-listed",
+        "035-E0116-note",
+        "035-E0117",
+        "000-harness-broken-names"
+      ],
+      "depends_on": [
+        "F47",
+        "F48"
+      ],
+      "passes": false,
+      "evidence": ""
+    },
+    {
+      "id": "F50",
+      "title": "Message fixes from the 0.5 evaluation (D13), only if Q3 is yes",
+      "fixtures": [
+        "036-E0103-chord-length",
+        "036-E0315-dotted"
+      ],
+      "depends_on": [],
+      "passes": false,
+      "evidence": ""
+    },
+    {
+      "id": "F51",
+      "title": "Playground: What's new for 0.6, browser tests P30 to P34, verify.py requires P1 to P5 and P7 to P34",
+      "fixtures": [
+        "P7",
+        "P30",
+        "P31",
+        "P32",
+        "P33",
+        "P34"
+      ],
+      "depends_on": [
+        "F47",
+        "F48",
+        "F49"
+      ],
+      "passes": false,
+      "evidence": ""
+    },
+    {
+      "id": "F52",
+      "title": "Tutorial lesson 10 (D14), only if Q4 is yes",
+      "fixtures": [],
+      "depends_on": [
+        "F51"
+      ],
+      "passes": false,
+      "evidence": ""
+    }
+  ]
+}
