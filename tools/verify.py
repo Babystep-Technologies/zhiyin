@@ -125,7 +125,7 @@ def check_fixture(d: Path, render: bool) -> list[dict]:
 
 def check_zy_render(d: Path, inp: Path) -> dict:
     """Runs `zy render` twice. `expected.render` is `nothing` (exit 1, no SVG) or `pages N`,
-    `notes N`, `ties N` for the SVG: well-formed XML with that many note heads and ties, and two
+    `notes N`, `ties N`, `names N` (printed chord names) for the SVG: well-formed XML with that many note heads and ties, and two
     runs give identical files. A missing `verovio` program fails the check; it is never skipped."""
     import xml.etree.ElementTree as ET
 
@@ -146,7 +146,7 @@ def check_zy_render(d: Path, inp: Path) -> dict:
         return {"layer": layer, "ok": ok, "detail": "" if ok else f"expected exit 1 and no SVG, got exit {proc.returncode} and {len(svgs)} file(s)"}
     if proc.returncode != 0:
         return {"layer": layer, "ok": False, "detail": f"zy render exited {proc.returncode}: {tail(proc.stderr)}"}
-    notes = ties = 0
+    notes = ties = names = 0
     for svg in svgs:
         try:
             root = ET.parse(svg).getroot()
@@ -156,8 +156,9 @@ def check_zy_render(d: Path, inp: Path) -> dict:
             classes = el.get("class", "").split()
             notes += "note" in classes and el.tag.endswith("g")
             ties += "tie" in classes and el.tag.endswith("g")
+            names += "harm" in classes and el.tag.endswith("g")
     problems = []
-    for key, got in (("pages", len(svgs)), ("notes", notes), ("ties", ties)):
+    for key, got in (("pages", len(svgs)), ("notes", notes), ("ties", ties), ("names", names)):
         if key in spec and spec[key] != got:
             problems.append(f"expected {spec[key]} {key}, the SVG has {got}")
     other = sorted(p.name for p in outs[1][0].glob("score*.svg"))

@@ -42,6 +42,10 @@ pub struct ChordSyntax {
     pub length: Option<(u8, u8)>,
     /// The `~` after the length, which ties every pitch.
     pub tie: Option<Span>,
+    /// `!sym` (true) or `!nosym` (false) right after the chord, and where it is.
+    pub sym: Option<(bool, Span)>,
+    /// The name a chord spelled out from a name carries on, for the score to print.
+    pub label: Option<Label>,
     /// The `[`.
     pub open: Span,
     /// The `]`.
@@ -112,6 +116,8 @@ pub struct WordSyntax {
 /// What follows the root in a named chord: `[C4 maj7 b9 bass E]` (contract 0.6, D1).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NamedSyntax {
+    /// The root as written: its letter and alteration.
+    pub root: (Letter, i8),
     pub quality: WordSyntax,
     pub alterations: Vec<WordSyntax>,
     /// The note after `bass`: its letter and accidental count, its octave does not.
@@ -128,6 +134,16 @@ pub struct RepeatSyntax {
     pub span: Span,
 }
 
+/// A chord's name as written, kept on the spelled-out chord (contract 0.6, D10).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Label {
+    pub root: (Letter, i8),
+    pub quality: String,
+    /// The quality and the alterations as written: `7b9`.
+    pub text: String,
+    pub bass: Option<(Letter, i8)>,
+}
+
 /// A name defined by `let`, used in a bar: `dom/2.` (contract 0.6, D8).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UseSyntax {
@@ -136,6 +152,8 @@ pub struct UseSyntax {
     pub length: Option<(u8, u8)>,
     /// The `~` after it, which ties every pitch.
     pub tie: Option<Span>,
+    /// `!sym` (true) or `!nosym` (false) right after the use, and where it is.
+    pub sym: Option<(bool, Span)>,
     pub span: Span,
 }
 
@@ -236,6 +254,8 @@ pub struct File {
     pub lets: Vec<LetSyntax>,
     /// Every key scope, in the order written.
     pub scopes: Vec<ScopeInfo>,
+    /// `chord-symbols on` or `off`; None means the default, off.
+    pub chord_symbols: Option<bool>,
 }
 
 /// `part NAME NAME`: a part's name and its instrument, as written.
@@ -258,6 +278,8 @@ enum Tok {
     Repeat(RepeatSyntax),
     /// A name defined by `let`, with a length or a tie: `dom/2.`, `dom~`.
     Use(UseSyntax),
+    /// `!sym` (true) or `!nosym` (false).
+    Mark(bool),
     /// `=` on its own.
     Equals,
     /// `[`: a chord opens.
@@ -309,7 +331,10 @@ pub fn parse(source: &str) -> (File, Vec<Diagnostic>) {
         match tok {
             Tok::Newline => i += 1,
             Tok::Name(word)
-                if matches!(word.as_str(), "title" | "time" | "tempo" | "part") && !colon_next =>
+                if matches!(
+                    word.as_str(),
+                    "title" | "time" | "tempo" | "part" | "chord-symbols"
+                ) && !colon_next =>
             {
                 let end = line_end(&toks, i);
                 if !file.lines.is_empty() || !file.blocks.is_empty() {
@@ -745,8 +770,10 @@ fn key_scope(
                 }
             }
             Some((Tok::Name(word), span))
-                if matches!(word.as_str(), "title" | "time" | "tempo" | "part")
-                    && !matches!(toks.get(*i + 1), Some((Tok::Colon, _))) =>
+                if matches!(
+                    word.as_str(),
+                    "title" | "time" | "tempo" | "part" | "chord-symbols"
+                ) && !matches!(toks.get(*i + 1), Some((Tok::Colon, _))) =>
             {
                 diags.push(err(
                     source,
@@ -925,7 +952,7 @@ fn block(
             Some((Tok::Name(word), _))
                 if matches!(
                     word.as_str(),
-                    "block" | "title" | "time" | "tempo" | "part" | "key"
+                    "block" | "title" | "time" | "tempo" | "part" | "key" | "chord-symbols"
                 ) =>
             {
                 if has_brace {
@@ -1125,6 +1152,7 @@ fn parse_chord(
                             ));
                         }
                         named = Some(NamedSyntax {
+                            root: (notes[0].letter, notes[0].accidental.unwrap_or(0)),
                             quality: WordSyntax { text, span: *sp },
                             alterations: Vec::new(),
                             bass: None,
@@ -1239,6 +1267,8 @@ fn parse_chord(
                 named,
                 length,
                 tie,
+                sym: None,
+                label: None,
                 open,
                 close: Span {
                     start: end.start,
@@ -1409,6 +1439,25 @@ fn staff_line(
                         span: *span,
                     }))
             }
+            Tok::Mark(show) => {
+                // `!sym` and `!nosym` belong to the chord right before them.
+                let word = if *show { "!sym" } else { "!nosym" };
+                match line.bars.last_mut().and_then(|bar| bar.last_mut()) {
+                    Some(BarItem::Chord(c)) if c.named.is_some() && c.sym.is_none() => {
+                        c.sym = Some((*show, *span));
+                    }
+                    Some(BarItem::Use(u)) if u.sym.is_none() => u.sym = Some((*show, *span)),
+                    _ => diags.push(err(
+                        source,
+                        "E0116",
+                        *span,
+                        &format!("`{word}` marks a named chord, and nothing before it is one"),
+                        Some(&format!(
+                            "write the chord with a name, such as `[C4 maj]/1 {word}`, or remove the mark"
+                        )),
+                    )),
+                }
+            }
             Tok::Use(u) => line
                 .bars
                 .last_mut()
@@ -1422,6 +1471,7 @@ fn staff_line(
                         name: word.clone(),
                         length: None,
                         tie: None,
+                        sym: None,
                         span: *span,
                     }));
             }
@@ -1484,6 +1534,21 @@ fn header(source: &str, file: &mut File, line: &[(Tok, Span)]) -> Option<Diagnos
                 None
             }
             _ => wrong("`title` needs a string", "such as `title \"Minuet in G\"`"),
+        };
+    }
+    if keyword == "chord-symbols" {
+        return match line {
+            [_, (Tok::Name(v), _)] if v == "on" || v == "off" => {
+                file.chord_symbols = Some(v == "on");
+                None
+            }
+            _ => Some(err(
+                source,
+                "E0117",
+                line.get(1).map_or(whole, |(_, span)| *span),
+                "`chord-symbols` is `on` or `off`",
+                Some("write `chord-symbols on`"),
+            )),
         };
     }
     if keyword == "part" {
@@ -1785,6 +1850,7 @@ fn use_word(word: &str, lets: &HashSet<String>, span: Span) -> Option<UseSyntax>
             start: span.end - 1,
             end: span.end,
         }),
+        sym: None,
         span,
     })
 }
@@ -1920,6 +1986,8 @@ fn lex(source: &str, lets: &HashSet<String>) -> (Vec<(Tok, Span)>, Vec<Diagnosti
                 } else if let Some(u) = use_word(word, lets, span(i)) {
                     // `dom/2.`, `dom~`: a name from a `let`, with a length or a tie.
                     Tok::Use(u)
+                } else if word == "!sym" || word == "!nosym" {
+                    Tok::Mark(word == "!sym")
                 } else if word == "=" {
                     Tok::Equals
                 } else if let Some(mut many) = tilde_word(source, word, start, &mut diags) {

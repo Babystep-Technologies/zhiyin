@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0116",
+    "severity": "error",
+    "line": 1,
+    "column": 22,
+    "message": "`!sym` marks a named chord, and nothing before it is one",
+    "help": "write the chord with a name, such as `[C4 maj]/1 !sym`, or remove the mark"
+  }
+]

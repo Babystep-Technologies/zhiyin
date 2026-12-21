@@ -236,6 +236,11 @@ pub enum EventKind {
     Chord {
         notes: Vec<ChordNote>,
         written: Duration,
+        /// The name the chord was written with (`[C4 maj7]`), kept so the score can print it
+        /// (contract 0.6, D10). A chord written as notes, and a `q`, have none. Left out of
+        /// the JSON unless it is to be printed.
+        #[serde(default, skip_serializing_if = "name_is_unprinted")]
+        name: Option<ChordName>,
     },
     /// Silence. A normal rest has a written length (so its dots print); a full-bar
     /// rest has none and is exactly as long as its bar.
@@ -246,6 +251,33 @@ pub enum EventKind {
         written: Option<Duration>,
         style: RestStyle,
     },
+}
+
+/// A note letter and its alteration, without an octave: the root or the bass of a chord name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PitchClass {
+    pub letter: Letter,
+    pub alter: i8,
+}
+
+/// The name a chord was written with (contract 0.6, D10): `[G3 7 b9 bass B]` is root G, quality
+/// `7`, text `7b9`, bass B.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ChordName {
+    pub root: PitchClass,
+    /// The quality as written: `maj7`.
+    pub quality: String,
+    /// The quality and the alterations as written, which is what the score prints: `7b9`.
+    pub text: String,
+    /// The `bass` note, if there is one. The chord's lowest note has this letter and alteration
+    /// (invariant 11).
+    pub bass: Option<PitchClass>,
+    /// True when the score prints the name above the staff.
+    pub print: bool,
+}
+
+fn name_is_unprinted(name: &Option<ChordName>) -> bool {
+    name.as_ref().is_none_or(|n| !n.print)
 }
 
 /// One note of a chord.
@@ -279,7 +311,7 @@ impl EventKind {
     /// The notes and written length, when the event is a chord.
     pub fn as_chord(&self) -> Option<(&[ChordNote], Duration)> {
         match self {
-            EventKind::Chord { notes, written } => Some((notes, *written)),
+            EventKind::Chord { notes, written, .. } => Some((notes, *written)),
             _ => None,
         }
     }
@@ -535,7 +567,11 @@ fn validate_staff(staff: &Staff, ids: &mut std::collections::HashSet<u32>) -> Re
                         return err(format!("event {} has an unsupported length", event.id));
                     }
                 }
-                EventKind::Chord { notes, written } => {
+                EventKind::Chord {
+                    notes,
+                    written,
+                    name,
+                } => {
                     // Invariant 9: at least one note, strictly rising by key, one per letter and octave.
                     if notes.is_empty() {
                         return err(format!("chord {} has no notes", event.id));
@@ -567,6 +603,16 @@ fn validate_staff(staff: &Staff, ids: &mut std::collections::HashSet<u32>) -> Re
                     }
                     if !supported(*written) {
                         return err(format!("event {} has an unsupported length", event.id));
+                    }
+                    // Invariant 11: a name with a bass says which note is lowest.
+                    if let Some(bass) = name.as_ref().and_then(|n| n.bass) {
+                        let low = notes[0].pitch;
+                        if low.letter != bass.letter || low.alter != bass.alter {
+                            return err(format!(
+                                "chord {} is named with a bass that is not its lowest note",
+                                event.id
+                            ));
+                        }
                     }
                 }
                 EventKind::Rest {
@@ -913,6 +959,50 @@ mod tests {
         assert!(two(bad).validate().is_err());
     }
 
+    fn named(bass: Option<PitchClass>, print: bool) -> EventKind {
+        let EventKind::Chord { notes, written, .. } =
+            chord(&[(Letter::E, 0, 3), (Letter::G, 0, 3), (Letter::C, 0, 4)])
+        else {
+            unreachable!()
+        };
+        EventKind::Chord {
+            notes,
+            written,
+            name: Some(ChordName {
+                root: PitchClass {
+                    letter: Letter::C,
+                    alter: 0,
+                },
+                quality: "maj".into(),
+                text: "maj".into(),
+                bass,
+                print,
+            }),
+        }
+    }
+
+    #[test]
+    fn a_name_is_in_the_json_only_when_it_prints() {
+        let json = |print| serde_json::to_string(&named(None, print)).unwrap();
+        assert!(json(true).contains("\"name\""), "{}", json(true));
+        assert!(!json(false).contains("name"), "{}", json(false));
+    }
+
+    #[test]
+    fn invariant_11_the_bass_is_the_lowest_note() {
+        let pc = |letter| PitchClass { letter, alter: 0 };
+        assert!(
+            one_bar(vec![named(Some(pc(Letter::E)), true)])
+                .validate()
+                .is_ok()
+        );
+        assert!(
+            one_bar(vec![named(Some(pc(Letter::G)), true)])
+                .validate()
+                .is_err()
+        );
+    }
+
     #[test]
     fn an_untied_note_has_no_tied_field_in_json() {
         let json = serde_json::to_string(&EventKind::Note {
@@ -943,6 +1033,7 @@ mod tests {
                 })
                 .collect(),
             written: Duration { base: 1, dots: 0 },
+            name: None,
         }
     }
 
@@ -992,6 +1083,7 @@ mod tests {
                 .map(|&(pitch, tie_next)| ChordNote { pitch, tie_next })
                 .collect(),
             written: half,
+            name: None,
         };
         // A note tied to a chord that has its pitch, and a chord pitch tied to a note.
         assert!(

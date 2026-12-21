@@ -1,0 +1,292 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: ir.to_json()
+---
+{
+  "title": null,
+  "tempo": 120,
+  "parts": [
+    {
+      "id": "melody",
+      "instrument": {
+        "name": "Melody",
+        "midi_program": 1
+      },
+      "staves": [
+        {
+          "id": "melody",
+          "clef": "treble",
+          "bars": [
+            {
+              "number": 1,
+              "start": "0",
+              "length": "1",
+              "time": {
+                "beats": 4,
+                "unit": 4
+              }
+            },
+            {
+              "number": 2,
+              "start": "1",
+              "length": "1",
+              "time": {
+                "beats": 4,
+                "unit": 4
+              }
+            }
+          ],
+          "keys": [],
+          "voices": [
+            {
+              "events": [
+                {
+                  "id": 1,
+                  "at": {
+                    "time": "0",
+                    "order": 0
+                  },
+                  "kind": {
+                    "type": "chord",
+                    "notes": [
+                      {
+                        "pitch": {
+                          "letter": "C",
+                          "alter": 0,
+                          "octave": 4
+                        }
+                      },
+                      {
+                        "pitch": {
+                          "letter": "E",
+                          "alter": 0,
+                          "octave": 4
+                        }
+                      },
+                      {
+                        "pitch": {
+                          "letter": "G",
+                          "alter": 0,
+                          "octave": 4
+                        }
+                      },
+                      {
+                        "pitch": {
+                          "letter": "B",
+                          "alter": 0,
+                          "octave": 4
+                        }
+                      }
+                    ],
+                    "written": {
+                      "base": 2,
+                      "dots": 0
+                    },
+                    "name": {
+                      "root": {
+                        "letter": "C",
+                        "alter": 0
+                      },
+                      "quality": "maj7",
+                      "text": "maj7",
+                      "bass": null,
+                      "print": true
+                    }
+                  },
+                  "src": {
+                    "start": 25,
+                    "end": 36
+                  }
+                },
+                {
+                  "id": 2,
+                  "at": {
+                    "time": "1/2",
+                    "order": 0
+                  },
+                  "kind": {
+                    "type": "chord",
+                    "notes": [
+                      {
+                        "pitch": {
+                          "letter": "A",
+                          "alter": 0,
+                          "octave": 3
+                        }
+                      },
+                      {
+                        "pitch": {
+                          "letter": "C",
+                          "alter": 0,
+                          "octave": 4
+                        }
+                      },
+                      {
+                        "pitch": {
+                          "letter": "E",
+                          "alter": 0,
+                          "octave": 4
+                        }
+                      },
+                      {
+                        "pitch": {
+                          "letter": "G",
+                          "alter": 0,
+                          "octave": 4
+                        }
+                      }
+                    ],
+                    "written": {
+                      "base": 2,
+                      "dots": 0
+                    },
+                    "name": {
+                      "root": {
+                        "letter": "A",
+                        "alter": 0
+                      },
+                      "quality": "m7",
+                      "text": "m7",
+                      "bass": null,
+                      "print": true
+                    }
+                  },
+                  "src": {
+                    "start": 37,
+                    "end": 46
+                  }
+                },
+                {
+                  "id": 3,
+                  "at": {
+                    "time": "1",
+                    "order": 0
+                  },
+                  "kind": {
+                    "type": "chord",
+                    "notes": [
+                      {
+                        "pitch": {
+                          "letter": "E",
+                          "alter": 0,
+                          "octave": 3
+                        }
+                      },
+                      {
+                        "pitch": {
+                          "letter": "G",
+                          "alter": 0,
+                          "octave": 3
+                        }
+                      },
+                      {
+                        "pitch": {
+                          "letter": "B",
+                          "alter": 0,
+                          "octave": 3
+                        }
+                      },
+                      {
+                        "pitch": {
+                          "letter": "C",
+                          "alter": 0,
+                          "octave": 4
+                        }
+                      }
+                    ],
+                    "written": {
+                      "base": 2,
+                      "dots": 0
+                    },
+                    "name": {
+                      "root": {
+                        "letter": "C",
+                        "alter": 0
+                      },
+                      "quality": "maj7",
+                      "text": "maj7",
+                      "bass": {
+                        "letter": "E",
+                        "alter": 0
+                      },
+                      "print": true
+                    }
+                  },
+                  "src": {
+                    "start": 49,
+                    "end": 67
+                  }
+                },
+                {
+                  "id": 4,
+                  "at": {
+                    "time": "3/2",
+                    "order": 0
+                  },
+                  "kind": {
+                    "type": "chord",
+                    "notes": [
+                      {
+                        "pitch": {
+                          "letter": "G",
+                          "alter": 0,
+                          "octave": 3
+                        }
+                      },
+                      {
+                        "pitch": {
+                          "letter": "B",
+                          "alter": 0,
+                          "octave": 3
+                        }
+                      },
+                      {
+                        "pitch": {
+                          "letter": "D",
+                          "alter": 0,
+                          "octave": 4
+                        }
+                      },
+                      {
+                        "pitch": {
+                          "letter": "F",
+                          "alter": 0,
+                          "octave": 4
+                        }
+                      },
+                      {
+                        "pitch": {
+                          "letter": "A",
+                          "alter": -1,
+                          "octave": 4
+                        }
+                      }
+                    ],
+                    "written": {
+                      "base": 2,
+                      "dots": 0
+                    },
+                    "name": {
+                      "root": {
+                        "letter": "G",
+                        "alter": 0
+                      },
+                      "quality": "7",
+                      "text": "7b9",
+                      "bass": null,
+                      "print": true
+                    }
+                  },
+                  "src": {
+                    "start": 68,
+                    "end": 79
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

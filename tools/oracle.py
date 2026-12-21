@@ -137,6 +137,8 @@ def notes_from_musicxml(xml: Path) -> list[dict]:
         # keeps the chord's bar, start and length.
         notes = []
         for n in part.flatten().notes:
+            if isinstance(n, music21.harmony.Harmony):
+                continue  # a printed chord name (0.6) is read by check_names, and is not a note
             where = (n.measureNumber, Fraction(n.getOffsetInHierarchy(part)) / 4, Fraction(n.quarterLength) / 4)
             for single in (n.notes if n.isChord else [n]):
                 notes.append((single, where))
@@ -334,6 +336,77 @@ def check_reader(fixture: Path, out: Path) -> dict:
 
 # ---------- layer 6: diagnostics ----------
 
+def names_from_musicxml(xml: Path) -> list[dict]:
+    """Every `<harmony>` of the score (contract 0.6, D12), read straight from the XML with no
+    help from the compiler: the staff, the bar number, the start counted in whole notes from the
+    beginning of the piece, and the text a reader prints (root letter and sign, the `text` of its
+    kind, `/` and the bass)."""
+    root = ET.parse(xml).getroot()
+    sign = {"1": "#", "-1": "b", "2": "##", "-2": "bb"}
+
+    def pitch_class(el) -> str:
+        step = el.findtext(f"{el.tag.split('-')[0]}-step")
+        alter = el.findtext(f"{el.tag.split('-')[0]}-alter")
+        return step + sign.get(str(int(float(alter))) if alter else "", "")
+
+    rows = []
+    for part_el in root.iter("part"):
+        staff = part_el.get("id")
+        staves = part_el.find(".//staves")
+        if staves is not None and int(staves.text) > 1:
+            staff = f"{part_el.get('id')}.rh"
+        divisions, measure_start = 1, 0
+        for measure in part_el.findall("measure"):
+            pos = measure_start
+            for child in measure:
+                if child.tag == "attributes":
+                    d = child.findtext("divisions")
+                    if d:
+                        divisions = int(d)
+                elif child.tag == "note":
+                    if child.find("chord") is None:
+                        pos += int(child.findtext("duration") or 0)
+                elif child.tag == "backup":
+                    pos -= int(child.findtext("duration"))
+                elif child.tag == "forward":
+                    pos += int(child.findtext("duration"))
+                elif child.tag == "harmony":
+                    kind = child.find("kind")
+                    text = pitch_class(child.find("root")) + (kind.get("text") or "")
+                    bass = child.find("bass")
+                    if bass is not None:
+                        text += "/" + pitch_class(bass)
+                    rows.append({"staff": staff, "bar": int(measure.get("number")), "start": Fraction(pos, 4 * divisions), "text": text})
+            measure_start = pos
+    return rows
+
+
+def check_names(fixture: Path, out: Path) -> dict:
+    """expected.names: `staff bar start text` per printed chord name, or the one word `none`."""
+    xml = out / "score.musicxml"
+    path = fixture / "expected.names"
+    got = names_from_musicxml(xml) if xml.exists() else []
+    if not path.exists():
+        if got:
+            return result("5-names", False, "the score prints chord names but expected.names is missing")
+        return result("5-names", True)
+    expected = []
+    for line in path.read_text().splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or line == "none":
+            continue
+        cols = line.split()
+        expected.append({"staff": cols[0], "bar": int(cols[1]), "start": Fraction(cols[2]), "text": cols[3]})
+    fmt = lambda r: f"{r['staff']} bar {r['bar']} start {r['start']} {r['text']}"
+    problems = []
+    for i in range(max(len(expected), len(got))):
+        e = expected[i] if i < len(expected) else None
+        g = got[i] if i < len(got) else None
+        if e != g:
+            problems.append(f"name {i + 1}: expected {fmt(e) if e else 'nothing'}, got {fmt(g) if g else 'nothing'}")
+    return result("5-names", not problems, "\n".join(problems[:6]))
+
+
 def check_diagnostics(fixture: Path, out: Path) -> dict:
     got = json.loads((out / "diagnostics.json").read_text())
     expected_path = fixture / "expected.diagnostics"
@@ -375,6 +448,7 @@ def main() -> int:
     xml = out / "score.musicxml"
     results.append(check_schema(xml) if xml.exists() else result("4-schema", True, "skipped: no score"))
     results.append(check_reader(fixture, out))
+    results.append(check_names(fixture, out))
     results.append(check_diagnostics(fixture, out))
     if render:
         results.append(check_render(out))

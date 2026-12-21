@@ -442,6 +442,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                                 kind: EventKind::Chord {
                                     notes,
                                     written: dur,
+                                    name: chord_name(c, file.chord_symbols),
                                 },
                                 src: Some(c.span),
                             });
@@ -500,6 +501,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                                 kind: EventKind::Chord {
                                     notes: notes.clone(),
                                     written: dur,
+                                    name: None,
                                 },
                                 src: Some(r.span),
                             });
@@ -934,7 +936,7 @@ enum Item<'a> {
     Note(&'a NoteSyntax, i8, (u8, u8)),
     /// A chord, the octave of each of its pitches, and its length.
     /// A named chord is already spelled out as pitches here, so it is owned.
-    Chord(std::borrow::Cow<'a, ChordSyntax>, Vec<i8>, (u8, u8)),
+    Chord(Box<std::borrow::Cow<'a, ChordSyntax>>, Vec<i8>, (u8, u8)),
     /// `q`: the last chord of the line again, and its length.
     Repeat(&'a RepeatSyntax, (u8, u8)),
     Rest(&'a RestSyntax, (u8, u8)),
@@ -1096,9 +1098,9 @@ fn carry<'a>(
                             Some(named) if c.notes.len() == 1 => {
                                 let (expanded, octaves) =
                                     spell_named(source, c, named, octaves[0], &mut diags);
-                                Item::Chord(expanded, octaves, length)
+                                Item::Chord(Box::new(expanded), octaves, length)
                             }
-                            _ => Item::Chord(std::borrow::Cow::Borrowed(c), octaves, length),
+                            _ => Item::Chord(Box::new(std::borrow::Cow::Borrowed(c)), octaves, length),
                         }
                     }
                     BarItem::Use(u) => {
@@ -1160,13 +1162,19 @@ fn carry<'a>(
                         let chord = ChordSyntax {
                             notes: def.chord.notes.clone(),
                             named: None,
+                            sym: u.sym,
+                            label: def.chord.label.clone(),
                             length: u.length,
                             tie: u.tie,
                             open: u.span,
                             close: u.span,
                             span: u.span,
                         };
-                        Item::Chord(std::borrow::Cow::Owned(chord), def.octaves.clone(), length)
+                        Item::Chord(
+                            Box::new(std::borrow::Cow::Owned(chord)),
+                            def.octaves.clone(),
+                            length,
+                        )
                     }
                     BarItem::Repeat(r) => {
                         if !had_chord {
@@ -1357,6 +1365,10 @@ fn define_lets<'a>(source: &str, file: &'a File, diags: &mut Vec<Diagnostic>) ->
 /// notes carry their accidental always, so neither the key nor an earlier sign in the bar can
 /// change them: a chord name is absolute. A bass that is not in the chord is E0115, and the
 /// chord then keeps only its root so nothing else is reported.
+fn named_root(named: &crate::syntax::NamedSyntax) -> (Letter, i8) {
+    named.root
+}
+
 fn spell_named<'a>(
     source: &str,
     c: &'a ChordSyntax,
@@ -1393,9 +1405,17 @@ fn spell_named<'a>(
                     span: root.span,
                 })
                 .collect();
+            let label = crate::syntax::Label {
+                root: named_root(named),
+                quality: named.quality.text.clone(),
+                text: format!("{}{}", named.quality.text, alterations.concat()),
+                bass,
+            };
             let spelled = ChordSyntax {
                 notes,
                 named: None,
+                sym: c.sym,
+                label: Some(label),
                 length: c.length,
                 tie: c.tie,
                 open: c.open,
@@ -1887,4 +1907,18 @@ fn leap_hint(
             )
         }),
     ))
+}
+
+/// The name a chord prints, if it was written with one (contract 0.6, D10 and D11): `!sym` and
+/// `!nosym` decide for this chord, and `chord-symbols on` for the rest.
+fn chord_name(c: &ChordSyntax, default: Option<bool>) -> Option<zy_ir::ChordName> {
+    let label = c.label.as_ref()?;
+    let pc = |(letter, alter): (Letter, i8)| zy_ir::PitchClass { letter, alter };
+    Some(zy_ir::ChordName {
+        root: pc(label.root),
+        quality: label.quality.clone(),
+        text: label.text.clone(),
+        bass: label.bass.map(pc),
+        print: c.sym.map_or(default.unwrap_or(false), |(show, _)| show),
+    })
 }

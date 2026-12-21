@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0117",
+    "severity": "error",
+    "line": 1,
+    "column": 15,
+    "message": "`chord-symbols` is `on` or `off`",
+    "help": "write `chord-symbols on`"
+  }
+]

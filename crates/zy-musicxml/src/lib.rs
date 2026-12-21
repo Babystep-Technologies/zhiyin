@@ -11,7 +11,8 @@ use num_integer::Integer;
 use std::collections::{HashMap, HashSet};
 use std::fmt::Write;
 use zy_ir::{
-    Clef, Duration, Event, EventKind, Letter, Mode, Piece, Pitch, RestStyle, Time, midi_channel,
+    ChordName, Clef, Duration, Event, EventKind, Letter, Mode, Piece, Pitch, PitchClass, RestStyle,
+    Time, midi_channel,
 };
 
 /// Lowers a piece to a MusicXML 4.0 document.
@@ -161,6 +162,9 @@ pub fn write(piece: &Piece) -> String {
                 // barline, so the next bar's first plain note of that letter gets a reminder.
                 let mut carried: HashSet<(Letter, i8)> = HashSet::new();
                 for slot in slots.iter().filter(|e| e.at >= bar.start && e.at < end) {
+                    if let Some(harmony) = &slot.harmony {
+                        out.push_str(harmony);
+                    }
                     if let Slot::Note {
                         pitch,
                         written,
@@ -273,11 +277,54 @@ pub fn write(piece: &Piece) -> String {
     out
 }
 
+/// A chord name as MusicXML (contract 0.6, D12): the root, the kind with the text the score
+/// prints, and the bass if there is one. No `<degree>`: the alterations are in the text.
+fn harmony_xml(name: &ChordName) -> String {
+    let step = |tag: &str, p: PitchClass| {
+        let alter = if p.alter != 0 {
+            format!("<{tag}-alter>{}</{tag}-alter>", p.alter)
+        } else {
+            String::new()
+        };
+        format!("<{tag}-step>{}</{tag}-step>{alter}", p.letter.as_str())
+    };
+    let kind = match name.quality.as_str() {
+        "maj" | "add9" => "major",
+        "m" => "minor",
+        "dim" => "diminished",
+        "aug" => "augmented",
+        "sus2" => "suspended-second",
+        "sus4" => "suspended-fourth",
+        "6" => "major-sixth",
+        "m6" => "minor-sixth",
+        "7" => "dominant",
+        "maj7" => "major-seventh",
+        "m7" => "minor-seventh",
+        "m7b5" => "half-diminished",
+        "dim7" => "diminished-seventh",
+        "9" => "dominant-ninth",
+        "maj9" => "major-ninth",
+        "m9" => "minor-ninth",
+        "11" => "dominant-11th",
+        _ => "dominant-13th",
+    };
+    let bass = name.bass.map_or(String::new(), |b| {
+        format!("<bass>{}</bass>", step("bass", b))
+    });
+    format!(
+        "      <harmony><root>{}</root><kind text=\"{}\">{kind}</kind>{bass}</harmony>\n",
+        step("root", name.root),
+        name.text
+    )
+}
+
 /// One printed note or rest, at the time it starts. A tied note becomes one slot per written
 /// piece, in order, so each can fall in its own bar.
 struct Placed {
     at: Time,
     what: Slot,
+    /// A chord name to print above this note: a `<harmony>` element, ready to write.
+    harmony: Option<String>,
 }
 
 #[derive(Clone, Copy)]
@@ -317,6 +364,7 @@ fn slots(events: &[Event]) -> Vec<Placed> {
                         tie_stop: i > 0 || tied_in.contains(&pitch),
                         chord: false,
                     },
+                    harmony: None,
                 });
                 at += written.value();
             }
@@ -324,6 +372,12 @@ fn slots(events: &[Event]) -> Vec<Placed> {
                 tied_out.push(pitch);
             }
         } else if let Some((notes, written)) = event.kind.as_chord() {
+            let harmony = match &event.kind {
+                EventKind::Chord {
+                    name: Some(name), ..
+                } if name.print => Some(harmony_xml(name)),
+                _ => None,
+            };
             for (i, n) in notes.iter().enumerate() {
                 out.push(Placed {
                     at: event.at.time,
@@ -334,6 +388,7 @@ fn slots(events: &[Event]) -> Vec<Placed> {
                         tie_stop: tied_in.contains(&n.pitch),
                         chord: i > 0,
                     },
+                    harmony: if i == 0 { harmony.clone() } else { None },
                 });
                 if n.tie_next {
                     tied_out.push(n.pitch);
@@ -347,6 +402,7 @@ fn slots(events: &[Event]) -> Vec<Placed> {
                     style,
                     written,
                 },
+                harmony: None,
             });
         }
         tied_in = tied_out;

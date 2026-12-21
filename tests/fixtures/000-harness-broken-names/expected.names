@@ -1,0 +1,2 @@
+# Contract 0.6, section 6, 000-harness-broken-names: the name is wrong on purpose, so verify must fail: every printed name, `staff bar start text`, or `none`.
+melody 1 0 Cmaj

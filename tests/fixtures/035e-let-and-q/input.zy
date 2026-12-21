@@ -1,0 +1,3 @@
+chord-symbols on
+let ii = [D4 m7]
+melody: ii/4 q ii q
