@@ -1191,6 +1191,13 @@ fn parse_chord(
                 break;
             }
             Tok::Newline | Tok::RBrace | Tok::Pipe => break,
+            // `]/3`: the chord is closed, but its length is not one (E0103); the chord is read
+            // with no length so nothing else is reported.
+            Tok::Other(d) if source[sp.start as usize..].starts_with(']') => {
+                diags.push((**d).clone());
+                closed = Some((None, None, *sp));
+                break;
+            }
             // E0109: `[C4 ~E4]` or `[C4 ~ E4]`: the `~` belongs to the pitch before it.
             Tok::StrayTie => {
                 let help = match notes.last_mut() {
@@ -1778,8 +1785,12 @@ fn in_word(b: u8) -> bool {
 /// `NAME = lower { lower | digit } { "-" ( lower | digit ) { lower | digit } }`.
 /// `NAME "." NAME`, a staff of a part: `pno.rh`.
 fn is_staff_ref(word: &str) -> bool {
-    word.split_once('.')
-        .is_some_and(|(part, staff)| is_name(part) && is_name(staff))
+    // `pno.rh.x` is read as a staff too, so the resolver can say it is not one (E0315).
+    let mut segments = word.split('.');
+    segments.next().is_some_and(is_name) && {
+        let rest: Vec<&str> = segments.collect();
+        !rest.is_empty() && rest.iter().all(|s| is_name(s))
+    }
 }
 
 fn is_name(word: &str) -> bool {
@@ -1920,7 +1931,7 @@ fn lex(source: &str, lets: &HashSet<String>) -> (Vec<(Tok, Span)>, Vec<Diagnosti
                         source,
                         &format!("C{suffix}"),
                         Span {
-                            start: start as u32 + 1,
+                            start: start as u32,
                             end: i as u32,
                         },
                         e,

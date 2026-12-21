@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0315",
+    "severity": "error",
+    "line": 2,
+    "column": 1,
+    "message": "`pno.rh.x` is not a staff of the piano",
+    "help": "use `pno.rh` or `pno.lh`"
+  }
+]

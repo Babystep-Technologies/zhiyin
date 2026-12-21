@@ -154,13 +154,27 @@ fn soundfont(flag: Option<&Path>) -> Result<Vec<u8>, String> {
         .map(Path::to_path_buf)
         .or_else(|| std::env::var_os("ZHIYIN_SOUNDFONT").map(PathBuf::from));
     if let Some(path) = named {
-        return std::fs::read(&path).map_err(|_| {
+        if path.is_dir() {
+            return Err(format!(
+                "`{}` is a folder, not a file; name the .sf2 file with --soundfont",
+                path.display()
+            ));
+        }
+        let bytes = std::fs::read(&path).map_err(|_| {
             format!(
                 "the sound file `{}` was not found; name a SoundFont with --soundfont, or leave \
                  it out and `zy play` fetches {SOUNDFONT_NAME} for you",
                 path.display()
             )
-        });
+        })?;
+        // A SoundFont is a RIFF file of type `sfbk`.
+        if bytes.len() < 12 || &bytes[..4] != b"RIFF" || &bytes[8..12] != b"sfbk" {
+            return Err(format!(
+                "`{}` is not a SoundFont; name a .sf2 file with --soundfont",
+                path.display()
+            ));
+        }
+        return Ok(bytes);
     }
     let path = cache_path()?;
     if let Ok(bytes) = std::fs::read(&path) {

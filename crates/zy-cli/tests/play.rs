@@ -1,4 +1,4 @@
-//! `zy play` refusals that need no SoundFont (evaluator findings E03 and E06).
+//! `zy play` refusals that need no SoundFont (evaluator findings E03, E04, E05 and E06).
 use std::process::Command;
 
 fn zy() -> Command {
@@ -41,4 +41,40 @@ fn out_cannot_be_the_input_file() {
     assert_eq!(out.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&out.stderr).contains("is the file being played"));
     assert_eq!(std::fs::read_to_string(&input).unwrap(), "melody: C4/1\n");
+}
+
+fn play_with_soundfont(input: &str, font: &std::path::Path) -> std::process::Output {
+    let input = scratch(input);
+    std::fs::write(&input, "melody: C4/1\n").unwrap();
+    zy().arg("play")
+        .arg(&input)
+        .arg("--soundfont")
+        .arg(font)
+        .arg("--out")
+        .arg(scratch("never.wav"))
+        .output()
+        .unwrap()
+}
+
+#[test]
+fn an_empty_sound_file_is_not_a_soundfont() {
+    let font = scratch("empty.sf2");
+    std::fs::write(&font, "").unwrap();
+    let out = play_with_soundfont("e04.zy", &font);
+    let message = String::from_utf8_lossy(&out.stderr);
+    assert_eq!(out.status.code(), Some(2));
+    assert!(
+        message.contains("empty.sf2") && message.contains("is not a SoundFont"),
+        "{message}"
+    );
+}
+
+#[test]
+fn a_folder_is_not_a_sound_file() {
+    let folder = scratch("folder.sf2");
+    std::fs::create_dir_all(&folder).unwrap();
+    let out = play_with_soundfont("e05.zy", &folder);
+    let message = String::from_utf8_lossy(&out.stderr);
+    assert_eq!(out.status.code(), Some(2));
+    assert!(message.contains("is a folder, not a file"), "{message}");
 }
