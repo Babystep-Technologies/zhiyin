@@ -21,3 +21,7 @@ The plan lists "tutorial lesson 10: chords by name" under 0.6, but the tutorial 
 ## Q5 · 2026-12-20 · Gate A · the Core IR change (D10) and protected tools
 
 Approval of D10 (the optional `name` on a chord, invariant 11) and of the changes to `tools/oracle.py`, `tools/verify.py` and P7 listed in section 6 "Changed expectations". **Recommendation:** approve.
+
+## Answers · 2026-12-20 · Marshall
+
+"1. Yes, finish building out before we do the tutorial 2. sounds good 3. yes 4. yes, same as 1 5. yes". Q1 to Q5 are all as recommended. F52 and lesson 10 are dropped from 0.6; the tutorial (T1, T2) follows 0.6.

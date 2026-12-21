@@ -1,8 +1,8 @@
 # Version 0.6 contract: named chords and `let`
 
-**Status:** draft of 2026-12-21, waiting for Marshall at Gate A. Nothing below is built. Questions that need his answer are in `QUESTIONS.md` (Q1 to Q4); the contract assumes the answer written first in each.
+**Status:** approved by Marshall at Gate A on 2026-12-20, with his answers to `QUESTIONS.md` Q1 to Q5 (all as recommended: 0.6 is finished before the tutorial; `let` holds one chord; the message fixes are in; lesson 10 is out of 0.6; the Core IR change and the tool changes are approved).
 
-**Process:** the same loop as 0.1 to 0.5: a contract approved by Marshall (Gate A), one feature per session checked by `./verify`, an independent evaluation, then `VERIFY.md` and Gate B. Scope: iteration 11 of the implementation plan (version 0.6; white paper sections 3a and 3b). **Gate A approves F47 to F52 in full, the Core IR change (D10), and the changes to approved tests and tools listed in section 6.**
+**Process:** the same loop as 0.1 to 0.5: a contract approved by Marshall (Gate A), one feature per session checked by `./verify`, an independent evaluation, then `VERIFY.md` and Gate B. Scope: iteration 11 of the implementation plan (version 0.6; white paper sections 3a and 3b). **Gate A approves F47 to F51 in full, the Core IR change (D10), and the changes to approved tests and tools listed in section 6.**
 
 ## 1. Goal
 
@@ -16,9 +16,8 @@ The score is unchanged for everything written before 0.6: every existing snapsho
 - **`let`** (D7 to D9): `let dom = [D4 F A C5]` at the top of the file or at the start of a key scope; a name is used in a bar with a length (`dom/2.`); names belong to the key they were written in.
 - **Printing names** (D10 to D12): `chord-symbols on|off`, `!sym`, `!nosym`; one optional field on the Core IR chord; MusicXML `<harmony>`.
 - **New errors** (D3, D5, D8, D11): `E0113`, `E0114`, `E0115`, `E0116`, `E0117`, `E0118`, `E0316`, `E0319`.
-- **Message fixes from the 0.5 evaluation** (D13, only if Q3 is yes): E02, E04, E05, E07.
+- **Message fixes from the 0.5 evaluation** (D13): E02, E04, E05, E07.
 - The playground's "What's new" gains the 0.6 syntax, with browser tests P30 to P34.
-- **Tutorial lesson 10** (D14, only if Q4 is yes).
 
 ## 3. Out of scope (later versions)
 
@@ -39,9 +38,9 @@ Roman numerals and Nashville numbers and the `harmony key` (1.3); open voicings 
 | D9 | Scope | A name written inside `key G major { }` is resolved there: plain letters in its brackets take that key's signature when it is defined (white paper 3a, rules 3 and 4), and the name is visible only in that key scope. A name written at the top, outside every key, resolves with no signature (plain letters are naturals) and is visible everywhere. Using a name outside its key scope is **E0319** |
 | D10 | The Core IR (needs approval) | A chord gains one optional field, `name: Option<ChordName>`, left out of the JSON when absent, so no existing snapshot changes. `ChordName { root: {letter, alter}, text: String, bass: Option<{letter, alter}>, print: bool }`; `text` is the quality and alterations as written (`7b9`). New invariant 11: a name with a bass says the chord's lowest note has that letter and alteration. `compile(source)` keeps its signature. A chord written as notes, a `q`, and a note never have a name |
 | D11 | Printing | `chord-symbols on` (a header line; `off` is the default and may be written) prints every named chord's name; `!sym` after a chord prints that one; `!nosym` hides that one; the mark is written after the chord and its length, separated by a space. A `q` repeat prints nothing. `chord-symbols` with another value is **E0117**; a `!sym` or `!nosym` that does not follow a named chord is **E0116**. Every other `!` mark stays E0208 |
-| D12 | MusicXML | A printed name is one `<harmony>` before the chord's first note: `<root>` (step and alter), `<kind text="…">` with the MusicXML kind of D2 and the written `text` (`maj7`, `7b9`, `m7`), and `<bass>` when there is a bass. No `<degree>`. The kinds: maj major, m minor, dim diminished, aug augmented, sus2 suspended-second, sus4 suspended-fourth, 6 major-sixth, m6 minor-sixth, 7 dominant, maj7 major-seventh, m7 minor-seventh, m7b5 half-diminished, dim7 diminished-seventh, 9 dominant-ninth, maj9 major-ninth, m9 minor-ninth, 11 dominant-11th, 13 dominant-13th, add9 major. Verovio draws it as the root letter, the text and `/bass`; a spike on 2026-12-21 drew `Cmaj7/E` and `Am7` from this shape. The MIDI file is identical with or without printing |
-| D13 | Message fixes (Q3) | E02: a bad chord length (`[C4 E4]/3`) is E0103 at the length, as for a note, with no E0206 or E0110. E07: `pno.rh.x:` is E0315, not E0105. E04: a SoundFont that is empty or not a SoundFont says which file and what to do; `zy play` also checks the cached copy's SHA-256 when it uses it. E05: `--soundfont` or `ZHIYIN_SOUNDFONT` naming a directory or an empty path says so, not "not found" |
-| D14 | Tutorial lesson 10 (Q4) | The plan makes lesson 10 ("Chords by name") a feature of this version, but the tutorial site (T1, T2) does not exist yet. Proposal: build 0.6 without it, and add the lesson to T2 or the first version after T1. If you want it here, T1 and T2 come first |
+| D12 | MusicXML | A printed name is one `<harmony>` before the chord's first note: `<root>` (step and alter), `<kind text="…">` with the MusicXML kind of D2 and the written `text` (`maj7`, `7b9`, `m7`), and `<bass>` when there is a bass. No `<degree>`. The kinds: maj major, m minor, dim diminished, aug augmented, sus2 suspended-second, sus4 suspended-fourth, 6 major-sixth, m6 minor-sixth, 7 dominant, maj7 major-seventh, m7 minor-seventh, m7b5 half-diminished, dim7 diminished-seventh, 9 dominant-ninth, maj9 major-ninth, m9 minor-ninth, 11 dominant-11th, 13 dominant-13th, add9 major. Verovio draws it as the root letter, the text and `/bass`; a spike on 2026-12-20 drew `Cmaj7/E` and `Am7` from this shape. The MIDI file is identical with or without printing |
+| D13 | Message fixes (Q3: yes) | E02: a bad chord length (`[C4 E4]/3`) is E0103 at the length, as for a note, with no E0206 or E0110. E07: `pno.rh.x:` is E0315, not E0105. E04: a SoundFont that is empty or not a SoundFont says which file and what to do; `zy play` also checks the cached copy's SHA-256 when it uses it. E05: `--soundfont` or `ZHIYIN_SOUNDFONT` naming a directory or an empty path says so, not "not found" |
+| D14 | Tutorial lesson 10 (Q4: yes, as Q1) | Left out of 0.6. The tutorial site (T1, T2) is built after 0.6 is finished, and lesson 10 is written then |
 
 ## 5. Features
 
@@ -50,9 +49,8 @@ Roman numerals and Nashville numbers and the `harmony key` (1.3); open voicings 
 | F47 | The interval speller and named chords (D1 to D6): the speller as a tested module, the lexer and syntax for `[C4 maj7 …]`, qualities, alterations, bass, running octave and length, E0113, E0114, E0115 | `033a` to `033m`, `033-E0113-long`, `033-E0113-unknown`, `033-E0113-alteration`, `033-E0114`, `033-E0115` | none |
 | F48 | `let` (D7 to D9): the statement, key scoping, use in a bar, `q`, ties, E0316, E0319, E0118 | `034a` to `034f`, `034-E0316`, `034-E0319`, `034-E0118-value`, `034-E0118-place`, `034-E0118-length` | F47 |
 | F49 | Printing names (D10 to D12): the Core IR field and invariant 11, `chord-symbols`, `!sym`, `!nosym`, MusicXML `<harmony>`, the oracle reading `<harmony>`, `names N` in the render check, one selftest case, E0116, E0117 | `035a` to `035e`, `035-E0116-listed`, `035-E0116-note`, `035-E0117`, selftest `000-harness-broken-names` | F47, F48 |
-| F50 | Message fixes (D13, if Q3 is yes) | `036-E0103-chord-length`, `036-E0315-dotted`, `zy-cli` tests for E04 and E05 | none |
+| F50 | Message fixes (D13) | `036-E0103-chord-length`, `036-E0315-dotted`, `zy-cli` tests for E04 and E05 | none |
 | F51 | Playground: What's new for 0.6 and browser tests P30 to P34; `tools/verify.py` requires P1 to P5 and P7 to P34 | P7 (changed), P30 to P34 | F47 to F49 |
-| F52 | Tutorial lesson 10 (D14, only if Q4 is yes) | decided with Q4 | F51 and T2 |
 
 ## 6. Expected results (to be approved)
 
@@ -189,7 +187,7 @@ Fixtures with `expected.names` list `staff bar start text` for every `<harmony>`
 
 **Selftest `000-harness-broken-names`** (a `.selftest` fixture): `chord-symbols on` ⏎ `melody: [C4 maj7]/1` with `expected.names` saying `melody 1 0 Cmaj` (wrong); `./verify --selftest` must catch it in the oracle.
 
-### 036 message fixes (F50, only if Q3 is yes)
+### 036 message fixes (F50)
 
 | Fixture | Input | Diagnostic |
 | --- | --- | --- |
@@ -224,4 +222,4 @@ A section `0.6`, summary "Named chords, and names for your own chords." with thr
 
 ## 7. Done means
 
-F47 to F51 (and F50, F52 if Q3 and Q4 say yes) pass `./verify` with evidence; the evaluator's findings are fixed or accepted by Marshall; `VERIFY.md` is written; Marshall completes it at Gate B; the version is set to 0.6.0 in the same commit as his approval, the playground builds to `/v0.6/`, and the tag `v0.6.0` is made only when Marshall asks.
+F47 to F51 pass `./verify` with evidence; the evaluator's findings are fixed or accepted by Marshall; `VERIFY.md` is written; Marshall completes it at Gate B; the version is set to 0.6.0 in the same commit as his approval, the playground builds to `/v0.6/`, and the tag `v0.6.0` is made only when Marshall asks.

@@ -1,6 +1,6 @@
 {
   "version": "0.6",
-  "status": "draft",
+  "status": "approved",
   "rules": "Agents may change only `passes` and `evidence`. Everything else changes only in a commit marked approved-by: Marshall.",
   "features": [
     {
@@ -75,7 +75,7 @@
     },
     {
       "id": "F50",
-      "title": "Message fixes from the 0.5 evaluation (D13), only if Q3 is yes",
+      "title": "Message fixes from the 0.5 evaluation (D13)",
       "fixtures": [
         "036-E0103-chord-length",
         "036-E0315-dotted"
@@ -99,16 +99,6 @@
         "F47",
         "F48",
         "F49"
-      ],
-      "passes": false,
-      "evidence": ""
-    },
-    {
-      "id": "F52",
-      "title": "Tutorial lesson 10 (D14), only if Q4 is yes",
-      "fixtures": [],
-      "depends_on": [
-        "F51"
       ],
       "passes": false,
       "evidence": ""
