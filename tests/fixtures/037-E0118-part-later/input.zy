@@ -1,0 +1,4 @@
+let pno = [C4 E4]
+part pno piano
+pno.rh: C4/1
+pno.lh: C3/1

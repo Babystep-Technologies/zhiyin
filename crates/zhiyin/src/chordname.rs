@@ -200,6 +200,16 @@ pub fn expand(
                 for p in &mut stack[k..] {
                     p.octave -= 1;
                 }
+                // The bass is the lowest note (invariant 11). A ninth, eleventh or thirteenth
+                // is still above the root after one octave, so it goes down until it is below.
+                let lowest_other = (0..stack.len())
+                    .filter(|&n| n != k)
+                    .map(|n| stack[n].midi())
+                    .min()
+                    .unwrap_or(i32::MAX);
+                while stack[k].midi() >= lowest_other {
+                    stack[k].octave -= 1;
+                }
             }
             None => {
                 return Err(NameError::BassNotInChord(

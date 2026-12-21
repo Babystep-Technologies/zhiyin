@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0115",
+    "severity": "error",
+    "line": 1,
+    "column": 23,
+    "message": "`bass` takes a letter and its sign, not `E5`",
+    "help": "write `bass E`; the bass goes below the chord, and a length goes after the `]`"
+  }
+]

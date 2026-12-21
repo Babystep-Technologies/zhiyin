@@ -1,0 +1,96 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: ir.to_json()
+---
+{
+  "title": null,
+  "tempo": 120,
+  "parts": [
+    {
+      "id": "melody",
+      "instrument": {
+        "name": "Melody",
+        "midi_program": 1
+      },
+      "staves": [
+        {
+          "id": "melody",
+          "clef": "treble",
+          "bars": [
+            {
+              "number": 1,
+              "start": "0",
+              "length": "1",
+              "time": {
+                "beats": 4,
+                "unit": 4
+              }
+            }
+          ],
+          "keys": [],
+          "voices": [
+            {
+              "events": [
+                {
+                  "id": 1,
+                  "at": {
+                    "time": "0",
+                    "order": 0
+                  },
+                  "kind": {
+                    "type": "chord",
+                    "notes": [
+                      {
+                        "pitch": {
+                          "letter": "D",
+                          "alter": -1,
+                          "octave": 3
+                        }
+                      },
+                      {
+                        "pitch": {
+                          "letter": "C",
+                          "alter": 0,
+                          "octave": 4
+                        }
+                      },
+                      {
+                        "pitch": {
+                          "letter": "E",
+                          "alter": 0,
+                          "octave": 4
+                        }
+                      },
+                      {
+                        "pitch": {
+                          "letter": "G",
+                          "alter": 0,
+                          "octave": 4
+                        }
+                      },
+                      {
+                        "pitch": {
+                          "letter": "B",
+                          "alter": -1,
+                          "octave": 4
+                        }
+                      }
+                    ],
+                    "written": {
+                      "base": 1,
+                      "dots": 0
+                    }
+                  },
+                  "src": {
+                    "start": 8,
+                    "end": 27
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

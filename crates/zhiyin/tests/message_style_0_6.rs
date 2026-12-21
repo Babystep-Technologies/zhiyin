@@ -15,6 +15,12 @@ const NEW_IN_0_6: &[(&str, &str)] = &[
     ("E0114", "melody: [C4 maj7 D5]/1\n"),
     ("E0115", "melody: [C4 maj bass D]/1\n"),
     ("E0115", "melody: [C4 maj bass]/1\n"),
+    ("E0115", "melody: [C4 maj7 bass E5]/1\n"),
+    (
+        "E0118",
+        "let pno = [C4 E4]\npart pno piano\npno.rh: C4/1\npno.lh: C3/1\n",
+    ),
+    ("E0116", "let x = [C4 E4 G4]\nmelody: x/1 !sym\n"),
     ("E0118", "let x = C4\nmelody: C4/1\n"),
     ("E0118", "block 1 {\n  let x = [C4 E4]\n  melody: C4/1\n}\n"),
     ("E0118", "let tri = [C4 E4 G4]/2\nmelody: tri/1\n"),

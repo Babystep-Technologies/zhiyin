@@ -357,6 +357,9 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                                     .find(|p| p.letter == n.letter && p.octave == *octave);
                                 let alter = match n.accidental {
                                     Some(a) if tie_carry.is_some() => a,
+                                    // A chord name is absolute: its signs do not last to the
+                                    // barline, so a plain note after it is not altered by it.
+                                    Some(a) if c.label.is_some() => a,
                                     Some(a) => {
                                         in_bar.insert((n.letter, *octave), a);
                                         a
@@ -1159,6 +1162,19 @@ fn carry<'a>(
                         running = Some(length);
                         had_chord = true;
                         previous = Some((&def.last, def.last_octave));
+                        if let (Some((show, at)), None) = (u.sym, &def.chord.label) {
+                            let word = if show { "!sym" } else { "!nosym" };
+                            diags.push(error(
+                                source,
+                                "E0116",
+                                at,
+                                format!("`{word}` marks a named chord, and `{}` is not one", u.name),
+                                Some(format!(
+                                    "write the chord in `let {}` with a name, such as `[C4 maj]`, or remove the mark",
+                                    u.name
+                                )),
+                            ));
+                        }
                         let chord = ChordSyntax {
                             notes: def.chord.notes.clone(),
                             named: None,
@@ -1246,6 +1262,22 @@ struct Names<'a> {
 fn define_lets<'a>(source: &str, file: &'a File, diags: &mut Vec<Diagnostic>) -> Names<'a> {
     let mut defs: Vec<LetDef> = Vec::new();
     for l in &file.lets {
+        // A part may be declared after the `let`, so the parts are checked here (D7).
+        let is_part = file.parts.iter().any(|p| p.name == l.name)
+            || (file.parts.is_empty() && l.name == "melody");
+        if is_part {
+            diags.push(error(
+                source,
+                "E0118",
+                l.name_span,
+                format!(
+                    "`{}` is already the name of a part, so it cannot name a chord",
+                    l.name
+                ),
+                Some("choose another name, such as `tri`".to_string()),
+            ));
+            continue;
+        }
         let key = l.scope.and_then(|k| file.scopes[k].key);
         // E0316: a name is defined once, and a key scope may not reuse a name of the top.
         if let Some(first) = defs.iter().find(|d| {

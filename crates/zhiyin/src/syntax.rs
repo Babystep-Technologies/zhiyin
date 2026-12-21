@@ -1115,6 +1115,30 @@ fn parse_chord(
             Tok::Note(n) if named.is_some() => {
                 if want_bass {
                     want_bass = false;
+                    if n.octave.is_some() || n.length.is_some() || n.tie.is_some() {
+                        // The bass is a letter and its sign: the octave comes from the chord.
+                        let sign = match n.accidental {
+                            Some(1) => "#",
+                            Some(2) => "##",
+                            Some(-1) => "b",
+                            Some(-2) => "bb",
+                            Some(_) => "=",
+                            None => "",
+                        };
+                        diags.push(err(
+                            source,
+                            "E0115",
+                            *sp,
+                            &format!(
+                                "`bass` takes a letter and its sign, not `{}`",
+                                pitch_text(source, n)
+                            ),
+                            Some(&format!(
+                                "write `bass {}{sign}`; the bass goes below the chord, and a length goes after the `]`",
+                                n.letter.as_str()
+                            )),
+                        ));
+                    }
                     if let Some(named) = named.as_mut() {
                         named.bass = Some(n.clone());
                     }

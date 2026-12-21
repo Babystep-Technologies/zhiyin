@@ -70,16 +70,19 @@ pub fn run(request: Request) -> ExitCode {
         }
     }
     let font = match soundfont(request.soundfont.as_deref()) {
-        Ok(bytes) => bytes,
+        Ok(found) => found,
         Err(message) => {
             eprintln!("{message}");
             return ExitCode::from(2);
         }
     };
-    let audio = match zy_synth::render(&font, midi) {
+    let audio = match zy_synth::render(&font.0, midi) {
         Ok(a) => a,
         Err(message) => {
-            eprintln!("{message}");
+            eprintln!(
+                "`{}` cannot be used as a SoundFont ({message}); name another .sf2 file with --soundfont",
+                font.1
+            );
             return ExitCode::from(2);
         }
     };
@@ -149,11 +152,17 @@ fn play(file: &Path) -> Result<(), String> {
 
 /// The SoundFont's bytes: `--soundfont`, else `ZHIYIN_SOUNDFONT`, else the cache, downloaded on
 /// first use (D17).
-fn soundfont(flag: Option<&Path>) -> Result<Vec<u8>, String> {
+/// Returns the bytes and the file's name for messages.
+fn soundfont(flag: Option<&Path>) -> Result<(Vec<u8>, String), String> {
     let named = flag
         .map(Path::to_path_buf)
         .or_else(|| std::env::var_os("ZHIYIN_SOUNDFONT").map(PathBuf::from));
     if let Some(path) = named {
+        if path.as_os_str().is_empty() {
+            return Err(
+                "the sound file name is empty; name a .sf2 file with --soundfont".to_string(),
+            );
+        }
         if path.is_dir() {
             return Err(format!(
                 "`{}` is a folder, not a file; name the .sf2 file with --soundfont",
@@ -174,11 +183,18 @@ fn soundfont(flag: Option<&Path>) -> Result<Vec<u8>, String> {
                 path.display()
             ));
         }
-        return Ok(bytes);
+        return Ok((bytes, path.display().to_string()));
     }
     let path = cache_path()?;
     if let Ok(bytes) = std::fs::read(&path) {
-        return Ok(bytes);
+        // The copy kept from the first download must still be that file (D17).
+        if zy_synth::sha256_hex(&bytes) != SOUNDFONT_SHA256 {
+            return Err(format!(
+                "the kept sound file `{}` is not the file Zhiyin expects (it may be damaged); delete it and run again to fetch a fresh copy, or pass one with --soundfont",
+                path.display()
+            ));
+        }
+        return Ok((bytes, path.display().to_string()));
     }
     eprintln!(
         "fetching {SOUNDFONT_NAME} (32 MB) once, to {}",
@@ -218,7 +234,7 @@ fn soundfont(flag: Option<&Path>) -> Result<Vec<u8>, String> {
         ));
     }
     std::fs::rename(&part, &path).map_err(|e| format!("cannot keep the download: {e}"))?;
-    Ok(bytes)
+    Ok((bytes, path.display().to_string()))
 }
 
 /// Where the SoundFont is kept: `$XDG_CACHE_HOME/zhiyin`, else `~/.cache/zhiyin`.

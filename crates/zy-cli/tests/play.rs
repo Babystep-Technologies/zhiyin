@@ -78,3 +78,52 @@ fn a_folder_is_not_a_sound_file() {
     assert_eq!(out.status.code(), Some(2));
     assert!(message.contains("is a folder, not a file"), "{message}");
 }
+
+#[test]
+fn an_empty_sound_file_name_says_it_is_empty() {
+    let out = play_with_soundfont("e05b.zy", std::path::Path::new(""));
+    let message = String::from_utf8_lossy(&out.stderr);
+    assert_eq!(out.status.code(), Some(2));
+    assert!(
+        message.contains("is empty") && !message.contains("not found"),
+        "{message}"
+    );
+}
+
+#[test]
+fn a_header_only_sound_file_is_named_in_the_message() {
+    let font = scratch("header.sf2");
+    std::fs::write(&font, b"RIFF\0\0\0\0sfbk").unwrap();
+    let out = play_with_soundfont("e04b.zy", &font);
+    let message = String::from_utf8_lossy(&out.stderr);
+    assert_eq!(out.status.code(), Some(2));
+    assert!(
+        message.contains("header.sf2") && message.contains("SoundFont"),
+        "{message}"
+    );
+}
+
+#[test]
+fn a_damaged_kept_sound_file_is_named_and_not_trusted() {
+    let cache = scratch("cache");
+    let kept = cache.join("zhiyin");
+    std::fs::create_dir_all(&kept).unwrap();
+    std::fs::write(kept.join("GeneralUser-GS.sf2"), b"RIFF\0\0\0\0sfbkgarbage").unwrap();
+    let input = scratch("e04c.zy");
+    std::fs::write(&input, "melody: C4/1\n").unwrap();
+    let out = zy()
+        .env("XDG_CACHE_HOME", &cache)
+        .env_remove("ZHIYIN_SOUNDFONT")
+        .arg("play")
+        .arg(&input)
+        .arg("--out")
+        .arg(scratch("never2.wav"))
+        .output()
+        .unwrap();
+    let message = String::from_utf8_lossy(&out.stderr);
+    assert_eq!(out.status.code(), Some(2));
+    assert!(
+        message.contains("GeneralUser-GS.sf2") && message.contains("delete it"),
+        "{message}"
+    );
+}

@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0116",
+    "severity": "error",
+    "line": 2,
+    "column": 13,
+    "message": "`!sym` marks a named chord, and `x` is not one",
+    "help": "write the chord in `let x` with a name, such as `[C4 maj]`, or remove the mark"
+  }
+]

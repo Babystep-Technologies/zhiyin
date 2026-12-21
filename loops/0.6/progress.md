@@ -31,3 +31,8 @@ Evidence: verify PASS 1856/1856.
 "What's new" has a 0.6 section (named-chord, let, chord-symbols) above 0.5; P7 also requires those topics; new `playground/tests/named.spec.mjs` with P30 to P34; `tools/verify.py` requires P1 to P5 and P7 to P34. The page header still says 0.5: the version is set only at Gate B.
 Surprise: the contract's named-chord example was two bars in one (E0402). Marshall chose to add a barline (Q7); the contract text is corrected in this commit.
 Evidence: verify PASS 1861/1861.
+
+## Fixes after the 0.6 evaluation · 2026-12-20
+
+`loops/0.6/EVALUATION.md` found 1 blocker, 4 majors, 5 minors, 2 notes. Marshall's decisions (Gate B questions): `bass` is the lowest note, as a slash chord means (E01); a chord name's signs do not last to the barline, so `[C4 m]/2 E4/2` plays E natural (E05); an octave, length or tie after `bass` is an error (E02, E0115). Fixed: E01, E02, E03 (the kept SoundFont is checked by SHA-256 and named), E04 (empty path says so; a header-only file is named), E05, E07 (`let` may not take a part's name even if the part comes later, nor `melody`), E08 first half (`!sym` after a `let` name that is not a named chord is E0116). Fixtures 037a to 037c, 037-E0115-bass-octave, 037-E0118-part-later, 037-E0116-let-listed, and three `zy-cli` tests. Verify PASS 1906/1906.
+Left for Marshall or the next version: E06 (a bass below C0 writes octave -1), E08 second half (`!sym !sym` message), E09 (cascade `[C4 bass E]`; `7b9` and `Maj7` give E0206), E10 (the IR name's `quality` field is not in D10), E11 (a tied chord prints its name twice), E12 (older messages).

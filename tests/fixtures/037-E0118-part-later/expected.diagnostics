@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0118",
+    "severity": "error",
+    "line": 1,
+    "column": 5,
+    "message": "`pno` is already the name of a part, so it cannot name a chord",
+    "help": "choose another name, such as `tri`"
+  }
+]
