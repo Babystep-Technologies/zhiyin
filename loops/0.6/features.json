@@ -82,7 +82,7 @@
       ],
       "depends_on": [],
       "passes": true,
-      "evidence": "verify PASS PENDING"
+      "evidence": "verify PASS 1856/1856 at 02aaa1a"
     },
     {
       "id": "F51",
