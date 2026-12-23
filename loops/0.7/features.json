@@ -34,8 +34,8 @@
         "000-harness-broken-grace"
       ],
       "depends_on": [],
-      "passes": false,
-      "evidence": ""
+      "passes": true,
+      "evidence": "verify PASS 2081/2081 at 3eb665b; selftest 11/11"
     },
     {
       "id": "F54",
