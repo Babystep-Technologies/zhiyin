@@ -212,27 +212,47 @@ pub fn write(piece: &Piece) -> String {
                             out.push_str("      </note>\n");
                             continue;
                         }
-                        let first_here = !in_force.contains_key(&at);
-                        // C2: an earlier note of this letter, in another octave, was altered.
-                        let other_octave_altered = in_force.iter().any(|(&(l, o), &a)| {
-                            l == pitch.letter && o != pitch.octave && a != from_key
-                        });
-                        let current = in_force.insert(at, pitch.alter);
-                        let sign = accidental_name(pitch.alter);
-                        if current.unwrap_or(from_key) != pitch.alter {
-                            // Required: the pitch differs from what a plain letter gives here.
-                            let _ = writeln!(out, "        <accidental>{sign}</accidental>");
-                        } else if first_here
-                            && (ended_altered.contains(&at) || other_octave_altered)
-                        {
-                            // K5: a reminder, in parentheses.
-                            let _ = writeln!(
-                                out,
-                                "        <accidental parentheses=\"yes\">{sign}</accidental>"
-                            );
-                        }
+                        out.push_str(&accidental(pitch, from_key, &mut in_force, ended_altered));
                         out.push_str(&staff_tag);
                         write_tied(&mut out, tie_start, tie_stop);
+                        out.push_str("      </note>\n");
+                    } else if let Slot::Grace {
+                        pitch,
+                        written,
+                        slash,
+                        beam,
+                    } = slot.what
+                    {
+                        // A grace note (contract 0.7, D8): no duration; its sign follows the
+                        // usual rules, in written order (D4).
+                        out.push_str("      <note>\n");
+                        out.push_str(if slash {
+                            "        <grace slash=\"yes\"/>\n"
+                        } else {
+                            "        <grace/>\n"
+                        });
+                        out.push_str("        <pitch>");
+                        let _ = write!(out, "<step>{}</step>", pitch.letter.as_str());
+                        if pitch.alter != 0 {
+                            let _ = write!(out, "<alter>{}</alter>", pitch.alter);
+                        }
+                        let _ = writeln!(out, "<octave>{}</octave></pitch>", pitch.octave);
+                        let _ = writeln!(out, "        <voice>{voice_no}</voice>");
+                        let _ = writeln!(out, "        <type>{}</type>", type_name(written.base));
+                        for _ in 0..written.dots {
+                            out.push_str("        <dot/>\n");
+                        }
+                        let from_key = key.map_or(0, |k| k.alter_for(pitch.letter));
+                        out.push_str(&accidental(pitch, from_key, &mut in_force, ended_altered));
+                        out.push_str(&staff_tag);
+                        if let Some(state) = beam {
+                            for level in 1..=beam_levels(written.base) {
+                                let _ = writeln!(
+                                    out,
+                                    "        <beam number=\"{level}\">{state}</beam>"
+                                );
+                            }
+                        }
                         out.push_str("      </note>\n");
                     } else if let Slot::Rest {
                         length,
@@ -275,6 +295,43 @@ pub fn write(piece: &Piece) -> String {
     }
     out.push_str("</score-partwise>\n");
     out
+}
+
+/// The `<accidental>` line a note or grace note prints, if any, and the alteration it leaves in
+/// force for its letter and octave: required where the pitch differs from what a plain letter
+/// gives here (P1), a reminder in parentheses where K5 asks for one.
+fn accidental(
+    pitch: Pitch,
+    from_key: i8,
+    in_force: &mut HashMap<(Letter, i8), i8>,
+    ended_altered: &HashSet<(Letter, i8)>,
+) -> String {
+    let at = (pitch.letter, pitch.octave);
+    let first_here = !in_force.contains_key(&at);
+    // C2: an earlier note of this letter, in another octave, was altered.
+    let other_octave_altered = in_force
+        .iter()
+        .any(|(&(l, o), &a)| l == pitch.letter && o != pitch.octave && a != from_key);
+    let current = in_force.insert(at, pitch.alter);
+    let sign = accidental_name(pitch.alter);
+    if current.unwrap_or(from_key) != pitch.alter {
+        format!("        <accidental>{sign}</accidental>\n")
+    } else if first_here && (ended_altered.contains(&at) || other_octave_altered) {
+        format!("        <accidental parentheses=\"yes\">{sign}</accidental>\n")
+    } else {
+        String::new()
+    }
+}
+
+/// How many beams a note of this base has: one for an eighth, two for a sixteenth.
+fn beam_levels(base: u8) -> u8 {
+    match base {
+        8 => 1,
+        16 => 2,
+        32 => 3,
+        64 => 4,
+        _ => 0,
+    }
 }
 
 /// A chord name as MusicXML (contract 0.6, D12): the root, the kind with the text the score
@@ -342,6 +399,14 @@ enum Slot {
         style: RestStyle,
         written: Option<Duration>,
     },
+    /// A grace note, drawn small before its note (contract 0.7, D8).
+    Grace {
+        pitch: Pitch,
+        written: Duration,
+        slash: bool,
+        /// `begin`, `continue` or `end` when the grace note is beamed in a group.
+        beam: Option<&'static str>,
+    },
 }
 
 fn slots(events: &[Event]) -> Vec<Placed> {
@@ -394,6 +459,18 @@ fn slots(events: &[Event]) -> Vec<Placed> {
                     tied_out.push(n.pitch);
                 }
             }
+        } else if let Some((pitch, written, _)) = event.kind.as_grace() {
+            // Slash and beams are decided per group, below.
+            out.push(Placed {
+                at: event.at.time,
+                what: Slot::Grace {
+                    pitch,
+                    written,
+                    slash: false,
+                    beam: None,
+                },
+                harmony: None,
+            });
         } else if let Some((length, style, written)) = event.kind.as_rest() {
             out.push(Placed {
                 at: event.at.time,
@@ -407,7 +484,49 @@ fn slots(events: &[Event]) -> Vec<Placed> {
         }
         tied_in = tied_out;
     }
+    group_graces(events, &mut out);
     out
+}
+
+/// D8: a lone acciaccatura is slashed; a group is beamed and has no slash, nor has an
+/// appoggiatura. A chord name printed on a note with grace notes goes before the first of them.
+fn group_graces(events: &[Event], out: &mut [Placed]) {
+    let long_at: Vec<Time> = events
+        .iter()
+        .filter(|e| matches!(e.kind.as_grace(), Some((_, _, true))))
+        .map(|e| e.at.time)
+        .collect();
+    let mut i = 0;
+    while i < out.len() {
+        if !matches!(out[i].what, Slot::Grace { .. }) {
+            i += 1;
+            continue;
+        }
+        let first = i;
+        while i < out.len()
+            && matches!(out[i].what, Slot::Grace { .. })
+            && out[i].at == out[first].at
+        {
+            i += 1;
+        }
+        let count = i - first;
+        let long = long_at.contains(&out[first].at);
+        for (k, placed) in out[first..i].iter_mut().enumerate() {
+            if let Slot::Grace { slash, beam, .. } = &mut placed.what {
+                *slash = count == 1 && !long;
+                *beam = (count > 1).then_some(if k == 0 {
+                    "begin"
+                } else if k + 1 == count {
+                    "end"
+                } else {
+                    "continue"
+                });
+            }
+        }
+        if i < out.len() && out[i].at == out[first].at && out[i].harmony.is_some() {
+            out[first].harmony = out[i].harmony.take();
+        }
+    }
 }
 
 /// The `<notations>` of a note that starts or ends a tie.

@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0212",
+    "severity": "error",
+    "line": 1,
+    "column": 9,
+    "message": "`acciacatura` is not a word of Zhiyin",
+    "help": "did you mean `acciaccatura`?"
+  }
+]

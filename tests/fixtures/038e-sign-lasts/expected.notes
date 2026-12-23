@@ -1,0 +1,5 @@
+# Contract 0.7, section 6, 038e-sign-lasts.
+# staff   bar  start  length  pitch  sign   (start counts from the beginning of the piece, in whole notes)
+melody 1 0 1/32 F#4 sharp
+melody 1 1/32 7/32 G4 -
+melody 1 1/4 1/4 F#4 -

@@ -1,0 +1,2 @@
+let tri = [C4 E4 G4]
+melody: acciaccatura { B3 } tri/2 acciaccatura { D4 } tri/2

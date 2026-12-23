@@ -142,6 +142,7 @@ def notes_from_musicxml(xml: Path) -> list[dict]:
             where = (n.measureNumber, Fraction(n.getOffsetInHierarchy(part)) / 4, Fraction(n.quarterLength) / 4)
             for single in (n.notes if n.isChord else [n]):
                 notes.append((single, where))
+        notes = time_graces(notes, tempo_of(xml))
         signs = printed.get(staff, [])
         for i, (n, (bar, start, length)) in enumerate(notes):
             p = n.pitch
@@ -174,6 +175,47 @@ def notes_from_musicxml(xml: Path) -> list[dict]:
             }
             rows.append(row)
     return rows
+
+
+def tempo_of(xml: Path) -> int:
+    """Quarter notes per minute, from the score's first `<sound tempo>` (120 when absent)."""
+    sound = ET.parse(xml).getroot().find(".//sound[@tempo]")
+    return int(float(sound.get("tempo"))) if sound is not None else 120
+
+
+def time_graces(notes: list, tempo: int) -> list:
+    """When grace notes sound (contract 0.7, D6), worked out here from the score alone.
+
+    A grace note has no time in the bar, so music21 gives it length 0 at its main note's offset.
+    Acciaccaturas are played on the beat, one after another, each 1/16 of a second: at `tempo`
+    quarter notes per minute that is tempo/960 of a quarter note. A group never takes more than
+    half of the main note's first written piece; rounded down to whole MIDI ticks. The main note
+    (every note of a main chord) starts that much later and is that much shorter."""
+    ticks_per_quarter = TICKS_PER_WHOLE // 4
+    out, waiting = [], []
+    shifted = None  # (offset of the main note as written, how much later it now sounds)
+    for n, (bar, start, length) in notes:
+        if n.duration.isGrace:
+            waiting.append((n, bar, start))
+            continue
+        if waiting:
+            first = int(length * TICKS_PER_WHOLE)
+            each = tempo * ticks_per_quarter // 960
+            if len(waiting) * each > first // 2:
+                each = (first // 2) // len(waiting)
+            step = Fraction(each, TICKS_PER_WHOLE)
+            for j, (g, gbar, gstart) in enumerate(waiting):
+                out.append((g, (gbar, gstart + j * step, step)))
+            shifted = (start, len(waiting) * step)
+            waiting = []
+        elif shifted is not None and start != shifted[0]:
+            shifted = None
+        if shifted is not None:
+            # The main note, and every other note of a main chord at the same offset.
+            out.append((n, (bar, start + shifted[1], length - shifted[1])))
+        else:
+            out.append((n, (bar, start, length)))
+    return out
 
 
 def rests_from_musicxml(xml: Path) -> list[dict]:

@@ -34,7 +34,13 @@ pub fn notes(piece: &Piece) -> Vec<MidiNote> {
                 // Notes tied into the next event, as indexes into `out`: that event's note of the
                 // same key goes on sounding instead of starting again.
                 let mut open: Vec<(u8, usize)> = Vec::new();
+                // Grace notes waiting for the note they belong to (contract 0.7, D6).
+                let mut graces: Vec<Pitch> = Vec::new();
                 for event in &voice.events {
+                    if let Some((pitch, _, _)) = event.kind.as_grace() {
+                        graces.push(pitch);
+                        continue;
+                    }
                     // A chord is one note for each of its pitches, all starting together.
                     let pitches: Vec<(Pitch, bool)> = match event.kind.as_chord() {
                         Some((notes, _)) => notes.iter().map(|n| (n.pitch, n.tie_next)).collect(),
@@ -49,7 +55,31 @@ pub fn notes(piece: &Piece) -> Vec<MidiNote> {
                             .into_iter()
                             .collect(),
                     };
-                    let length = to_ticks(event.kind.length());
+                    let mut start = to_ticks(event.at.time);
+                    let mut length = to_ticks(event.kind.length());
+                    if !graces.is_empty() {
+                        // On the beat: the grace notes take their time from the start of this
+                        // note, which then sounds that much later and shorter.
+                        let first_piece = match (event.kind.as_chord(), event.kind.as_note_pieces())
+                        {
+                            (Some((_, written)), _) => to_ticks(written.value()),
+                            (None, Some((_, pieces))) => to_ticks(pieces[0].value()),
+                            (None, None) => length,
+                        };
+                        let count = graces.len() as i64;
+                        let each = acciaccatura_ticks(piece.tempo, count, first_piece);
+                        for (j, pitch) in graces.drain(..).enumerate() {
+                            out.push(MidiNote {
+                                track: part.id.clone(),
+                                channel: midi_channel(i),
+                                key: pitch.midi() as u8,
+                                start: start + j as i64 * each,
+                                length: each,
+                            });
+                        }
+                        start += count * each;
+                        length -= count * each;
+                    }
                     let mut next_open = Vec::new();
                     for (pitch, tie_next) in pitches {
                         let key = pitch.midi() as u8;
@@ -64,7 +94,7 @@ pub fn notes(piece: &Piece) -> Vec<MidiNote> {
                                     track: part.id.clone(),
                                     channel: midi_channel(i),
                                     key,
-                                    start: to_ticks(event.at.time),
+                                    start,
                                     length,
                                 });
                                 out.len() - 1
@@ -80,6 +110,20 @@ pub fn notes(piece: &Piece) -> Vec<MidiNote> {
         }
     }
     out
+}
+
+/// How long each of `count` acciaccaturas sounds, in ticks (contract 0.7, D6): 1/16 of a second,
+/// which at `tempo` quarter notes per minute is exactly `tempo` ticks (960 per quarter); but a
+/// group never takes more than half of the note it takes its time from, `first_piece` ticks
+/// long. Rounded down to a whole tick.
+pub fn acciaccatura_ticks(tempo: u32, count: i64, first_piece: i64) -> i64 {
+    let each = i64::from(tempo) * TICKS_PER_QUARTER / 960;
+    let half = first_piece / 2;
+    if count * each > half {
+        half / count
+    } else {
+        each
+    }
 }
 
 /// The tick at which the file ends: the end of the last bar, so a rest at the end is heard (T8).

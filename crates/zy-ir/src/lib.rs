@@ -242,6 +242,16 @@ pub enum EventKind {
         #[serde(default, skip_serializing_if = "name_is_unprinted")]
         name: Option<ChordName>,
     },
+    /// A grace note (contract 0.7, D7): a small note with no time of its own in the bar. It sits
+    /// at its main note's time with `order` below zero, one event per grace note in written order.
+    /// `long` is an appoggiatura; otherwise an acciaccatura. When it sounds is the sound
+    /// reading's choice; whether it prints a slash is the score's.
+    Grace {
+        pitch: Pitch,
+        written: Duration,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        long: bool,
+    },
     /// Silence. A normal rest has a written length (so its dots print); a full-bar
     /// rest has none and is exactly as long as its bar.
     Rest {
@@ -304,7 +314,7 @@ impl EventKind {
     pub fn as_note(&self) -> Option<(Pitch, Duration)> {
         match self {
             EventKind::Note { pitch, written, .. } => Some((*pitch, *written)),
-            EventKind::Rest { .. } | EventKind::Chord { .. } => None,
+            EventKind::Rest { .. } | EventKind::Chord { .. } | EventKind::Grace { .. } => None,
         }
     }
 
@@ -330,7 +340,7 @@ impl EventKind {
                     .chain(tied.iter().copied())
                     .collect(),
             )),
-            EventKind::Rest { .. } | EventKind::Chord { .. } => None,
+            EventKind::Rest { .. } | EventKind::Chord { .. } | EventKind::Grace { .. } => None,
         }
     }
 
@@ -342,11 +352,23 @@ impl EventKind {
                 written,
                 style,
             } => Some((*length, *style, *written)),
-            EventKind::Note { .. } | EventKind::Chord { .. } => None,
+            EventKind::Note { .. } | EventKind::Chord { .. } | EventKind::Grace { .. } => None,
         }
     }
 
-    /// How long the event lasts, whatever it is.
+    /// The pitch, written length and kind (`long` for an appoggiatura), when the event is a grace note.
+    pub fn as_grace(&self) -> Option<(Pitch, Duration, bool)> {
+        match self {
+            EventKind::Grace {
+                pitch,
+                written,
+                long,
+            } => Some((*pitch, *written, *long)),
+            _ => None,
+        }
+    }
+
+    /// How long the event lasts in the bar, whatever it is. A grace note takes no time (D7).
     pub fn length(&self) -> Time {
         match self {
             EventKind::Note { written, tied, .. } => {
@@ -354,6 +376,7 @@ impl EventKind {
             }
             EventKind::Chord { written, .. } => written.value(),
             EventKind::Rest { length, .. } => *length,
+            EventKind::Grace { .. } => Ratio::from_integer(0),
         }
     }
 }
@@ -615,6 +638,14 @@ fn validate_staff(staff: &Staff, ids: &mut std::collections::HashSet<u32>) -> Re
                         }
                     }
                 }
+                EventKind::Grace { pitch, written, .. } => {
+                    if !(-2..=2).contains(&pitch.alter) {
+                        return err(format!("event {} has alteration {}", event.id, pitch.alter));
+                    }
+                    if !supported(*written) {
+                        return err(format!("event {} has an unsupported length", event.id));
+                    }
+                }
                 EventKind::Rest {
                     length,
                     written,
@@ -654,6 +685,8 @@ fn validate_staff(staff: &Staff, ids: &mut std::collections::HashSet<u32>) -> Re
                     .collect(),
                 EventKind::Chord { written, .. } => vec![written.value()],
                 EventKind::Rest { length, .. } => vec![*length],
+                // Invariant 12 places a grace note at its main note, which lies in a bar.
+                EventKind::Grace { .. } => Vec::new(),
             };
             let mut at = event.at.time;
             for (n, piece) in pieces.drain(..).enumerate() {
@@ -696,7 +729,8 @@ fn validate_staff(staff: &Staff, ids: &mut std::collections::HashSet<u32>) -> Re
             let here: Vec<Pitch> = match &event.kind {
                 EventKind::Note { pitch, .. } => vec![*pitch],
                 EventKind::Chord { notes, .. } => notes.iter().map(|n| n.pitch).collect(),
-                EventKind::Rest { .. } => Vec::new(),
+                // A tie cannot pass over grace notes (E0321), nor end on one.
+                EventKind::Rest { .. } | EventKind::Grace { .. } => Vec::new(),
             };
             if let Some(missing) = wanted.iter().find(|w| !here.contains(w)) {
                 return err(format!(
@@ -724,6 +758,8 @@ fn validate_staff(staff: &Staff, ids: &mut std::collections::HashSet<u32>) -> Re
         if !wanted.is_empty() {
             return err("the last event is tied to nothing".to_string());
         }
+        validate_graces(&voice.events)
+            .map_err(|msg| Invalid(format!("staff {}: {msg}", staff.id)))?;
         // Invariant 3: the bars are filled exactly.
         if cursor != expected_start {
             return err(format!(
@@ -731,6 +767,62 @@ fn validate_staff(staff: &Staff, ids: &mut std::collections::HashSet<u32>) -> Re
                 fmt_time(cursor),
                 fmt_time(expected_start)
             ));
+        }
+    }
+    Ok(())
+}
+
+/// Invariant 12 (contract 0.7, D7): every grace note is followed directly by the grace notes of
+/// the same time with orders up to -1, then by one note or chord of order 0 at that time; every
+/// other event has order 0; an appoggiatura stands alone (order -1, no grace note before it).
+fn validate_graces(events: &[Event]) -> Result<(), String> {
+    for (i, event) in events.iter().enumerate() {
+        let order = event.at.order;
+        match &event.kind {
+            EventKind::Grace { long, .. } => {
+                if order >= 0 {
+                    return Err(format!(
+                        "grace note {} has order {order}; it must be below zero",
+                        event.id
+                    ));
+                }
+                let next = events.get(i + 1).ok_or_else(|| {
+                    format!(
+                        "grace note {} is the last event; a note must follow it",
+                        event.id
+                    )
+                })?;
+                let follows = next.at.time == event.at.time && next.at.order == order + 1;
+                let main_ok = order + 1 < 0
+                    || matches!(next.kind, EventKind::Note { .. } | EventKind::Chord { .. });
+                if !follows || !main_ok {
+                    return Err(format!(
+                        "grace note {} is not followed by the next grace note or by its note",
+                        event.id
+                    ));
+                }
+                if *long && order != -1 {
+                    return Err(format!(
+                        "appoggiatura {} must stand alone at order -1",
+                        event.id
+                    ));
+                }
+            }
+            _ if order != 0 => {
+                return Err(format!(
+                    "event {} has order {order}; only grace notes go below zero",
+                    event.id
+                ));
+            }
+            _ => {}
+        }
+        // A grace note's group starts where the event before it is not of the same time and order.
+        if let (EventKind::Grace { long: true, .. }, Some(before)) =
+            (&event.kind, i.checked_sub(1).map(|j| &events[j]))
+            && matches!(before.kind, EventKind::Grace { .. })
+            && before.at.time == event.at.time
+        {
+            return Err(format!("appoggiatura {} must stand alone", event.id));
         }
     }
     Ok(())

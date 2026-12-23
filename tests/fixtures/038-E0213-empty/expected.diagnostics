@@ -1,0 +1,9 @@
+[
+  {
+    "code": "E0213",
+    "severity": "error",
+    "line": 1,
+    "column": 9,
+    "message": "`acciaccatura { }` needs at least one note"
+  }
+]

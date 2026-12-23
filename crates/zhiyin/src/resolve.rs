@@ -10,8 +10,8 @@
 //! and every bar must fill its time signature (R6). Header defaults are 4/4 and 120 (R3).
 
 use crate::syntax::{
-    BarItem, BarRange, ChordSyntax, File, NoteSyntax, RepeatSyntax, RestSyntax, ScopeInfo,
-    StaffLine,
+    BarItem, BarRange, ChordSyntax, File, GraceSyntax, NoteSyntax, RepeatSyntax, RestSyntax,
+    ScopeInfo, StaffLine,
 };
 use crate::{Diagnostic, Severity, diagnostic, error};
 use std::collections::{HashMap, HashSet};
@@ -293,6 +293,50 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                 let mut in_bar: HashMap<(Letter, i8), i8> = HashMap::new();
                 for (at, item) in written.iter().enumerate() {
                     let (n, octave, (base, dots)) = match item {
+                        Item::Grace(g, notes) => {
+                            // One event per grace note at the main note's time, orders -k..-1 (D7).
+                            // Signs follow the usual rules (D4): a written sign lasts to the barline.
+                            let count = g.notes.len() as i16;
+                            for (j, (n, (octave, (base, dots)))) in
+                                g.notes.iter().zip(notes).enumerate()
+                            {
+                                let alter = match n.accidental {
+                                    Some(a) => {
+                                        in_bar.insert((n.letter, *octave), a);
+                                        a
+                                    }
+                                    None => {
+                                        in_bar.get(&(n.letter, *octave)).copied().unwrap_or_else(
+                                            || block.key.map_or(0, |k| k.alter_for(n.letter)),
+                                        )
+                                    }
+                                };
+                                let pitch = Pitch {
+                                    letter: n.letter,
+                                    alter,
+                                    octave: *octave,
+                                };
+                                diags.extend(midi_range(source, n.span, pitch));
+                                events[k].push(Event {
+                                    id: next_id,
+                                    at: Position {
+                                        time: now,
+                                        order: j as i16 - count,
+                                    },
+                                    kind: EventKind::Grace {
+                                        pitch,
+                                        written: Duration {
+                                            base: *base,
+                                            dots: *dots,
+                                        },
+                                        long: g.long,
+                                    },
+                                    src: Some(n.span),
+                                });
+                                next_id += 1;
+                            }
+                            continue;
+                        }
                         Item::BarRest(span) => {
                             diags.extend(no_note_to_join(source, std::mem::take(&mut pending)));
                             events[k].push(Event {
@@ -750,7 +794,7 @@ fn midi_range(source: &str, span: Span, pitch: Pitch) -> Option<Diagnostic> {
 }
 
 /// Edits (insertions, deletions, substitutions) to turn `a` into `b`.
-fn edit_distance(a: &str, b: &str) -> usize {
+pub(crate) fn edit_distance(a: &str, b: &str) -> usize {
     let b: Vec<char> = b.chars().collect();
     let mut row: Vec<usize> = (0..=b.len()).collect();
     for (i, ca) in a.chars().enumerate() {
@@ -945,6 +989,8 @@ enum Item<'a> {
     Rest(&'a RestSyntax, (u8, u8)),
     /// A whole-bar rest: as long as its bar, whatever that is.
     BarRest(Span),
+    /// Grace notes: each pitch with its octave and written length. They take no time in the bar.
+    Grace(&'a GraceSyntax, Vec<(i8, (u8, u8))>),
 }
 
 impl Item<'_> {
@@ -955,6 +1001,7 @@ impl Item<'_> {
             Item::Repeat(r, _) => r.span,
             Item::Rest(r, _) => r.span,
             Item::BarRest(span) => *span,
+            Item::Grace(g, _) => g.span,
         }
     }
 
@@ -964,7 +1011,7 @@ impl Item<'_> {
             Item::Note(_, _, l) | Item::Chord(_, _, l) | Item::Repeat(_, l) | Item::Rest(_, l) => {
                 *l
             }
-            Item::BarRest(_) => return None,
+            Item::BarRest(_) | Item::Grace(..) => return None,
         };
         Some(Duration { base, dots })
     }
@@ -1037,6 +1084,19 @@ fn carry<'a>(
                                 let octave = n.octave.unwrap_or(before_octave);
                                 if n.octave.is_none() {
                                     diags.extend(leap_hint(source, before, before_octave, n, octave));
+                                }
+                                // After grace notes the line's first note may still lack a length.
+                                if n.length.is_none() && running.is_none() {
+                                    let letter = n.letter.as_str();
+                                    diags.push(error(
+                                        source,
+                                        "E0301",
+                                        n.span,
+                                        "the first note of a staff line needs a length".into(),
+                                        Some(format!(
+                                            "write the length after the octave, such as `{letter}{octave}/4`"
+                                        )),
+                                    ));
                                 }
                                 octave
                             }
@@ -1217,6 +1277,35 @@ fn carry<'a>(
                     }
                     // `R` is one bar of silence: no length to carry, and no octave to change.
                     BarItem::BarRest(span) => Item::BarRest(*span),
+                    // Grace notes carry the octave like notes (contract 0.7, D3), but their lengths
+                    // never carry in or out: one grace is an eighth and a group sixteenths (D2).
+                    BarItem::Grace(g) => {
+                        let default = if g.notes.len() == 1 { (8, 0) } else { (16, 0) };
+                        let mut notes = Vec::new();
+                        for n in &g.notes {
+                            let octave = match previous {
+                                Some((_, before)) => n.octave.unwrap_or(before),
+                                None => {
+                                    if n.octave.is_none() {
+                                        diags.push(error(
+                                            source,
+                                            "E0301",
+                                            n.span,
+                                            "the first note of a staff line needs an octave".into(),
+                                            Some(format!(
+                                                "write the octave after the letter, such as `{}4`",
+                                                n.letter.as_str()
+                                            )),
+                                        ));
+                                    }
+                                    n.octave.unwrap_or(4)
+                                }
+                            };
+                            previous = Some((n, octave));
+                            notes.push((octave, n.length.unwrap_or(default)));
+                        }
+                        Item::Grace(g, notes)
+                    }
                     BarItem::Rest(r) => {
                         if r.length.is_none() && running.is_none() {
                             diags.push(error(

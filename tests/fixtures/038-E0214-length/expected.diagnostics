@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0214",
+    "severity": "error",
+    "line": 1,
+    "column": 26,
+    "message": "`/4` is not a grace note length",
+    "help": "use `/8`, `/16` or `/32`"
+  }
+]

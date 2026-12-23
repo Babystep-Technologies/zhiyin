@@ -1,0 +1,5 @@
+key G major {
+  block 1 {
+    melody: acciaccatura { F5 } G5/1
+  }
+}

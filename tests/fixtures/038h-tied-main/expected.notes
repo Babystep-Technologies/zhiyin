@@ -1,0 +1,5 @@
+# Contract 0.7, section 6, 038h-tied-main.
+# staff   bar  start  length  pitch   (start counts from the beginning of the piece, in whole notes)
+melody 1 0 1/2 C4
+melody 1 1/2 1/32 D4
+melody 1 17/32 47/32 E4

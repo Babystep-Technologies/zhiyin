@@ -1,0 +1,9 @@
+[
+  {
+    "code": "E0321",
+    "severity": "error",
+    "line": 1,
+    "column": 13,
+    "message": "a tie cannot pass over grace notes"
+  }
+]

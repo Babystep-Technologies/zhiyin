@@ -1,0 +1,10 @@
+# Contract 0.7, section 6, 038k-before-let.
+# staff   bar  start  length  pitch   (start counts from the beginning of the piece, in whole notes)
+melody 1 0 1/32 B3
+melody 1 1/32 15/32 C4
+melody 1 1/32 15/32 E4
+melody 1 1/32 15/32 G4
+melody 1 1/2 1/32 D4
+melody 1 17/32 15/32 C4
+melody 1 17/32 15/32 E4
+melody 1 17/32 15/32 G4

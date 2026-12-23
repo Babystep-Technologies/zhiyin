@@ -1,0 +1,6 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+assertion_line: 38
+expression: out.diagnostics_json()
+---
+[]

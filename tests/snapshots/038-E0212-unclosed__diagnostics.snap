@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+assertion_line: 38
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0212",
+    "severity": "error",
+    "line": 1,
+    "column": 22,
+    "message": "this `{` is not closed on its line"
+  }
+]

@@ -1,0 +1,15 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+assertion_line: 38
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0213",
+    "severity": "error",
+    "line": 1,
+    "column": 24,
+    "message": "`r` cannot be a grace note",
+    "help": "grace notes are single notes"
+  }
+]

@@ -177,9 +177,22 @@ pub struct ScopeInfo {
     pub key: Option<Key>,
 }
 
+/// `acciaccatura { C5 B4 }`: grace notes before the note they belong to (contract 0.7, D1).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GraceSyntax {
+    /// The pitches in written order, each with its own length if one was written.
+    pub notes: Vec<NoteSyntax>,
+    /// An appoggiatura (`appoggiatura { }`); otherwise acciaccaturas.
+    pub long: bool,
+    /// The keyword.
+    pub span: Span,
+}
+
 /// One thing in a bar.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum BarItem {
+    /// Grace notes, which belong to the item after them.
+    Grace(GraceSyntax),
     Use(UseSyntax),
     Repeat(RepeatSyntax),
     Chord(ChordSyntax),
@@ -1494,6 +1507,41 @@ fn staff_line(
                 .last_mut()
                 .expect("one bar")
                 .push(BarItem::Use(u.clone())),
+            Tok::Name(word) if word == "acciaccatura" => {
+                match grace(source, toks, i, false) {
+                    Grace::Read(g) => line
+                        .bars
+                        .last_mut()
+                        .expect("one bar")
+                        .push(BarItem::Grace(g)),
+                    // A mistake inside the braces: the braces are read, the line goes on.
+                    Grace::Inside(d) => diags.push(d),
+                    // No braces to read: one error, then skip the line.
+                    Grace::Skip(d) => {
+                        diags.push(d);
+                        *i = line_end(toks, *i);
+                        break;
+                    }
+                }
+            }
+            Tok::Name(word) if word == "grace" || grace_near_miss(word).is_some() => {
+                // E0212: a grace note is written with the musicians' word (D1), and the two
+                // words are easy to misspell. One error, then skip the line.
+                let (message, help) = match grace_near_miss(word) {
+                    Some(meant) if word != "grace" => (
+                        format!("`{word}` is not a word of Zhiyin"),
+                        format!("did you mean `{meant}`?"),
+                    ),
+                    _ => (
+                        "`grace` is not a word of Zhiyin".to_string(),
+                        "write `acciaccatura { … }` for a short grace note or `appoggiatura { … }` for a long one"
+                            .to_string(),
+                    ),
+                };
+                diags.push(err(source, "E0212", *span, &message, Some(&help)));
+                *i = line_end(toks, *i);
+                break;
+            }
             Tok::Name(word) if known.contains(word) => {
                 line.bars
                     .last_mut()
@@ -1507,12 +1555,6 @@ fn staff_line(
                     }));
             }
             Tok::Name(word) => {
-                if let Some(message) = later_name(word) {
-                    // `grace { … }` and the like: one error, then skip the construct's line.
-                    diags.push(later(source, *span, &message, None));
-                    *i = line_end(toks, *i);
-                    break;
-                }
                 let after_bar_rest = matches!(
                     line.bars.last().and_then(|bar| bar.last()),
                     Some(BarItem::BarRest(_))
@@ -1539,7 +1581,170 @@ fn staff_line(
     if line.bars.len() > 1 && line.bars.last().is_some_and(Vec::is_empty) {
         line.bars.pop();
     }
+    grace_places(source, &mut line, diags);
     line
+}
+
+/// What reading `acciaccatura { … }` gave.
+enum Grace {
+    Read(GraceSyntax),
+    Inside(Diagnostic),
+    Skip(Diagnostic),
+}
+
+/// Reads `acciaccatura { … }` (or `appoggiatura { … }` when `long`) starting at the keyword, and
+/// leaves `*i` on the closing `}` (contract 0.7, D1, D2, D10).
+fn grace(source: &str, toks: &[(Tok, Span)], i: &mut usize, long: bool) -> Grace {
+    let (Tok::Name(word), keyword) = &toks[*i] else {
+        unreachable!("called on the keyword")
+    };
+    let Some((Tok::LBrace, open)) = toks.get(*i + 1) else {
+        // E0212: the notes go in braces. The help uses the note written after it, if any.
+        let example = match toks.get(*i + 1) {
+            Some((Tok::Note(n), _)) => pitch_text(source, n).to_string(),
+            _ => "D4".to_string(),
+        };
+        return Grace::Skip(err(
+            source,
+            "E0212",
+            *keyword,
+            &format!("`{word}` needs its notes in braces"),
+            Some(&format!("`{word} {{ {example} }}`")),
+        ));
+    };
+    let Some(close) = toks[*i + 2..]
+        .iter()
+        .take_while(|(t, _)| *t != Tok::Newline)
+        .position(|(t, _)| *t == Tok::RBrace)
+        .map(|k| *i + 2 + k)
+    else {
+        return Grace::Skip(err(
+            source,
+            "E0212",
+            *open,
+            "this `{` is not closed on its line",
+            None,
+        ));
+    };
+    let inside = &toks[*i + 2..close];
+    *i = close;
+    if inside.is_empty() {
+        return Grace::Inside(err(
+            source,
+            "E0213",
+            *keyword,
+            &format!("`{word} {{ }}` needs at least one note"),
+            None,
+        ));
+    }
+    let mut notes = Vec::new();
+    for (tok, span) in inside {
+        let Tok::Note(n) = tok else {
+            let text = &source[span.start as usize..span.end as usize];
+            return Grace::Inside(err(
+                source,
+                "E0213",
+                *span,
+                &format!("`{text}` cannot be a grace note"),
+                Some("grace notes are single notes"),
+            ));
+        };
+        if let Some(tie) = n.tie {
+            return Grace::Inside(err(
+                source,
+                "E0213",
+                tie,
+                "a grace note cannot be tied",
+                Some("remove the `~`"),
+            ));
+        }
+        if let Some(length) = n.length
+            && !matches!(length, (8, 0) | (16, 0) | (32, 0))
+        {
+            // E0214 at the length: from the `/` to the end of the note.
+            let text = &source[n.span.start as usize..n.span.end as usize];
+            let slash = text.find('/').unwrap_or(0);
+            return Grace::Inside(err(
+                source,
+                "E0214",
+                sub_span(n.span, slash, text.len()),
+                &format!("`{}` is not a grace note length", &text[slash..]),
+                Some("use `/8`, `/16` or `/32`"),
+            ));
+        }
+        notes.push(n.clone());
+    }
+    Grace::Read(GraceSyntax {
+        notes,
+        long,
+        span: *keyword,
+    })
+}
+
+/// The grace-note word that `word` is one or two letters away from, if any (contract 0.7, D1).
+fn grace_near_miss(word: &str) -> Option<&'static str> {
+    ["acciaccatura", "appoggiatura"]
+        .into_iter()
+        .find(|w| word != *w && crate::resolve::edit_distance(word, w) <= 2)
+}
+
+/// E0320 and E0321 (contract 0.7, D5): grace notes need a note, chord, `q` or name after them in
+/// their bar, and a tie cannot pass over them. A tie that does is reported and removed, so no
+/// second error follows.
+fn grace_places(source: &str, line: &mut StaffLine, diags: &mut Vec<Diagnostic>) {
+    for b in 0..line.bars.len() {
+        for j in 0..line.bars[b].len() {
+            let BarItem::Grace(g) = &line.bars[b][j] else {
+                continue;
+            };
+            let at = g.span;
+            match line.bars[b].get(j + 1) {
+                Some(
+                    BarItem::Note(_) | BarItem::Chord(_) | BarItem::Repeat(_) | BarItem::Use(_),
+                ) => {}
+                next => {
+                    let help = matches!(next, Some(BarItem::Rest(_) | BarItem::BarRest(_)))
+                        .then_some("a rest cannot have grace notes");
+                    diags.push(err(
+                        source,
+                        "E0320",
+                        at,
+                        "a grace needs a note after it in the bar",
+                        help,
+                    ));
+                }
+            }
+            let before = if j > 0 {
+                line.bars[b].get_mut(j - 1)
+            } else if b > 0 {
+                line.bars[b - 1].last_mut()
+            } else {
+                None
+            };
+            let tie = match before {
+                Some(BarItem::Note(n)) => n.tie.take(),
+                Some(BarItem::Chord(c)) => {
+                    let mut tie = c.tie.take();
+                    for n in &mut c.notes {
+                        tie = tie.or(n.tie.take());
+                    }
+                    tie
+                }
+                Some(BarItem::Repeat(r)) => r.tie.take(),
+                Some(BarItem::Use(u)) => u.tie.take(),
+                _ => None,
+            };
+            if let Some(tie) = tie {
+                diags.push(err(
+                    source,
+                    "E0321",
+                    tie,
+                    "a tie cannot pass over grace notes",
+                    None,
+                ));
+            }
+        }
+    }
 }
 
 /// One header line, `time 3/4` or `tempo 100`, whose tokens start with the keyword.
@@ -1725,7 +1930,6 @@ fn later(source: &str, span: Span, message: &str, help: Option<&str>) -> Diagnos
 const ARRIVES: &[(&str, &str)] = &[
     ("hidden rests", "1.1"),
     ("tuplets", "1.1"),
-    ("grace notes", "0.7"),
     ("ornaments", "0.8"),
     ("marks and slurs", "0.9"),
     ("tempo changes", "0.9"),
@@ -1738,14 +1942,6 @@ fn arrives(what: &str) -> String {
         .find(|(name, _)| *name == what)
         .expect("a construct in the table");
     format!("{what} arrive in {version}")
-}
-
-/// A name inside a bar that starts a construct from a later version.
-fn later_name(word: &str) -> Option<String> {
-    match word {
-        "grace" => Some(arrives("grace notes")),
-        _ => None,
-    }
 }
 
 /// Where in `word` a construct from a later version starts, and its message.

@@ -1,0 +1,6 @@
+# Contract 0.7, section 6, 038b-group.
+# staff   bar  start  length  pitch   (start counts from the beginning of the piece, in whole notes)
+melody 1 0 1/32 C5
+melody 1 1/32 1/32 B4
+melody 1 1/16 7/16 A4
+melody 1 1/2 1/2 G4

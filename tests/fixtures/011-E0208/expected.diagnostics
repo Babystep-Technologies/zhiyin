@@ -1,9 +1,10 @@
 [
   {
-    "code": "E0208",
+    "code": "E0212",
     "severity": "error",
     "line": 1,
     "column": 9,
-    "message": "grace notes arrive in 0.7"
+    "message": "`grace` is not a word of Zhiyin",
+    "help": "write `acciaccatura { … }` for a short grace note or `appoggiatura { … }` for a long one"
   }
 ]

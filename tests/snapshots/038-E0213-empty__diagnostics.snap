@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+assertion_line: 38
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0213",
+    "severity": "error",
+    "line": 1,
+    "column": 9,
+    "message": "`acciaccatura { }` needs at least one note"
+  }
+]

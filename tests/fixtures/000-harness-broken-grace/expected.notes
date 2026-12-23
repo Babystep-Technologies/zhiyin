@@ -1,0 +1,6 @@
+# Deliberately broken (contract 0.7, F53): the C4 after the grace is not shortened.
+# The harness must catch it.
+melody 1 0 1/4 C4
+melody 1 1/4 1/32 D4
+melody 1 1/4 1/4 C4
+melody 1 1/2 1/2 E4

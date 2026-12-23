@@ -1,0 +1,5 @@
+# Contract 0.7, section 6, 038i-piano.
+# staff   bar  start  length  pitch   (start counts from the beginning of the piece, in whole notes)
+pno.rh 1 0 1/32 D5
+pno.rh 1 1/32 31/32 C5
+pno.lh 1 0 1 C3

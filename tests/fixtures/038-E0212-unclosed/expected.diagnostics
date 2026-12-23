@@ -1,0 +1,9 @@
+[
+  {
+    "code": "E0212",
+    "severity": "error",
+    "line": 1,
+    "column": 22,
+    "message": "this `{` is not closed on its line"
+  }
+]
