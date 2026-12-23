@@ -1,11 +1,11 @@
 {
   "version": "0.7",
-  "status": "draft",
+  "status": "approved",
   "rules": "Agents may change only `passes` and `evidence`. Everything else changes only in a commit marked approved-by: Marshall.",
   "features": [
     {
       "id": "F53",
-      "title": "Short grace notes (D1 to D8, on the beat): syntax, running octave and accidentals, Core IR Grace event and invariant 12, MusicXML with slash and beams, MIDI on the beat, the oracle reading <grace>, selftest case, E0212, E0213, E0214, E0320, E0321",
+      "title": "Acciaccaturas (D1 to D8, on the beat, 1/16 of a second each): acciaccatura { }, near-miss spellings, running octave and accidentals, Core IR Grace event and invariant 12, MusicXML with slash (one note) and beams (a group), MIDI, the oracle reading <grace>, selftest case, E0212, E0213, E0214, E0320, E0321",
       "fixtures": [
         "038a-one-grace",
         "038b-group",
@@ -18,7 +18,11 @@
         "038i-piano",
         "038j-before-q",
         "038k-before-let",
+        "038l-clara-schumann-polonaise",
+        "038m-slow-tempo",
+        "038n-fast-tempo",
         "038-E0212-braces",
+        "038-E0212-spelling",
         "038-E0212-unclosed",
         "038-E0213-empty",
         "038-E0213-rest",
@@ -35,13 +39,15 @@
     },
     {
       "id": "F54",
-      "title": "Long grace notes (D1, D2, D6): grace long, unslashed, written as it sounds, E0214 for a length, E0215, E0322",
+      "title": "Appoggiaturas (D1, D2, D6): appoggiatura { }, unslashed, written as it sounds or with its own length, E0214 for a length too long, E0215, E0322",
       "fixtures": [
         "039a-before-quarter",
         "039b-before-dotted",
         "039c-before-half",
         "039d-before-chord",
         "039e-tied-main",
+        "039f-written-length",
+        "039g-mozart-k458",
         "039-E0214-long-length",
         "039-E0215",
         "039-E0322"
@@ -54,7 +60,7 @@
     },
     {
       "id": "F55",
-      "title": "ornaments baroque|modern (D6, D9): the header line, the Core IR field, before-the-beat timing in MIDI and the oracle, E0119",
+      "title": "ornaments baroque|modern (D6, D9): the header line, the Core IR field, before-the-beat timing of acciaccaturas in MIDI and the oracle, E0119",
       "fixtures": [
         "040a-before-beat",
         "040b-nothing-before",
@@ -93,19 +99,37 @@
     },
     {
       "id": "F57",
-      "title": "Playground: What's new for 0.7, browser tests P35 to P39, verify.py requires P1 to P5 and P7 to P39",
+      "title": "Reserved dynamic words and the messages for coming syntax (D12): E0118 and E0323 for the eight words, E0208 for a dynamic, !p, a fingering and ^ in a bar",
+      "fixtures": [
+        "042-E0118-dynamic",
+        "042-E0323",
+        "042-E0208-dynamic",
+        "042-E0208-bang-dynamic",
+        "042-E0208-fingering",
+        "042-E0208-caret",
+        "042a-capital-f"
+      ],
+      "depends_on": [],
+      "passes": false,
+      "evidence": ""
+    },
+    {
+      "id": "F58",
+      "title": "Playground: What's new for 0.7, browser tests P35 to P40, verify.py requires P1 to P5 and P7 to P40",
       "fixtures": [
         "P7",
         "P35",
         "P36",
         "P37",
         "P38",
-        "P39"
+        "P39",
+        "P40"
       ],
       "depends_on": [
         "F53",
         "F54",
-        "F55"
+        "F55",
+        "F57"
       ],
       "passes": false,
       "evidence": ""
