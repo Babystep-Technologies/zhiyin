@@ -1,0 +1,6 @@
+# Contract 0.8, section 6, 046a-one-line.
+# staff bar start pitch mark place
+melody 1 0 C4 finger=1 above
+melody 1 1/4 D4 finger=2 above
+melody 1 1/2 E4 finger=3 above
+melody 1 3/4 F4 finger=1 above

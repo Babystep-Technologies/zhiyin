@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0217",
+    "severity": "error",
+    "line": 1,
+    "column": 19,
+    "message": "this note is held by a tie, so its finger is on the first note",
+    "help": "to change finger while holding, write `^1-2` there"
+  }
+]

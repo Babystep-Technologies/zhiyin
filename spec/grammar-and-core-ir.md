@@ -51,13 +51,15 @@ The lexer turns characters into a flat list of tokens, and it decides one thing 
 
 ```ebnf
 (* a note: capital letter, accidental, octave, length, in that order *)
-NOTE       = LETTER [ ACCIDENTAL ] [ OCTAVE ] [ LENGTH ] [ ORNAMENT ] [ "~" ] ;   (* a `~` directly after the note ties it to the next note (0.4) *)
+NOTE       = LETTER [ ACCIDENTAL ] [ OCTAVE ] [ LENGTH ] { ORNAMENT | FINGERING } [ "~" ] ;   (* at most one of each, in either order; a `~` directly after the note ties it to the next note (0.4) *)
 LETTER     = "A" | "B" | "C" | "D" | "E" | "F" | "G" ;   (* capitals only *)
 ACCIDENTAL = "##" | "#" | "bb" | "b" | "=" ;      (* double sharp, sharp, double flat, flat, natural *)
 OCTAVE     = digit ;                              (* 0 to 9; C4 is middle C *)
 LENGTH     = "/" BASE { "." } ;                    (* at most two dots *)
 BASE       = "1" | "2" | "4" | "8" | "16" | "32" | "64" ;
 ORNAMENT   = "!tr" | "!mordent" | "!prall" | "!turn" ;   (* 0.8, R23; touches what is before it *)
+FINGERING  = "^" FINGER [ "-" FINGER ] [ ":" ( "above" | "below" ) ] ;   (* 0.8, R24; touches its note *)
+FINGER     = "1" | "2" | "3" | "4" | "5" ;
 
 (* everything else *)
 NAME       = lower { lower | digit } { "-" ( lower | digit ) { lower | digit } } ;   (* always starts lowercase *)
@@ -201,8 +203,9 @@ The resolver and checker walk the tree and enforce the rules that a context-free
 | R19 | Acciaccaturas (0.7). In a bar, `acciaccatura { D4 }` or `acciaccatura { C5 B4 }` writes one to eight short grace notes before the note, chord, named chord, `q` or `let` name that follows in the same bar; `acciaccatura` is special only before `{`, so a `let` may still use the word as a name, and the braces close on the same line. The braces hold pitches only; each may have the length `/8`, `/16` or `/32`, else one grace is an eighth and a group sixteenths. Grace pitches carry the octave like notes (R13); lengths never carry into or out of the braces. A grace pitch is a written pitch for accidentals (A1 to A4). Grace notes add nothing to the bar's length. Sound, on the beat: each sounds 1/16 of a second at the tempo, one after another from the main note's start, never more than half of the main note's first written piece (rounded down to whole ticks); the main note sounds that much later and shorter. Score: a lone acciaccatura is slashed; a group is beamed with no slash, and a beam that neither neighbour shares is a short hook. Errors: E0212 (no braces, a `{` not closed on its line, `grace` when no `let` gives it, a spelling one or two letters away, capitals), E0213 (empty braces, or something that is not a pitch, or a tie, inside), E0214 (a length other than `/8`, `/16`, `/32`), E0215 (more than eight notes: a longer run is a small cadenza, for `run` in 1.1), E0320 (no note after it in its bar), E0321 (a tie over grace notes) | `C4/4 acciaccatura { D4 } C4/4` |
 | R20 | Appoggiaturas (0.7). `appoggiatura { D5 }` writes one long grace note, in the same places and with the same rules for octaves, accidentals and the bar's length as R19. It may have any length shorter than the note it leans on, `appoggiatura { F5/16 } E5/8.`; without one it is half of that note's first written piece, or two thirds when that piece has exactly one dot (so before a quarter it is an eighth, before a dotted quarter a quarter). It is printed at that length, small and without a slash, and sounds that length on the beat, whatever the tempo; the main note, or the whole main chord, keeps the rest. Errors: those of R19, with E0214 for a length not shorter than the note, E0215 (more than one pitch), E0322 (no length written, before a note whose share would be shorter than a 64th) | `appoggiatura { D5 } C5/4` |
 | R21 | `ornaments` (0.7). A header line, `ornaments baroque` (the default) or `ornaments modern`, says when acciaccaturas sound. `baroque`: on the beat, as R19. `modern`: just before it. The grace notes have the same lengths but end where their main note starts, and the event before them on the staff (a note, a chord or a rest) is that much shorter; together they never take more than half of what that event sounds. With no event before them, or one with so little time left that they would round to nothing, they are played on the beat. The score, and appoggiaturas (R20), are the same in both. From 0.8 it also chooses a trill's first note (R23). Any other value is E0119, a second `ornaments` line is E0203, and `ornaments` cannot name a chord (E0118) | `ornaments modern` |
-| R22 | Reserved words (0.7). The dynamic words `ppp pp p mp mf f ff fff` are kept for 0.9: they name neither a chord (E0118) nor a part (E0323), and in a bar they are E0208, with or without `!`. `F` is still the note. `^` after a note, in a chord too, is kept for fingering (0.8) and is E0208 | `let f = [C4 E4]`; `part mf flute` |
+| R22 | Reserved words (0.7). The dynamic words `ppp pp p mp mf f ff fff` are kept for 0.9: they name neither a chord (E0118) nor a part (E0323), and in a bar they are E0208, with or without `!`. `F` is still the note. `^` is for fingering (R24) and nothing else; an accent will be `!accent` (0.9) | `let f = [C4 E4]`; `part mf flute` |
 | R23 | Ornaments (0.8). `!tr`, `!mordent`, `!prall` or `!turn` right after a note and its length, with no space, prints one sign above it and plays several notes in its place, on the beat. **Mordent and prall:** the note, its neighbour, the note; `!mordent` takes the note below, `!prall` the one above. The first two sound 1/16 of a second each at the tempo, together at most half of what the note sounds (rounded down to whole ticks), and the last keeps the rest. **Turn:** the note above, the note, the one below, the note; the first three 1/12 of a second each, or all four equal when the note is too short for that. **Trill:** the note and the one above in alternation, in equal notes that fill the note, no more than 12 a second, ending on the main note. With `ornaments baroque` it starts on the note above (an even number of notes, at least 4), with `ornaments modern` on the main note (an odd number, at least 3); the style changes no other ornament. Lengths are whole ticks, rounded down, the last note taking what is left. A chord, a named chord, `q` or a `let` name may have one too, for its highest note; the others are held. The marks go after the length and before the `~`; one ornament per note; never carried, and `q` repeats a chord without it. On a tied note it is written on the first note and worked out over the whole tied sound; a note held by a tie cannot start one. It is worked out after grace notes have taken their time. **Neighbours:** the next letter up or down at the pitch a plain letter would have if it were written there (A1 to A4: the key, then the signs in force in the bar), as a player reads it off the page, so the signs of a named chord count too, although they do not last for plain letters (R16): in `[C4 m]/2 D4/2!prall` the prall goes to E-flat; where that is not at least a semitone away, it is altered until it is one (`E#5!prall` in C major goes to F-sharp). `!sym` and `!nosym` may touch their chord as well. Errors: E0120 (a space before the mark, or a misspelling such as `!trill`), E0216 (on a rest, inside a chord, a second one, or before the length), E0109 (after the `~`), E0324 (on a note held by a tie), E0501 and E0505 (a neighbour above G9 or below C0), E0506 (a neighbour the chord already holds) | `G4/4!mordent` in G major is G4 F#4 G4 |
+| R24 | Fingering (0.8). `^` and a finger, `^1` (the thumb) to `^5`, right after a note and its length, prints that number with the note; it comes before or after an ornament and before the `~`. `^4-5` changes finger while the note is held; with a trill, `!tr^2-3` names its two fingers. The number prints above the right hand and above a one-staff part, and below the left hand; `:above` or `:below` right after it chooses the side. A tied note is fingered on its first note, and the number prints there; a grace note may have one, `acciaccatura { D5^4 }`. A hyphen after a finger is always a finger change. Fingers are never carried, never required and never change the sound. They are for the piano, and for a piece with no `part` line, which plays as one. Fingers in chords are not built yet (E0208). Errors: E0217 (not a finger, `^` alone, a change to the same finger, a second one, a wrong side, a space before it, before the length, on a rest or on a note held by a tie), E0109 (after the `~`), E0325 (another instrument, until after 1.0) | `A5/2^3`, `G4/2^4-5`, `C5/1^3:below` |
 | R12 | A part whose instrument has two staves (the piano) is written with one line per staff, `pno.rh:` and `pno.lh:`; a bare `pno:` or an unknown staff is an error. A staff left out of a block rests, as in R5. In the score the two staves are one part (a grand staff); in the sound they are one track | `pno:` alone; `pno.ll:` |
 | R11 | A note that is the last in its bar and runs past the barline, but not past the whole of the next bar, is split at the barline and tied, each side written with the fewest notes that add up exactly; the held part counts first in the next bar, and the hint H0401 says how to write the tie. A note in the last bar of a line, one that would pass two barlines, a rest, or a note that starts at or after the barline is a bar-length error as before (0.4) | `time 3/4` ⏎ `C4/4 D/2. \| E/2` (H0401); `C4/1. \| D/2` in 2/4 (E0402) |
 
@@ -284,11 +287,13 @@ In MusicXML a printed sign is an explicit `<accidental>` element; the pitch itse
 | E0214 | error | a grace note length that is not allowed: an acciaccatura other than `/8`, `/16` or `/32`, or an appoggiatura not shorter than its note | 0.7 |
 | E0215 | error | too many grace notes: an appoggiatura with more than one pitch, or an acciaccatura with more than eight | 0.7 |
 | E0216 | error | an ornament on a rest or inside a chord, a second one on the same note, or one written before the length | 0.8 |
+| E0217 | error | a finger that is not `^1` to `^5`, a change to the same finger, a second one, a wrong side, a finger with a space before it or before the length, or on something that takes none | 0.8 |
 | E0320 | error | grace notes with no note, chord, `q` or name after them in their bar | 0.7 |
 | E0321 | error | a tie that would pass over grace notes | 0.7 |
 | E0322 | error | an appoggiatura without a length before a note too short to lean on (a 64th) | 0.7 |
 | E0323 | error | a part named with a dynamic word | 0.7 |
 | E0324 | error | an ornament on a note held by a tie | 0.8 |
+| E0325 | error | a finger for an instrument other than the piano | 0.8 |
 | E0314 | error | a line names a two-staff part without a staff (`pno:` for a piano) | 0.5 |
 | E0315 | error | a line names a staff the part does not have (`pno.ll:`) | 0.5 |
 | E0313 | error | a tie with no note to join: the line or block ends, or a rest or `R` follows | 0.4 |
@@ -338,10 +343,16 @@ pub struct Event {
 pub struct Position { pub time: Ratio, pub order: i16 }   // order < 0 is reserved for grace notes
 
 pub enum EventKind {
-    Note { pitch: Pitch, written: Duration, tied: Vec<Duration>, ornament: Option<Ornament> },  // 0.4: `written` is the first piece, `tied` the pieces tied on after it (empty if untied); the sound is one note as long as all of them. Chords extend this enum
+    Note { pitch: Pitch, written: Duration, tied: Vec<Duration>, ornament: Option<Ornament>, finger: Option<Finger> },  // 0.4: `written` is the first piece, `tied` the pieces tied on after it (empty if untied); the sound is one note as long as all of them. Chords extend this enum
     Chord { notes: Vec<ChordNote>, written: Duration, name: Option<ChordName>, ornament: Option<Ornament> },  // 0.5; the name since 0.6; the ornament (on the highest note) since 0.8
-    Grace { pitch: Pitch, written: Duration, long: bool },  // 0.7: one grace note; `long` is an appoggiatura (invariant 12)
+    Grace { pitch: Pitch, written: Duration, long: bool, finger: Option<Finger> },  // 0.7: one grace note; `long` is an appoggiatura (invariant 12)
     Rest { length: Ratio, written: Option<Duration>, style: RestStyle },  // 0.3: Normal (written length, dots print) or FullBar (no written length; fills its bar)
+}
+
+pub struct Finger {                    // 0.8: a printed finger number; the sound reading ignores it
+    pub first: u8,                     // 1, the thumb, to 5 (invariant 14)
+    pub change: Option<u8>,            // the finger it changes to, or a trill's second finger
+    pub place: Option<Place>,          // Above or Below when the text says so, else the staff's usual side
 }
 
 pub struct Ornament {                  // 0.8: one printed sign; only the sound reading plays its notes
@@ -390,6 +401,7 @@ pub struct Duration { pub base: Base, pub dots: u8 }       // Base: 1, 2, 4 … 
 11. A chord's `name`, if it has one, is a name the score can print: its `quality` is one of the nineteen (R16), its `text` starts with that quality, and the alterations of its root and bass are -2 to 2 (0.7). It has a `bass` only when the chord's lowest note has that letter and alteration (added in 0.6). The name is left out of the JSON unless it prints.
 12. A grace note (`Grace { pitch, written, long }`) sits at its main note's time with an order below zero: on each staff, every grace note is followed directly by the grace notes of the same time with orders up to -1, then by one note or chord of order 0 at that time; every other event has order 0; an appoggiatura stands alone at order -1. Grace notes add nothing to a bar's length (added in 0.7).
 13. An ornament has exactly the neighbour notes its sign needs (above for a trill and a prall, below for a mordent, both for a turn), each on the next letter and at least a semitone away on the right side, and none of them a note of its own chord. It decorates a note, or a chord's highest note, that is struck and not held by a tie from the event before (0.8).
+14. Fingers are 1 to 5, and a finger change is to another finger (0.8).
 
 **CS concept: immutability and pure functions.** Once built, a Core IR value is never changed; every transformation returns a new value. This is the coding rule taken from the study of Overtone and Leipzig, and it makes the two output steps independent and safe to test.
 
@@ -546,7 +558,7 @@ dynamic   = "ppp" | "pp" | "p" | "mp" | "mf" | "f" | "ff" | "fff" ;      (* stan
 - **The accent moves.** The white paper's provisional `C5^` becomes `C5!accent`, so `^` only ever means a finger. Staccato `'` and tenuto `-` stay provisional.
 - **After 1.0.** Guitar, strings and brass need more: open strings, plucking fingers, string numbers, bowing, valves. Their spelling is not decided.
 
-To settle at Gate A of 0.8: the order of `^`, `!name` and `~` on one note; a hyphen after a finger number when tenuto is also `-`; whether Verovio draws finger changes and trill fingering from MusicXML (not tested yet).
+Settled at Gate A of 0.8: `^` and `!name` come in either order, and `~` last; a hyphen right after a finger number is always a finger change, so a tenuto `-` cannot be written there; Verovio draws finger changes and trill fingers from MusicXML when they are one text, `4-5`.
 
 **Imports (decided November 22, arriving with baos in 1.4).** Imports come first in a file, Python style, and bao names are always qualified:
 

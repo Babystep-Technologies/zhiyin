@@ -1,0 +1,9 @@
+[
+  {
+    "code": "E0217",
+    "severity": "error",
+    "line": 1,
+    "column": 13,
+    "message": "a finger change needs two different fingers"
+  }
+]

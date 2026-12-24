@@ -4,10 +4,11 @@ expression: out.diagnostics_json()
 ---
 [
   {
-    "code": "E0208",
+    "code": "E0217",
     "severity": "error",
     "line": 1,
     "column": 13,
-    "message": "`^` is for fingering, which arrives in 0.8; an accent will be `!accent` (0.9)"
+    "message": "`^` needs a finger, `^1` to `^5`",
+    "help": "an accent will be `!accent` (0.9)"
   }
 ]

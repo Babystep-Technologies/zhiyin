@@ -1,0 +1,4 @@
+# Contract 0.8, section 6, 046e-grace-and-tied.
+# staff bar start pitch mark place
+melody 1 0 D5 finger=4 above
+melody 1 0 C5 finger=3 above

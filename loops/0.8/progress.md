@@ -30,3 +30,15 @@
 - Q9 answered (Marshall: "yes to E♭"): an ornament's neighbour follows every sign on the page, a named chord's too. The resolver keeps that separately from the rule for plain letters, which has not changed. Fixture `044n-named-chord-signs`, not in the contract.
 - Evidence: `cargo test` and clippy; 365 fixtures through every layer including the render, 2705 checks; 356 WebAssembly comparisons; 53 browser tests on port 4273; selftest 12/12; 440 random pieces with all four signs, named chords and `q`, in all of which the MIDI file equalled the oracle's reading. CI's plain `./verify` is the full check.
 - In the Mozart (045k) the trill has only 4 notes: an eighth at 132 lasts 0.23 seconds.
+
+**F60 passes:** CI's plain `./verify` at `d1a17bd`, PASS 3117/3117, selftest 12/12. Marshall listened: "trill speed sounds right".
+
+## F61: fingering on single notes (2026-12-24)
+
+- `^3`, `^4-5` and `^3:below` on notes and grace notes are one field, `Finger` (invariant 14). The score prints it as one `<fingering>` text, above the right hand and below the left; `zy-midi` does not read it.
+- The lexer takes `^` out of a word the way it takes `!name`, so a finger and an ornament come in either order.
+- Fingers in and on chords, named chords, `let` names and `q` stay E0208 until F62.
+- One error for one mistake: a finger that is written wrongly is not looked at again. This also removed a second, misleading error from `C4/1!tr/2`.
+- Evidence: `cargo test` and clippy; 379 fixtures through every layer including the render, 2811 checks; the WebAssembly comparison; 53 browser tests on port 4273; selftest 12/12; 240 random piano pieces, in all of which the MIDI file was byte for byte the one without fingers and every finger was printed once. CI's plain `./verify` is the full check.
+- `fingering_messages.rs` is new and not in the contract: 15 mistakes with a finger, one error each.
+- To judge at Gate B (D10): a number can touch its note's stem.

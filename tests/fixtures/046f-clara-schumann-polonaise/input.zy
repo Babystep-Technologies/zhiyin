@@ -1,0 +1,4 @@
+time 3/4
+part pno piano
+pno.rh: G4/8^1 G/4^2 A/16^1 B acciaccatura { D5 } C B4 C5 D
+pno.lh: C3/8 [G3 C4 E4] q q q q

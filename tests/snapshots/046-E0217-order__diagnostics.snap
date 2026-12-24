@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0217",
+    "severity": "error",
+    "line": 1,
+    "column": 11,
+    "message": "the length comes before `^3`",
+    "help": "`C4/1^3`"
+  }
+]

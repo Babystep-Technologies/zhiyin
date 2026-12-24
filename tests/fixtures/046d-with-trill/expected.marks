@@ -1,0 +1,6 @@
+# Contract 0.8, section 6, 046d-with-trill.
+# staff bar start pitch mark place
+melody 1 0 D5 tr above
+melody 1 0 D5 finger=2-3 above
+melody 1 1/2 D5 tr above
+melody 1 1/2 D5 finger=2-3 above

@@ -227,6 +227,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
             }
             let Some(k) = target else { continue };
 
+            diags.extend(no_fingering(source, line, &parts[k]));
             let (full, mut found) = carry(source, line, &names, block.scope);
             // After E0301 the line's lengths are stand-ins, so its bars are not checked.
             let first_note_error = found.iter().any(|d| d.code == "E0301" || d.code == "E0317");
@@ -354,6 +355,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                                             dots: *dots,
                                         }),
                                         long: g.long,
+                                        finger: n.finger.map(|(finger, _)| finger),
                                     },
                                     src: Some(n.span),
                                 });
@@ -693,6 +695,15 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                             false
                         }
                     };
+                    if let Some((_, at)) = n.finger.filter(|_| joined) {
+                        diags.push(error(
+                            source,
+                            "E0217",
+                            at,
+                            "this note is held by a tie, so its finger is on the first note".into(),
+                            Some("to change finger while holding, write `^1-2` there".into()),
+                        ));
+                    }
                     if !joined {
                         events[k].push(Event {
                             id: next_id,
@@ -706,6 +717,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                                 tied: more,
                                 tie_next: false,
                                 ornament,
+                                finger: n.finger.map(|(finger, _)| finger),
                             },
                             src: Some(n.span),
                         });
@@ -864,6 +876,27 @@ fn midi_range(source: &str, span: Span, pitch: Pitch) -> Option<Diagnostic> {
             )),
         )
     })
+}
+
+/// E0325: fingering is for the piano, and for the default part, which plays as one, until after 1.0
+/// (contract 0.8, D8). Said once for a staff line, at its first finger.
+fn no_fingering(source: &str, line: &StaffLine, part: &PartInfo) -> Option<Diagnostic> {
+    if part.instrument.midi_program == 1 {
+        return None;
+    }
+    let (_, at) = line.bars.iter().flatten().find_map(|item| match item {
+        BarItem::Note(n) => n.finger,
+        BarItem::Grace(g) => g.notes.iter().find_map(|n| n.finger),
+        BarItem::Chord(c) => c.notes.iter().find_map(|n| n.finger),
+        _ => None,
+    })?;
+    Some(error(
+        source,
+        "E0325",
+        at,
+        format!("fingering for the {} comes after 1.0", part.written),
+        Some("`^` works for the piano".into()),
+    ))
 }
 
 /// A note or chord with an ornament, and what decides its neighbour notes: the ties waiting for
@@ -1607,6 +1640,7 @@ fn define_lets<'a>(source: &str, file: &'a File, diags: &mut Vec<Diagnostic>) ->
                         length: None,
                         tie: None,
                         ornament: None,
+                        finger: None,
                         span: n.span,
                     });
                 }
@@ -1705,6 +1739,7 @@ fn spell_named<'a>(
                     length: None,
                     tie: None,
                     ornament: None,
+                    finger: None,
                     span: root.span,
                 })
                 .collect();
@@ -2095,8 +2130,8 @@ fn split_hint(
     split: &Split,
 ) -> Diagnostic {
     let name = text.split(['/', '!']).next().unwrap_or(text);
-    // An ornament stays on the first note of the tie.
-    let mark = text.find('!').map_or("", |at| &text[at..]);
+    // An ornament or a finger stays on the first note of the tie.
+    let mark = text.find(['!', '^']).map_or("", |at| &text[at..]);
     let write = |ds: &[Duration], mark: &str, last_tied: bool| -> String {
         let n = ds.len();
         ds.iter()

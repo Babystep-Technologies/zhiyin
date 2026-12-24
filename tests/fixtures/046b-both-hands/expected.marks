@@ -1,0 +1,6 @@
+# Contract 0.8, section 6, 046b-both-hands.
+# staff bar start pitch mark place
+pno.rh 1 0 C5 finger=3 above
+pno.rh 1 1/2 D5 finger=4 above
+pno.lh 1 0 C3 finger=5 below
+pno.lh 1 1/2 G3 finger=1 below

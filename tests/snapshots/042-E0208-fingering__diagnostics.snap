@@ -2,12 +2,4 @@
 source: crates/zhiyin/tests/fixtures.rs
 expression: out.diagnostics_json()
 ---
-[
-  {
-    "code": "E0208",
-    "severity": "error",
-    "line": 1,
-    "column": 13,
-    "message": "fingering arrives in 0.8"
-  }
-]
+[]

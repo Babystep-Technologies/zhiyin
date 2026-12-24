@@ -11,8 +11,8 @@ use num_integer::Integer;
 use std::collections::{HashMap, HashSet};
 use std::fmt::Write;
 use zy_ir::{
-    ChordName, Clef, Duration, Event, EventKind, Letter, Mode, Piece, Pitch, PitchClass, RestStyle,
-    Sign, Time, midi_channel,
+    ChordName, Clef, Duration, Event, EventKind, Finger, Letter, Mode, Piece, Pitch, PitchClass,
+    Place, RestStyle, Sign, Time, midi_channel,
 };
 
 /// Lowers a piece to a MusicXML 4.0 document.
@@ -149,6 +149,8 @@ pub fn write(piece: &Piece) -> String {
                     .rfind(|k| k.from_bar <= bar.number)
                     .and_then(|k| k.key);
                 let voice_no = si + 1;
+                // Finger numbers go above the right hand and below the left (0.8, D8).
+                let side = if si > 0 { Place::Below } else { Place::Above };
                 let staff_tag = if multi {
                     format!("        <staff>{}</staff>\n", si + 1)
                 } else {
@@ -172,6 +174,7 @@ pub fn write(piece: &Piece) -> String {
                         tie_stop,
                         chord,
                         ornament,
+                        finger,
                     } = slot.what
                     {
                         out.push_str("      <note>\n");
@@ -209,19 +212,20 @@ pub fn write(piece: &Piece) -> String {
                                 carried.insert(at);
                             }
                             out.push_str(&staff_tag);
-                            write_notations(&mut out, tie_start, tie_stop, ornament);
+                            write_notations(&mut out, tie_start, tie_stop, ornament, finger, side);
                             out.push_str("      </note>\n");
                             continue;
                         }
                         out.push_str(&accidental(pitch, from_key, &mut in_force, ended_altered));
                         out.push_str(&staff_tag);
-                        write_notations(&mut out, tie_start, tie_stop, ornament);
+                        write_notations(&mut out, tie_start, tie_stop, ornament, finger, side);
                         out.push_str("      </note>\n");
                     } else if let Slot::Grace {
                         pitch,
                         written,
                         slash,
                         beams,
+                        finger,
                     } = slot.what
                     {
                         // A grace note (contract 0.7, D8): no duration; its sign follows the
@@ -250,6 +254,7 @@ pub fn write(piece: &Piece) -> String {
                             let _ =
                                 writeln!(out, "        <beam number=\"{level}\">{state}</beam>");
                         }
+                        write_notations(&mut out, false, false, None, finger, side);
                         out.push_str("      </note>\n");
                     } else if let Slot::Rest {
                         length,
@@ -391,6 +396,7 @@ enum Slot {
         /// A later note of a chord: it starts with `<chord/>`.
         chord: bool,
         ornament: Option<Sign>,
+        finger: Option<Finger>,
     },
     Rest {
         length: Time,
@@ -404,6 +410,7 @@ enum Slot {
         slash: bool,
         /// The beams of a grace note in a group, the eighths' first (see `beam_states`).
         beams: [Option<&'static str>; 4],
+        finger: Option<Finger>,
     },
 }
 
@@ -414,6 +421,7 @@ fn slots(events: &[Event]) -> Vec<Placed> {
     for event in events {
         let mut tied_out: Vec<Pitch> = Vec::new();
         let ornament = event.kind.as_ornament().map(|(o, _)| o.sign);
+        let finger = event.kind.as_finger();
         if let Some((pitch, pieces)) = event.kind.as_note_pieces() {
             let tie_next = matches!(event.kind, EventKind::Note { tie_next: true, .. });
             let mut at = event.at.time;
@@ -429,6 +437,7 @@ fn slots(events: &[Event]) -> Vec<Placed> {
                         chord: false,
                         // The sign is on the first written piece (contract 0.8, D10).
                         ornament: ornament.filter(|_| i == 0),
+                        finger: finger.filter(|_| i == 0),
                     },
                     harmony: None,
                 });
@@ -454,6 +463,7 @@ fn slots(events: &[Event]) -> Vec<Placed> {
                         tie_stop: tied_in.contains(&n.pitch),
                         chord: i > 0,
                         ornament: ornament.filter(|_| i + 1 == notes.len()),
+                        finger: None,
                     },
                     harmony: if i == 0 { harmony.clone() } else { None },
                 });
@@ -470,6 +480,7 @@ fn slots(events: &[Event]) -> Vec<Placed> {
                     written,
                     slash: false,
                     beams: [None; 4],
+                    finger,
                 },
                 harmony: None,
             });
@@ -551,10 +562,18 @@ fn group_graces(events: &[Event], out: &mut [Placed]) {
     }
 }
 
-/// The `<notations>` of a note that starts or ends a tie or has an ornament. MusicXML's
-/// `<mordent>` is the sign with the vertical line, which goes to the note below.
-fn write_notations(out: &mut String, tie_start: bool, tie_stop: bool, ornament: Option<Sign>) {
-    if tie_start || tie_stop || ornament.is_some() {
+/// The `<notations>` of a note that starts or ends a tie or has an ornament or a finger number,
+/// which prints on `side` unless it says otherwise. MusicXML's `<mordent>` is the sign with the
+/// vertical line, which goes to the note below.
+fn write_notations(
+    out: &mut String,
+    tie_start: bool,
+    tie_stop: bool,
+    ornament: Option<Sign>,
+    finger: Option<Finger>,
+    side: Place,
+) {
+    if tie_start || tie_stop || ornament.is_some() || finger.is_some() {
         out.push_str("        <notations>");
         if tie_stop {
             out.push_str("<tied type=\"stop\"/>");
@@ -572,6 +591,19 @@ fn write_notations(out: &mut String, tie_start: bool, tie_stop: bool, ornament: 
             let _ = write!(
                 out,
                 "<ornaments><{element} placement=\"above\"/></ornaments>"
+            );
+        }
+        if let Some(f) = finger {
+            let place = match f.place.unwrap_or(side) {
+                Place::Above => "above",
+                Place::Below => "below",
+            };
+            // Two fingers are one text: as two elements they would be drawn as a chord's (D10).
+            let change = f.change.map_or(String::new(), |c| format!("-{c}"));
+            let _ = write!(
+                out,
+                "<technical><fingering placement=\"{place}\">{}{change}</fingering></technical>",
+                f.first
             );
         }
         out.push_str("</notations>\n");

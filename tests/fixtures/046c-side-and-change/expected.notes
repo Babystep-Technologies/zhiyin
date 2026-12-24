@@ -1,0 +1,4 @@
+# Contract 0.8, section 6, 046c-side-and-change.
+# staff   bar  start  length  pitch   (start counts from the beginning of the piece, in whole notes)
+pno.rh 1 0 1 C5
+pno.lh 1 0 1 C3

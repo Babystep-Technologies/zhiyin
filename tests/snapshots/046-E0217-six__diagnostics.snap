@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0217",
+    "severity": "error",
+    "line": 1,
+    "column": 13,
+    "message": "`^6` is not a finger",
+    "help": "the piano uses `^1` (thumb) to `^5`"
+  }
+]

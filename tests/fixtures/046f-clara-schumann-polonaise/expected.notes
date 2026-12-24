@@ -1,0 +1,27 @@
+# Contract 0.8, section 6, 046f-clara-schumann-polonaise.
+# staff   bar  start  length  pitch   (start counts from the beginning of the piece, in whole notes)
+pno.rh 1 0 1/8 G4
+pno.rh 1 1/8 1/4 G4
+pno.rh 1 3/8 1/16 A4
+pno.rh 1 7/16 1/16 B4
+pno.rh 1 1/2 1/32 D5
+pno.rh 1 17/32 1/32 C5
+pno.rh 1 9/16 1/16 B4
+pno.rh 1 5/8 1/16 C5
+pno.rh 1 11/16 1/16 D5
+pno.lh 1 0 1/8 C3
+pno.lh 1 1/8 1/8 G3
+pno.lh 1 1/8 1/8 C4
+pno.lh 1 1/8 1/8 E4
+pno.lh 1 1/4 1/8 G3
+pno.lh 1 1/4 1/8 C4
+pno.lh 1 1/4 1/8 E4
+pno.lh 1 3/8 1/8 G3
+pno.lh 1 3/8 1/8 C4
+pno.lh 1 3/8 1/8 E4
+pno.lh 1 1/2 1/8 G3
+pno.lh 1 1/2 1/8 C4
+pno.lh 1 1/2 1/8 E4
+pno.lh 1 5/8 1/8 G3
+pno.lh 1 5/8 1/8 C4
+pno.lh 1 5/8 1/8 E4

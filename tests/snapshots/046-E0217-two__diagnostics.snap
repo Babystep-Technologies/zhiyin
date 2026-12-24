@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0217",
+    "severity": "error",
+    "line": 1,
+    "column": 15,
+    "message": "this note already has a finger",
+    "help": "to change finger on the note, write `^4-5`"
+  }
+]

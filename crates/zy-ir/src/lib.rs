@@ -253,6 +253,9 @@ pub enum EventKind {
         /// The ornament sign printed on its first written piece (contract 0.8, D9).
         #[serde(default, skip_serializing_if = "Option::is_none")]
         ornament: Option<Ornament>,
+        /// The finger number printed on its first written piece (contract 0.8, D9).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        finger: Option<Finger>,
     },
     /// Notes struck together, with one written length (contract 0.5, D9). The notes are in
     /// strictly rising pitch (invariant 9). A chord lies in one bar, so it has one written piece.
@@ -277,6 +280,8 @@ pub enum EventKind {
         written: Duration,
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         long: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        finger: Option<Finger>,
     },
     /// Silence. A normal rest has a written length (so its dots print); a full-bar
     /// rest has none and is exactly as long as its bar.
@@ -324,6 +329,26 @@ pub struct Ornament {
     pub above: Option<Pitch>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub below: Option<Pitch>,
+}
+
+/// Which finger plays a note (contract 0.8, D8): only the score uses it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Finger {
+    /// 1, the thumb, to 5.
+    pub first: u8,
+    /// The finger it changes to while the note is held, or a trill's second finger.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub change: Option<u8>,
+    /// The side it was asked to print on; None is the staff's usual side.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub place: Option<Place>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Place {
+    Above,
+    Below,
 }
 
 /// A note letter and its alteration, without an octave: the root or the bass of a chord name.
@@ -432,7 +457,16 @@ impl EventKind {
                 pitch,
                 written,
                 long,
+                ..
             } => Some((*pitch, *written, *long)),
+            _ => None,
+        }
+    }
+
+    /// The finger number on a note or grace note.
+    pub fn as_finger(&self) -> Option<Finger> {
+        match self {
+            EventKind::Note { finger, .. } | EventKind::Grace { finger, .. } => *finger,
             _ => None,
         }
     }
@@ -859,6 +893,14 @@ fn validate_staff(staff: &Staff, ids: &mut std::collections::HashSet<u32>) -> Re
         // event, and no tie is left open at the end.
         let mut wanted: Vec<Pitch> = Vec::new();
         for event in &voice.events {
+            // Invariant 14 (contract 0.8, D9): fingers are 1 to 5, and a change is to another.
+            if let Some(f) = event.kind.as_finger()
+                && (!(1..=5).contains(&f.first)
+                    || f.change
+                        .is_some_and(|c| !(1..=5).contains(&c) || c == f.first))
+            {
+                return err(format!("event {} has a finger no hand has", event.id));
+            }
             validate_ornament(&event.kind, &wanted)
                 .map_err(|msg| Invalid(format!("staff {}: event {} {msg}", staff.id, event.id)))?;
             let here: Vec<Pitch> = match &event.kind {
@@ -1129,6 +1171,7 @@ mod tests {
             tied: Vec::new(),
             tie_next: false,
             ornament: None,
+            finger: None,
         };
         let notes = vec![note.clone(), quarter_rest(), note.clone(), note.clone()];
         assert!(one_bar(notes).validate().is_ok());
@@ -1196,6 +1239,7 @@ mod tests {
             tied: vec![quarter],
             tie_next: false,
             ornament: None,
+            finger: None,
         };
         assert_eq!(tied.length(), Ratio::new(3, 4));
         let single = EventKind::Note {
@@ -1204,6 +1248,7 @@ mod tests {
             tied: Vec::new(),
             tie_next: false,
             ornament: None,
+            finger: None,
         };
         assert!(one_bar(vec![tied, single]).validate().is_ok());
     }
@@ -1235,6 +1280,7 @@ mod tests {
             tied: vec![whole],
             tie_next: false,
             ornament: None,
+            finger: None,
         };
         assert!(two(ok).validate().is_ok());
         // A piece of a whole starting half-way through a bar crosses the barline: invalid.
@@ -1244,6 +1290,7 @@ mod tests {
             tied: vec![whole, half],
             tie_next: false,
             ornament: None,
+            finger: None,
         };
         assert!(two(bad).validate().is_err());
     }
@@ -1332,6 +1379,7 @@ mod tests {
             tied: Vec::new(),
             tie_next: false,
             ornament: None,
+            finger: None,
         })
         .unwrap();
         assert!(!json.contains("tied"), "{json}");
@@ -1396,6 +1444,7 @@ mod tests {
             tied: Vec::new(),
             tie_next,
             ornament: None,
+            finger: None,
         };
         let chord = |pitches: &[(Pitch, bool)]| EventKind::Chord {
             notes: pitches
@@ -1448,6 +1497,7 @@ mod tests {
             tied: Vec::new(),
             tie_next: false,
             ornament: Some(Ornament { sign, above, below }),
+            finger: None,
         };
         let ok = |kind| one_bar(vec![kind]).validate().is_ok();
         let c5 = Some(p(Letter::C, 0, 5));
@@ -1517,5 +1567,32 @@ mod tests {
     fn a_plain_note_has_no_ornament_field_in_json() {
         let json = serde_json::to_string(&chord(&[(Letter::C, 0, 4)])).unwrap();
         assert!(!json.contains("ornament"), "{json}");
+    }
+
+    #[test]
+    fn invariant_14_a_finger_is_one_of_five() {
+        let with = |first, change| {
+            let finger = Some(Finger {
+                first,
+                change,
+                place: None,
+            });
+            let note = EventKind::Note {
+                pitch: Pitch {
+                    letter: Letter::C,
+                    alter: 0,
+                    octave: 4,
+                },
+                written: Duration { base: 1, dots: 0 },
+                tied: Vec::new(),
+                tie_next: false,
+                ornament: None,
+                finger,
+            };
+            one_bar(vec![note]).validate().is_ok()
+        };
+        assert!(with(1, None) && with(5, None) && with(4, Some(5)));
+        assert!(!with(0, None) && !with(6, None));
+        assert!(!with(4, Some(6)) && !with(3, Some(3)));
     }
 }

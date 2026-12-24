@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0217",
+    "severity": "error",
+    "line": 1,
+    "column": 16,
+    "message": "`up` is not a side",
+    "help": "`^3:above` or `^3:below`"
+  }
+]
