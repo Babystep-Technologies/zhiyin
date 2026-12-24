@@ -3,6 +3,15 @@
 
 export const WHATS_NEW = [
   {
+    version: "0.7",
+    summary: "Grace notes: small notes that decorate a melody.",
+    items: [
+      { topic: "acciaccatura", name: "Acciaccatura", text: "acciaccatura { D4 } before a note adds a small, slashed grace note, played as quickly as possible. Put several in the braces for a group. They add nothing to the bar.", example: "melody: C4/4 acciaccatura { D4 } C4/4 acciaccatura { F4 E4 } D4/2" },
+      { topic: "appoggiatura", name: "Appoggiatura", text: "appoggiatura { D5 } is a small note without a slash that takes half of the note after it (two thirds if that note is dotted). Give it a length, appoggiatura { F5/16 }, to copy an edition exactly.", example: "time 6/8\npart vn violin\nkey Bb major {\n  block 1 {\n    vn: appoggiatura { F5/16 } E5/8. D/16 C/8 G4 B A\n  }\n}" },
+      { topic: "ornaments", name: "Grace timing", text: "Short grace notes are played on the beat. Write ornaments modern at the top to play them just before the beat instead.", example: "ornaments modern\nmelody: C4/4 acciaccatura { D4 } C4/4 E4/2" },
+    ],
+  },
+  {
     version: "0.6",
     summary: "Named chords, and names for your own chords.",
     items: [
