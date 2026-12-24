@@ -48,3 +48,15 @@ The signs of a named chord do not last to the barline in zhiyin (0.6, R16): afte
 **Recommendation:** for an ornament, count the named chord's signs as in force, so the sound is what a player reads from the page. The alternative is to keep the rule for plain letters, which is what F59 does for now; no fixture covers it. It affects only ornaments next to an altered note of a named chord in the same bar.
 
 **Answer (Marshall, 2026-12-24):** "yes to E♭". An ornament's neighbour follows every sign on the page, a named chord's too (fixture `044n-named-chord-signs`, R23).
+
+## Q10 · 2026-12-24 · F63 · three approved snapshots hold a wrong source position
+
+The Core IR records which stretch of the source each note came from. For a note with both a mark and a tie (`C5/2!tr~`, `C5/2^3~`), F59 and F61 record it too short, by the length of the mark: `C5/2!`. Three approved snapshots (`044f-tied`, `045h-trill-tied`, `046e-grace-and-tied`, the `ir` file of each) hold that wrong end position; I read them when I made them and did not notice. It is heard and printed correctly, but Spotlight marks half of the word and cannot tell where the tied note's second word starts, and an error message can quote `C5/1!` instead of `C5/1!tr`.
+
+The fix is small and changes one number in each of the three files: `"end"` 13 to 19, 23 to 26, and 35 to 37. No note, score or MIDI file changes. **Recommendation:** approve the three changes, because the numbers were never right.
+
+## Q11 · 2026-12-24 · F64 · a Spotlight test that ornaments will break
+
+The approved test "in every tune and example, what lights up is what the sound file plays" (`playground/tests/spotlight.spec.mjs`, 0.7.1) compares the lit notes with the keys sounding in the MIDI file. The contract also says (D12) that an ornament's one printed note stays lit while it plays. While a trill on C plays its D, the file sounds D and the page lights C, so the test will fail as soon as F64 adds the ornament examples to All syntax. The contract does not list this test as changed.
+
+**Recommendation:** for the comparison only, let the test read the sound of the example with its ornament signs (`!tr`, `!mordent`, `!prall`, `!turn`) taken out, so that it still checks every printed note, grace notes included, against the MIDI file. P46 covers what lights up during the ornament itself.

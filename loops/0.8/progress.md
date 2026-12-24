@@ -52,3 +52,10 @@
 - Also fixed: a finger on a single note held by a tie from a chord (`[C4]/2~ C4^2`) was accepted; it is E0217 now.
 - Evidence: `cargo test` and clippy; 385 fixtures through every layer including the render, 2858 checks; 376 WebAssembly comparisons; 53 browser tests on port 4273; selftest 12/12; 240 random piano pieces with fingered chords, in all of which the MIDI file was byte for byte the one without fingers and every finger was printed once. In a drawn page both hands stack the numbers with the top note's on top. CI's plain `./verify` is the full check.
 - `chord_fingering.rs` is new and not in the contract: 17 mistakes, one error each.
+
+**F62 passes:** CI's plain `./verify` at `c9c6ac2`, PASS 3290/3290, selftest 12/12.
+
+## F63: Spotlight with ornaments (2026-12-24), waiting for Q10
+
+- Built, not committed. The timeline now takes grace-note times from the notes before ornaments are played (`written_notes` in `zy-midi`). Before, a grace note after a trill could light up during the trill.
+- Its test found a wrong source position from F59, for a note with both a mark and a tie. The fix changes three approved snapshots, so F63 waits for Marshall's answer to Q10.
