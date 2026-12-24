@@ -55,8 +55,12 @@ The Core IR records which stretch of the source each note came from. For a note 
 
 The fix is small and changes one number in each of the three files: `"end"` 13 to 19, 23 to 26, and 35 to 37. No note, score or MIDI file changes. **Recommendation:** approve the three changes, because the numbers were never right.
 
+**Answer (Marshall, 2026-12-24):** "approve Q10 and Q11". The three snapshots are corrected in F63.
+
 ## Q11 · 2026-12-24 · F64 · a Spotlight test that ornaments will break
 
 The approved test "in every tune and example, what lights up is what the sound file plays" (`playground/tests/spotlight.spec.mjs`, 0.7.1) compares the lit notes with the keys sounding in the MIDI file. The contract also says (D12) that an ornament's one printed note stays lit while it plays. While a trill on C plays its D, the file sounds D and the page lights C, so the test will fail as soon as F64 adds the ornament examples to All syntax. The contract does not list this test as changed.
 
 **Recommendation:** for the comparison only, let the test read the sound of the example with its ornament signs (`!tr`, `!mordent`, `!prall`, `!turn`) taken out, so that it still checks every printed note, grace notes included, against the MIDI file. P46 covers what lights up during the ornament itself.
+
+**Answer (Marshall, 2026-12-24):** "approve Q10 and Q11". The test changes in F64, as recommended.

@@ -105,9 +105,9 @@ fn tied_words(source: &str, first: Span, length: Time) -> Option<Vec<(Time, Span
 }
 
 /// When each grace note sounds, in ticks (start, length), in the order the events are written:
-/// the sound reading decides that, so it is read off the notes of the MIDI file.
+/// the sound reading decides that, so it is read off its notes, before it plays the ornaments.
 fn grace_times(piece: &zy_ir::Piece) -> Vec<(i64, i64)> {
-    let notes = zy_midi::notes(piece);
+    let (notes, _) = zy_midi::written_notes(piece);
     let mut heard = notes.iter();
     let mut graces = Vec::new();
     let staves = piece.parts.iter().flat_map(|p| &p.staves);
@@ -342,6 +342,44 @@ mod tests {
         assert_eq!(graces(tune), [(2.0, 2.125), (2.125, 2.25), (3.0, 3.5)]);
         let modern = "ornaments modern\nmelody: C4/4 acciaccatura { D4 E } C C/2\n";
         assert_eq!(graces(modern), [(0.75, 0.875), (0.875, 1.0)]);
+    }
+
+    #[test]
+    fn an_ornament_is_one_word_as_long_as_its_note() {
+        // At 120 the trill plays 12 notes; the grace notes around it keep their times.
+        let source = "melody: acciaccatura { D5 } C5/2!tr acciaccatura { E5 } D5/4!turn [C5 E5]!mordent | C5/2!tr~ C5/2 | acciaccatura { D5 } C5/1\n";
+        let v: serde_json::Value = serde_json::from_slice(&compile_to_parts(source).0).unwrap();
+        assert_eq!(v["diagnostics"], serde_json::json!([]));
+        let words: Vec<(f64, f64, &str, bool)> = v["timeline"]["notes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|n| {
+                let at = |k: &str| n[k].as_u64().unwrap() as usize;
+                let time = |k: &str| n[k].as_f64().unwrap();
+                let grace = n["grace"] == true;
+                (
+                    time("start"),
+                    time("end"),
+                    &source[at("from")..at("to")],
+                    grace,
+                )
+            })
+            .collect();
+        assert_eq!(
+            words,
+            [
+                (0.0, 0.125, "D5", true),
+                (0.0, 2.0, "C5/2!tr", false),
+                (2.0, 2.125, "E5", true),
+                (2.0, 3.0, "D5/4!turn", false),
+                (3.0, 4.0, "[C5 E5]!mordent", false),
+                (4.0, 6.0, "C5/2!tr~", false),
+                (6.0, 8.0, "C5/2", false),
+                (8.0, 8.125, "D5", true),
+                (8.0, 12.0, "C5/1", false),
+            ]
+        );
     }
 
     #[test]

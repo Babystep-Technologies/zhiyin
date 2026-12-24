@@ -2602,6 +2602,11 @@ impl Marks {
                 n.ornament = self.ornament;
                 n.finger = self.finger;
                 shift(&mut n.tie);
+                // The note was read without its marks: with a `~`, its place stopped short of the end.
+                if n.span.start >= marks_at {
+                    n.span.start += self.removed as u32;
+                }
+                n.span.end = word.end;
             }
             Tok::Repeat(r) => {
                 r.ornament = self.ornament;

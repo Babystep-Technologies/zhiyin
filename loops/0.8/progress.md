@@ -55,7 +55,10 @@
 
 **F62 passes:** CI's plain `./verify` at `c9c6ac2`, PASS 3290/3290, selftest 12/12.
 
-## F63: Spotlight with ornaments (2026-12-24), waiting for Q10
+## F63: Spotlight with ornaments (2026-12-24)
 
-- Built, not committed. The timeline now takes grace-note times from the notes before ornaments are played (`written_notes` in `zy-midi`). Before, a grace note after a trill could light up during the trill.
-- Its test found a wrong source position from F59, for a note with both a mark and a tie. The fix changes three approved snapshots, so F63 waits for Marshall's answer to Q10.
+- The timeline takes grace-note times from the notes before ornaments are played (`written_notes` in `zy-midi`). Before, a grace note after a trill could light up during the trill. An ornament stays one word and one printed note for as long as its note.
+- Its test found a wrong source position from F59: a note with both a mark and a tie was recorded without its last characters (`C5/2!` for `C5/2!tr~`). Fixed in the lexer. Error messages that quote such a note are right now too. Three approved `ir` snapshots each change one number (Q10, approved by Marshall).
+- P46 and two more browser tests (grace notes after ornaments; a tied trill) are in `spotlight-ornaments.spec.mjs`.
+- Evidence: `cargo test` and clippy; 385 fixtures through every layer including the render, 2858 checks; 376 WebAssembly comparisons; 56 browser tests on port 4273; selftest 12/12. CI's plain `./verify` is the full check.
+- For F64: the Spotlight test over every example changes as Q11 says (approved by Marshall).

@@ -95,8 +95,9 @@ fn expand(tempo: u32, style: OrnamentStyle, note: &MidiNote, ornament: Ornament)
 }
 
 /// Every note as written, one for each printed note that is struck, with grace notes given their
-/// time; and which of them, by index, have an ornament to be played in their place.
-fn written_notes(piece: &Piece) -> (Vec<MidiNote>, Vec<(usize, Ornament)>) {
+/// time; and which of them, by index, have an ornament to be played in their place. The playground
+/// times its marks by these, because an ornament is one note on the page (contract 0.8, D12).
+pub fn written_notes(piece: &Piece) -> (Vec<MidiNote>, Vec<(usize, Ornament)>) {
     let mut out: Vec<MidiNote> = Vec::new();
     let mut ornaments = Vec::new();
     for (i, part) in piece.parts.iter().enumerate() {
