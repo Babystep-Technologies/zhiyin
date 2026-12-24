@@ -14,3 +14,11 @@ serde_json = "1"
 num-rational = "0.4"
 num-integer = "0.1"
 insta = "1"
+
+# Making the sound is most of the work in ./verify, and is about 10 times faster optimized. The
+# checks of a debug build (overflow, debug assertions) stay on.
+[profile.dev.package.zy-synth]
+opt-level = 3
+
+[profile.dev.package.rustysynth]
+opt-level = 3
