@@ -22,7 +22,7 @@ test("P8: after Share the address bar follows later edits", async ({ page, conte
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.locator("#source").fill("melody: G4/1");
   await expect(page.locator("#score svg g.note")).toHaveCount(1);
-  await page.locator("#share").click();
+  await page.locator("#share").dispatchEvent("click"); // Share is hidden for now
   await page.locator("#source").fill("melody: A4/2 B");
   await expect(page.locator("#score svg g.note")).toHaveCount(2);
   await expect.poll(async () => sourceOf(context, page.url())).toBe("melody: A4/2 B");
