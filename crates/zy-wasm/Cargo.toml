@@ -11,5 +11,6 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 zhiyin = { path = "../zhiyin" }
+zy-ir = { path = "../zy-ir" }
 serde.workspace = true
 serde_json.workspace = true
