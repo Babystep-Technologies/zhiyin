@@ -1,0 +1,9 @@
+[
+  {
+    "code": "E0216",
+    "severity": "error",
+    "line": 1,
+    "column": 16,
+    "message": "this note already has an ornament"
+  }
+]

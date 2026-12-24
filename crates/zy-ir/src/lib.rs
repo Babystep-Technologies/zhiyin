@@ -250,6 +250,9 @@ pub enum EventKind {
         /// (invariant 10).
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         tie_next: bool,
+        /// The ornament sign printed on its first written piece (contract 0.8, D9).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        ornament: Option<Ornament>,
     },
     /// Notes struck together, with one written length (contract 0.5, D9). The notes are in
     /// strictly rising pitch (invariant 9). A chord lies in one bar, so it has one written piece.
@@ -261,6 +264,9 @@ pub enum EventKind {
         /// the JSON unless it is to be printed.
         #[serde(default, skip_serializing_if = "name_is_unprinted")]
         name: Option<ChordName>,
+        /// An ornament on the chord's highest note (contract 0.8, D3).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        ornament: Option<Ornament>,
     },
     /// A grace note (contract 0.7, D7): a small note with no time of its own in the bar. It sits
     /// at its main note's time with `order` below zero, one event per grace note in written order.
@@ -281,6 +287,43 @@ pub enum EventKind {
         written: Option<Duration>,
         style: RestStyle,
     },
+}
+
+/// The four ornament signs (contract 0.8, D1).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Sign {
+    /// Rapid alternation with the note above.
+    Trill,
+    /// The note, the one below, the note.
+    Mordent,
+    /// The note, the one above, the note.
+    Prall,
+    /// The one above, the note, the one below, the note.
+    Turn,
+}
+
+impl Sign {
+    /// The neighbour notes it plays: (above, below).
+    pub fn neighbours(self) -> (bool, bool) {
+        match self {
+            Sign::Trill | Sign::Prall => (true, false),
+            Sign::Mordent => (false, true),
+            Sign::Turn => (true, true),
+        }
+    }
+}
+
+/// An ornament: one printed sign that stands for several played notes (contract 0.8, D9). The
+/// event stays one note; only the sound reading plays the others. The neighbour notes are worked
+/// out already, from the key and the signs in force where the note is written (invariant 13).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Ornament {
+    pub sign: Sign,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub above: Option<Pitch>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub below: Option<Pitch>,
 }
 
 /// A note letter and its alteration, without an octave: the root or the bass of a chord name.
@@ -394,6 +437,19 @@ impl EventKind {
         }
     }
 
+    /// The ornament on the event, and the note it decorates: a chord's highest.
+    pub fn as_ornament(&self) -> Option<(Ornament, Pitch)> {
+        match self {
+            EventKind::Note {
+                pitch, ornament, ..
+            } => ornament.map(|o| (o, *pitch)),
+            EventKind::Chord {
+                notes, ornament, ..
+            } => ornament.zip(notes.last().map(|n| n.pitch)),
+            _ => None,
+        }
+    }
+
     /// How long the event lasts in the bar, whatever it is. A grace note takes no time (D7).
     pub fn length(&self) -> Time {
         match self {
@@ -446,6 +502,32 @@ impl Letter {
             Letter::G => 7,
             Letter::A => 9,
             Letter::B => 11,
+        }
+    }
+
+    /// The next letter up, and whether it is in the next octave (B to C).
+    pub fn up(self) -> (Letter, bool) {
+        match self {
+            Letter::C => (Letter::D, false),
+            Letter::D => (Letter::E, false),
+            Letter::E => (Letter::F, false),
+            Letter::F => (Letter::G, false),
+            Letter::G => (Letter::A, false),
+            Letter::A => (Letter::B, false),
+            Letter::B => (Letter::C, true),
+        }
+    }
+
+    /// The next letter down, and whether it is in the octave below (C to B).
+    pub fn down(self) -> (Letter, bool) {
+        match self {
+            Letter::C => (Letter::B, true),
+            Letter::D => (Letter::C, false),
+            Letter::E => (Letter::D, false),
+            Letter::F => (Letter::E, false),
+            Letter::G => (Letter::F, false),
+            Letter::A => (Letter::G, false),
+            Letter::B => (Letter::A, false),
         }
     }
 
@@ -620,6 +702,7 @@ fn validate_staff(staff: &Staff, ids: &mut std::collections::HashSet<u32>) -> Re
                     notes,
                     written,
                     name,
+                    ..
                 } => {
                     // Invariant 9: at least one note, strictly rising by key, one per letter and octave.
                     if notes.is_empty() {
@@ -776,6 +859,8 @@ fn validate_staff(staff: &Staff, ids: &mut std::collections::HashSet<u32>) -> Re
         // event, and no tie is left open at the end.
         let mut wanted: Vec<Pitch> = Vec::new();
         for event in &voice.events {
+            validate_ornament(&event.kind, &wanted)
+                .map_err(|msg| Invalid(format!("staff {}: event {} {msg}", staff.id, event.id)))?;
             let here: Vec<Pitch> = match &event.kind {
                 EventKind::Note { pitch, .. } => vec![*pitch],
                 EventKind::Chord { notes, .. } => notes.iter().map(|n| n.pitch).collect(),
@@ -817,6 +902,62 @@ fn validate_staff(staff: &Staff, ids: &mut std::collections::HashSet<u32>) -> Re
                 fmt_time(cursor),
                 fmt_time(expected_start)
             ));
+        }
+    }
+    Ok(())
+}
+
+/// Invariant 13 (contract 0.8, D9): an ornament has exactly the neighbours its sign needs, each on
+/// the next letter and at least a semitone away on the right side; none is a note of its own
+/// chord; and the note it decorates is struck, not held by a tie from before (`tied_in`).
+fn validate_ornament(kind: &EventKind, tied_in: &[Pitch]) -> Result<(), String> {
+    let Some((ornament, main)) = kind.as_ornament() else {
+        return Ok(());
+    };
+    if tied_in.contains(&main) {
+        return Err("has an ornament on a note held by a tie".into());
+    }
+    let step = |up: bool| {
+        let (letter, wraps) = if up {
+            main.letter.up()
+        } else {
+            main.letter.down()
+        };
+        let octave = main.octave
+            + if !wraps {
+                0
+            } else if up {
+                1
+            } else {
+                -1
+            };
+        (letter, octave)
+    };
+    let (above, below) = ornament.sign.neighbours();
+    for (needed, neighbour, up) in [
+        (above, ornament.above, true),
+        (below, ornament.below, false),
+    ] {
+        if needed != neighbour.is_some() {
+            return Err("has an ornament with the wrong neighbour notes".into());
+        }
+        let Some(n) = neighbour else { continue };
+        let right_side = if up {
+            n.midi() > main.midi()
+        } else {
+            n.midi() < main.midi()
+        };
+        if (n.letter, n.octave) != step(up)
+            || !right_side
+            || !(-2..=2).contains(&n.alter)
+            || !(0..=127).contains(&n.midi())
+        {
+            return Err("has an ornament whose neighbour is not the next note".into());
+        }
+        if let Some((notes, _)) = kind.as_chord()
+            && notes.iter().any(|c| c.pitch.midi() == n.midi())
+        {
+            return Err("has an ornament whose neighbour is already in the chord".into());
         }
     }
     Ok(())
@@ -987,6 +1128,7 @@ mod tests {
             written: Duration { base: 4, dots: 0 },
             tied: Vec::new(),
             tie_next: false,
+            ornament: None,
         };
         let notes = vec![note.clone(), quarter_rest(), note.clone(), note.clone()];
         assert!(one_bar(notes).validate().is_ok());
@@ -1053,6 +1195,7 @@ mod tests {
             written: Duration { base: 2, dots: 0 },
             tied: vec![quarter],
             tie_next: false,
+            ornament: None,
         };
         assert_eq!(tied.length(), Ratio::new(3, 4));
         let single = EventKind::Note {
@@ -1060,6 +1203,7 @@ mod tests {
             written: quarter,
             tied: Vec::new(),
             tie_next: false,
+            ornament: None,
         };
         assert!(one_bar(vec![tied, single]).validate().is_ok());
     }
@@ -1090,6 +1234,7 @@ mod tests {
             written: whole,
             tied: vec![whole],
             tie_next: false,
+            ornament: None,
         };
         assert!(two(ok).validate().is_ok());
         // A piece of a whole starting half-way through a bar crosses the barline: invalid.
@@ -1098,6 +1243,7 @@ mod tests {
             written: half,
             tied: vec![whole, half],
             tie_next: false,
+            ornament: None,
         };
         assert!(two(bad).validate().is_err());
     }
@@ -1121,6 +1267,7 @@ mod tests {
                 bass,
                 print,
             }),
+            ornament: None,
         }
     }
 
@@ -1184,6 +1331,7 @@ mod tests {
             written: Duration { base: 4, dots: 0 },
             tied: Vec::new(),
             tie_next: false,
+            ornament: None,
         })
         .unwrap();
         assert!(!json.contains("tied"), "{json}");
@@ -1204,6 +1352,7 @@ mod tests {
                 .collect(),
             written: Duration { base: 1, dots: 0 },
             name: None,
+            ornament: None,
         }
     }
 
@@ -1246,6 +1395,7 @@ mod tests {
             written: half,
             tied: Vec::new(),
             tie_next,
+            ornament: None,
         };
         let chord = |pitches: &[(Pitch, bool)]| EventKind::Chord {
             notes: pitches
@@ -1254,6 +1404,7 @@ mod tests {
                 .collect(),
             written: half,
             name: None,
+            ornament: None,
         };
         // A note tied to a chord that has its pitch, and a chord pitch tied to a note.
         assert!(
@@ -1282,5 +1433,89 @@ mod tests {
                 .validate()
                 .is_err()
         );
+    }
+
+    #[test]
+    fn invariant_13_an_ornament_has_the_right_neighbours() {
+        let p = |letter, alter, octave| Pitch {
+            letter,
+            alter,
+            octave,
+        };
+        let on = |sign, above, below| EventKind::Note {
+            pitch: p(Letter::B, 0, 4),
+            written: Duration { base: 1, dots: 0 },
+            tied: Vec::new(),
+            tie_next: false,
+            ornament: Some(Ornament { sign, above, below }),
+        };
+        let ok = |kind| one_bar(vec![kind]).validate().is_ok();
+        let c5 = Some(p(Letter::C, 0, 5));
+        let a4 = Some(p(Letter::A, 0, 4));
+        assert!(ok(on(Sign::Prall, c5, None)));
+        assert!(ok(on(Sign::Mordent, None, a4)));
+        assert!(ok(on(Sign::Turn, c5, a4)));
+        // A neighbour missing, or one too many.
+        assert!(!ok(on(Sign::Turn, c5, None)));
+        assert!(!ok(on(Sign::Prall, c5, a4)));
+        // The wrong letter, the wrong octave, and the same key as the note itself.
+        assert!(!ok(on(Sign::Prall, Some(p(Letter::D, 0, 5)), None)));
+        assert!(!ok(on(Sign::Prall, Some(p(Letter::C, 0, 6)), None)));
+        assert!(!ok(on(Sign::Prall, Some(p(Letter::C, -1, 5)), None)));
+
+        // In a chord the highest note is decorated, and its neighbour is not a chord note.
+        let decorated = |pitches: &[(Letter, i8, i8)], below| {
+            let EventKind::Chord { notes, written, .. } = chord(pitches) else {
+                unreachable!()
+            };
+            EventKind::Chord {
+                notes,
+                written,
+                name: None,
+                ornament: Some(Ornament {
+                    sign: Sign::Mordent,
+                    above: None,
+                    below,
+                }),
+            }
+        };
+        assert!(ok(decorated(&[(Letter::E, 0, 4), (Letter::B, 0, 4)], a4)));
+        assert!(!ok(decorated(&[(Letter::A, 0, 4), (Letter::B, 0, 4)], a4)));
+    }
+
+    #[test]
+    fn invariant_13_a_held_note_has_no_ornament() {
+        let half = |tie_next, ornament| EventKind::Chord {
+            notes: vec![ChordNote {
+                pitch: Pitch {
+                    letter: Letter::C,
+                    alter: 0,
+                    octave: 5,
+                },
+                tie_next,
+            }],
+            written: Duration { base: 2, dots: 0 },
+            name: None,
+            ornament,
+        };
+        let prall = Some(Ornament {
+            sign: Sign::Prall,
+            above: Some(Pitch {
+                letter: Letter::D,
+                alter: 0,
+                octave: 5,
+            }),
+            below: None,
+        });
+        let ok = |events| one_bar(events).validate().is_ok();
+        assert!(ok(vec![half(true, prall), half(false, None)]));
+        assert!(ok(vec![half(false, None), half(false, prall)]));
+        assert!(!ok(vec![half(true, None), half(false, prall)]));
+    }
+
+    #[test]
+    fn a_plain_note_has_no_ornament_field_in_json() {
+        let json = serde_json::to_string(&chord(&[(Letter::C, 0, 4)])).unwrap();
+        assert!(!json.contains("ornament"), "{json}");
     }
 }

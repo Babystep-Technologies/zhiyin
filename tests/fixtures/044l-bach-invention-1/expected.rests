@@ -1,0 +1,5 @@
+# Contract 0.8, section 6, 044l-bach-invention-1.
+# staff bar start length style
+pno.rh 1 0 1/16 normal
+pno.lh 1 0 1/2 normal
+pno.lh 1 1/2 1/16 normal

@@ -1,0 +1,7 @@
+# Added in F59, not in the contract: an ornament on a note split at the barline (H0401).
+# staff   bar  start  length  pitch   (start counts from the beginning of the piece, in whole notes)
+melody 1 0 1/4 C4
+melody 1 1/4 1/32 D4
+melody 1 9/32 1/32 E4
+melody 1 5/16 11/16 D4
+melody 2 1 1/2 E4

@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0216",
+    "severity": "error",
+    "line": 1,
+    "column": 15,
+    "message": "a chord's ornament goes after the `]`",
+    "help": "such as `[C4 E4]/1!tr`; it decorates the highest note"
+  }
+]

@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0120",
+    "severity": "error",
+    "line": 1,
+    "column": 13,
+    "message": "`!trill` is not a mark of zhiyin",
+    "help": "did you mean `!tr`?"
+  }
+]

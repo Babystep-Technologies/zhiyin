@@ -12,7 +12,7 @@ use std::collections::{HashMap, HashSet};
 use std::fmt::Write;
 use zy_ir::{
     ChordName, Clef, Duration, Event, EventKind, Letter, Mode, Piece, Pitch, PitchClass, RestStyle,
-    Time, midi_channel,
+    Sign, Time, midi_channel,
 };
 
 /// Lowers a piece to a MusicXML 4.0 document.
@@ -171,6 +171,7 @@ pub fn write(piece: &Piece) -> String {
                         tie_start,
                         tie_stop,
                         chord,
+                        ornament,
                     } = slot.what
                     {
                         out.push_str("      <note>\n");
@@ -208,13 +209,13 @@ pub fn write(piece: &Piece) -> String {
                                 carried.insert(at);
                             }
                             out.push_str(&staff_tag);
-                            write_tied(&mut out, tie_start, tie_stop);
+                            write_notations(&mut out, tie_start, tie_stop, ornament);
                             out.push_str("      </note>\n");
                             continue;
                         }
                         out.push_str(&accidental(pitch, from_key, &mut in_force, ended_altered));
                         out.push_str(&staff_tag);
-                        write_tied(&mut out, tie_start, tie_stop);
+                        write_notations(&mut out, tie_start, tie_stop, ornament);
                         out.push_str("      </note>\n");
                     } else if let Slot::Grace {
                         pitch,
@@ -389,6 +390,7 @@ enum Slot {
         tie_stop: bool,
         /// A later note of a chord: it starts with `<chord/>`.
         chord: bool,
+        ornament: Option<Sign>,
     },
     Rest {
         length: Time,
@@ -411,6 +413,7 @@ fn slots(events: &[Event]) -> Vec<Placed> {
     let mut tied_in: Vec<Pitch> = Vec::new();
     for event in events {
         let mut tied_out: Vec<Pitch> = Vec::new();
+        let ornament = event.kind.as_ornament().map(|(o, _)| o.sign);
         if let Some((pitch, pieces)) = event.kind.as_note_pieces() {
             let tie_next = matches!(event.kind, EventKind::Note { tie_next: true, .. });
             let mut at = event.at.time;
@@ -424,6 +427,8 @@ fn slots(events: &[Event]) -> Vec<Placed> {
                         tie_start: i < last || tie_next,
                         tie_stop: i > 0 || tied_in.contains(&pitch),
                         chord: false,
+                        // The sign is on the first written piece (contract 0.8, D10).
+                        ornament: ornament.filter(|_| i == 0),
                     },
                     harmony: None,
                 });
@@ -448,6 +453,7 @@ fn slots(events: &[Event]) -> Vec<Placed> {
                         tie_start: n.tie_next,
                         tie_stop: tied_in.contains(&n.pitch),
                         chord: i > 0,
+                        ornament: ornament.filter(|_| i + 1 == notes.len()),
                     },
                     harmony: if i == 0 { harmony.clone() } else { None },
                 });
@@ -545,15 +551,28 @@ fn group_graces(events: &[Event], out: &mut [Placed]) {
     }
 }
 
-/// The `<notations>` of a note that starts or ends a tie.
-fn write_tied(out: &mut String, tie_start: bool, tie_stop: bool) {
-    if tie_start || tie_stop {
+/// The `<notations>` of a note that starts or ends a tie or has an ornament. MusicXML's
+/// `<mordent>` is the sign with the vertical line, which goes to the note below.
+fn write_notations(out: &mut String, tie_start: bool, tie_stop: bool, ornament: Option<Sign>) {
+    if tie_start || tie_stop || ornament.is_some() {
         out.push_str("        <notations>");
         if tie_stop {
             out.push_str("<tied type=\"stop\"/>");
         }
         if tie_start {
             out.push_str("<tied type=\"start\"/>");
+        }
+        if let Some(sign) = ornament {
+            let element = match sign {
+                Sign::Trill => "trill-mark",
+                Sign::Mordent => "mordent",
+                Sign::Prall => "inverted-mordent",
+                Sign::Turn => "turn",
+            };
+            let _ = write!(
+                out,
+                "<ornaments><{element} placement=\"above\"/></ornaments>"
+            );
         }
         out.push_str("</notations>\n");
     }

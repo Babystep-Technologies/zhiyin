@@ -3,7 +3,9 @@
 None of these checks use zhiyin's own code to read the outputs:
   4. schema     xmllint validates score.musicxml against the official MusicXML 4.0 XSD
   5. reader     music21 reads the MusicXML and mido reads the MIDI file; both must equal expected.notes;
-                the rests must equal expected.rests, and no MIDI note may sound inside one
+                the rests must equal expected.rests, and no MIDI note may sound inside one;
+                an ornament in the score is worked out here, and expected.marks lists every
+                ornament sign and finger number the score prints
   6. diagnostics diagnostics.json must equal expected.diagnostics (error fixtures)
   7. render     Verovio renders the MusicXML to SVG without errors
 
@@ -146,6 +148,7 @@ def notes_from_musicxml(xml: Path, modern: bool = False) -> list[dict]:
                 notes.append((single, where))
         notes = time_graces(notes, tempo_of(xml), printed_graces(xml).get(staff, []), modern, [r for r in all_rests if r["staff"] == staff])
         signs = printed.get(staff, [])
+        ornaments = printed_ornaments(xml).get(staff, [])
         for i, (n, (bar, start, length)) in enumerate(notes):
             p = n.pitch
             alter = int(p.accidental.alter) if p.accidental is not None else 0
@@ -177,8 +180,96 @@ def notes_from_musicxml(xml: Path, modern: bool = False) -> list[dict]:
             }
             if n.duration.isGrace and "taken_from_before" in n.editorial:
                 row["before_beat"] = True
+            if i < len(ornaments) and ornaments[i] is not None:
+                row["ornament"] = ornaments[i]
             rows.append(row)
-    return rows
+    return play_ornaments(rows, tempo_of(xml), bar_starts(xml))
+
+
+def bar_starts(xml: Path) -> list[tuple[Fraction, int]]:
+    """Where each bar starts, in whole notes, and its number, from the time signatures."""
+    out, at, length = [], Fraction(0), Fraction(1)
+    for measure in ET.parse(xml).getroot().find("part").findall("measure"):
+        time = measure.find("attributes/time")
+        if time is not None:
+            length = Fraction(int(time.findtext("beats")), int(time.findtext("beat-type")))
+        out.append((at, int(measure.get("number"))))
+        at += length
+    return out
+
+
+# The ornament signs of contract 0.8 (D10), and what this file calls them.
+ORNAMENTS = {"trill-mark": "tr", "mordent": "mordent", "inverted-mordent": "prall", "turn": "turn"}
+
+
+def printed_ornaments(xml: Path) -> dict[str, list[dict | None]]:
+    """For each printed note, per staff in document order, its ornament and the keys of the notes
+    above and below it (contract 0.8, D5), worked out as a player reads them off the page: the next
+    line or space, with the key signature and the signs printed before it in the bar."""
+    out: dict[str, list[dict | None]] = {}
+    order = "CDEFGAB"
+    for part in ET.parse(xml).getroot().iter("part"):
+        multi = part.find(".//staves") is not None
+        fifths = 0
+        for measure in part.findall("measure"):
+            in_force: dict[tuple[str, str, int], int] = {}
+            for el in measure:
+                if el.tag == "attributes" and el.find("key") is not None:
+                    fifths = int(el.findtext("key/fifths"))
+                if el.tag != "note" or el.find("rest") is not None:
+                    continue
+                name = part.get("id")
+                if multi:
+                    name += ".rh" if (el.findtext("staff") or "1") == "1" else ".lh"
+                step, octave = el.findtext("pitch/step"), int(el.findtext("pitch/octave"))
+                alter = int(el.findtext("pitch/alter") or 0)
+                if el.find("accidental") is not None:
+                    in_force[(name, step, octave)] = alter
+                sharps, flats = "FCGDAEB"[: max(fifths, 0)], "BEADGCF"[: max(-fifths, 0)]
+                main = midi_of(step, alter, octave)
+
+                def next_note(direction: int) -> int:
+                    place = 7 * octave + order.index(step) + direction
+                    letter, its_octave = order[place % 7], place // 7
+                    plain = (letter in sharps) - (letter in flats)
+                    key = midi_of(letter, in_force.get((name, letter, its_octave), plain), its_octave)
+                    # Never the same key as the note, nor on its other side: a semitone at least.
+                    return max(key, main + 1) if direction > 0 else min(key, main - 1)
+
+                kinds = [ORNAMENTS[o.tag] for o in el.findall("notations/ornaments/*") if o.tag in ORNAMENTS]
+                found = {"kind": kinds[0], "above": next_note(1), "below": next_note(-1)} if kinds else None
+                out.setdefault(name, []).append(found)
+    return out
+
+
+def play_ornaments(rows: list[dict], tempo: int, bars: list[tuple[Fraction, int]]) -> list[dict]:
+    """The notes each ornament stands for, in place of the note it is printed on (contract 0.8, D4).
+
+    A mordent is the note, the one below, the note; a prall the same with the one above. The first
+    two sound 1/16 of a second each (tempo/960 of a quarter note), but together at most half of
+    what the note sounds; rounded down to whole MIDI ticks. The last one keeps the rest."""
+    out = []
+    for row in rows:
+        ornament = row.pop("ornament", None)
+        if ornament is None:
+            out.append(row)
+            continue
+        ticks = int(row["length"] * TICKS_PER_WHOLE)
+        main = midi_of(*row["pitch"])
+        if ornament["kind"] in ("mordent", "prall"):
+            each = min(tempo * (TICKS_PER_WHOLE // 4) // 960, ticks // 2 // 2)
+            other = ornament["below"] if ornament["kind"] == "mordent" else ornament["above"]
+            played = [(main, each), (other, each), (main, ticks - 2 * each)]
+        else:
+            row.setdefault("bad_tie", []).append(f"the ornament {ornament['kind']} is not built yet")
+            played = [(main, ticks)]
+        at = row["start"]
+        for key, length in played:
+            length = Fraction(length, TICKS_PER_WHOLE)
+            bar = max((start, number) for start, number in bars if start <= at)[1]
+            out.append({**row, "bar": bar, "start": at, "length": length, "key": key})
+            at += length
+    return out
 
 
 def tempo_of(xml: Path) -> int:
@@ -416,8 +507,15 @@ def check_reader(fixture: Path, out: Path) -> dict:
             problems.append(f"MusicXML note {i + 1}: expected {fmt_row(e) if e else 'nothing'}, got {fmt_row(g) if g else 'nothing'}")
             continue
         keys = ["staff", "bar", "start", "length", "pitch"] + (["sign"] if check_sign and "sign" in e else [])
+        if "key" in g:
+            # A note an ornament plays is known by its key, not its spelling: no reader prints it.
+            keys.remove("pitch")
+            g["pitch"] = e["pitch"] if midi_of(*e["pitch"]) == g["key"] else ("C", 0, -1)
+            if midi_of(*e["pitch"]) != g["key"]:
+                problems.append(f"MusicXML note {i + 1}: expected {fmt_row(e)}, but the ornament plays key {g['key']}")
+                continue
         if any(e[k] != g[k] for k in keys):
-            g_show = {k: g[k] for k in keys}
+            g_show = {k: g[k] for k in [*keys, "pitch"]}
             problems.append(f"MusicXML note {i + 1}: expected {fmt_row(e)}, got {fmt_row(g_show)}")
 
     midi = notes_from_midi(mid)
@@ -530,6 +628,60 @@ def check_names(fixture: Path, out: Path) -> dict:
     return result("5-names", not problems, "\n".join(problems[:6]))
 
 
+def marks_from_musicxml(xml: Path) -> list[tuple]:
+    """Every ornament and finger number of the score (contract 0.8, D10), read straight from the
+    XML: the staff, the bar, the written start in whole notes, the pitch, the mark and its side."""
+    sign = {-2: "bb", -1: "b", 0: "", 1: "#", 2: "##"}
+    rows = []
+    for part_el in ET.parse(xml).getroot().iter("part"):
+        multi = part_el.find(".//staves") is not None
+        divisions, measure_start = 1, 0
+        for measure in part_el.findall("measure"):
+            pos, onset, longest = measure_start, measure_start, measure_start
+            for child in measure:
+                if child.tag == "attributes":
+                    divisions = int(child.findtext("divisions") or divisions)
+                elif child.tag == "backup":
+                    pos -= int(child.findtext("duration"))
+                elif child.tag == "forward":
+                    pos += int(child.findtext("duration"))
+                elif child.tag == "note":
+                    if child.find("chord") is None:
+                        onset = pos
+                        pos += int(child.findtext("duration") or 0)
+                    longest = max(longest, pos)
+                    staff = part_el.get("id")
+                    if multi:
+                        staff += ".rh" if (child.findtext("staff") or "1") == "1" else ".lh"
+                    marks = [(ORNAMENTS.get(o.tag, o.tag), o.get("placement") or "unplaced") for o in child.findall("notations/ornaments/*")]
+                    marks += [(f"finger={f.text}", f.get("placement") or "unplaced") for f in child.findall("notations/technical/fingering")]
+                    for mark, place in marks:
+                        pitch = child.findtext("pitch/step") + sign[int(child.findtext("pitch/alter") or 0)] + child.findtext("pitch/octave")
+                        rows.append((staff, int(measure.get("number")), Fraction(onset, 4 * divisions), pitch, mark, place))
+            measure_start = longest
+    return rows
+
+
+def check_marks(fixture: Path, out: Path) -> dict:
+    """expected.marks: `staff bar start pitch mark place` per printed ornament or finger number."""
+    xml = out / "score.musicxml"
+    path = fixture / "expected.marks"
+    got = sorted(marks_from_musicxml(xml)) if xml.exists() else []
+    if not path.exists():
+        if got:
+            return result("5-marks", False, "the score prints ornaments or fingers but expected.marks is missing")
+        return result("5-marks", True)
+    expected = []
+    for line in path.read_text().splitlines():
+        if line.strip() and not line.startswith("#"):
+            staff, bar, start, pitch, mark, place = line.split()
+            expected.append((staff, int(bar), Fraction(start), pitch, mark, place))
+    show = lambda rows: "; ".join(" ".join(map(str, r)) for r in rows) or "nothing"
+    missing, extra = [r for r in expected if r not in got], [r for r in got if r not in expected]
+    ok = sorted(expected) == got
+    return result("5-marks", ok, "" if ok else f"missing from the score: {show(missing)}\nnot expected: {show(extra)}")
+
+
 def check_diagnostics(fixture: Path, out: Path) -> dict:
     got = json.loads((out / "diagnostics.json").read_text())
     expected_path = fixture / "expected.diagnostics"
@@ -572,6 +724,7 @@ def main() -> int:
     results.append(check_schema(xml) if xml.exists() else result("4-schema", True, "skipped: no score"))
     results.append(check_reader(fixture, out))
     results.append(check_names(fixture, out))
+    results.append(check_marks(fixture, out))
     results.append(check_diagnostics(fixture, out))
     if render:
         results.append(check_render(out))

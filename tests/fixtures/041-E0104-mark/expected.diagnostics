@@ -1,9 +1,0 @@
-[
-  {
-    "code": "E0104",
-    "severity": "error",
-    "line": 1,
-    "column": 20,
-    "message": "put a space before `!sym`"
-  }
-]

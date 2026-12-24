@@ -1,0 +1,9 @@
+# Contract 0.8, section 6, 044e-sign-in-bar.
+# staff   bar  start  length  pitch   (start counts from the beginning of the piece, in whole notes)
+melody 1 0 1/4 Bb4
+melody 1 1/4 1/32 A4
+melody 1 9/32 1/32 Bb4
+melody 1 5/16 3/16 A4
+melody 2 1 1/32 A4
+melody 2 33/32 1/32 B4
+melody 2 17/16 3/16 A4

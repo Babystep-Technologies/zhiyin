@@ -1,0 +1,22 @@
+# Contract 0.8, section 6, 044l-bach-invention-1.
+# staff   bar  start  length  pitch   (start counts from the beginning of the piece, in whole notes)
+pno.rh 1 1/16 1/16 C4
+pno.rh 1 1/8 1/16 D4
+pno.rh 1 3/16 1/16 E4
+pno.rh 1 1/4 1/16 F4
+pno.rh 1 5/16 1/16 D4
+pno.rh 1 3/8 1/16 E4
+pno.rh 1 7/16 1/16 C4
+pno.rh 1 1/2 1/8 G4
+pno.rh 1 5/8 1/8 C5
+pno.rh 1 3/4 1/32 B4
+pno.rh 1 25/32 1/32 A4
+pno.rh 1 13/16 1/16 B4
+pno.rh 1 7/8 1/8 C5
+pno.lh 1 9/16 1/16 C3
+pno.lh 1 5/8 1/16 D3
+pno.lh 1 11/16 1/16 E3
+pno.lh 1 3/4 1/16 F3
+pno.lh 1 13/16 1/16 D3
+pno.lh 1 7/8 1/16 E3
+pno.lh 1 15/16 1/16 C3

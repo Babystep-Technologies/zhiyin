@@ -1,0 +1,9 @@
+[
+  {
+    "code": "E0505",
+    "severity": "error",
+    "line": 1,
+    "column": 13,
+    "message": "the lower note of `!mordent` is below C0, the lowest pitch"
+  }
+]

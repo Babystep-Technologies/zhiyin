@@ -40,3 +40,9 @@ Fixture 044l is bar 1 of Bach's Invention No. 1, one of V1's two test pieces. Th
 ## Gate A · 2026-12-24 · Marshall
 
 "the Bach bar is right, approved, start implementing". Q1 to Q7 are approved as recommended. Q8: Marshall checked bar 1 of the Invention, with the mordent on the right hand's B, so fixture 044l keeps Bach's name.
+
+## Q9 · 2026-12-24 · F59 · an ornament after a chord written by name
+
+The signs of a named chord do not last to the barline in zhiyin (0.6, R16): after `[C4 m]`, which holds an E-flat, a plain `E4` is E natural, and the score prints a natural sign to say so. In `melody: [C4 m]/2 D4/2!prall`, D5's rule ("the pitch a plain letter would have if written there") therefore gives the prall an E natural. But no E is printed there, so no natural sign is either, and a player looking at the E-flat just before would play E-flat. D5 also says a player reads it the same way; here the two halves disagree.
+
+**Recommendation:** for an ornament, count the named chord's signs as in force, so the sound is what a player reads from the page. The alternative is to keep the rule for plain letters, which is what F59 does for now; no fixture covers it. It affects only ornaments next to an altered note of a named chord in the same bar.

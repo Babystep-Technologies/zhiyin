@@ -1,0 +1,6 @@
+# Contract 0.8, section 6, 044d-slow-tempo.
+# staff   bar  start  length  pitch   (start counts from the beginning of the piece, in whole notes)
+melody 1 0 1/64 C5
+melody 1 1/64 1/64 B4
+melody 1 1/32 15/32 C5
+melody 1 1/2 1/2 G4

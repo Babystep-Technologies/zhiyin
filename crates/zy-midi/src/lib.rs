@@ -4,7 +4,7 @@
 //! Track 0 holds the tempo and time signature; each part gets its own track,
 //! named after the part, on its own channel, with its General MIDI program.
 
-use zy_ir::{Duration, EventKind, OrnamentStyle, Piece, Pitch, Time, midi_channel};
+use zy_ir::{Duration, EventKind, Ornament, OrnamentStyle, Piece, Pitch, Sign, Time, midi_channel};
 
 pub const TICKS_PER_QUARTER: i64 = 960;
 const VELOCITY: u8 = 80;
@@ -27,7 +27,59 @@ fn to_ticks(t: Time) -> i64 {
 
 /// The notes the MIDI file will contain, in track order, then time order.
 pub fn notes(piece: &Piece) -> Vec<MidiNote> {
+    let (struck, ornaments) = written_notes(piece);
+    // Ornaments are worked out last, on what each note really sounds: after its grace notes, with
+    // everything tied to it, and less what it gives to grace notes after it (contract 0.8, D3).
+    let mut ornaments = ornaments.into_iter().peekable();
+    let mut out = Vec::new();
+    for (index, note) in struck.into_iter().enumerate() {
+        match ornaments.next_if(|(at, _)| *at == index) {
+            Some((_, ornament)) => out.extend(expand(piece.tempo, &note, ornament)),
+            None => out.push(note),
+        }
+    }
+    out
+}
+
+/// The notes an ornament plays in place of `note`, which they fill exactly.
+fn expand(tempo: u32, note: &MidiNote, ornament: Ornament) -> Vec<MidiNote> {
+    let main = note.key;
+    let key = |p: Option<Pitch>| p.map_or(main, |p| p.midi() as u8);
+    let (above, below) = (key(ornament.above), key(ornament.below));
+    // The notes before the last, which all sound equally long, and that length in ticks.
+    let (quick, each) = match ornament.sign {
+        // D4: as quick as acciaccaturas, and together at most half of the note.
+        Sign::Prall => (vec![main, above], acciaccatura_ticks(tempo, 2, note.length)),
+        Sign::Mordent => (vec![main, below], acciaccatura_ticks(tempo, 2, note.length)),
+        // Built with F60; `compile` does not let them through before that.
+        Sign::Trill | Sign::Turn => (Vec::new(), 0),
+    };
+    // Too short to divide: the note alone.
+    let quick = if each > 0 { quick } else { Vec::new() };
+    let last = note.length - each * quick.len() as i64;
+    let mut start = note.start;
+    quick
+        .into_iter()
+        .map(|key| (key, each))
+        .chain([(main, last)])
+        .map(|(key, length)| {
+            let played = MidiNote {
+                key,
+                start,
+                length,
+                ..note.clone()
+            };
+            start += length;
+            played
+        })
+        .collect()
+}
+
+/// Every note as written, one for each printed note that is struck, with grace notes given their
+/// time; and which of them, by index, have an ornament to be played in their place.
+fn written_notes(piece: &Piece) -> (Vec<MidiNote>, Vec<(usize, Ornament)>) {
     let mut out: Vec<MidiNote> = Vec::new();
+    let mut ornaments = Vec::new();
     for (i, part) in piece.parts.iter().enumerate() {
         for staff in &part.staves {
             for voice in &staff.voices {
@@ -143,13 +195,19 @@ pub fn notes(piece: &Piece) -> Vec<MidiNote> {
                             next_open.push((key, index));
                         }
                     }
+                    // A chord's notes are stored low to high, and its highest is decorated (D3).
+                    if let (Some((ornament, _)), Some(&index)) =
+                        (event.kind.as_ornament(), sounding.last())
+                    {
+                        ornaments.push((index, ornament));
+                    }
                     open = next_open;
                     before = Some((sounding, length));
                 }
             }
         }
     }
-    out
+    (out, ornaments)
 }
 
 /// How long each of `count` acciaccaturas sounds, in ticks (contract 0.7, D6): 1/16 of a second,

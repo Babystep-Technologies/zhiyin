@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0109",
+    "severity": "error",
+    "line": 1,
+    "column": 13,
+    "message": "`~` comes last on a note",
+    "help": "`C4/2!tr~`"
+  }
+]

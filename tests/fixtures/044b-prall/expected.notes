@@ -1,0 +1,8 @@
+# Contract 0.8, section 6, 044b-prall.
+# staff   bar  start  length  pitch   (start counts from the beginning of the piece, in whole notes)
+melody 1 0 1/32 G4
+melody 1 1/32 1/32 A4
+melody 1 1/16 3/16 G4
+melody 1 1/4 1/4 A4
+melody 1 1/2 1/4 B4
+melody 1 3/4 1/4 C5

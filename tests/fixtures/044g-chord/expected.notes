@@ -1,0 +1,8 @@
+# Contract 0.8, section 6, 044g-chord.
+# staff   bar  start  length  pitch   (start counts from the beginning of the piece, in whole notes)
+melody 1 0 1/2 C4
+melody 1 0 1/2 E4
+melody 1 0 1/32 G4
+melody 1 1/32 1/32 F4
+melody 1 1/16 7/16 G4
+melody 1 1/2 1/2 C4

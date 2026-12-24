@@ -1,9 +1,10 @@
 [
   {
-    "code": "E0208",
+    "code": "E0120",
     "severity": "error",
     "line": 1,
     "column": 14,
-    "message": "ornaments arrive in 0.8"
+    "message": "`!tr` goes right after its note, with no space",
+    "help": "`C4/1!tr`"
   }
 ]

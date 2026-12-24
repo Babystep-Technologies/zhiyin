@@ -1,0 +1,9 @@
+[
+  {
+    "code": "E0216",
+    "severity": "error",
+    "line": 1,
+    "column": 12,
+    "message": "a rest cannot have an ornament"
+  }
+]

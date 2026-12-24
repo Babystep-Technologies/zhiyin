@@ -1,0 +1,5 @@
+# Contract 0.8, section 6, 044k-same-key.
+# staff   bar  start  length  pitch   (start counts from the beginning of the piece, in whole notes)
+melody 1 0 1/32 E#5
+melody 1 1/32 1/32 F#5
+melody 1 1/16 7/16 E#5

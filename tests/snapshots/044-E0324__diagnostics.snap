@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0324",
+    "severity": "error",
+    "line": 1,
+    "column": 19,
+    "message": "this note is held by a tie, so it cannot start an ornament",
+    "help": "write it on the first note of the tie"
+  }
+]

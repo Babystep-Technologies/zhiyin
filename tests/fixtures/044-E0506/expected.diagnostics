@@ -1,0 +1,9 @@
+[
+  {
+    "code": "E0506",
+    "severity": "error",
+    "line": 1,
+    "column": 18,
+    "message": "`!mordent` needs E4, which the chord already holds"
+  }
+]

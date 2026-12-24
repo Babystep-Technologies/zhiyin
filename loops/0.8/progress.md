@@ -10,3 +10,14 @@
 ## Gate A · 2026-12-24 · Marshall approved the 0.8 contract
 
 "the Bach bar is right, approved, start implementing". All recommendations as drafted. Implementation starts with F59.
+
+## F59: `!mordent` and `!prall` (2026-12-24)
+
+- The sign is one field on the note or chord (`Ornament`, with its neighbour notes worked out by the resolver; invariant 13). The score prints the sign; `zy-midi` expands it last, after grace notes, ties and `ornaments modern` have settled what the note really sounds.
+- The lexer takes the `!` marks out of a word, reads the note as before, and puts the ornament back, so every older rule for notes, ties and lengths still applies. All four names are read; `!tr` and `!turn` on a note are E0208 until F60.
+- `tools/oracle.py` works out ornaments from the MusicXML alone (key, printed signs, tempo) and checks `expected.marks` for every fixture.
+- `!sym` and `!nosym` may touch their chord. `C4/1!accent` now says marks arrive in 0.9; it was E0104 "is not a note".
+- Evidence: `cargo test` and clippy; 350 fixtures through every layer including the render, 2586 checks; 341 WebAssembly comparisons; 53 browser tests on port 4273; selftest 12/12. Also 700 random pieces (nine keys, six tempos, both styles, chords, grace notes, ties): the MIDI file equalled the oracle's reading in all of them. CI's plain `./verify` is the full check.
+- Two fixtures are not in the contract: `044m-past-the-barline` (the hint H0401 must keep the ornament in what it tells the person to write) and `044-E0216-chord-name`. `message_style_0_8.rs` checks the new messages. Fixtures with written rests have `expected.rests`.
+- Open: Q9, an ornament next to an altered note of a named chord.
+- Until F63, Spotlight may mark grace notes at the wrong time in a piece that also has ornaments.

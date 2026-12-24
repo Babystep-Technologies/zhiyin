@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0216",
+    "severity": "error",
+    "line": 1,
+    "column": 11,
+    "message": "the length comes before `!tr`",
+    "help": "`C4/1!tr`"
+  }
+]

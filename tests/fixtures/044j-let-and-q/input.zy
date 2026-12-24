@@ -1,0 +1,2 @@
+let tri = [C4 E4 G4]
+melody: tri/4!prall q q!mordent q

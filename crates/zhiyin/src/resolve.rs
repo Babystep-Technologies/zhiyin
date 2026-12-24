@@ -10,14 +10,14 @@
 //! and every bar must fill its time signature (R6). Header defaults are 4/4 and 120 (R3).
 
 use crate::syntax::{
-    BarItem, BarRange, ChordSyntax, File, GraceSyntax, NoteSyntax, RepeatSyntax, RestSyntax,
-    ScopeInfo, StaffLine,
+    BarItem, BarRange, ChordSyntax, File, GraceSyntax, NoteSyntax, OrnamentSyntax, RepeatSyntax,
+    RestSyntax, ScopeInfo, StaffLine,
 };
 use crate::{Diagnostic, Severity, diagnostic, error};
 use std::collections::{HashMap, HashSet};
 use zy_ir::{
-    Bar, ChordNote, Clef, Duration, Event, EventKind, Instrument, Key, KeySpan, Letter, Part,
-    Piece, Pitch, Position, RestStyle, Span, Staff, Time, TimeSig, Voice, fmt_time,
+    Bar, ChordNote, Clef, Duration, Event, EventKind, Instrument, Key, KeySpan, Letter, Ornament,
+    Part, Piece, Pitch, Position, RestStyle, Sign, Span, Staff, Time, TimeSig, Voice, fmt_time,
 };
 
 const DEFAULT_TIME: TimeSig = TimeSig { beats: 4, unit: 4 };
@@ -465,6 +465,16 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                             }
                             // Stored low to high (D5).
                             notes.sort_by_key(|n| n.pitch.midi());
+                            let chord: Vec<Pitch> = notes.iter().map(|n| n.pitch).collect();
+                            let ornament = c.ornament.and_then(|written| {
+                                let here = Ornamented {
+                                    pitches: &chord,
+                                    pending: &pending,
+                                    in_bar: &in_bar,
+                                    key: block.key,
+                                };
+                                here.ornament(source, written, &mut diags)
+                            });
                             let dur = Duration {
                                 base: *base,
                                 dots: *dots,
@@ -516,6 +526,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                                     notes,
                                     written: dur,
                                     name: chord_name(c, file.chord_symbols),
+                                    ornament,
                                 },
                                 src: Some(c.span),
                             });
@@ -540,6 +551,20 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                                 })
                                 .collect();
                             diags.extend(match_ties(source, &pending, &names, true, r.span));
+                            // The signs follow the usual rules for the new position (D7).
+                            for n in &notes {
+                                in_bar.insert((n.pitch.letter, n.pitch.octave), n.pitch.alter);
+                            }
+                            let chord: Vec<Pitch> = notes.iter().map(|n| n.pitch).collect();
+                            let ornament = r.ornament.and_then(|written| {
+                                let here = Ornamented {
+                                    pitches: &chord,
+                                    pending: &pending,
+                                    in_bar: &in_bar,
+                                    key: block.key,
+                                };
+                                here.ornament(source, written, &mut diags)
+                            });
                             set_note_ties(&pending, &names, &mut events[k]);
                             pending.clear();
                             if let Some(tie) = r.tie {
@@ -557,10 +582,6 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                                     });
                                 }
                             }
-                            // The signs follow the usual rules for the new position (D7).
-                            for n in &notes {
-                                in_bar.insert((n.pitch.letter, n.pitch.octave), n.pitch.alter);
-                            }
                             let dur = Duration {
                                 base: *base,
                                 dots: *dots,
@@ -575,6 +596,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                                     notes: notes.clone(),
                                     written: dur,
                                     name: None,
+                                    ornament,
                                 },
                                 src: Some(r.span),
                             });
@@ -609,6 +631,15 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                         octave: *octave,
                     };
                     diags.extend(midi_range(source, n.span, pitch));
+                    let ornament = n.ornament.and_then(|written| {
+                        let here = Ornamented {
+                            pitches: &[pitch],
+                            pending: &pending,
+                            in_bar: &in_bar,
+                            key: block.key,
+                        };
+                        here.ornament(source, written, &mut diags)
+                    });
                     let mut dur = Duration {
                         base: *base,
                         dots: *dots,
@@ -660,6 +691,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                                 written: dur,
                                 tied: more,
                                 tie_next: false,
+                                ornament,
                             },
                             src: Some(n.span),
                         });
@@ -818,6 +850,94 @@ fn midi_range(source: &str, span: Span, pitch: Pitch) -> Option<Diagnostic> {
             )),
         )
     })
+}
+
+/// A note or chord with an ornament, and what decides its neighbour notes: the ties waiting for
+/// it, the signs in force in its bar, and the key.
+struct Ornamented<'a> {
+    /// Low to high; the last one is decorated (contract 0.8, D3).
+    pitches: &'a [Pitch],
+    pending: &'a [Tied],
+    in_bar: &'a HashMap<(Letter, i8), i8>,
+    key: Option<Key>,
+}
+
+impl Ornamented<'_> {
+    /// The ornament with its neighbour notes, or None with one error.
+    fn ornament(
+        &self,
+        source: &str,
+        (sign, at): OrnamentSyntax,
+        diags: &mut Vec<Diagnostic>,
+    ) -> Option<Ornament> {
+        // A note above G9 has its own error.
+        let main = *self.pitches.last().filter(|p| p.midi() <= 127)?;
+        let mark = &source[at.start as usize..at.end as usize];
+        let mut refuse = |code: &str, message: String, help: Option<&str>| {
+            diags.push(error(source, code, at, message, help.map(str::to_string)));
+        };
+        if self.pending.iter().any(|t| t.pitch == main) {
+            refuse(
+                "E0324",
+                "this note is held by a tie, so it cannot start an ornament".into(),
+                Some("write it on the first note of the tie"),
+            );
+            return None;
+        }
+        if matches!(sign, Sign::Trill | Sign::Turn) {
+            // F60 builds these two.
+            refuse("E0208", format!("`{mark}` arrives in 0.8"), None);
+            return None;
+        }
+        let (above, below) = sign.neighbours();
+        let above = above.then(|| self.neighbour(main, true));
+        let below = below.then(|| self.neighbour(main, false));
+        for (neighbour, which) in [(above, "upper"), (below, "lower")] {
+            let Some(n) = neighbour else { continue };
+            let name = format!("{}{}", crate::chordname::pitch_class(n), n.octave);
+            if n.midi() > 127 {
+                let message = format!(
+                    "the {which} note of `{mark}`, {name}, is above the highest MIDI note, G9"
+                );
+                refuse("E0501", message, None);
+                return None;
+            }
+            if n.octave < 0 {
+                let message = format!("the {which} note of `{mark}` is below C0, the lowest pitch");
+                refuse("E0505", message, None);
+                return None;
+            }
+            if self.pitches.iter().any(|p| p.midi() == n.midi()) {
+                let message = format!("`{mark}` needs {name}, which the chord already holds");
+                refuse("E0506", message, None);
+                return None;
+            }
+        }
+        Some(Ornament { sign, above, below })
+    }
+
+    /// The next letter up or down, at the pitch a plain letter would have if it were written here
+    /// (A1 to A4). Where that is not at least a semitone away (F above E-sharp), it is altered
+    /// until it is one (contract 0.8, D5).
+    fn neighbour(&self, main: Pitch, up: bool) -> Pitch {
+        let (letter, wraps) = if up {
+            main.letter.up()
+        } else {
+            main.letter.down()
+        };
+        let step = if up { 1 } else { -1 };
+        let octave = main.octave + if wraps { step } else { 0 };
+        let plain = self.key.map_or(0, |k| k.alter_for(letter));
+        let mut pitch = Pitch {
+            letter,
+            alter: self.in_bar.get(&(letter, octave)).copied().unwrap_or(plain),
+            octave,
+        };
+        while (pitch.midi() - main.midi()) * i32::from(step) < 1 {
+            pitch.alter += step;
+        }
+        pitch
+    }
 }
 
 /// Edits (insertions, deletions, substitutions) to turn `a` into `b`.
@@ -1270,6 +1390,7 @@ fn carry<'a>(
                             label: def.chord.label.clone(),
                             length: u.length,
                             tie: u.tie,
+                            ornament: u.ornament,
                             open: u.span,
                             close: u.span,
                             span: u.span,
@@ -1472,6 +1593,7 @@ fn define_lets<'a>(source: &str, file: &'a File, diags: &mut Vec<Diagnostic>) ->
                         octave: Some(octave),
                         length: None,
                         tie: None,
+                        ornament: None,
                         span: n.span,
                     });
                 }
@@ -1569,6 +1691,7 @@ fn spell_named<'a>(
                     octave: Some(p.octave),
                     length: None,
                     tie: None,
+                    ornament: None,
                     span: root.span,
                 })
                 .collect();
@@ -1586,6 +1709,7 @@ fn spell_named<'a>(
                 label: Some(label),
                 length: c.length,
                 tie: c.tie,
+                ornament: c.ornament,
                 open: c.open,
                 close: c.close,
                 span: c.span,
@@ -1957,14 +2081,18 @@ fn split_hint(
     tied_on: bool,
     split: &Split,
 ) -> Diagnostic {
-    let name = text.split('/').next().unwrap_or(text);
-    let write = |ds: &[Duration], last_tied: bool| -> String {
+    let name = text.split(['/', '!']).next().unwrap_or(text);
+    // An ornament stays on the first note of the tie.
+    let mark = text.find('!').map_or("", |at| &text[at..]);
+    let write = |ds: &[Duration], mark: &str, last_tied: bool| -> String {
         let n = ds.len();
         ds.iter()
             .enumerate()
             .map(|(i, d)| {
                 let tie = if i + 1 < n || last_tied { "~" } else { "" };
-                format!("{name}/{}{}{tie}", d.base, ".".repeat(usize::from(d.dots)))
+                let mark = if i == 0 { mark } else { "" };
+                let dots = ".".repeat(usize::from(d.dots));
+                format!("{name}/{}{dots}{mark}{tie}", d.base)
             })
             .collect::<Vec<_>>()
             .join(" ")
@@ -1980,8 +2108,8 @@ fn split_hint(
         ),
         Some(format!(
             "write the tie yourself, such as `{} | {}`",
-            write(&split.inside, true),
-            write(&split.outside, tied_on)
+            write(&split.inside, mark, true),
+            write(&split.outside, "", tied_on)
         )),
     )
 }
