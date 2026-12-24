@@ -2471,7 +2471,7 @@ fn mark_at(source: &str, at: usize) -> Option<&'static str> {
         rest.starts_with(mark.as_bytes())
             && rest
                 .get(mark.len())
-                .is_none_or(|b| !in_word(*b) || matches!(b, b'!' | b'[' | b']' | b'/'))
+                .is_none_or(|b| !in_word(*b) || matches!(b, b'!' | b'[' | b']' | b'/' | b'~'))
     })
 }
 
@@ -3020,6 +3020,43 @@ fn rest_finger(source: &str, at: Span) -> Diagnostic {
     err(source, "E0217", at, "a rest cannot have a finger", None)
 }
 
+/// `[C4 maj7]/2!sym~` (E0109) and `[C4 maj7]!sym/2` (E0116): the length and the `~` belong to the
+/// chord, so they come before the mark (contract 0.8, Q12).
+fn sym_order(source: &str, word: &str, at: Span, toks: &[(Tok, Span)]) -> Option<Diagnostic> {
+    let mark = ["!sym", "!nosym"].into_iter().find(|m| {
+        word.strip_prefix(m)
+            .is_some_and(|r| r.starts_with(['~', '/']))
+    })?;
+    let rest = &word[mark.len()..];
+    let length = rest.trim_end_matches('~');
+    let (code, message) = if length.is_empty() {
+        ("E0109", format!("the `~` comes before `{mark}`"))
+    } else {
+        ("E0116", format!("the length comes before `{mark}`"))
+    };
+    let from = match toks.last() {
+        Some((Tok::ChordEnd { .. }, _)) => {
+            let open = toks.iter().rev().find(|(t, _)| matches!(t, Tok::LBracket));
+            open.map(|(_, sp)| sp.start)
+        }
+        Some((Tok::Use(_) | Tok::Repeat(_) | Tok::Name(_), sp)) => Some(sp.start),
+        _ => None,
+    };
+    let chord = from.map_or("[C4 maj7]/2", |from| {
+        source[from as usize..at.start as usize]
+            .trim_end()
+            .trim_end_matches('~')
+    });
+    let tie = if rest.ends_with('~') { "~" } else { "" };
+    Some(err(
+        source,
+        code,
+        sub_span(at, mark.len(), word.len()),
+        &message,
+        Some(&format!("`{chord}{length}{tie} {mark}`")),
+    ))
+}
+
 /// What a finger was written on, when that is a chord that takes none there.
 enum FingerOn {
     /// After the `]`: `[C4 E4]/1^3`.
@@ -3295,6 +3332,8 @@ fn lex(source: &str, lets: &HashSet<String>) -> (Vec<(Tok, Span)>, Vec<Diagnosti
                     Tok::Use(u)
                 } else if word == "!sym" || word == "!nosym" {
                     Tok::Mark(word == "!sym")
+                } else if let Some(d) = sym_order(source, word, span(i), &toks) {
+                    Tok::Other(Box::new(d))
                 } else if word.starts_with('^') {
                     Tok::Other(Box::new(loose_finger(source, word, span(i), &toks, lets)))
                 } else if let Some(name) = word.strip_prefix('!') {

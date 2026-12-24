@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0109",
+    "severity": "error",
+    "line": 1,
+    "column": 24,
+    "message": "the `~` comes before `!sym`",
+    "help": "`[C4 maj7]/2~ !sym`"
+  }
+]

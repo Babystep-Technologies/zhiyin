@@ -73,6 +73,8 @@ The next three come from the evaluation (`EVALUATION.md`), where the inputs and 
 
 **Recommendation:** accept `[C4 maj7]/2!sym~`, so that `~` is last after every mark. `[C4 maj7]/2~!sym` keeps working, because people may have written it since 0.6 in the form with a space.
 
+**Answer (Marshall, 2026-12-24):** "this should be errored, so B": `!sym~` stays an error, with a true message that shows `[C4 maj7]/2~ !sym`, the form with a space that Marshall asked about and that the documents show. The form without the space, `~!sym`, still works (D1). Fixture `035-E0109-sym-tie`.
+
 ## Q13 · 2026-12-24 · evaluation, E06 · a trill tied into a chord that holds its upper note
 
 In `[C4 G4~]/2!tr [G4 A4]/2` the trill on G goes on through the second chord, striking A4 while that chord holds A4. It is one key on one instrument, so the held A stops after a moment, and nothing says so. When the trill's own chord holds the neighbour it is already an error (E0506).
