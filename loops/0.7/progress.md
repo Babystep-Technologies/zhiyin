@@ -49,3 +49,11 @@ Surprises: (1) 038d and 038e have written rests, and the harness requires `expec
 - Q9: the contract missed that the 0.5 fixture `031c-E0208-mark` also used `!p`. Marshall approved changing its input to `!accent`; its expected message is the same.
 - Choices not in the contract: a lone `f` in a bar adds the help "for the note F, write `F`" (`f4/4` is still E0101); `p/4` is the dynamics message too; the name suggested by E0323 follows the instrument (`vn`, `vc`, `pno`, else `fl`); after `let f = ...`, uses of `f` give no second error.
 - The spec here and zhiyin-studio's `docs/grammar-and-core-ir.md` are the same file again; each had text the other lacked.
+
+## F58: What's new for 0.7 (2026-12-23)
+
+- The playground's "What's new" has a 0.7 section: `acciaccatura`, `appoggiatura` and `ornaments`, each with an example. Browser tests P35 to P40 are new, and P7 also requires the three topics.
+- Evidence: `verify PASS 2346/2346` at `020cc1e`; selftest 11/11. The browser tests ran on port 4273 through a temporary config, because 4173 was in use; the fixtures ran in parallel through a throwaway wrapper around `tools/verify.py`. CI runs the plain `./verify`.
+- The playground's MIDI reader gives seconds, so the tests turn them into ticks (1920 a second at the default tempo, 120).
+- The version shown in the heading stays 0.6 until Gate B.
+- All features of 0.7 are built. Next: the independent evaluation, then Gate B.

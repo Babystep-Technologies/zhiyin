@@ -131,8 +131,8 @@
         "F55",
         "F57"
       ],
-      "passes": false,
-      "evidence": ""
+      "passes": true,
+      "evidence": "verify PASS 2346/2346 at 020cc1e; selftest 11/11"
     }
   ]
 }
