@@ -1538,11 +1538,11 @@ fn staff_line(
                 // words are easy to misspell. One error, then skip the line.
                 let (message, help) = match grace_near_miss(word) {
                     Some(meant) if word != "grace" => (
-                        format!("`{word}` is not a word of Zhiyin"),
+                        format!("`{word}` is not a word of zhiyin"),
                         format!("did you mean `{meant}`?"),
                     ),
                     _ => (
-                        "`grace` is not a word of Zhiyin".to_string(),
+                        "`grace` is not a word of zhiyin".to_string(),
                         "write `acciaccatura { … }` for a short grace note or `appoggiatura { … }` for a long one"
                             .to_string(),
                     ),
@@ -2428,7 +2428,7 @@ fn word_error(source: &str, word: &str, span: Span, e: NoteError) -> Diagnostic 
             sub_span(span, 0, 1),
             format!("`{first}` is not a note letter"),
             Some(if first == 'H' {
-                "in German notation H means B; Zhiyin uses A to G".into()
+                "in German notation H means B; zhiyin uses A to G".into()
             } else {
                 "note letters are A to G".into()
             }),

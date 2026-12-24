@@ -9,6 +9,6 @@ expression: out.diagnostics_json()
     "line": 1,
     "column": 9,
     "message": "`H` is not a note letter",
-    "help": "in German notation H means B; Zhiyin uses A to G"
+    "help": "in German notation H means B; zhiyin uses A to G"
   }
 ]

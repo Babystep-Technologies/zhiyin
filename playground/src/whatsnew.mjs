@@ -29,7 +29,7 @@ export const WHATS_NEW = [
       { topic: "tie", name: "Tie", text: "~ right after a note ties it to the next note of the same pitch: one sound, drawn as two notes joined by a curve. Chains work: C4/4~ C/4~ C/2.", example: "melody: C4/2~ C/2" },
       { topic: "tie-barline", name: "A tie across a barline", text: "The next note may start the next bar. The first note keeps sounding.", example: "time 3/4\nmelody: C4/4 D/2~ | D/4 E F" },
       { topic: "tie-sign", name: "A sign through a tie", text: "A tie carries its sharp or flat into the next bar, so the tied note prints no sign. The next plain note of that letter gets a reminder.", example: "melody: F#4/1~ | F/1" },
-      { topic: "tie-auto", name: "A note that runs past the barline", text: "If the last note of a bar is too long, Zhiyin splits it at the barline and ties it, and a hint shows how to write the tie yourself.", example: "time 3/4\nmelody: C4/4 D/2. | E/2" },
+      { topic: "tie-auto", name: "A note that runs past the barline", text: "If the last note of a bar is too long, zhiyin splits it at the barline and ties it, and a hint shows how to write the tie yourself.", example: "time 3/4\nmelody: C4/4 D/2. | E/2" },
     ],
   },
   {
@@ -47,7 +47,7 @@ export const WHATS_NEW = [
     items: [
       { topic: "key", name: "key", text: "The key of the whole piece, major or minor. Plain letters take its sharps and flats: in D major an F is F-sharp. A sign you write still lasts to the barline.", example: "key D major\nmelody: D4/4 E F G | A/1" },
       { topic: "key-scope", name: "Key scopes", text: "Put blocks in braces after a key to change the key for just those blocks; the earlier key comes back after the closing brace. Scopes do not nest.", example: "part vn violin\nblock 1 {\n  vn: C4/1\n}\nkey G major {\n  block 2 {\n    vn: F4/1\n  }\n}" },
-      { topic: "courtesy", name: "Reminder signs", text: "A sign in parentheses reminds the player of a note's pitch: in the bar after a note was altered, and on the same letter in another octave. You never write one; Zhiyin adds it.", example: "melody: F#4/1 | F/1" },
+      { topic: "courtesy", name: "Reminder signs", text: "A sign in parentheses reminds the player of a note's pitch: in the bar after a note was altered, and on the same letter in another octave. You never write one; zhiyin adds it.", example: "melody: F#4/1 | F/1" },
     ],
   },
   {

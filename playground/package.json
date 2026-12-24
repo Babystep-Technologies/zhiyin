@@ -1,7 +1,7 @@
 {
   "name": "zhiyin-playground",
   "private": true,
-  "description": "The Zhiyin playground: editor, live score, error panel (F13)",
+  "description": "The zhiyin playground: editor, live score, error panel (F13)",
   "type": "module",
   "license": "UNLICENSED",
   "scripts": {

@@ -1,4 +1,4 @@
-# Zhiyin (知音)
+# zhiyin (知音)
 
 A text language for music. One `.zy` source file compiles to an engraved score (MusicXML) and to sound (MIDI).
 

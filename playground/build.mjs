@@ -56,9 +56,9 @@ You may replace these files with another build of Verovio with the same interfac
 // The root opens the newest version, keeping any share link's `#` part.
 writeFileSync(
   join(out, "index.html"),
-  `<!doctype html><meta charset="utf-8"><title>Zhiyin playground</title>
+  `<!doctype html><meta charset="utf-8"><title>zhiyin playground</title>
 <script>location.replace("${version}/" + location.hash)</script>
-<a href="${version}/">Open the Zhiyin playground ${version}</a>
+<a href="${version}/">Open the zhiyin playground ${version}</a>
 `,
 );
 console.log(`built ${dist}`);

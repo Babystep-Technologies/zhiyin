@@ -21,6 +21,7 @@ test.beforeAll(async ({ browser }) => {
 test.afterAll(async () => page.close());
 
 test("P1: typing a melody shows four quarter notes within 1 second", async () => {
+  await page.locator("#source").fill(""); // the page opens with a tune
   await page.locator("#source").click();
   await page.locator("#source").pressSequentially("melody: C4/4 D E F");
   const typed = Date.now();

@@ -339,7 +339,7 @@ def main() -> int:
         if not ok and detail:
             print("        " + detail.replace("\n", "\n        "), flush=True)
 
-    print("Zhiyin verify", flush=True)
+    print("zhiyin verify", flush=True)
     # The SoundFont the sound is made from (contract 0.5, Revision 1, D15): fetched and checked.
     sound = subprocess.run([sys.executable, str(ROOT / "tools" / "fetch_soundfont.py")], cwd=ROOT, capture_output=True, text=True)
     record("soundfont", "0-soundfont", sound.returncode == 0, tail(sound.stderr + sound.stdout) if sound.returncode else "")

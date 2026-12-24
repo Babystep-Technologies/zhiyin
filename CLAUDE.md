@@ -1,6 +1,6 @@
-# Zhiyin: guide for agents
+# zhiyin: guide for agents
 
-Zhiyin is a text language: one `.zy` file compiles to an engraved score (MusicXML) and to sound (MIDI). Work happens in versions (0.1, 0.2, …). Each version has a contract approved by Marshall, and you implement it **one feature per session**.
+zhiyin is a text language: one `.zy` file compiles to an engraved score (MusicXML) and to sound (MIDI). Work happens in versions (0.1, 0.2, …). Each version has a contract approved by Marshall, and you implement it **one feature per session**.
 
 ## Every session
 

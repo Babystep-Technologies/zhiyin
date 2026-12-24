@@ -1,4 +1,4 @@
-//! Zhiyin's public entry point.
+//! zhiyin's public entry point.
 //!
 //! `compile(source)` is the whole pipeline: the command line and the
 //! WebAssembly build both call it, so they cannot disagree. The pipeline:
@@ -51,7 +51,7 @@ impl Output {
     }
 }
 
-/// Compiles Zhiyin source text.
+/// Compiles zhiyin source text.
 pub fn compile(source: &str) -> Output {
     let (file, diagnostics) = syntax::parse(source);
     if !diagnostics.is_empty() {

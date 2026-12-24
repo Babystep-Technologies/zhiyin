@@ -1,7 +1,7 @@
 // Reads a Standard MIDI File into notes with times in seconds (F14).
 //
 // Playback uses the sound reading, the MIDI file compile() produces, so the
-// playground sounds exactly what ./verify checks with mido. Only what Zhiyin
+// playground sounds exactly what ./verify checks with mido. Only what zhiyin
 // writes is needed: formats 0 and 1, ticks per quarter, note on and off, and
 // tempo; every other event is skipped by its length.
 

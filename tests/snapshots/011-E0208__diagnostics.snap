@@ -9,7 +9,7 @@ expression: out.diagnostics_json()
     "severity": "error",
     "line": 1,
     "column": 9,
-    "message": "`grace` is not a word of Zhiyin",
+    "message": "`grace` is not a word of zhiyin",
     "help": "write `acciaccatura { … }` for a short grace note or `appoggiatura { … }` for a long one"
   }
 ]

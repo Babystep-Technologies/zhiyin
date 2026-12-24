@@ -9,7 +9,7 @@ expression: out.diagnostics_json()
     "severity": "error",
     "line": 1,
     "column": 9,
-    "message": "`acciacatura` is not a word of Zhiyin",
+    "message": "`acciacatura` is not a word of zhiyin",
     "help": "did you mean `acciaccatura`?"
   }
 ]
