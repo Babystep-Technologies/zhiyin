@@ -94,8 +94,8 @@
         "zy-ir invariant 11 test"
       ],
       "depends_on": [],
-      "passes": false,
-      "evidence": ""
+      "passes": true,
+      "evidence": "verify PASS 2290/2290 at 8db4eef; selftest 11/11"
     },
     {
       "id": "F57",

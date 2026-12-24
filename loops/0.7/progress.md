@@ -33,3 +33,11 @@ Surprises: (1) 038d and 038e have written rests, and the harness requires `expec
 - Evidence: verify PASS 2229/2229 at dd46ada; selftest 11/11 (fixture checks run 6 at a time, as in F54). Also 33 throwaway probes (ties, chords, rests, several graces in a row; tempos 97, 120 and 173): the MIDI equalled the oracle's timing in all of them.
 - Choices not spelled out in the contract: (1) "half of that event's length" is half of what the event still sounds after its own grace notes, so it can never be used up; (2) a note tied from single notes counts as one event, at its full length; (3) `ornaments` with no value, or with a word after the value, is also E0119; (4) `ornaments` cannot name a chord (E0118), like the other header words.
 - `expected.rests` was added for 040c and 040g, with the rests as written in the inputs.
+
+## F56: the 0.6 leftovers (2026-12-23)
+
+- E0505 for a `bass` below C0; E0116 "already marked"; E0113 for `[C4 bass E]`, `7b9` and `Maj7` with what to write; E0504 inside a name says which words give the two notes; E0206 for `dom/2` with no `let`; E0104 for a mark with no space before it. `zy-ir`: invariant 11 checks the quality, the text and the alterations of a name, with a test. Spec: R9, `ChordName`, invariant 11, the codes.
+- Evidence: verify PASS 2290/2290 at 8db4eef; selftest 11/11. Fixture checks ran in 5 worker processes from a throwaway driver, and the browser tests on port 4273, because Marshall had a playground open on 4173 (same checks and tests).
+- Rebased onto the merge of `playground-brand` (0.6.1 to 0.6.7), which came into main during this session; so the note under F54 about the brand is settled. One conflict, in the spec's R9: both texts kept, with `zhiyin` in lowercase.
+- Small extensions in the same spirit as D11: `M7`, `M9`, `M`, `Major7`, `maj7#11`, `m7b9` and `b9#11` are also answered with what to write; two notes of a name on one line or space (`[C4 sus2 b9 bass G]`) get the same kind of E0504. The mark rule also covers `C4/1!sym`, which is two mistakes and so two errors (E0104, and E0116 because a note has no name).
+- Left as it was: `[C4 E4]q` is still "`Cq` is not a note" (E12 mentions it, D11 does not).
