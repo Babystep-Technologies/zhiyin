@@ -64,3 +64,23 @@ The approved test "in every tune and example, what lights up is what the sound f
 **Recommendation:** for the comparison only, let the test read the sound of the example with its ornament signs (`!tr`, `!mordent`, `!prall`, `!turn`) taken out, so that it still checks every printed note, grace notes included, against the MIDI file. P46 covers what lights up during the ornament itself.
 
 **Answer (Marshall, 2026-12-24):** "approve Q10 and Q11". The test changes in F64, as recommended.
+
+The next three come from the evaluation (`EVALUATION.md`), where the inputs and causes are.
+
+## Q12 · 2026-12-24 · evaluation, E03 · `!sym` on a tied chord
+
+`[C4 maj7]/2!sym~ [C4 maj7]` is refused, and the message is false: "marks and slurs arrive in 0.9". Only `[C4 maj7]/2~!sym` works. The contract says that `!sym` may touch its chord like the other marks (D1) and that the `~` comes last (D2), but does not put the two together.
+
+**Recommendation:** accept `[C4 maj7]/2!sym~`, so that `~` is last after every mark. `[C4 maj7]/2~!sym` keeps working, because people may have written it since 0.6 in the form with a space.
+
+## Q13 · 2026-12-24 · evaluation, E06 · a trill tied into a chord that holds its upper note
+
+In `[C4 G4~]/2!tr [G4 A4]/2` the trill on G goes on through the second chord, striking A4 while that chord holds A4. It is one key on one instrument, so the held A stops after a moment, and nothing says so. When the trill's own chord holds the neighbour it is already an error (E0506).
+
+**Recommendation:** make it E0506 too, at the ornament. No hand can hold a key and trill on it. The Core IR's invariant 13 would then also cover the notes of the chords a trill is tied into.
+
+## Q14 · 2026-12-24 · evaluation, E07 · a plain letter after a tie into `q` (since 0.5)
+
+In `[Bb4 G4]/1~ | q/2 B4/2` the last B sounds B-flat. By rule A4 a sign carried by a tie does not count for later notes, so it should be B natural, and it is when the chord is written out instead of `q`. The bug is from 0.5; 0.8 made it visible, because an ornament there already uses B natural.
+
+**Recommendation:** fix it now, in 0.8, with a new fixture. It changes the sound and the printed sign only in a piece that ties a chord with a sign into `q` and then writes the same letter in that bar.

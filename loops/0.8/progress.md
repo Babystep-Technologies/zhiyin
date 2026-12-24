@@ -72,3 +72,12 @@
 - All features of 0.8 are built. Next: the independent evaluation, then `VERIFY.md` and Gate B.
 
 **F63 and F64 pass:** CI's plain `./verify`, PASS 3293/3293 at `111b342` and PASS 3298/3298 at `30049f0`, selftest 12/12 for both. All six features of 0.8 pass.
+
+## Evaluation (2026-12-24)
+
+- The evaluator (`EVALUATION.md`) found no wrong note, sign or finger: 0 blocking, 2 major, 5 minor, 3 notes. All were reproduced before anything changed.
+- **Fixed:** E01 (the barline hint wrote a finger twice), E02 (a `~` between two marks is E0109; a second length says so), E04 (every help in its table), E05 (all but the inputs below), E08 (one phrase in the spec's E0118 row), and `!pralltrill` from E10. `evaluation_0_8.rs` checks 22 mistakes, one error each with its exact help, and that the barline hint compiles.
+- **Still two errors (E05), for Marshall to accept:** `[C4 E4]!sym!tr/1`, `melody^3: C4/1` and `C4/1! tr`.
+- **Not changed (E09):** the oracle does not look at `long="yes"` on a prall, which the compiler never writes; `!inverted` still says marks arrive in 0.9.
+- **Waiting for Marshall:** E03, E06 and E07 (Q12 to Q14).
+- Evidence for the fixes: `cargo test` and clippy; 385 fixtures through every layer including the render, 2858 checks; 376 WebAssembly comparisons; 61 browser tests; selftest 12/12; 45,000 broken lines with no crash; 60 random pieces with ornaments and 120 with fingers. No approved fixture or snapshot changed.

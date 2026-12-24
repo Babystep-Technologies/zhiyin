@@ -2139,7 +2139,7 @@ fn split_hint(
     tied_on: bool,
     split: &Split,
 ) -> Diagnostic {
-    let name = text.split(['/', '!']).next().unwrap_or(text);
+    let name = text.split(['/', '!', '^']).next().unwrap_or(text);
     // An ornament or a finger stays on the first note of the tie.
     let mark = text.find(['!', '^']).map_or("", |at| &text[at..]);
     let write = |ds: &[Duration], mark: &str, last_tied: bool| -> String {

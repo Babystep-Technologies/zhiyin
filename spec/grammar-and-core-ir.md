@@ -277,7 +277,7 @@ In MusicXML a printed sign is an explicit `<accidental>` element; the pitch itse
 | E0115 | error | a bass that is not a note of the chord, `bass` with no note, or a bass written with an octave, length or tie | 0.6 |
 | E0116 | error | `!sym` or `!nosym` after something that is not a named chord, or a second one on the same chord (0.7) | 0.6 |
 | E0117 | error | `chord-symbols` with a value other than `on` or `off` | 0.6 |
-| E0118 | error | a `let` that is in the wrong place or the wrong shape: in a block, after the music, no brackets, a length or tie, a reserved name (from 0.7 also a dynamic word) | 0.6 |
+| E0118 | error | a `let` that is in the wrong place or the wrong shape: in a block, after the music, no brackets, a length, a tie or (0.8) an ornament, a reserved name (from 0.7 also a dynamic word) | 0.6 |
 | E0119 | error | `ornaments` with a value other than `baroque` or `modern` | 0.7 |
 | E0120 | error | an ornament with a space before it, or misspelled (`!trill`) | 0.8 |
 | E0316 | error | a name defined twice | 0.6 |

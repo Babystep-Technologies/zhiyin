@@ -1714,6 +1714,10 @@ fn staff_line(
             // An ornament with a space before it (E0120), or right after `!sym`. It is read as
             // meant for what is before it.
             Tok::Ornament(sign, touching) => {
+                let after_rest = matches!(
+                    line.bars.last().and_then(|bar| bar.last()),
+                    Some(BarItem::Rest(_) | BarItem::BarRest(_))
+                );
                 let place = match line.bars.last_mut().and_then(|bar| bar.last_mut()) {
                     Some(BarItem::Note(n)) => Some((&mut n.ornament, n.span)),
                     Some(BarItem::Chord(c)) => Some((&mut c.ornament, c.span)),
@@ -1722,21 +1726,63 @@ fn staff_line(
                     _ => None,
                 };
                 match place {
+                    _ if after_rest && !touching => {
+                        let message = "a rest cannot have an ornament";
+                        diags.push(err(source, "E0216", *span, message, None));
+                    }
+                    Some((Some(_), _)) => diags.push(second_ornament(source, *span)),
                     _ if !touching => {
                         let on = place.map_or("C4/1", |(_, at)| {
-                            source[at.start as usize..at.end as usize].trim_end_matches('~')
+                            &source[at.start as usize..at.end as usize]
                         });
+                        let mark = text.trim_end_matches('~');
+                        let tie = if on.ends_with('~') || text.ends_with('~') {
+                            "~"
+                        } else {
+                            ""
+                        };
+                        let on = on.trim_end_matches('~');
                         diags.push(err(
                             source,
                             "E0120",
                             *span,
                             &format!("`{text}` goes right after its note, with no space"),
-                            Some(&format!("`{on}{text}`")),
+                            Some(&format!("`{on}{mark}{tie}`")),
                         ));
                     }
                     Some((ornament @ None, _)) => *ornament = Some((*sign, *span)),
                     _ => diags.push(second_ornament(source, *span)),
                 }
+            }
+            // `C4/1!tr:above`, `C4/1^3 :below`: a side that is not right after a finger.
+            Tok::Colon if side_after(toks, *i).is_some() => {
+                let (side, end) = side_after(toks, *i).expect("just looked");
+                let at = Span {
+                    start: span.start,
+                    end,
+                };
+                let before = source[..span.start as usize]
+                    .rsplit(char::is_whitespace)
+                    .next()
+                    .unwrap_or("");
+                diags.push(if before.rfind('!') > before.rfind('^') {
+                    err(
+                        source,
+                        "E0120",
+                        at,
+                        "an ornament always prints above its note",
+                        Some(&format!("remove `:{side}`")),
+                    )
+                } else {
+                    err(
+                        source,
+                        "E0217",
+                        at,
+                        &format!("`:{side}` goes right after a finger, with no space"),
+                        Some(&format!("such as `^3:{side}`")),
+                    )
+                });
+                *i += 1;
             }
             Tok::Use(u) => line
                 .bars
@@ -2591,10 +2637,7 @@ impl Marks {
                 let message = "a rest cannot have an ornament";
                 Some(Box::new(err(source, "E0216", at, message, None)))
             }
-            (_, Some((_, at))) => {
-                let message = "a rest cannot have a finger";
-                Some(Box::new(err(source, "E0217", at, message, None)))
-            }
+            (_, Some((_, at))) => Some(Box::new(rest_finger(source, at))),
             _ => None,
         };
         match &mut tok {
@@ -2666,23 +2709,51 @@ fn take_marks(source: &str, word: &str, start: usize, diags: &mut Vec<Diagnostic
     let mut ornament = None;
     let mut finger = None;
     let mut end = at;
+    // A `~` between two marks: where it is, and the marks without it.
+    let mut early_tie = None;
+    let mut written = String::new();
     let before = diags.len();
-    while word[end..].starts_with(['!', '^']) {
+    // `C5/2!trD5/2`: no space before the next note. The word is read as its first note.
+    let next_note = word[at..]
+        .find(|c: char| ('A'..='G').contains(&c))
+        .map(|n| at + n)
+        .filter(|&n| note(&word[n..], place(n, n)).is_ok());
+    if let Some(n) = next_note {
+        diags.push(err(
+            source,
+            "E0104",
+            place(0, word.len()),
+            &format!("`{word}` runs two notes together"),
+            Some(&format!("put a space before `{}`", &word[n..])),
+        ));
+        return Marks {
+            word: word[..at].to_string(),
+            ornament,
+            finger,
+            at,
+            removed: word.len() - at,
+        };
+    }
+    loop {
+        let after = word[end..].trim_start_matches('~');
+        if !after.starts_with(['!', '^']) {
+            break;
+        }
+        if after.len() < word[end..].len() {
+            let tie = end;
+            end = word.len() - after.len();
+            early_tie = early_tie.or(Some(place(tie, end)));
+        }
         let is_finger = word[end..].starts_with('^');
         let name_at = end + 1;
         let name_end = word[name_at..]
             .find(['!', '~', '/', '^', '(', ')'])
             .map_or(word.len(), |n| name_at + n);
         let here = place(end, name_end);
+        written.push_str(&word[end..name_end]);
         if is_finger {
             match read_finger(source, &word[name_at..name_end], here) {
-                _ if finger.is_some() => diags.push(err(
-                    source,
-                    "E0217",
-                    here,
-                    "this note already has a finger",
-                    Some("to change finger on the note, write `^4-5`"),
-                )),
+                _ if finger.is_some() => diags.push(second_finger(source, here)),
                 Ok(f) => finger = Some((f, here)),
                 Err(d) => diags.push(d),
             }
@@ -2696,12 +2767,39 @@ fn take_marks(source: &str, word: &str, start: usize, diags: &mut Vec<Diagnostic
         }
         end = name_end;
     }
-    let (stem, marks, tail) = (&word[..at], &word[at..end], &word[end..]);
+    let (stem, marks, tail) = (&word[..at], written.as_str(), &word[end..]);
     let mut fixed = format!("{stem}{tail}");
     let is_bracket = start > 0 && source.as_bytes()[start - 1] == b']';
-    let shown = if is_bracket { "[C4 E4]" } else { "" };
+    let shown = if is_bracket {
+        let open = source[..start].rfind('[').unwrap_or(start);
+        &source[open..start]
+    } else {
+        ""
+    };
     if diags.len() == before {
-        if let Some(held) = stem.strip_suffix('~') {
+        if let Some(at) = early_tie.filter(|_| !stem.ends_with('~')) {
+            // E0109: `C5/2!tr~^3`.
+            diags.push(err(
+                source,
+                "E0109",
+                at,
+                "`~` comes last on a note",
+                Some(&format!("`{shown}{stem}{marks}~`")),
+            ));
+            fixed = format!("{stem}~");
+        } else if stem.contains('/') && tail.starts_with('/') {
+            // `C5/2^1/2`: read with its first length.
+            let length = tail.trim_end_matches('~');
+            let tie = &tail[length.len()..];
+            diags.push(err(
+                source,
+                "E0104",
+                place(end, end + length.len()),
+                "this note already has a length",
+                Some(&format!("`{shown}{stem}{marks}{tie}`")),
+            ));
+            fixed = format!("{stem}{tie}");
+        } else if let Some(held) = stem.strip_suffix('~') {
             let tail = tail.trim_end_matches('~');
             // E0109: `C4/2~!tr`.
             diags.push(err(
@@ -2713,7 +2811,8 @@ fn take_marks(source: &str, word: &str, start: usize, diags: &mut Vec<Diagnostic
             ));
             fixed = format!("{held}{tail}~");
         } else if tail.starts_with('/')
-            && !stem.contains('/')
+            // `r!tr/1`: a rest takes no mark, wherever it stands.
+            && !matches!(stem, "r" | "R")
             // `tri^3/1`, `[C4 E4]^3/1`: what takes no finger is told so, wherever it stands.
             && !(finger.is_some()
                 && ornament.is_none()
@@ -2745,16 +2844,51 @@ fn take_marks(source: &str, word: &str, start: usize, diags: &mut Vec<Diagnostic
         ornament,
         finger,
         at,
-        removed: marks.len(),
+        removed: end - at,
+    }
+}
+
+/// `above` or `below` after the `:` at `toks[i]`, and where the word ends.
+fn side_after(toks: &[(Tok, Span)], i: usize) -> Option<(&str, u32)> {
+    match toks.get(i + 1) {
+        Some((Tok::Name(side), at)) if side == "above" || side == "below" => Some((side, at.end)),
+        _ => None,
+    }
+}
+
+/// Where the word that ends at `end` really ends when a space splits its finger, `^ 3` or `^4- 5`:
+/// the number belongs to it, so it is not reported again.
+fn split_finger_end(source: &str, word: &str, end: usize) -> usize {
+    let open = word.rsplit_once('^').is_some_and(|(_, f)| {
+        f.is_empty()
+            || f.strip_suffix('-')
+                .is_some_and(|d| d.len() == 1 && d.starts_with(|c: char| c.is_ascii_digit()))
+    });
+    let rest = &source[end..];
+    let number = rest.trim_start_matches([' ', '\t']);
+    let digits = number
+        .find(|c: char| !c.is_ascii_digit() && c != '-')
+        .unwrap_or(number.len());
+    let whole = number[digits..]
+        .chars()
+        .next()
+        .is_none_or(|c| !c.is_ascii() || !in_word(c as u8));
+    if open && number.len() < rest.len() && digits > 0 && whole {
+        end + (rest.len() - number.len()) + digits
+    } else {
+        end
     }
 }
 
 /// True at the `:` of `^3:below`: it belongs to the finger before it, not to a staff's name.
 fn side_follows(source: &str, start: usize, i: usize) -> bool {
     source.as_bytes()[i] == b':'
-        && source[start..i]
-            .rsplit_once('^')
-            .is_some_and(|(_, f)| f.starts_with(|c: char| c.is_ascii_digit()) && !f.contains(':'))
+        && source[start..i].rsplit_once('^').is_some_and(|(_, f)| {
+            f.starts_with(|c: char| c.is_ascii_digit())
+                    // `^3:below:above` is one word too, so that it is one mistake.
+                    && (!f.contains(':')
+                        || source[i + 1..].starts_with(|c: char| c.is_ascii_lowercase()))
+        })
 }
 
 /// What follows the `^`: `3`, `4-5` or `3:below` (contract 0.8, D8), or E0217.
@@ -2815,27 +2949,75 @@ fn read_finger(source: &str, text: &str, at: Span) -> Result<Finger, Diagnostic>
     })
 }
 
-/// E0217: `C4/1 ^3`, a finger with a space before it; the help shows it on the word before it.
-fn loose_finger(source: &str, word: &str, at: Span) -> Diagnostic {
-    if let Err(d) = read_finger(source, word[1..].trim_end_matches('~'), at) {
+/// E0217: `C4/1 ^3`, a finger with a space before it; the help shows it on the note before it. After
+/// something that takes no finger, or has one, that is what is wrong.
+fn loose_finger(
+    source: &str,
+    word: &str,
+    at: Span,
+    toks: &[(Tok, Span)],
+    lets: &HashSet<String>,
+) -> Diagnostic {
+    let mark = word.trim_end_matches('~');
+    if let Err(d) = read_finger(source, &mark[1..], at) {
         return d;
     }
-    let line = source[..at.start as usize]
-        .rsplit('\n')
-        .next()
-        .unwrap_or("");
-    let on = line
-        .split([' ', '\t', '['])
-        .rfind(|w| !w.is_empty())
-        .filter(|w| note(w, at).is_ok())
-        .unwrap_or("C4/1");
+    let (before, there) = toks.last().map_or((None, at), |(t, sp)| (Some(t), *sp));
+    let on = match before {
+        Some(Tok::Note(n)) if n.finger.is_some() => return second_finger(source, at),
+        Some(Tok::Note(_)) => &source[there.start as usize..there.end as usize],
+        Some(Tok::Rest(_) | Tok::BarRest) => return rest_finger(source, at),
+        Some(Tok::Name(name)) if name == "r" => return rest_finger(source, at),
+        Some(Tok::Repeat(_)) => return chord_finger(source, at, FingerOn::Repeat),
+        Some(Tok::Name(name)) if name == "q" => {
+            return chord_finger(source, at, FingerOn::Repeat);
+        }
+        Some(Tok::Use(_)) => return chord_finger(source, at, FingerOn::Let),
+        Some(Tok::Name(name)) if lets.contains(name) => {
+            return chord_finger(source, at, FingerOn::Let);
+        }
+        Some(Tok::ChordEnd { .. }) => {
+            let inside = toks.iter().rev().skip(1).map(|(t, _)| t);
+            let named = inside
+                .take_while(|t| !matches!(t, Tok::LBracket))
+                .any(|t| !matches!(t, Tok::Note(_)));
+            let on = if named {
+                FingerOn::Name
+            } else {
+                FingerOn::Chord
+            };
+            return chord_finger(source, at, on);
+        }
+        _ => "C4/1",
+    };
+    let tie = if on.ends_with('~') || word.ends_with('~') {
+        "~"
+    } else {
+        ""
+    };
     err(
         source,
         "E0217",
         at,
         &format!("`{word}` goes right after its note, with no space"),
-        Some(&format!("`{on}{word}`")),
+        Some(&format!("`{}{mark}{tie}`", on.trim_end_matches('~'))),
     )
+}
+
+/// E0217: `C4/1^4^5`.
+fn second_finger(source: &str, at: Span) -> Diagnostic {
+    err(
+        source,
+        "E0217",
+        at,
+        "this note already has a finger",
+        Some("to change finger on the note, write `^4-5`"),
+    )
+}
+
+/// E0217: `r/1^3`.
+fn rest_finger(source: &str, at: Span) -> Diagnostic {
+    err(source, "E0217", at, "a rest cannot have a finger", None)
 }
 
 /// What a finger was written on, when that is a chord that takes none there.
@@ -2939,7 +3121,7 @@ fn ornament_near_miss(name: &str) -> Option<&'static str> {
     match name.as_str() {
         "trill" | "trillo" | "tril" => return Some("tr"),
         "mord" => return Some("mordent"),
-        "pralltriller" => return Some("prall"),
+        "pralltriller" | "pralltrill" => return Some("prall"),
         "gruppetto" => return Some("turn"),
         _ => {}
     }
@@ -3093,6 +3275,7 @@ fn lex(source: &str, lets: &HashSet<String>) -> (Vec<(Tok, Span)>, Vec<Diagnosti
                     i += 1;
                 }
                 let written = &source[start..i];
+                i = split_finger_end(source, written, i);
                 let found = diags.len();
                 let marks = if matches!(c, b'!' | b'^') || c.is_ascii_digit() {
                     Marks::none(written)
@@ -3113,7 +3296,7 @@ fn lex(source: &str, lets: &HashSet<String>) -> (Vec<(Tok, Span)>, Vec<Diagnosti
                 } else if word == "!sym" || word == "!nosym" {
                     Tok::Mark(word == "!sym")
                 } else if word.starts_with('^') {
-                    Tok::Other(Box::new(loose_finger(source, word, span(i))))
+                    Tok::Other(Box::new(loose_finger(source, word, span(i), &toks, lets)))
                 } else if let Some(name) = word.strip_prefix('!') {
                     // `C4/2 !tr~`: with its tie, it still belongs right after the note.
                     let bare = name.trim_end_matches('~');
