@@ -91,6 +91,11 @@ h1 .py { font-size: 0.8rem; font-weight: 700; letter-spacing: 0; color: var(--ac
 .actions button:hover, .actions .button:hover { border-color: var(--accent); color: var(--accent); }
 .actions :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .status { color: var(--muted); font-size: 0.85rem; }
+.actions .theme { display: inline-flex; border: 2px solid var(--border); border-radius: 8px; overflow: hidden; }
+.actions .theme button { border: 0; border-radius: 0; padding: 0.3rem 0.6rem; background: var(--surface); }
+.actions .theme button + button { border-left: 2px solid var(--border); }
+.actions .theme button[aria-pressed="true"] { background: var(--accent); color: #F7F3EA; }
+.actions .theme button[aria-pressed="true"]:hover { color: #F7F3EA; }
 
 dialog {
   width: min(44rem, calc(100vw - 2rem));
