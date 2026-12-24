@@ -1,0 +1,9 @@
+[
+  {
+    "code": "E0208",
+    "severity": "error",
+    "line": 1,
+    "column": 13,
+    "message": "fingering arrives in 0.8"
+  }
+]

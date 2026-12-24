@@ -1035,6 +1035,16 @@ fn let_line(
         diags.push(err(source, "E0118", toks[start].1, shape, None));
         return;
     };
+    if is_dynamic(name) {
+        diags.push(err(
+            source,
+            "E0118",
+            *name_span,
+            &kept_for_dynamics(name),
+            Some("choose another name, such as `tri`"),
+        ));
+        return;
+    }
     if reserved(name) || file.parts.iter().any(|p| p.name == *name) {
         let what = if reserved(name) {
             "is a word of the language"
@@ -1619,6 +1629,9 @@ fn staff_line(
                         span: *span,
                     }));
             }
+            Tok::Name(word) if is_dynamic(word) => {
+                diags.push(dynamic_in_bar(source, word, *span));
+            }
             Tok::Name(word) => {
                 let after_bar_rest = matches!(
                     line.bars.last().and_then(|bar| bar.last()),
@@ -1906,7 +1919,22 @@ fn header(source: &str, file: &mut File, line: &[(Tok, Span)]) -> Option<Diagnos
                     instrument: instrument.clone(),
                     instrument_span: *instrument_span,
                 });
-                None
+                // E0323: a dynamic word cannot name a part (0.7, D12).
+                is_dynamic(name).then(|| {
+                    let other = match instrument.as_str() {
+                        "violin" => "vn",
+                        "cello" => "vc",
+                        "piano" => "pno",
+                        _ => "fl",
+                    };
+                    err(
+                        source,
+                        "E0323",
+                        *name_span,
+                        &kept_for_dynamics(name),
+                        Some(&format!("choose another name, such as `{other}`")),
+                    )
+                })
             }
             _ => wrong(
                 "`part` needs a name and an instrument",
@@ -2013,6 +2041,9 @@ fn unknown_use(source: &str, word: &str, span: Span) -> Option<Diagnostic> {
         return None;
     }
     use_word(word, &HashSet::from([name.to_string()]), span)?;
+    if is_dynamic(name) {
+        return Some(dynamic_in_bar(source, name, sub_span(span, 0, at)));
+    }
     Some(err(
         source,
         "E0206",
@@ -2058,17 +2089,47 @@ const ARRIVES: &[(&str, &str)] = &[
     ("hidden rests", "1.1"),
     ("tuplets", "1.1"),
     ("ornaments", "0.8"),
+    ("fingering", "0.8"),
+    ("dynamics", "0.9"),
+    ("accents", "0.9"),
     ("marks and slurs", "0.9"),
     ("tempo changes", "0.9"),
 ];
 
-/// "grace notes arrive in 0.7", for a construct in the table.
-fn arrives(what: &str) -> String {
-    let (_, version) = ARRIVES
+fn version_of(what: &str) -> &'static str {
+    ARRIVES
         .iter()
         .find(|(name, _)| *name == what)
-        .expect("a construct in the table");
-    format!("{what} arrive in {version}")
+        .expect("a construct in the table")
+        .1
+}
+
+/// "ornaments arrive in 0.8", for a construct in the table.
+fn arrives(what: &str) -> String {
+    format!("{what} arrive in {}", version_of(what))
+}
+
+/// The eight dynamic words, kept for 0.9 so that no piece breaks then (contract 0.7, D12).
+fn is_dynamic(word: &str) -> bool {
+    matches!(word, "ppp" | "pp" | "p" | "mp" | "mf" | "f" | "ff" | "fff")
+}
+
+/// Why a dynamic word cannot name a chord (E0118) or a part (E0323).
+fn kept_for_dynamics(word: &str) -> String {
+    format!(
+        "`{word}` is kept for dynamics, which arrive in {}",
+        version_of("dynamics")
+    )
+}
+
+/// E0208: a dynamic word in a bar. A bare `f` may have been meant as the note F.
+fn dynamic_in_bar(source: &str, word: &str, span: Span) -> Diagnostic {
+    later(
+        source,
+        span,
+        &arrives("dynamics"),
+        (word == "f").then_some("for the note F, write `F`"),
+    )
 }
 
 /// Where in `word` a construct from a later version starts, and its message.
@@ -2078,6 +2139,15 @@ fn later_in_word(word: &str) -> Option<(usize, String)> {
         return Some((0, arrives("hidden rests")));
     }
     if let Some(name) = word.strip_prefix('!') {
+        if is_dynamic(name) {
+            return Some((
+                0,
+                format!(
+                    "dynamics are written without `!`: `{name}`; they arrive in {}",
+                    version_of("dynamics")
+                ),
+            ));
+        }
         let ornament = matches!(name, "tr" | "mordent" | "prall" | "turn");
         return Some((
             0,
@@ -2090,6 +2160,18 @@ fn later_in_word(word: &str) -> Option<(usize, String)> {
     }
     word.char_indices().find_map(|(at, c)| match c {
         '(' | ')' => Some((at, arrives("marks and slurs"))),
+        '^' if word[at + 1..].starts_with(|c: char| c.is_ascii_digit()) => Some((
+            at,
+            format!("fingering arrives in {}", version_of("fingering")),
+        )),
+        '^' => Some((
+            at,
+            format!(
+                "`^` is for fingering, which arrives in {}; an accent will be `!accent` ({})",
+                version_of("fingering"),
+                version_of("accents")
+            ),
+        )),
         _ => None,
     })
 }

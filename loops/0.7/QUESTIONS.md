@@ -59,3 +59,5 @@ D12 and fixture `042-E0208-bang-dynamic` say `melody: C4/1 !p` is E0208 "dynamic
 **Recommendation:** in `tests/fixtures/031c-E0208-mark/input.zy`, change `!p` to `!accent`. The fixture then still checks what it was written for (a mark that is not built yet); its expected message, its position (1:14) and its snapshot stay as they are, and `!p` is covered by the 042 fixture. The alternative is to keep the old message for `!p`, dropping that part of D12 and the 042 fixture.
 
 Everything else in F57 is implemented locally and every other fixture's diagnostics match.
+
+**Answer (Marshall, 2026-12-23):** "yes approve": `031c-E0208-mark` now uses `!accent`.

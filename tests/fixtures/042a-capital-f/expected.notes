@@ -1,0 +1,6 @@
+# Contract 0.7, section 6, 042a-capital-f.
+# staff   bar  start  length  pitch   (start counts from the beginning of the piece, in whole notes)
+melody 1 0 1/4 F5
+melody 1 1/4 1/4 F5
+melody 1 1/2 1/4 F5
+melody 1 3/4 1/4 F5

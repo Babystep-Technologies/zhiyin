@@ -196,6 +196,7 @@ The resolver and checker walk the tree and enforce the rules that a context-free
 | R19 | Acciaccaturas (0.7). In a bar, `acciaccatura { D4 }` or `acciaccatura { C5 B4 }` writes short grace notes before the note, chord, named chord, `q` or `let` name that follows in the same bar; `acciaccatura` is special only there, and the braces close on the same line. The braces hold pitches only; each may have the length `/8`, `/16` or `/32`, else one grace is an eighth and a group sixteenths. Grace pitches carry the octave like notes (R13); lengths never carry into or out of the braces. A grace pitch is a written pitch for accidentals (A1 to A4). Grace notes add nothing to the bar's length. Sound, on the beat: each sounds 1/16 of a second at the tempo, one after another from the main note's start, never more than half of the main note's first written piece (rounded down to whole ticks); the main note sounds that much later and shorter. Score: a lone acciaccatura is slashed; a group is beamed with no slash. Errors: E0212 (no braces, a `{` not closed on its line, `grace`, a spelling one or two letters away), E0213 (empty braces, or something that is not a pitch, or a tie, inside), E0214 (a length other than `/8`, `/16`, `/32`), E0320 (no note after it in its bar), E0321 (a tie over grace notes) | `C4/4 acciaccatura { D4 } C4/4` |
 | R20 | Appoggiaturas (0.7). `appoggiatura { D5 }` writes one long grace note, in the same places and with the same rules for octaves, accidentals and the bar's length as R19. It may have any length shorter than the note it leans on, `appoggiatura { F5/16 } E5/8.`; without one it is half of that note's first written piece, or two thirds when that piece has exactly one dot (so before a quarter it is an eighth, before a dotted quarter a quarter). It is printed at that length, small and without a slash, and sounds that length on the beat, whatever the tempo; the main note, or the whole main chord, keeps the rest. Errors: those of R19, with E0214 for a length not shorter than the note, E0215 (more than one pitch), E0322 (no length written, before a note whose share would be shorter than a 64th) | `appoggiatura { D5 } C5/4` |
 | R21 | `ornaments` (0.7). A header line, `ornaments baroque` (the default) or `ornaments modern`, says when acciaccaturas sound. `baroque`: on the beat, as R19. `modern`: just before it. The grace notes have the same lengths but end where their main note starts, and the event before them on the staff (a note, a chord or a rest) is that much shorter; together they never take more than half of what that event sounds. With no event before them they are played on the beat. The score, and appoggiaturas (R20), are the same in both. Any other value is E0119 | `ornaments modern` |
+| R22 | Reserved words (0.7). The dynamic words `ppp pp p mp mf f ff fff` are kept for 0.9: they name neither a chord (E0118) nor a part (E0323), and in a bar they are E0208, with or without `!`. `F` is still the note. `^` after a note is kept for fingering (0.8) and is E0208 | `let f = [C4 E4]`; `part mf flute` |
 | R12 | A part whose instrument has two staves (the piano) is written with one line per staff, `pno.rh:` and `pno.lh:`; a bare `pno:` or an unknown staff is an error. A staff left out of a block rests, as in R5. In the score the two staves are one part (a grand staff); in the sound they are one track | `pno:` alone; `pno.ll:` |
 | R11 | A note that is the last in its bar and runs past the barline, but not past the whole of the next bar, is split at the barline and tied, each side written with the fewest notes that add up exactly; the held part counts first in the next bar, and the hint H0401 says how to write the tie. A note in the last bar of a line, one that would pass two barlines, a rest, or a note that starts at or after the barline is a bar-length error as before (0.4) | `time 3/4` ⏎ `C4/4 D/2. \| E/2` (H0401); `C4/1. \| D/2` in 2/4 (E0402) |
 
@@ -267,7 +268,7 @@ In MusicXML a printed sign is an explicit `<accidental>` element; the pitch itse
 | E0115 | error | a bass that is not a note of the chord, `bass` with no note, or a bass written with an octave, length or tie | 0.6 |
 | E0116 | error | `!sym` or `!nosym` after something that is not a named chord, or a second one on the same chord (0.7) | 0.6 |
 | E0117 | error | `chord-symbols` with a value other than `on` or `off` | 0.6 |
-| E0118 | error | a `let` that is in the wrong place or the wrong shape: in a block, after the music, no brackets, a length or tie, a reserved name | 0.6 |
+| E0118 | error | a `let` that is in the wrong place or the wrong shape: in a block, after the music, no brackets, a length or tie, a reserved name (from 0.7 also a dynamic word) | 0.6 |
 | E0119 | error | `ornaments` with a value other than `baroque` or `modern` | 0.7 |
 | E0316 | error | a name defined twice | 0.6 |
 | E0319 | error | a name used outside the key scope it was defined in | 0.6 |
@@ -278,6 +279,7 @@ In MusicXML a printed sign is an explicit `<accidental>` element; the pitch itse
 | E0320 | error | grace notes with no note, chord, `q` or name after them in their bar | 0.7 |
 | E0321 | error | a tie that would pass over grace notes | 0.7 |
 | E0322 | error | an appoggiatura without a length before a note too short to lean on (a 64th) | 0.7 |
+| E0323 | error | a part named with a dynamic word | 0.7 |
 | E0314 | error | a line names a two-staff part without a staff (`pno:` for a piano) | 0.5 |
 | E0315 | error | a line names a staff the part does not have (`pno.ll:`) | 0.5 |
 | E0313 | error | a tie with no note to join: the line or block ends, or a rest or `R` follows | 0.4 |
@@ -475,8 +477,8 @@ Each later version should add rules and types without changing the meaning of an
 
 **Principles that keep extension additive.**
 
-1. **Contextual keywords.** New keywords are special only at the start of a statement, so a piece that already uses `grace` as a part name keeps working when `grace { }` arrives.
-2. **One general form for new marks.** Every mark beyond the commonest few is written `!name` (`!tr`, `!p`, `!arp`). Adding a mark adds a name, never new punctuation, so the lexer does not change.
+1. **Contextual keywords.** New keywords are special only at the start of a statement, so a piece that already uses `ornaments` as a part name keeps working now that `ornaments modern` exists. The eight dynamic words are the exception: they are reserved (R22).
+2. **One general form for new marks.** A mark on one note, beyond the commonest few, is written `!name` (`!tr`, `!accent`, `!arp`). Adding a mark adds a name, never new punctuation, so the lexer does not change. Two things are not `!` marks (decided December 22): fingering is `^` and a number, and dynamics are plain words. See "Fingering, dynamics and marks" below.
 3. **Sum types that grow.** New kinds of event are new variants of `EventKind`, marked `#[non_exhaustive]` in Rust so that code outside the core must already handle "a kind I don't know".
 4. **Room reserved in advance.** `Position.order`, the separate `Bar` list and the per-staff key timeline exist before the features that need them, so grace notes, free bars and transposing instruments add data rather than reshape it.
 5. **Clear errors for the future.** A construct from a later version gets a specific message ("chords arrive in 0.5"), not a generic syntax error.
@@ -490,12 +492,42 @@ Each later version should add rules and types without changing the meaning of an
 | 0.4 Ties | `~` after a note | `tied: Vec<Duration>` on a note: one sounding note, several written pieces (`written` is the first); accidentals carried through ties |
 | 0.5 Piano and chords | `part pno piano` with `pno.rh:` and `pno.lh:`; `[G3 B D4]/2.`, `q`; ties per pitch; sound from a SoundFont (`let` moves to 0.6) | A `Chord` event with per-pitch ties; a part with two staves |
 | 0.6 Named chords | \[C4 maj7 bass E\] (absolute roots, short quality names, alterations such as b9); the header line chord-symbols on; the marks !sym and !nosym | An optional written chord name on the chord, used only to print it; an interval speller that stacks chord tones by letter name |
-| 0.7 Grace notes | `grace { … }`, short and long | `EventKind::Grace`, `Position.order` below zero; the `ornaments` setting |
-| 0.8 Ornaments | `!tr`, `!mordent`, `!prall`, `!turn` | `Mark::Ornament`; the sound reading expands it using the key |
-| 0.9 Expression | Slurs `( )`, `!p`, `cresc { }`, articulations, tempo words | `Mark`, `Direction` (a position and a scope) and `Span` (two ends); a tempo map instead of one tempo |
+| 0.7 Grace notes | `acciaccatura { … }` (short) and `appoggiatura { … }` (long) | `EventKind::Grace`, `Position.order` below zero; the `ornaments` setting |
+| 0.8 Ornaments and piano fingering | `!tr`, `!mordent`, `!prall`, `!turn`; `^1` to `^5` | `Mark::Ornament`; the sound reading expands it using the key. Fingering per pitch, which the sound reading ignores |
+| 0.9 Expression | Slurs `( )`, dynamics as plain words (`p`, `mf`, `f`), `cresc { }`, articulations (`!accent`, `!sfz`), tempo words | `Mark`, `Direction` (a position and a scope) and `Span` (two ends); a tempo map instead of one tempo |
 | 1.1 | `run 3/8 { }`, `block 32 free`, two voices, tuplets | Bars whose length differs from the time signature; several voices per staff |
 | 1.2 | Named phrases, `form`, `times`, `transpose` by interval | Phrase values; the laws of the composition algebra as property tests |
 | 1.3 and later | Several parts and projects of several files (import piano), chord symbols, Roman numerals and Nashville numbers, drum staff, swing, lyrics | A harmony layer, unpitched events, a groove layer over the time map |
+
+**Fingering, dynamics and marks (decided December 22).** Each form has one job:
+
+| Written | Meaning | Applies to | Arrives |
+| --- | --- | --- | --- |
+| `^3` | Fingering | This note | 0.8 |
+| `!tr`, `!turn`, `!accent`, `!sfz` | How to play the note | This note | 0.8 ornaments, 0.9 the rest |
+| `p`, `mf`, `f` | Dynamics | Everything from here on | 0.9 |
+
+```
+pno.rh: p A5/2^3 G/4 C6!tr
+pno.lh: C4/8 A F^2 A C G E G
+```
+
+```ebnf
+fingering = "^" FINGER [ "-" FINGER ] [ ":" ( "above" | "below" ) ] ;   (* touches its note, no space *)
+FINGER    = "1" | "2" | "3" | "4" | "5" ;                                (* piano; other instruments come later *)
+dynamic   = "ppp" | "pp" | "p" | "mp" | "mf" | "f" | "ff" | "fff" ;      (* stands alone in a bar, before the note it starts on *)
+```
+
+- **Fingering is optional.** The composer marks chosen notes; the compiler never adds or asks for any. It is never carried to the next note.
+- **Placement.** The right hand's numbers print above the staff and the left hand's below, close to their notes. `^3:below` or `^2:above` overrides one.
+- **Chords.** Each pitch has its own: `[C4^1 E^3 G^5]/2`.
+- **Two fingers.** `G4/2^4-5` changes finger on a held note. With a trill, `D5/2!tr^2-3` names the two alternating fingers.
+- **Score only.** Fingering never changes the sound. A finger the instrument does not have, such as `^6` on the piano, is an error.
+- **Reserved words.** From 0.7, the eight dynamic words cannot name a chord or a part, so that no piece breaks when dynamics arrive in 0.9. Until then, `p` in a bar says when dynamics arrive, and `!p` says that a dynamic is written without `!` (R22). `f F5/4` is "loud, then the note F": the capital is the note.
+- **The accent moves.** The white paper's provisional `C5^` becomes `C5!accent`, so `^` only ever means a finger. Staccato `'` and tenuto `-` stay provisional.
+- **After 1.0.** Guitar, strings and brass need more: open strings, plucking fingers, string numbers, bowing, valves. Their spelling is not decided.
+
+To settle at Gate A of 0.8: the order of `^`, `!name` and `~` on one note; a hyphen after a finger number when tenuto is also `-`; whether Verovio draws finger changes and trill fingering from MusicXML (not tested yet).
 
 **Imports (decided November 22, arriving with baos in 1.4).** Imports come first in a file, Python style, and bao names are always qualified:
 
