@@ -120,8 +120,8 @@
       "depends_on": [
         "F60"
       ],
-      "passes": false,
-      "evidence": null
+      "passes": true,
+      "evidence": "CI verify PASS 3293/3293 at 111b342; selftest 12/12"
     },
     {
       "id": "F64",
@@ -141,8 +141,8 @@
         "F62",
         "F63"
       ],
-      "passes": false,
-      "evidence": null
+      "passes": true,
+      "evidence": "CI verify PASS 3298/3298 at 30049f0; selftest 12/12"
     }
   ]
 }

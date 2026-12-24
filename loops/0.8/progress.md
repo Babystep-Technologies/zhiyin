@@ -70,3 +70,5 @@
 - The Spotlight test over every tune and example reads the sound without the ornament signs (Q11, approved by Marshall).
 - Evidence: 61 browser tests on port 4273; `cargo test`; selftest 12/12. The compiler has not changed since F63. CI's plain `./verify` is the full check.
 - All features of 0.8 are built. Next: the independent evaluation, then `VERIFY.md` and Gate B.
+
+**F63 and F64 pass:** CI's plain `./verify`, PASS 3293/3293 at `111b342` and PASS 3298/3298 at `30049f0`, selftest 12/12 for both. All six features of 0.8 pass.
