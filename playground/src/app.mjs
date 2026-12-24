@@ -245,6 +245,16 @@ whatsNew.addEventListener("click", (e) => {
 // when a tune or an example replaces it, and "Back to your version" brings it back.
 let tuneAt = 0; // the tune the arrows count from
 let mine = null; // the person's own text, while something else is in the editor
+// Leaving the page (the logo links to the homepage) keeps that text for this tab.
+const MINE_KEY = "zhiyin-mine";
+try { mine = sessionStorage.getItem(MINE_KEY); } catch {}
+window.addEventListener("pagehide", () => {
+  keepMine();
+  try {
+    if (mine === null) sessionStorage.removeItem(MINE_KEY);
+    else sessionStorage.setItem(MINE_KEY, mine);
+  } catch {}
+});
 const isOurs = (text) =>
   text.trim() === "" || TUNES.some((t) => t.text === text) || WHATS_NEW.some((r) => r.items.some((i) => i.example === text));
 
