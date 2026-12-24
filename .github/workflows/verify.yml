@@ -24,12 +24,25 @@ jobs:
           node-version: "24"
 
       - uses: actions/setup-python@v5
+        id: python
         with:
           python-version: "3.13"
 
-      - name: Install the check tools
+      # Installing them takes 4 to 6 minutes. The versions are pinned in tools/requirements.txt, so
+      # the same file and the same Python give the same tools; a change to either installs afresh.
+      - name: Cache the Python check tools
+        id: tools-cache
+        uses: actions/cache@v4
+        with:
+          path: .venv
+          key: check-tools-${{ runner.os }}-${{ runner.arch }}-${{ steps.python.outputs.python-version }}-${{ hashFiles('tools/requirements.txt') }}
+
+      - name: Install xmllint
+        run: sudo apt-get update -q && sudo apt-get install -y -q libxml2-utils
+
+      - name: Install the Python check tools
+        if: steps.tools-cache.outputs.cache-hit != 'true'
         run: |
-          sudo apt-get update -q && sudo apt-get install -y -q libxml2-utils
           python3 -m venv .venv
           .venv/bin/pip install -q -r tools/requirements.txt
 

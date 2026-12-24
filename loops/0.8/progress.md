@@ -91,3 +91,7 @@
 ## Gate B · 2026-12-24 · Marshall approved 0.8
 
 Marshall approved 0.8 in the conversation ("looks great! Approve!"), after `VERIFY.md` was given to them and after playing bars 1 to 12 of Mozart's K. 545 in the playground. E05 (three inputs), E09 and E10 stay as `VERIFY.md` section 4 lists them. There will be no `grace { }` as a short form (Marshall: "no leave it"). Version set to 0.8.0 (Cargo.toml, playground heading; the playground builds to `/v0.8/`). No tag: `v0.8.0` publishes the playground and is made only when Marshall asks.
+
+## Published · 2026-12-24
+
+Marshall asked for the tag and the publish ("yes please"). `v0.8.0` is on `5adbe2f`. CI's plain `./verify` there: PASS 3323/3323, selftest 12/12, on the second attempt; the first stopped while rustup was updating `stable` on the runner (`detected conflict: 'bin/cargo'`), before any code was built. Marshall decided that Rust stays on `stable`, not pinned. Checked live: playground.zhiyin-lang.org opens `/v0.8/`; the ornament, Spotlight-ornament and playback browser tests (9) pass against the live page; `/v0.7/` and `/v0.6/` still open.

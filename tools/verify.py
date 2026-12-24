@@ -32,11 +32,13 @@ import os
 import shutil
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 FIXTURES = ROOT / "tests" / "fixtures"
 OUT = ROOT / "target" / "verify"
+FIXTURES_AT_ONCE = min(os.cpu_count() or 1, 5)  # leaves a larger computer some room for other work
 PY = ROOT / ".venv" / "bin" / "python"
 ZY = ROOT / "target" / "debug" / "zy"
 PLAYGROUND = ROOT / "playground"
@@ -363,6 +365,15 @@ def main() -> int:
             record("workspace", "1-build", ok, tail(out))
             return finish(report)
 
+    def record_fixture(d: Path, results: list[dict]) -> None:
+        if selftest:
+            # A self-test fixture is wrong on purpose: the check passes only if verify catches it.
+            caught = [r for r in results if not r["ok"]]
+            record(d.name, "selftest-must-fail", bool(caught), "caught by: " + ", ".join(r["layer"] for r in caught) if caught else "NOT caught: the harness missed a deliberate error")
+        else:
+            for r in results:
+                record(d.name, r["layer"], r["ok"], r.get("detail", "") if not r["ok"] else "")
+
     dirs = fixture_dirs(selftest, only)
     if not dirs:
         record("fixtures", "fixture", False, "no fixtures found")
@@ -371,15 +382,11 @@ def main() -> int:
         ok, out = run(["cargo", "build", "-p", "zy-wasm", "--target", "wasm32-unknown-unknown", "--release"])
         record("workspace", "10-wasm-build", ok, "" if ok else tail(out))
         wasm_built = ok
-    for d in dirs:
-        results = check_fixture(d, render)
-        if selftest:
-            # A self-test fixture is wrong on purpose: the check passes only if verify catches it.
-            caught = [r for r in results if not r["ok"]]
-            record(d.name, "selftest-must-fail", bool(caught), "caught by: " + ", ".join(r["layer"] for r in caught) if caught else "NOT caught: the harness missed a deliberate error")
-        else:
-            for r in results:
-                record(d.name, r["layer"], r["ok"], r.get("detail", "") if not r["ok"] else "")
+    # Each fixture writes only to its own folders, so several are checked at once. `map` gives the
+    # results back in the fixtures' order, and an exception in a check still stops the run.
+    with ThreadPoolExecutor(FIXTURES_AT_ONCE) as pool:
+        for d, results in zip(dirs, pool.map(lambda d: check_fixture(d, render), dirs)):
+            record_fixture(d, results)
     if selftest and not only:
         for what, ok, detail in tampered_tie_checks():
             record("oracle-tied-piece", f"selftest-{what}", ok, detail)
