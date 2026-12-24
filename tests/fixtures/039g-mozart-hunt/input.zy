@@ -1,0 +1,7 @@
+time 6/8
+part vn violin
+key Bb major {
+  block 1 {
+    vn: appoggiatura { F5/16 } E5/8. D/16 C/8 G4 B A
+  }
+}

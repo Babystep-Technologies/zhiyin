@@ -142,7 +142,7 @@ def notes_from_musicxml(xml: Path) -> list[dict]:
             where = (n.measureNumber, Fraction(n.getOffsetInHierarchy(part)) / 4, Fraction(n.quarterLength) / 4)
             for single in (n.notes if n.isChord else [n]):
                 notes.append((single, where))
-        notes = time_graces(notes, tempo_of(xml))
+        notes = time_graces(notes, tempo_of(xml), printed_graces(xml).get(staff, []))
         signs = printed.get(staff, [])
         for i, (n, (bar, start, length)) in enumerate(notes):
             p = n.pitch
@@ -183,16 +183,38 @@ def tempo_of(xml: Path) -> int:
     return int(float(sound.get("tempo"))) if sound is not None else 120
 
 
-def time_graces(notes: list, tempo: int) -> list:
+def printed_graces(xml: Path) -> dict[str, list[tuple[bool, Fraction]]]:
+    """Each grace note's slash and printed length (in whole notes), per staff, in document order.
+    Read from the file itself: music21 reports every grace note as slashed."""
+    base = {"whole": 1, "half": 2, "quarter": 4, "eighth": 8, "16th": 16, "32nd": 32, "64th": 64}
+    out: dict[str, list[tuple[bool, Fraction]]] = {}
+    for part in ET.parse(xml).getroot().iter("part"):
+        multi = part.find(".//staves") is not None
+        for note in part.iter("note"):
+            grace = note.find("grace")
+            if grace is None:
+                continue
+            name = part.get("id")
+            if multi:
+                name += ".rh" if (note.findtext("staff") or "1") == "1" else ".lh"
+            length = Fraction(1, base[note.findtext("type")]) * (2 - Fraction(1, 2 ** len(note.findall("dot"))))
+            out.setdefault(name, []).append((grace.get("slash") == "yes", length))
+    return out
+
+
+def time_graces(notes: list, tempo: int, printed: list) -> list:
     """When grace notes sound (contract 0.7, D6), worked out here from the score alone.
 
     A grace note has no time in the bar, so music21 gives it length 0 at its main note's offset.
     Acciaccaturas are played on the beat, one after another, each 1/16 of a second: at `tempo`
     quarter notes per minute that is tempo/960 of a quarter note. A group never takes more than
-    half of the main note's first written piece; rounded down to whole MIDI ticks. The main note
-    (every note of a main chord) starts that much later and is that much shorter."""
+    half of the main note's first written piece; rounded down to whole MIDI ticks. A grace note on
+    its own without a slash is an appoggiatura: it sounds the length it is printed with. `printed`
+    holds each grace note's slash and printed length, in order. The main note (every note of a main
+    chord) starts that much later and is that much shorter."""
     ticks_per_quarter = TICKS_PER_WHOLE // 4
     out, waiting = [], []
+    printed = list(printed)
     shifted = None  # (offset of the main note as written, how much later it now sounds)
     for n, (bar, start, length) in notes:
         if n.duration.isGrace:
@@ -204,6 +226,9 @@ def time_graces(notes: list, tempo: int) -> list:
             if len(waiting) * each > first // 2:
                 each = (first // 2) // len(waiting)
             step = Fraction(each, TICKS_PER_WHOLE)
+            group, printed = printed[: len(waiting)], printed[len(waiting) :]
+            if len(group) == 1 and not group[0][0]:
+                step = group[0][1]
             for j, (g, gbar, gstart) in enumerate(waiting):
                 out.append((g, (gbar, gstart + j * step, step)))
             shifted = (start, len(waiting) * step)

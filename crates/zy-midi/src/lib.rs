@@ -4,7 +4,7 @@
 //! Track 0 holds the tempo and time signature; each part gets its own track,
 //! named after the part, on its own channel, with its General MIDI program.
 
-use zy_ir::{EventKind, Piece, Pitch, Time, midi_channel};
+use zy_ir::{Duration, EventKind, Piece, Pitch, Time, midi_channel};
 
 pub const TICKS_PER_QUARTER: i64 = 960;
 const VELOCITY: u8 = 80;
@@ -35,10 +35,10 @@ pub fn notes(piece: &Piece) -> Vec<MidiNote> {
                 // same key goes on sounding instead of starting again.
                 let mut open: Vec<(u8, usize)> = Vec::new();
                 // Grace notes waiting for the note they belong to (contract 0.7, D6).
-                let mut graces: Vec<Pitch> = Vec::new();
+                let mut graces: Vec<(Pitch, Option<Duration>)> = Vec::new();
                 for event in &voice.events {
-                    if let Some((pitch, _, _)) = event.kind.as_grace() {
-                        graces.push(pitch);
+                    if let Some((pitch, written, long)) = event.kind.as_grace() {
+                        graces.push((pitch, long.then_some(written)));
                         continue;
                     }
                     // A chord is one note for each of its pitches, all starting together.
@@ -67,8 +67,16 @@ pub fn notes(piece: &Piece) -> Vec<MidiNote> {
                             (None, None) => length,
                         };
                         let count = graces.len() as i64;
-                        let each = acciaccatura_ticks(piece.tempo, count, first_piece);
-                        for (j, pitch) in graces.drain(..).enumerate() {
+                        let each = match graces[0].1 {
+                            // An appoggiatura sounds its written length, whatever the tempo.
+                            // `compile` keeps it shorter than its note; other Core IR is capped.
+                            Some(written) if to_ticks(written.value()) < length => {
+                                to_ticks(written.value())
+                            }
+                            Some(_) => first_piece / 2,
+                            None => acciaccatura_ticks(piece.tempo, count, first_piece),
+                        };
+                        for (j, (pitch, _)) in graces.drain(..).enumerate() {
                             out.push(MidiNote {
                                 track: part.id.clone(),
                                 channel: midi_channel(i),

@@ -1,0 +1,5 @@
+# Contract 0.7, section 6, 039c-before-half.
+# staff   bar  start  length  pitch   (start counts from the beginning of the piece, in whole notes)
+melody 1 0 1/4 E4
+melody 1 1/4 1/4 D4
+melody 1 1/2 1/2 C4

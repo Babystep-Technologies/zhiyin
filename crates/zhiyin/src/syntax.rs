@@ -1507,8 +1507,8 @@ fn staff_line(
                 .last_mut()
                 .expect("one bar")
                 .push(BarItem::Use(u.clone())),
-            Tok::Name(word) if word == "acciaccatura" => {
-                match grace(source, toks, i, false) {
+            Tok::Name(word) if word == "acciaccatura" || word == "appoggiatura" => {
+                match grace(source, toks, i, word == "appoggiatura") {
                     Grace::Read(g) => line
                         .bars
                         .last_mut()
@@ -1658,7 +1658,18 @@ fn grace(source: &str, toks: &[(Tok, Span)], i: &mut usize, long: bool) -> Grace
                 Some("remove the `~`"),
             ));
         }
+        if long && !notes.is_empty() {
+            return Grace::Inside(err(
+                source,
+                "E0215",
+                *span,
+                "an appoggiatura is one note",
+                None,
+            ));
+        }
+        // An appoggiatura's length is checked against its main note, once that is known (D2).
         if let Some(length) = n.length
+            && !long
             && !matches!(length, (8, 0) | (16, 0) | (32, 0))
         {
             // E0214 at the length: from the `/` to the end of the note.

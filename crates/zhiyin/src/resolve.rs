@@ -297,6 +297,26 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                             // One event per grace note at the main note's time, orders -k..-1 (D7).
                             // Signs follow the usual rules (D4): a written sign lasts to the barline.
                             let count = g.notes.len() as i16;
+                            let long = if g.long {
+                                // The main note, and its first piece when the barline cuts it.
+                                let main = written.get(at + 1).and_then(Item::length);
+                                let first = match &split {
+                                    Some(s) if at + 2 == written.len() => Some(s.inside[0]),
+                                    _ => main,
+                                };
+                                let (Some(main), Some(first)) = (main, first) else {
+                                    continue;
+                                };
+                                match long_grace(source, g, main, first) {
+                                    Ok(length) => Some(length),
+                                    Err(d) => {
+                                        diags.push(d);
+                                        continue;
+                                    }
+                                }
+                            } else {
+                                None
+                            };
                             for (j, (n, (octave, (base, dots)))) in
                                 g.notes.iter().zip(notes).enumerate()
                             {
@@ -325,10 +345,10 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                                     },
                                     kind: EventKind::Grace {
                                         pitch,
-                                        written: Duration {
+                                        written: long.unwrap_or(Duration {
                                             base: *base,
                                             dots: *dots,
-                                        },
+                                        }),
                                         long: g.long,
                                     },
                                     src: Some(n.span),
@@ -990,6 +1010,7 @@ enum Item<'a> {
     /// A whole-bar rest: as long as its bar, whatever that is.
     BarRest(Span),
     /// Grace notes: each pitch with its octave and written length. They take no time in the bar.
+    /// An appoggiatura's length is settled later, from its main note (`long_grace`).
     Grace(&'a GraceSyntax, Vec<(i8, (u8, u8))>),
 }
 
@@ -1790,6 +1811,52 @@ struct Split {
     outside: Vec<Duration>,
     /// The length of the part in the next bar.
     over: Time,
+}
+
+/// The length of an appoggiatura (contract 0.7, D2 and D6), which is both printed and played: the
+/// one written for it, shorter than its `main` note (E0214); or else half of `first`, the main
+/// note's first written piece, or two thirds when that has one dot. E0322 when that is shorter
+/// than a 64th, the shortest length there is.
+fn long_grace(
+    source: &str,
+    g: &GraceSyntax,
+    main: Duration,
+    first: Duration,
+) -> Result<Duration, Diagnostic> {
+    let note = &g.notes[0];
+    if let Some((base, dots)) = note.length {
+        let length = Duration { base, dots };
+        if length.value() < main.value() {
+            return Ok(length);
+        }
+        let text = &source[note.span.start as usize..note.span.end as usize];
+        let slash = text.find('/').unwrap_or(0) as u32;
+        return Err(error(
+            source,
+            "E0214",
+            Span {
+                start: note.span.start + slash,
+                ..note.span
+            },
+            "a long grace must be shorter than the note it leans on".into(),
+            None,
+        ));
+    }
+    match first {
+        // Two thirds of a dotted note is the note without its dot.
+        Duration { base, dots: 1 } => Ok(Duration { base, dots: 0 }),
+        Duration { base, dots } if base < 64 => Ok(Duration {
+            base: base * 2,
+            dots,
+        }),
+        _ => Err(error(
+            source,
+            "E0322",
+            g.span,
+            "a 64th note is too short to lean on".into(),
+            None,
+        )),
+    }
 }
 
 /// T12: when the bar's last note starts inside the bar and runs past its end, but not past the

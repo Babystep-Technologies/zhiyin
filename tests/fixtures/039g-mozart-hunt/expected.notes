@@ -1,0 +1,9 @@
+# Contract 0.7, section 6, 039g-mozart-hunt.
+# staff   bar  start  length  pitch   (start counts from the beginning of the piece, in whole notes)
+vn 1 0 1/16 F5
+vn 1 1/16 1/8 Eb5
+vn 1 3/16 1/16 D5
+vn 1 1/4 1/8 C5
+vn 1 3/8 1/8 G4
+vn 1 1/2 1/8 Bb4
+vn 1 5/8 1/8 A4

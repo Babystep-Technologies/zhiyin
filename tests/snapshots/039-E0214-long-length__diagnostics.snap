@@ -1,0 +1,13 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0214",
+    "severity": "error",
+    "line": 1,
+    "column": 26,
+    "message": "a long grace must be shorter than the note it leans on"
+  }
+]

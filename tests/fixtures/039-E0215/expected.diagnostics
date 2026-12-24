@@ -1,0 +1,9 @@
+[
+  {
+    "code": "E0215",
+    "severity": "error",
+    "line": 1,
+    "column": 27,
+    "message": "an appoggiatura is one note"
+  }
+]
