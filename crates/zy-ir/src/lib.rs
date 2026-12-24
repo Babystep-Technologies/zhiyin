@@ -306,6 +306,12 @@ pub struct ChordName {
     pub print: bool,
 }
 
+/// The nineteen qualities a chord name can have (contract 0.6, D2).
+pub const CHORD_QUALITIES: [&str; 19] = [
+    "maj", "m", "dim", "aug", "sus2", "sus4", "6", "m6", "7", "maj7", "m7", "m7b5", "dim7", "9",
+    "maj9", "m9", "11", "13", "add9",
+];
+
 fn name_is_unprinted(name: &Option<ChordName>) -> bool {
     name.as_ref().is_none_or(|n| !n.print)
 }
@@ -647,7 +653,31 @@ fn validate_staff(staff: &Staff, ids: &mut std::collections::HashSet<u32>) -> Re
                     if !supported(*written) {
                         return err(format!("event {} has an unsupported length", event.id));
                     }
-                    // Invariant 11: a name with a bass says which note is lowest.
+                    // Invariant 11: a name the score can print, on the chord it names.
+                    if let Some(n) = name {
+                        if !CHORD_QUALITIES.contains(&n.quality.as_str()) {
+                            return err(format!(
+                                "chord {} is named with the unknown quality `{}`",
+                                event.id, n.quality
+                            ));
+                        }
+                        if !n.text.starts_with(&n.quality) {
+                            return err(format!(
+                                "chord {} prints `{}`, which does not start with its quality `{}`",
+                                event.id, n.text, n.quality
+                            ));
+                        }
+                        if let Some(p) = std::iter::once(&n.root)
+                            .chain(&n.bass)
+                            .find(|p| !(-2..=2).contains(&p.alter))
+                        {
+                            return err(format!(
+                                "chord {} has alteration {} in its name",
+                                event.id, p.alter
+                            ));
+                        }
+                    }
+                    // A name with a bass says which note is lowest.
                     if let Some(bass) = name.as_ref().and_then(|n| n.bass) {
                         let low = notes[0].pitch;
                         if low.letter != bass.letter || low.alter != bass.alter {
@@ -1114,6 +1144,33 @@ mod tests {
                 .validate()
                 .is_err()
         );
+    }
+
+    #[test]
+    fn invariant_11_the_name_is_one_the_score_can_print() {
+        let with = |change: &dyn Fn(&mut ChordName)| {
+            let mut kind = named(None, true);
+            let EventKind::Chord {
+                name: Some(name), ..
+            } = &mut kind
+            else {
+                unreachable!()
+            };
+            change(name);
+            one_bar(vec![kind]).validate()
+        };
+        assert!(with(&|_| ()).is_ok());
+        assert!(with(&|n| n.text = "maj#11".into()).is_ok());
+        // Both fields, so only the unknown word can be what fails.
+        assert!(
+            with(&|n| {
+                n.quality = "nonsense".into();
+                n.text = "nonsense".into();
+            })
+            .is_err()
+        );
+        assert!(with(&|n| n.root.alter = 9).is_err());
+        assert!(with(&|n| n.text = "7".into()).is_err());
     }
 
     #[test]

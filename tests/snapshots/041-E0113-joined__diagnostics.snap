@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0113",
+    "severity": "error",
+    "line": 1,
+    "column": 13,
+    "message": "`7b9` is not a chord quality",
+    "help": "write the alteration as its own word: `7 b9`"
+  }
+]

@@ -185,7 +185,7 @@ The resolver and checker walk the tree and enforce the rules that a context-free
 | R6 | Each bar's written lengths add up exactly to the time signature | "Bar 2 of pno.rh lasts 5/8; 3/4 needs 1/8 more" |
 | R7 | The first note of every staff line states its octave, and the first event states its length (a rest before the first note may give the length); later notes and rests may carry them | "The first note of a staff line needs an octave", "needs a length", or "an octave and a length"; "the first rest of a staff line needs a length" |
 | R8 | Key scopes do not nest, and a key's tonic has no octave or length (`key G major`, `key F# minor`) | Nested key scope; `key G4 major` |
-| R9 | Every pitch fits MIDI's range: at most G9 (key 127). MIDI's lowest key is C−1 (0), and the lowest pitch zhiyin can write, Cbb0, is key 10, so only the top can be exceeded. Once transposing instruments or octave marks arrive, the check applies to the sounding pitch | "A9 is above the highest MIDI note, G9" (E0501) |
+| R9 | Every pitch fits MIDI's range: at most G9 (key 127). MIDI's lowest key is C−1 (0), and the lowest pitch zhiyin can write, Cbb0, is key 10, so among written pitches only the top can be exceeded. A named chord's `bass` moves notes down, and one that would go below octave 0 is E0505 at the chord (0.7). Once transposing instruments or octave marks arrive, the check applies to the sounding pitch | "A9 is above the highest MIDI note, G9" (E0501) |
 | R10 | A `~` is written directly after a note and ties it to the next note on the line, after any number of `\|`; the two must be the same pitch, a plain letter after a tie keeps the tied note's alteration (A4), a rest cannot be tied, and a tie reaches only into the same line of the same block (0.4) | `C4/2 ~ C/2` (E0109); `C4/2~~` (E0109); `r~` (E0109); a `~` with no note after it (E0313); `C4/2~ D/2` (E0503) |
 | R14 | `q` inside a bar repeats the last chord written on the same line: the same sounding pitches, with the length written after it (`q/4`) or carried (the running length). Signs follow the usual rules at the new position. `q` with no chord before it on the line is an error (E0317); nothing carries across lines | `q` first on a line; `q` after only single notes |
 | R13 | **The running octave.** A pitch written without an octave takes the octave of the pitch written before it on the line, in a chord as well as outside one: the last pitch written in a chord sets the running octave for what follows. The running octave (with its partner, the running length) is *carrying* (R7); it starts fresh on every line and a rest never changes it. A chord is `[` pitches `]` with an optional length touching the `]`: `[G3 B D4]/2.`; a pitch in a chord has no length of its own. The chord's pitches are stored low to high. The carried-octave hint (H0301) looks from the previous note, or chord's last pitch, to the chord's first pitch only | A length inside a chord (E0111, 0.5) |
@@ -262,10 +262,10 @@ In MusicXML a printed sign is an explicit `<accidental>` element; the pitch itse
 | H0302 | hint | a block has no line for a staff, so that staff rests | 0.3 |
 | E0109 | error | a `~` in the wrong place: after a space, doubled, leading the next note, inside its note, or on a rest or `R`; read as the tie meant, so no second error follows | 0.4 |
 | E0317 | error | `q` with no chord before it on the line | 0.5 |
-| E0113 | error | a word in a chord name that is not a quality or an alteration | 0.6 |
+| E0113 | error | a word in a chord name that is not a quality or an alteration; `bass` with no quality before it, an alteration joined to the quality (`7b9`) or a capital (`Maj7`) is answered with what to write (0.7) | 0.6 |
 | E0114 | error | a named chord that also lists a note | 0.6 |
 | E0115 | error | a bass that is not a note of the chord, `bass` with no note, or a bass written with an octave, length or tie | 0.6 |
-| E0116 | error | `!sym` or `!nosym` after something that is not a named chord | 0.6 |
+| E0116 | error | `!sym` or `!nosym` after something that is not a named chord, or a second one on the same chord (0.7) | 0.6 |
 | E0117 | error | `chord-symbols` with a value other than `on` or `off` | 0.6 |
 | E0118 | error | a `let` that is in the wrong place or the wrong shape: in a block, after the music, no brackets, a length or tie, a reserved name | 0.6 |
 | E0119 | error | `ornaments` with a value other than `baroque` or `modern` | 0.7 |
@@ -282,6 +282,7 @@ In MusicXML a printed sign is an explicit `<accidental>` element; the pitch itse
 | E0315 | error | a line names a staff the part does not have (`pno.ll:`) | 0.5 |
 | E0313 | error | a tie with no note to join: the line or block ends, or a rest or `R` follows | 0.4 |
 | E0503 | error | the joined note is not the same pitch, or is spelled differently (`C#` then `Db`) | 0.4 |
+| E0505 | error | a chord name's `bass` would put a note below C0 | 0.7 |
 | H0401 | hint | the last note of a bar ran past the barline and was split and tied into the next bar | 0.4 |
 
 ## Core IR
@@ -329,6 +330,14 @@ pub enum EventKind {
     Rest { length: Ratio, written: Option<Duration>, style: RestStyle },  // 0.3: Normal (written length, dots print) or FullBar (no written length; fills its bar)
 }
 
+pub struct ChordName {                 // 0.6: on a Chord written with a name; in the JSON only when it prints
+    pub root: PitchClass,              // a letter and an alteration
+    pub quality: String,               // one of the nineteen qualities of R16: "7"
+    pub text: String,                  // the quality and the alterations as printed: "7b9"
+    pub bass: Option<PitchClass>,
+    pub print: bool,
+}
+
 pub struct Pitch { pub letter: Letter, pub alter: Alter, pub octave: i8 }  // fully spelled
 pub struct Alter(i8);                      // -2..=2, checked when built
 pub struct Duration { pub base: Base, pub dots: u8 }       // Base: 1, 2, 4 … 64
@@ -358,7 +367,7 @@ pub struct Duration { pub base: Base, pub dots: u8 }       // Base: 1, 2, 4 … 
 8. A tied note is one event in its voice: its pieces follow each other with no gap, each is a supported length and each lies inside one bar (added in 0.4).
 9. A chord has at least one note, its pitches rise strictly from low to high by MIDI key, and no two have the same letter and octave (added in 0.5). A chord lies inside one bar.
 10. A note or chord note whose `tie_next` is set is followed, with no gap, by an event (a note or a chord) that has the same pitch (letter, alteration and octave), and the last event ties to nothing (added in 0.5).
-11. A chord's `name`, if it has one, has a `bass` only when the chord's lowest note has that letter and alteration (added in 0.6). The name is left out of the JSON unless it prints.
+11. A chord's `name`, if it has one, is a name the score can print: its `quality` is one of the nineteen (R16), its `text` starts with that quality, and the alterations of its root and bass are -2 to 2 (0.7). It has a `bass` only when the chord's lowest note has that letter and alteration (added in 0.6). The name is left out of the JSON unless it prints.
 12. A grace note (`Grace { pitch, written, long }`) sits at its main note's time with an order below zero: on each staff, every grace note is followed directly by the grace notes of the same time with orders up to -1, then by one note or chord of order 0 at that time; every other event has order 0; an appoggiatura stands alone at order -1. Grace notes add nothing to a bar's length (added in 0.7).
 
 **CS concept: immutability and pure functions.** Once built, a Core IR value is never changed; every transformation returns a new value. This is the coding rule taken from the study of Overtone and Leipzig, and it makes the two output steps independent and safe to test.

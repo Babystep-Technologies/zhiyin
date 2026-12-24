@@ -1,0 +1,9 @@
+[
+  {
+    "code": "E0116",
+    "severity": "error",
+    "line": 1,
+    "column": 26,
+    "message": "this chord is already marked"
+  }
+]

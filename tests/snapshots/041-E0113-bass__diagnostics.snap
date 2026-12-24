@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0113",
+    "severity": "error",
+    "line": 1,
+    "column": 13,
+    "message": "`bass` is not a chord quality",
+    "help": "write a quality before `bass`: `[C4 maj bass E]`"
+  }
+]

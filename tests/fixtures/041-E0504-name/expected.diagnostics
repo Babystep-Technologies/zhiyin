@@ -1,0 +1,9 @@
+[
+  {
+    "code": "E0504",
+    "severity": "error",
+    "line": 1,
+    "column": 10,
+    "message": "the name gives both D#4 (`#9`) and Eb4 (`m`), which sound the same"
+  }
+]

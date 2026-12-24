@@ -1,0 +1,13 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0104",
+    "severity": "error",
+    "line": 1,
+    "column": 20,
+    "message": "put a space before `!sym`"
+  }
+]

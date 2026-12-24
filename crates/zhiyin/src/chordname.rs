@@ -92,8 +92,92 @@ pub fn short_form(word: &str) -> Option<&'static str> {
         "diminished" => "dim",
         "augmented" => "aug",
         "half-diminished" => "m7b5",
+        "M" => "maj",
+        "M7" => "maj7",
+        "M9" => "maj9",
         _ => return None,
     })
+}
+
+/// The E0113 for a word where a quality belongs, as a help, when it is plain what was meant: a
+/// long form, capitals, or an alteration joined to the quality (contract 0.7, D11).
+pub fn quality_help(word: &str) -> Option<String> {
+    if let Some(short) = short_form(word) {
+        return Some(format!("write `{short}`"));
+    }
+    let lower = word.to_ascii_lowercase();
+    if lower != word {
+        if is_quality(&lower) {
+            return Some(format!("qualities are lowercase: `{lower}`"));
+        }
+        if let Some(short) = short_form(&lower) {
+            return Some(format!("write `{short}`"));
+        }
+    }
+    // The longest quality first: `m7b5b9` is `m7b5 b9`.
+    let mut starts: Vec<&str> = QUALITIES
+        .iter()
+        .map(|(n, _)| *n)
+        .filter(|n| word.starts_with(n))
+        .collect();
+    starts.sort_by_key(|n| std::cmp::Reverse(n.len()));
+    starts.into_iter().find_map(|quality| {
+        let words = split_alterations(&word[quality.len()..])?;
+        Some(match words.len() {
+            1 => format!(
+                "write the alteration as its own word: `{quality} {}`",
+                words[0]
+            ),
+            _ => format!(
+                "write each alteration as its own word: `{quality} {}`",
+                words.join(" ")
+            ),
+        })
+    })
+}
+
+/// The help for alterations run together, `b9#11`, where an alteration belongs.
+pub fn alteration_help(word: &str) -> Option<String> {
+    let words = split_alterations(word).filter(|w| w.len() > 1)?;
+    Some(format!(
+        "write each alteration as its own word: `{}`",
+        words.join(" ")
+    ))
+}
+
+/// `b9#11` as `b9` and `#11`; None when it is not alterations from end to end.
+fn split_alterations(text: &str) -> Option<Vec<&'static str>> {
+    let mut rest = text;
+    let mut words = Vec::new();
+    while !rest.is_empty() {
+        let word = ALTERATIONS.iter().find(|a| rest.starts_with(**a))?;
+        words.push(*word);
+        rest = &rest[word.len()..];
+    }
+    (!words.is_empty()).then_some(words)
+}
+
+/// The word of a chord name that gives a note: the alteration that writes it, else the quality.
+pub fn giver<'a>(
+    root: (Letter, i8),
+    quality: &'a str,
+    alterations: &'a [String],
+    note: Pitch,
+) -> &'a str {
+    let root = Pitch {
+        letter: root.0,
+        alter: root.1,
+        octave: 4,
+    };
+    alterations
+        .iter()
+        .rev()
+        .find(|word| {
+            alteration(word)
+                .and_then(|(_, change)| above(root, change?).ok())
+                .is_some_and(|p| p.letter == note.letter && p.alter == note.alter)
+        })
+        .map_or(quality, String::as_str)
 }
 
 /// Why a name cannot be built.
@@ -154,6 +238,22 @@ pub fn pitch_class(p: Pitch) -> String {
     format!("{}{sign}", p.letter.as_str())
 }
 
+/// The degree an alteration changes, in letter steps, and the interval it puts there (none for
+/// `no3` and `no5`, which remove the degree).
+fn alteration(word: &str) -> Option<(i32, Option<Interval>)> {
+    Some(match word {
+        "b5" => (4, Some(iv(4, 6))),
+        "#5" => (4, Some(iv(4, 8))),
+        "b9" => (8, Some(iv(8, 13))),
+        "#9" => (8, Some(iv(8, 15))),
+        "#11" => (10, Some(iv(10, 18))),
+        "b13" => (12, Some(iv(12, 20))),
+        "no3" => (2, None),
+        "no5" => (4, None),
+        _ => return None,
+    })
+}
+
 /// The notes of a named chord, low to high: the root, then each interval above it, spelled by
 /// letter. `alterations` are applied left to right; `bass` moves that chord note, and every
 /// chord note above it in the stack, down one octave, so the root keeps its written octave.
@@ -170,16 +270,8 @@ pub fn expand(
         .expect("a known quality");
     let mut intervals: Vec<Interval> = base.to_vec();
     for word in alterations {
-        let (degree, change) = match word.as_str() {
-            "b5" => (4, Some(iv(4, 6))),
-            "#5" => (4, Some(iv(4, 8))),
-            "b9" => (8, Some(iv(8, 13))),
-            "#9" => (8, Some(iv(8, 15))),
-            "#11" => (10, Some(iv(10, 18))),
-            "b13" => (12, Some(iv(12, 20))),
-            "no3" => (2, None),
-            "no5" => (4, None),
-            _ => continue,
+        let Some((degree, change)) = alteration(word) else {
+            continue;
         };
         intervals.retain(|i| i.steps != degree);
         intervals.extend(change);
@@ -289,5 +381,31 @@ mod tests {
     fn the_quality_list_reads_aloud() {
         assert!(quality_names().ends_with("13 and add9"));
         assert_eq!(short_form("major7"), Some("maj7"));
+    }
+
+    #[test]
+    fn near_misses_say_what_to_write() {
+        let help = |word| quality_help(word).unwrap_or_default();
+        assert_eq!(help("Maj7"), "qualities are lowercase: `maj7`");
+        assert_eq!(help("M7"), "write `maj7`");
+        assert_eq!(help("Major7"), "write `maj7`");
+        assert_eq!(
+            help("m7b5b9"),
+            "write the alteration as its own word: `m7b5 b9`"
+        );
+        assert_eq!(
+            help("7b9#11"),
+            "write each alteration as its own word: `7 b9 #11`"
+        );
+        assert_eq!(quality_help("wobble"), None);
+        assert_eq!(quality_help("7b"), None);
+        assert_eq!(alteration_help("b9"), None);
+    }
+
+    /// The Core IR's own list (invariant 11) is this one.
+    #[test]
+    fn the_core_ir_knows_the_same_qualities() {
+        let ours: Vec<&str> = QUALITIES.iter().map(|(n, _)| *n).collect();
+        assert_eq!(ours, zy_ir::CHORD_QUALITIES);
     }
 }

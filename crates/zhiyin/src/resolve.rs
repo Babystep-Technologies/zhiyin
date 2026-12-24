@@ -449,7 +449,13 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                                         chord_clash(pitch, &name, *other, other_name)
                                     })
                                 {
-                                    diags.push(error(source, "E0504", n.span, message, Some(help)));
+                                    // The writer of a name never wrote the two notes, so say
+                                    // which words of the name give them (0.7, D11).
+                                    let (message, help) = match &c.label {
+                                        Some(label) => (name_clash(label, pitch, &seen), None),
+                                        None => (message, Some(help)),
+                                    };
+                                    diags.push(error(source, "E0504", n.span, message, help));
                                 }
                                 seen.push((pitch, name));
                                 notes.push(ChordNote {
@@ -1535,6 +1541,24 @@ fn spell_named<'a>(
         return (std::borrow::Cow::Borrowed(c), vec![root_octave]);
     }
     match crate::chordname::expand(pitch, &named.quality.text, &alterations, bass) {
+        // E0505: only a bass goes below the octave that was written (0.7, D11).
+        Ok(pitches) if pitches.iter().any(|p| p.octave < 0) => {
+            let name = bass.map_or(String::new(), |(letter, alter)| {
+                crate::chordname::pitch_class(Pitch {
+                    letter,
+                    alter,
+                    octave: 0,
+                })
+            });
+            diags.push(error(
+                source,
+                "E0505",
+                c.span,
+                format!("`bass {name}` puts {name} below C0, the lowest pitch"),
+                None,
+            ));
+            (std::borrow::Cow::Borrowed(c), vec![root_octave])
+        }
         Ok(pitches) => {
             let octaves = pitches.iter().map(|p| p.octave).collect();
             let notes = pitches
@@ -1552,6 +1576,7 @@ fn spell_named<'a>(
                 root: named_root(named),
                 quality: named.quality.text.clone(),
                 text: format!("{}{}", named.quality.text, alterations.concat()),
+                alterations,
                 bass,
             };
             let spelled = ChordSyntax {
@@ -1699,6 +1724,31 @@ fn match_ties(
         out.push(error(source, "E0503", at, message, Some(help)));
     }
     out
+}
+
+/// E0504 inside a chord name: `pitch` clashes with a note in `seen`, and both come from the name.
+fn name_clash(label: &crate::syntax::Label, pitch: Pitch, seen: &[(Pitch, String)]) -> String {
+    let show = |p: Pitch| {
+        let class = crate::chordname::pitch_class(p);
+        let word = crate::chordname::giver(label.root, &label.quality, &label.alterations, p);
+        format!("{class}{} (`{word}`)", p.octave)
+    };
+    let same_line = |p: Pitch| p.letter == pitch.letter && p.octave == pitch.octave;
+    let other = seen
+        .iter()
+        .map(|(p, _)| *p)
+        .find(|p| same_line(*p) || p.midi() == pitch.midi())
+        .unwrap_or(pitch);
+    let why = if same_line(other) {
+        "are on the same line or space"
+    } else {
+        "sound the same"
+    };
+    format!(
+        "the name gives both {} and {}, which {why}",
+        show(pitch),
+        show(other)
+    )
 }
 
 /// E0504: why `pitch` cannot join a chord that already has `other`, as message and help.

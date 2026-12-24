@@ -1,0 +1,9 @@
+[
+  {
+    "code": "E0206",
+    "severity": "error",
+    "line": 1,
+    "column": 9,
+    "message": "`dom` is not a note or a name made with `let`"
+  }
+]

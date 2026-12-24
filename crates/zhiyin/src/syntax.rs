@@ -141,6 +141,7 @@ pub struct Label {
     pub quality: String,
     /// The quality and the alterations as written: `7b9`.
     pub text: String,
+    pub alterations: Vec<String>,
     pub bass: Option<(Letter, i8)>,
 }
 
@@ -1115,6 +1116,16 @@ fn let_line(
     });
 }
 
+/// What to write instead of a word in a chord name, when that is plain: where an alteration
+/// belongs if `after_quality`, else where the quality does.
+fn name_word_help(after_quality: bool, word: &str) -> Option<String> {
+    if after_quality {
+        crate::chordname::alteration_help(word)
+    } else {
+        crate::chordname::quality_help(word)
+    }
+}
+
 /// A chord from its `[` at `toks[*i]` to its `]`, with the pitches or the name inside. Leaves
 /// `*i` on the last token it read. None when the chord is empty or not closed (reported).
 fn parse_chord(
@@ -1176,19 +1187,52 @@ fn parse_chord(
                 }
             }
             Tok::Note(n) => notes.push(n.clone()),
+            // E0113: `[C4 bass E]` has no quality. The bass is read, so nothing else is reported.
+            Tok::Name(word) if notes.len() == 1 && named.is_none() && word == "bass" => {
+                diags.push(err(
+                    source,
+                    "E0113",
+                    *sp,
+                    "`bass` is not a chord quality",
+                    Some(&format!(
+                        "write a quality before `bass`: `[{} maj bass {}]`",
+                        pitch_text(source, &notes[0]),
+                        match toks.get(j + 1) {
+                            Some((Tok::Note(n), _)) => pitch_text(source, n),
+                            _ => "E",
+                        }
+                    )),
+                ));
+                want_bass = matches!(toks.get(j + 1), Some((Tok::Note(_), _)));
+                named = Some(NamedSyntax {
+                    root: (notes[0].letter, notes[0].accidental.unwrap_or(0)),
+                    quality: WordSyntax {
+                        text: word.clone(),
+                        span: *sp,
+                    },
+                    alterations: Vec::new(),
+                    bass: None,
+                });
+            }
             // The word after the root: the quality, then alterations, then `bass`.
-            Tok::Name(_) | Tok::Int(_) if notes.len() == 1 => {
+            // A word the lexer could not read (`7b9`, `Maj7`) is one too when it is plain what
+            // was meant (0.7, D11).
+            Tok::Name(_) | Tok::Int(_) | Tok::Other(_)
+                if notes.len() == 1
+                    && (!matches!(t, Tok::Other(_))
+                        || name_word_help(
+                            named.is_some(),
+                            &source[sp.start as usize..sp.end as usize],
+                        )
+                        .is_some()) =>
+            {
                 let text = source[sp.start as usize..sp.end as usize].to_string();
                 match named.as_mut() {
                     None => {
                         if !crate::chordname::is_quality(&text) {
-                            let help = match crate::chordname::short_form(&text) {
-                                Some(short) => format!("write `{short}`"),
-                                None => format!(
-                                    "the qualities are {}",
-                                    crate::chordname::quality_names()
-                                ),
-                            };
+                            let help = name_word_help(false, &text).unwrap_or_else(|| {
+                                format!("the qualities are {}", crate::chordname::quality_names())
+                            });
                             diags.push(err(
                                 source,
                                 "E0113",
@@ -1222,10 +1266,12 @@ fn parse_chord(
                                 "E0113",
                                 *sp,
                                 &format!("`{text}` is not a chord alteration"),
-                                Some(&format!(
-                                    "the alterations are {}",
-                                    crate::chordname::alteration_names()
-                                )),
+                                Some(&name_word_help(true, &text).unwrap_or_else(|| {
+                                    format!(
+                                        "the alterations are {}",
+                                        crate::chordname::alteration_names()
+                                    )
+                                })),
                             ));
                         }
                         n.alterations.push(WordSyntax { text, span: *sp });
@@ -1500,6 +1546,16 @@ fn staff_line(
                         c.sym = Some((*show, *span));
                     }
                     Some(BarItem::Use(u)) if u.sym.is_none() => u.sym = Some((*show, *span)),
+                    // The first mark stands.
+                    Some(BarItem::Chord(ChordSyntax { sym: Some(_), .. }) | BarItem::Use(_)) => {
+                        diags.push(err(
+                            source,
+                            "E0116",
+                            *span,
+                            "this chord is already marked",
+                            None,
+                        ));
+                    }
                     _ => diags.push(err(
                         source,
                         "E0116",
@@ -1578,7 +1634,10 @@ fn staff_line(
                 }
                 diags.push(d);
             }
-            Tok::Other(d) => diags.push((**d).clone()),
+            Tok::Other(d) => {
+                let text = &source[span.start as usize..span.end as usize];
+                diags.push(unknown_use(source, text, *span).unwrap_or_else(|| (**d).clone()));
+            }
             _ => {
                 let text = &source[span.start as usize..span.end as usize];
                 diags.push(not_a_note(source, text, *span));
@@ -1944,6 +2003,27 @@ pub(crate) fn not_a_note(source: &str, text: &str, span: Span) -> Diagnostic {
     )
 }
 
+/// E0206 for `dom/2` when no `let` names `dom`: a name with a length or a tie is how a chord's
+/// name is used, so say that it has not been given (0.7, D11).
+fn unknown_use(source: &str, word: &str, span: Span) -> Option<Diagnostic> {
+    let at = word.find(['/', '~'])?;
+    let name = &word[..at];
+    // A note in lower case (`c4/2`) and a misspelled rest keep their own messages.
+    if !is_name(name) || reserved(name) || lowercase_note(source, name, span).is_some() {
+        return None;
+    }
+    use_word(word, &HashSet::from([name.to_string()]), span)?;
+    Some(err(
+        source,
+        "E0206",
+        sub_span(span, 0, at),
+        &format!("`{name}` is not a note or a name made with `let`"),
+        (name == "rest")
+            .then(|| format!("write `r{}` for a rest", word[at..].trim_end_matches('~')))
+            .as_deref(),
+    ))
+}
+
 /// E0105: a word that is not a note, a name or a number.
 fn unknown_word(source: &str, word: &str, span: Span) -> Diagnostic {
     err(
@@ -2043,6 +2123,17 @@ fn chord_end(suffix: &str) -> (Option<(u8, u8)>, bool, Option<NoteError>) {
         Ok(_) => (None, tie, Some(NoteError::Malformed)),
         Err(e) => (None, tie, Some(e)),
     }
+}
+
+/// The mark `!sym` or `!nosym` that starts at byte `at` and ends its word, if there is one.
+fn mark_at(source: &str, at: usize) -> Option<&'static str> {
+    let rest = source.as_bytes().get(at..)?;
+    ["!sym", "!nosym"].into_iter().find(|mark| {
+        rest.starts_with(mark.as_bytes())
+            && rest
+                .get(mark.len())
+                .is_none_or(|b| !in_word(*b) || matches!(b, b'!' | b'[' | b']' | b'/'))
+    })
 }
 
 fn in_word(b: u8) -> bool {
@@ -2182,7 +2273,11 @@ fn lex(source: &str, lets: &HashSet<String>) -> (Vec<(Tok, Span)>, Vec<Diagnosti
             b']' => {
                 // `]/2.~`: the chord's length and tie touch the bracket.
                 i += 1;
-                while i < bytes.len() && in_word(bytes[i]) && !matches!(bytes[i], b'[' | b']') {
+                while i < bytes.len()
+                    && in_word(bytes[i])
+                    && !matches!(bytes[i], b'[' | b']')
+                    && mark_at(source, i).is_none()
+                {
                     i += 1;
                 }
                 let suffix = &source[start + 1..i];
@@ -2253,6 +2348,7 @@ fn lex(source: &str, lets: &HashSet<String>) -> (Vec<(Tok, Span)>, Vec<Diagnosti
                     && in_word(bytes[i])
                     && !matches!(bytes[i], b'[' | b']')
                     && !(bytes[i] == b'/' && bytes.get(i + 1) == Some(&b'/'))
+                    && (i == start || mark_at(source, i).is_none())
                 {
                     i += 1;
                 }
@@ -2266,6 +2362,16 @@ fn lex(source: &str, lets: &HashSet<String>) -> (Vec<(Tok, Span)>, Vec<Diagnosti
                     // `dom/2.`, `dom~`: a name from a `let`, with a length or a tie.
                     Tok::Use(u)
                 } else if word == "!sym" || word == "!nosym" {
+                    // E0104: `]/1!sym`. The mark is read as if the space were there.
+                    if start > 0 && in_word(bytes[start - 1]) {
+                        diags.push(err(
+                            source,
+                            "E0104",
+                            span(i),
+                            &format!("put a space before `{word}`"),
+                            None,
+                        ));
+                    }
                     Tok::Mark(word == "!sym")
                 } else if word == "=" {
                     Tok::Equals
