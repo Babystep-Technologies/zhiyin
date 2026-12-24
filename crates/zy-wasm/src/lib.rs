@@ -2,8 +2,9 @@
 //!
 //! A thin adapter outside the core: plain WebAssembly exports, wrapped by the
 //! hand-written `zhiyin.mjs`. The source goes in as UTF-8 bytes; the result
-//! comes back as one JSON document (`musicxml`, `diagnostics`, and whether there
-//! is a MIDI file) plus the MIDI bytes. `./verify` layer 10 requires every
+//! comes back as one JSON document (`musicxml`, `diagnostics`, whether there is a
+//! MIDI file, and `timeline`: where in the source each sound comes from, for the
+//! playground's highlighter) plus the MIDI bytes. `./verify` layer 10 requires every
 //! output to be byte-identical to `zy build`.
 //!
 //! Protocol, as used by `zhiyin.mjs`:
@@ -17,10 +18,170 @@
 //! replace this crate and `zhiyin.mjs` with generated glue.
 
 use std::cell::RefCell;
+use zy_ir::{EventKind, Span, Time};
 
 thread_local! {
     /// The last result: the JSON document and the MIDI bytes, if any.
     static RESULT: RefCell<(Vec<u8>, Vec<u8>)> = const { RefCell::new((Vec::new(), Vec::new())) };
+}
+
+/// A stretch of the source that sounds: bytes `from..to`, from `start` until `end`, in quarter notes.
+#[derive(serde::Serialize)]
+struct Sounding {
+    start: f64,
+    end: f64,
+    from: u32,
+    to: u32,
+    /// Counted from the top of the score.
+    staff: usize,
+    /// A grace note has its true time; the notes around it have the times they are written with.
+    /// While a grace note sounds, it is the only one its staff sounds.
+    grace: bool,
+}
+
+/// Which source text sounds when.
+#[derive(serde::Serialize)]
+struct Timeline {
+    /// Seconds per quarter note, as the MIDI file has it (whole microseconds).
+    quarter: f64,
+    notes: Vec<Sounding>,
+}
+
+/// The words of a tied note, `C4/8~ | C/2`, each with its own length. They are one event in the
+/// Core IR, whose `src` is the first word, but the score prints a note for each. None when the
+/// words do not add up to the event exactly.
+fn tied_words(source: &str, first: Span, length: Time) -> Option<Vec<(Time, Span)>> {
+    let mut words = Vec::new();
+    let mut span = first;
+    let mut carried = None;
+    loop {
+        let word = source.get(span.start as usize..span.end as usize)?;
+        if let Some((_, after)) = word.split_once('/') {
+            let digits = after.len() - after.trim_start_matches(|c: char| c.is_ascii_digit()).len();
+            let base: i64 = after[..digits].parse().ok().filter(|&n| n > 0)?;
+            let dots = after[digits..].chars().take_while(|&c| c == '.').count() as u32;
+            let halves = 2_i64.checked_pow(dots)?;
+            carried = Some(Time::new(2 * halves - 1, base.checked_mul(halves)?));
+        }
+        words.push((carried, span));
+        if !word.contains('~') {
+            break;
+        }
+        let rest = &source[span.end as usize..];
+        let next = rest.trim_start_matches([' ', '\t', '|']);
+        if !next.starts_with(|c: char| ('A'..='G').contains(&c)) {
+            return None;
+        }
+        let start = span.end + (rest.len() - next.len()) as u32;
+        let end = next
+            .find(|c: char| c.is_whitespace() || c == '|')
+            .unwrap_or(next.len()) as u32;
+        span = Span {
+            start,
+            end: start + end,
+        };
+    }
+    // Words before the first written length all have the one carried into the tie: an equal share
+    // of what the others leave.
+    let zero = Time::from_integer(0);
+    let left = length - words.iter().filter_map(|w| w.0).sum::<Time>();
+    let unwritten = words.iter().filter(|w| w.0.is_none()).count() as i64;
+    let share = if unwritten == 0 {
+        zero
+    } else {
+        left / unwritten
+    };
+    let exact = if unwritten == 0 {
+        left == zero
+    } else {
+        share > zero
+    };
+    exact.then(|| {
+        words
+            .into_iter()
+            .map(|(value, span)| (value.unwrap_or(share), span))
+            .collect()
+    })
+}
+
+/// When each grace note sounds, in ticks (start, length), in the order the events are written:
+/// the sound reading decides that, so it is read off the notes of the MIDI file.
+fn grace_times(piece: &zy_ir::Piece) -> Vec<(i64, i64)> {
+    let notes = zy_midi::notes(piece);
+    let mut heard = notes.iter();
+    let mut graces = Vec::new();
+    let staves = piece.parts.iter().flat_map(|p| &p.staves);
+    for voice in staves.flat_map(|s| &s.voices) {
+        // The keys tied into the next event: they go on sounding, so the file has no new note.
+        let mut open: Vec<i32> = Vec::new();
+        for event in &voice.events {
+            if event.kind.as_grace().is_some() {
+                graces.extend(heard.next().map(|n| (n.start, n.length)));
+                continue;
+            }
+            let pitches: Vec<(i32, bool)> = match &event.kind {
+                EventKind::Note {
+                    pitch, tie_next, ..
+                } => vec![(pitch.midi(), *tie_next)],
+                EventKind::Chord { notes, .. } => {
+                    notes.iter().map(|n| (n.pitch.midi(), n.tie_next)).collect()
+                }
+                _ => Vec::new(),
+            };
+            for _ in pitches.iter().filter(|(key, _)| !open.contains(key)) {
+                heard.next();
+            }
+            open = pitches.iter().filter(|p| p.1).map(|p| p.0).collect();
+        }
+    }
+    graces
+}
+
+fn timeline(source: &str, piece: &zy_ir::Piece) -> Timeline {
+    let quarters = |t: Time| *t.numer() as f64 * 4.0 / *t.denom() as f64;
+    let in_quarters = |ticks: i64| ticks as f64 / zy_midi::TICKS_PER_QUARTER as f64;
+    let mut graces = grace_times(piece).into_iter();
+    let mut notes = Vec::new();
+    for (staff, s) in piece.parts.iter().flat_map(|p| &p.staves).enumerate() {
+        for e in s.voices.iter().flat_map(|v| &v.events) {
+            let time = e.kind.as_grace().and_then(|_| graces.next());
+            let (Some(src), None) = (e.src, e.kind.as_rest()) else {
+                continue;
+            };
+            if let Some((start, length)) = time {
+                notes.push(Sounding {
+                    start: in_quarters(start),
+                    end: in_quarters(start + length),
+                    from: src.start,
+                    to: src.end,
+                    staff,
+                    grace: true,
+                });
+                continue;
+            }
+            let length = e.kind.length();
+            let words = match e.kind.as_note() {
+                Some(_) => tied_words(source, src, length),
+                None => None,
+            };
+            let mut at = e.at.time;
+            for (length, src) in words.unwrap_or_else(|| vec![(length, src)]) {
+                notes.push(Sounding {
+                    start: quarters(at),
+                    end: quarters(at + length),
+                    from: src.start,
+                    to: src.end,
+                    staff,
+                    grace: false,
+                });
+                at += length;
+            }
+        }
+    }
+    Timeline {
+        quarter: f64::from(60_000_000 / piece.tempo) / 1e6,
+        notes,
+    }
 }
 
 /// Compiles `source` into the JSON document and the MIDI bytes the wrapper reads.
@@ -33,12 +194,14 @@ pub fn compile_to_parts(source: &str) -> (Vec<u8>, Option<Vec<u8>>) {
         musicxml: &'a Option<String>,
         midi: bool,
         diagnostics: &'a [zhiyin::Diagnostic],
+        timeline: Option<Timeline>,
     }
     let out = zhiyin::compile(source);
     let json = serde_json::to_vec(&Result {
         musicxml: &out.musicxml,
         midi: out.midi.is_some(),
         diagnostics: &out.diagnostics,
+        timeline: out.ir.as_ref().map(|p| timeline(source, p)),
     })
     .expect("the result always serialises");
     (json, out.midi)
@@ -106,6 +269,79 @@ mod tests {
         assert_eq!(v["midi"], true);
         assert_eq!(v["diagnostics"], serde_json::json!([]));
         assert_eq!(midi, zhiyin::compile("melody: C4/1\n").midi);
+    }
+
+    #[test]
+    fn the_timeline_says_which_text_sounds_when() {
+        let source = "tempo 90\nmelody: C4/4 r [E4 G4]/2 | D/1\n";
+        let (json, _) = compile_to_parts(source);
+        let v: serde_json::Value = serde_json::from_slice(&json).unwrap();
+        assert_eq!(v["timeline"]["quarter"], 0.666666);
+        let notes: Vec<(f64, f64, &str)> = v["timeline"]["notes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|n| {
+                let at = |k: &str| n[k].as_u64().unwrap() as usize;
+                let time = |k: &str| n[k].as_f64().unwrap();
+                (time("start"), time("end"), &source[at("from")..at("to")])
+            })
+            .collect();
+        assert_eq!(
+            notes,
+            [
+                (0.0, 1.0, "C4/4"),
+                (2.0, 4.0, "[E4 G4]/2"),
+                (4.0, 8.0, "D/1")
+            ]
+        );
+    }
+
+    #[test]
+    fn each_word_of_a_tied_note_has_its_own_time() {
+        let source = "melody: C4/4 D/4.~ D/8 E/4~ | E/2 F~ | F/2. G/4\n";
+        let (json, _) = compile_to_parts(source);
+        let v: serde_json::Value = serde_json::from_slice(&json).unwrap();
+        let words: Vec<(f64, f64, &str)> = v["timeline"]["notes"]
+            .as_array()
+            .unwrap_or_else(|| panic!("{v}"))
+            .iter()
+            .map(|n| {
+                let at = |k: &str| n[k].as_u64().unwrap() as usize;
+                let time = |k: &str| n[k].as_f64().unwrap();
+                (time("start"), time("end"), &source[at("from")..at("to")])
+            })
+            .collect();
+        assert_eq!(
+            words,
+            [
+                (0.0, 1.0, "C4/4"),
+                (1.0, 2.5, "D/4.~"),
+                (2.5, 3.0, "D/8"),
+                (3.0, 4.0, "E/4~"),
+                (4.0, 6.0, "E/2"),
+                (6.0, 8.0, "F~"),
+                (8.0, 11.0, "F/2."),
+                (11.0, 12.0, "G/4"),
+            ]
+        );
+    }
+
+    #[test]
+    fn grace_notes_have_the_times_of_the_midi_file() {
+        // At 120 a short grace note is 1/8 of a quarter. The tied C sends no second MIDI note.
+        let graces = |source: &str| -> Vec<(f64, f64)> {
+            let v: serde_json::Value = serde_json::from_slice(&compile_to_parts(source).0).unwrap();
+            let notes = v["timeline"]["notes"].as_array().unwrap().iter();
+            notes
+                .filter(|n| n["grace"] == true)
+                .map(|n| (n["start"].as_f64().unwrap(), n["end"].as_f64().unwrap()))
+                .collect()
+        };
+        let tune = "melody: C4/4~ [C E] acciaccatura { D4 E } C appoggiatura { D } C\n";
+        assert_eq!(graces(tune), [(2.0, 2.125), (2.125, 2.25), (3.0, 3.5)]);
+        let modern = "ornaments modern\nmelody: C4/4 acciaccatura { D4 E } C C/2\n";
+        assert_eq!(graces(modern), [(0.75, 0.875), (0.875, 1.0)]);
     }
 
     #[test]

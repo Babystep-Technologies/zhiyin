@@ -15,6 +15,7 @@ export class Player {
   #loading = false;
   #soundsHere = false;
   #busy = false;
+  #startedAt = 0; // the audio clock when the sound begins
 
   /** True while the sounds download (the first Play only). */
   get loading() {
@@ -29,6 +30,12 @@ export class Player {
   /** True while the sound is playing. */
   get playing() {
     return this.#source !== null;
+  }
+
+  /** Seconds of the piece heard so far, by the audio clock (below 0 just before it begins). */
+  get position() {
+    if (!this.#source) return 0;
+    return this.#context.currentTime - (this.#context.outputLatency || 0) - this.#startedAt;
   }
 
   /** What the Play button says while it waits. */
@@ -73,7 +80,8 @@ export class Player {
     const source = ctx.createBufferSource();
     source.buffer = buffer;
     source.connect(ctx.destination);
-    source.start(ctx.currentTime + LEAD_IN);
+    this.#startedAt = ctx.currentTime + LEAD_IN;
+    source.start(this.#startedAt);
     this.#source = source;
     // Stay on until the file ends, not just until the last note: a rest at the end is heard.
     // The browser cuts the release tail that the WAV file of `zy play` keeps.

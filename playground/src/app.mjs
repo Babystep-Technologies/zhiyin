@@ -8,6 +8,7 @@ import { load } from "./zhiyin.mjs";
 import createVerovioModule from "./verovio/verovio-module.mjs";
 import { VerovioToolkit } from "./verovio/verovio.mjs";
 import { Player } from "./playback.mjs";
+import { Spotlight } from "./spotlight.mjs";
 import { decodeSource, shareLink } from "./share.mjs";
 import { WHATS_NEW } from "./whatsnew.mjs";
 import { TUNES } from "./tunes.mjs";
@@ -34,8 +35,23 @@ let timer; // the compile waiting for a pause in typing
 let lastGood = null; // the MusicXML of the last score that compiled
 let lastGoodMidi = null; // and its MIDI file, which Play sounds
 const player = new Player();
+const spotlight = new Spotlight({ source, marks: document.getElementById("source-marks"), score, toolkit, player });
+
+// The Spotlight switch: on unless the person turned it off, which this browser remembers.
+const SPOTLIGHT_KEY = "zhiyin-spotlight";
+const spotlightSwitch = document.getElementById("spotlight");
+function setSpotlight(on) {
+  spotlight.on = on;
+  spotlightSwitch.setAttribute("aria-checked", String(on));
+}
+try { setSpotlight(localStorage.getItem(SPOTLIGHT_KEY) !== "off"); } catch {}
+spotlightSwitch.addEventListener("click", () => {
+  setSpotlight(!spotlight.on);
+  try { localStorage.setItem(SPOTLIGHT_KEY, spotlight.on ? "on" : "off"); } catch {}
+});
 
 function showPlayState() {
+  if (player.playing) spotlight.start();
   const state = player.loading ? "loading" : player.playing ? "playing" : "idle";
   playButton.dataset.state = state;
   playButton.disabled = lastGoodMidi === null && state === "idle";
@@ -51,6 +67,7 @@ playButton.addEventListener("click", async () => {
     player.stop();
   } else if (lastGoodMidi !== null) {
     try {
+      spotlight.follow(source.value, zy.compile(source.value).timeline);
       await player.play(lastGoodMidi, showPlayState);
     } catch {
       say("The sound could not be loaded; press Play to try again");
@@ -73,6 +90,7 @@ function render(musicxml) {
   const pages = [];
   for (let n = 1; n <= toolkit.getPageCount(); n++) pages.push(toolkit.renderToSVG(n));
   score.innerHTML = pages.join("");
+  spotlight.scoreChanged();
 }
 
 function showEmpty(text) {
@@ -311,6 +329,7 @@ window.zhiyinPlayground = {
   toolkit,
   compile: zy.compile,
   player,
+  spotlight,
   /** The sound of a source text, as plain arrays (waits for the sounds to load). */
   async renderSound(text) {
     const out = zy.compile(text);

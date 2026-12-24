@@ -6,6 +6,10 @@
 //   out.musicxml     string | null      (null when errors prevent a score)
 //   out.midi         Uint8Array | null  (a Standard MIDI File)
 //   out.diagnostics  [{ code, severity, line, column, message, help? }]
+//   out.timeline     { quarter, notes: [{ start, end, from, to, staff, grace }] } | null
+//                    which source text sounds when: `from` and `to` are positions in the source
+//                    string, `start` and `end` are in quarter notes, `quarter` is in seconds;
+//                    while a grace note sounds, it is the only one its staff sounds
 //
 // The same compile() as the command line: ./verify layer 10 requires
 // byte-identical outputs for every fixture. Works in browsers and in Node.
@@ -13,7 +17,7 @@
 /**
  * Loads the WebAssembly module.
  * @param {BufferSource | URL | string | Response} wasm the module's bytes, or where to fetch them
- * @returns {Promise<{ compile(source: string): { musicxml: string | null, midi: Uint8Array | null, diagnostics: object[] } }>}
+ * @returns {Promise<{ compile(source: string): { musicxml: string | null, midi: Uint8Array | null, diagnostics: object[], timeline: object | null } }>}
  */
 export async function load(wasm) {
   let bytes = wasm;
@@ -27,6 +31,13 @@ export async function load(wasm) {
   // The memory can grow during any call, so take a fresh view each time.
   const view = (ptr, len) => new Uint8Array(x.memory.buffer, ptr, len);
 
+  // The compiler counts UTF-8 bytes; a JavaScript string counts UTF-16 units.
+  function inText(timeline, input) {
+    if (!timeline || input.every((b) => b < 0x80)) return timeline;
+    const unit = (byte) => decoder.decode(input.subarray(0, byte)).length;
+    return { ...timeline, notes: timeline.notes.map((n) => ({ ...n, from: unit(n.from), to: unit(n.to) })) };
+  }
+
   function compile(source) {
     const input = encoder.encode(String(source));
     const ptr = x.zy_alloc(input.length);
@@ -39,7 +50,7 @@ export async function load(wasm) {
     const result = JSON.parse(decoder.decode(view(x.zy_result_json_ptr(), x.zy_result_json_len())));
     // slice() copies the bytes out, because the next compile reuses the buffer.
     const midi = result.midi ? view(x.zy_result_midi_ptr(), x.zy_result_midi_len()).slice() : null;
-    return { musicxml: result.musicxml, midi, diagnostics: result.diagnostics };
+    return { musicxml: result.musicxml, midi, diagnostics: result.diagnostics, timeline: inText(result.timeline, input) };
   }
 
   return { compile };

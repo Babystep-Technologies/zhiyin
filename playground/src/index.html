@@ -51,14 +51,18 @@
   <main>
     <section class="editor" aria-label="Source">
       <label for="source" class="pane-title">Source</label>
+      <div class="source-box">
       <textarea id="source" spellcheck="false" autocapitalize="off" autocomplete="off"
         placeholder="melody: C4/4 D E F" aria-describedby="diagnostics"></textarea>
+      <div id="source-marks" aria-hidden="true"><div></div></div>
+      </div>
       <div class="pane-title" id="diagnostics-title">Problems</div>
       <ul id="diagnostics" aria-labelledby="diagnostics-title" aria-live="polite"></ul>
     </section>
     <section class="score-pane" aria-label="Score">
       <div class="score-bar">
         <div class="pane-title">Score <span id="score-note" class="score-note"></span></div>
+        <button id="spotlight" class="switch" type="button" role="switch" aria-checked="true" title="Mark each note as it plays">Spotlight<i aria-hidden="true"></i></button>
         <button id="play" type="button" disabled aria-label="Play the score">▶ Play</button>
       </div>
       <div id="score" data-state="empty">
