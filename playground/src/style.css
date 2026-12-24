@@ -74,7 +74,6 @@ header {
 }
 h1 { margin: 0; display: flex; align-items: center; gap: 0.5rem; font-size: 1.6rem; font-weight: 800; letter-spacing: -0.02em; }
 h1 .mark { display: block; width: 40px; height: 40px; }
-h1 .py { font-size: 0.8rem; font-weight: 700; letter-spacing: 0; color: var(--accent); border: 2px solid var(--accent); border-radius: 99px; padding: 0.05rem 0.6rem; }
 .version { color: var(--accent); font-size: 0.9rem; font-weight: 600; letter-spacing: 0; }
 .tagline { margin: 0; color: var(--muted); }
 .actions { margin-left: auto; display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
