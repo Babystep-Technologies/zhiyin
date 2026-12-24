@@ -17,7 +17,7 @@ use crate::{Diagnostic, Severity, diagnostic, error};
 use std::collections::{HashMap, HashSet};
 use zy_ir::{
     Bar, ChordNote, Clef, Duration, Event, EventKind, Instrument, Key, KeySpan, Letter, Ornament,
-    Part, Piece, Pitch, Position, RestStyle, Sign, Span, Staff, Time, TimeSig, Voice, fmt_time,
+    Part, Piece, Pitch, Position, RestStyle, Span, Staff, Time, TimeSig, Voice, fmt_time,
 };
 
 const DEFAULT_TIME: TimeSig = TimeSig { beats: 4, unit: 4 };
@@ -291,6 +291,9 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                 }
                 // A2-A4: a written accidental lasts to the barline, for the same letter and octave.
                 let mut in_bar: HashMap<(Letter, i8), i8> = HashMap::new();
+                // The same as a player reads it off the page, for ornaments (0.8, Q9): every
+                // struck note's alteration, a named chord's too.
+                let mut on_page: HashMap<(Letter, i8), i8> = HashMap::new();
                 for (at, item) in written.iter().enumerate() {
                     let (n, octave, (base, dots)) = match item {
                         Item::Grace(g, notes) => {
@@ -337,6 +340,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                                     octave: *octave,
                                 };
                                 diags.extend(midi_range(source, n.span, pitch));
+                                on_page.insert((n.letter, *octave), alter);
                                 events[k].push(Event {
                                     id: next_id,
                                     at: Position {
@@ -441,6 +445,9 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                                     octave: *octave,
                                 };
                                 diags.extend(midi_range(source, n.span, pitch));
+                                if tie_carry.is_none() {
+                                    on_page.insert((n.letter, *octave), alter);
+                                }
                                 let key_alter = block.key.map_or(0, |k| k.alter_for(n.letter));
                                 let name = spell(pitch, n.accidental == Some(0), key_alter);
                                 // E0504: a chord holds each sound, and each line or space, once.
@@ -470,7 +477,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                                 let here = Ornamented {
                                     pitches: &chord,
                                     pending: &pending,
-                                    in_bar: &in_bar,
+                                    on_page: &on_page,
                                     key: block.key,
                                 };
                                 here.ornament(source, written, &mut diags)
@@ -553,14 +560,18 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                             diags.extend(match_ties(source, &pending, &names, true, r.span));
                             // The signs follow the usual rules for the new position (D7).
                             for n in &notes {
-                                in_bar.insert((n.pitch.letter, n.pitch.octave), n.pitch.alter);
+                                let place = (n.pitch.letter, n.pitch.octave);
+                                in_bar.insert(place, n.pitch.alter);
+                                if !pending.iter().any(|t| t.pitch == n.pitch) {
+                                    on_page.insert(place, n.pitch.alter);
+                                }
                             }
                             let chord: Vec<Pitch> = notes.iter().map(|n| n.pitch).collect();
                             let ornament = r.ornament.and_then(|written| {
                                 let here = Ornamented {
                                     pitches: &chord,
                                     pending: &pending,
-                                    in_bar: &in_bar,
+                                    on_page: &on_page,
                                     key: block.key,
                                 };
                                 here.ornament(source, written, &mut diags)
@@ -631,11 +642,14 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                         octave: *octave,
                     };
                     diags.extend(midi_range(source, n.span, pitch));
+                    if tie_carry.is_none() {
+                        on_page.insert((n.letter, *octave), alter);
+                    }
                     let ornament = n.ornament.and_then(|written| {
                         let here = Ornamented {
                             pitches: &[pitch],
                             pending: &pending,
-                            in_bar: &in_bar,
+                            on_page: &on_page,
                             key: block.key,
                         };
                         here.ornament(source, written, &mut diags)
@@ -853,12 +867,12 @@ fn midi_range(source: &str, span: Span, pitch: Pitch) -> Option<Diagnostic> {
 }
 
 /// A note or chord with an ornament, and what decides its neighbour notes: the ties waiting for
-/// it, the signs in force in its bar, and the key.
+/// it, the signs a player sees in its bar, and the key.
 struct Ornamented<'a> {
     /// Low to high; the last one is decorated (contract 0.8, D3).
     pitches: &'a [Pitch],
     pending: &'a [Tied],
-    in_bar: &'a HashMap<(Letter, i8), i8>,
+    on_page: &'a HashMap<(Letter, i8), i8>,
     key: Option<Key>,
 }
 
@@ -882,11 +896,6 @@ impl Ornamented<'_> {
                 "this note is held by a tie, so it cannot start an ornament".into(),
                 Some("write it on the first note of the tie"),
             );
-            return None;
-        }
-        if matches!(sign, Sign::Trill | Sign::Turn) {
-            // F60 builds these two.
-            refuse("E0208", format!("`{mark}` arrives in 0.8"), None);
             return None;
         }
         let (above, below) = sign.neighbours();
@@ -917,7 +926,7 @@ impl Ornamented<'_> {
     }
 
     /// The next letter up or down, at the pitch a plain letter would have if it were written here
-    /// (A1 to A4). Where that is not at least a semitone away (F above E-sharp), it is altered
+    /// (A1 to A4), counting a named chord's signs, which are on the page too (Q9). Where that is not at least a semitone away (F above E-sharp), it is altered
     /// until it is one (contract 0.8, D5).
     fn neighbour(&self, main: Pitch, up: bool) -> Pitch {
         let (letter, wraps) = if up {
@@ -930,7 +939,11 @@ impl Ornamented<'_> {
         let plain = self.key.map_or(0, |k| k.alter_for(letter));
         let mut pitch = Pitch {
             letter,
-            alter: self.in_bar.get(&(letter, octave)).copied().unwrap_or(plain),
+            alter: self
+                .on_page
+                .get(&(letter, octave))
+                .copied()
+                .unwrap_or(plain),
             octave,
         };
         while (pitch.midi() - main.midi()) * i32::from(step) < 1 {

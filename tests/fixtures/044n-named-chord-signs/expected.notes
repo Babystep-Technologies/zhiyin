@@ -1,0 +1,8 @@
+# QUESTIONS.md Q9 (Marshall, 2026-12-24): the E-flat of the named chord is in force for the ornament.
+# staff   bar  start  length  pitch   (start counts from the beginning of the piece, in whole notes)
+melody 1 0 1/2 C4
+melody 1 0 1/2 Eb4
+melody 1 0 1/2 G4
+melody 1 1/2 1/32 D4
+melody 1 17/32 1/32 Eb4
+melody 1 9/16 7/16 D4

@@ -34,8 +34,8 @@
         "zy-ir invariant 13 test"
       ],
       "depends_on": [],
-      "passes": false,
-      "evidence": null
+      "passes": true,
+      "evidence": "CI verify PASS 2983/2983 at c4933ad; selftest 12/12"
     },
     {
       "id": "F60",

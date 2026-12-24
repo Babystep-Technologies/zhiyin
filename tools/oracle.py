@@ -183,7 +183,7 @@ def notes_from_musicxml(xml: Path, modern: bool = False) -> list[dict]:
             if i < len(ornaments) and ornaments[i] is not None:
                 row["ornament"] = ornaments[i]
             rows.append(row)
-    return play_ornaments(rows, tempo_of(xml), bar_starts(xml))
+    return play_ornaments(rows, tempo_of(xml), bar_starts(xml), modern)
 
 
 def bar_starts(xml: Path) -> list[tuple[Fraction, int]]:
@@ -242,12 +242,17 @@ def printed_ornaments(xml: Path) -> dict[str, list[dict | None]]:
     return out
 
 
-def play_ornaments(rows: list[dict], tempo: int, bars: list[tuple[Fraction, int]]) -> list[dict]:
-    """The notes each ornament stands for, in place of the note it is printed on (contract 0.8, D4).
+def play_ornaments(rows: list[dict], tempo: int, bars: list[tuple[Fraction, int]], modern: bool) -> list[dict]:
+    """The notes each ornament stands for, in place of the note it is printed on (contract 0.8, D4, D6, D7).
 
     A mordent is the note, the one below, the note; a prall the same with the one above. The first
     two sound 1/16 of a second each (tempo/960 of a quarter note), but together at most half of
-    what the note sounds; rounded down to whole MIDI ticks. The last one keeps the rest."""
+    what the note sounds; rounded down to whole MIDI ticks. The last one keeps the rest.
+
+    A turn is the note above, the note, the one below, the note: the first three 1/12 of a second
+    each, or a quarter of the note if that is shorter. A trill fills the note with equal notes, no
+    more than 12 a second. It ends on the main note and starts on the one above (an even number, at
+    least 4), or with `modern` on the main note (an odd number, at least 3)."""
     out = []
     for row in rows:
         ornament = row.pop("ornament", None)
@@ -260,9 +265,18 @@ def play_ornaments(rows: list[dict], tempo: int, bars: list[tuple[Fraction, int]
             each = min(tempo * (TICKS_PER_WHOLE // 4) // 960, ticks // 2 // 2)
             other = ornament["below"] if ornament["kind"] == "mordent" else ornament["above"]
             played = [(main, each), (other, each), (main, ticks - 2 * each)]
+        elif ornament["kind"] == "turn":
+            each = min(tempo * (TICKS_PER_WHOLE // 4) // 720, ticks // 4)
+            played = [(ornament["above"], each), (main, each), (ornament["below"], each), (main, ticks - 3 * each)]
         else:
-            row.setdefault("bad_tie", []).append(f"the ornament {ornament['kind']} is not built yet")
-            played = [(main, ticks)]
+            seconds = Fraction(ticks, TICKS_PER_WHOLE // 4) * 60 / tempo
+            count = 3 if modern else 4
+            while count + 2 <= 12 * seconds:
+                count += 2
+            each = ticks // count
+            # Counted back from the end, which is always the main note.
+            played = [(main if (count - 1 - n) % 2 == 0 else ornament["above"], each) for n in range(count)]
+            played[-1] = (main, ticks - (count - 1) * each)
         at = row["start"]
         for key, length in played:
             length = Fraction(length, TICKS_PER_WHOLE)

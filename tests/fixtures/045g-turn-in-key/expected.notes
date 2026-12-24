@@ -1,0 +1,6 @@
+# Contract 0.8, section 6, 045g-turn-in-key.
+# staff   bar  start  length  pitch   (start counts from the beginning of the piece, in whole notes)
+melody 1 0 1/24 A4
+melody 1 1/24 1/24 G4
+melody 1 1/12 1/24 F#4
+melody 1 1/8 1/8 G4

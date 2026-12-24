@@ -1,0 +1,13 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0501",
+    "severity": "error",
+    "line": 1,
+    "column": 13,
+    "message": "the upper note of `!tr`, A9, is above the highest MIDI note, G9"
+  }
+]

@@ -1,0 +1,8 @@
+# Contract 0.8, section 6, 045a-trill.
+# staff   bar  start  length  pitch   (start counts from the beginning of the piece, in whole notes)
+melody 1 0 1/24 D5
+melody 1 1/24 1/24 C5
+melody 1 1/12 1/24 D5
+melody 1 1/8 1/24 C5
+melody 1 1/6 1/24 D5
+melody 1 5/24 1/24 C5

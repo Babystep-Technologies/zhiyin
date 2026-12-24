@@ -1,0 +1,29 @@
+# Contract 0.8, section 6, 045k-mozart-k545.
+# staff   bar  start  length  pitch   (start counts from the beginning of the piece, in whole notes)
+pno.rh 1 0 1/2 A5
+pno.rh 1 1/2 1/4 G5
+pno.rh 1 3/4 1/4 C6
+pno.rh 2 1 1/4 G5
+pno.rh 2 5/4 1/32 G5
+pno.rh 2 41/32 1/32 F5
+pno.rh 2 21/16 1/32 G5
+pno.rh 2 43/32 1/32 F5
+pno.rh 2 11/8 1/16 E5
+pno.rh 2 23/16 1/16 F5
+pno.rh 2 3/2 1/4 E5
+pno.lh 1 0 1/8 C4
+pno.lh 1 1/8 1/8 A4
+pno.lh 1 1/4 1/8 F4
+pno.lh 1 3/8 1/8 A4
+pno.lh 1 1/2 1/8 C4
+pno.lh 1 5/8 1/8 G4
+pno.lh 1 3/4 1/8 E4
+pno.lh 1 7/8 1/8 G4
+pno.lh 2 1 1/8 B3
+pno.lh 2 9/8 1/8 G4
+pno.lh 2 5/4 1/8 D4
+pno.lh 2 11/8 1/8 G4
+pno.lh 2 3/2 1/8 C4
+pno.lh 2 13/8 1/8 G4
+pno.lh 2 7/4 1/8 E4
+pno.lh 2 15/8 1/8 G4

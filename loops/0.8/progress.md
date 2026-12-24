@@ -21,3 +21,12 @@
 - Two fixtures are not in the contract: `044m-past-the-barline` (the hint H0401 must keep the ornament in what it tells the person to write) and `044-E0216-chord-name`. `message_style_0_8.rs` checks the new messages. Fixtures with written rests have `expected.rests`.
 - Open: Q9, an ornament next to an altered note of a named chord.
 - Until F63, Spotlight may mark grace notes at the wrong time in a piece that also has ornaments.
+
+**F59 passes:** CI's plain `./verify` at `c4933ad`, PASS 2983/2983, selftest 12/12.
+
+## F60: `!tr` and `!turn` (2026-12-24)
+
+- The trill fills its note with equal notes, no more than 12 a second, ending on the main note; `ornaments` chooses the first one. The turn plays three notes at trill speed and holds the fourth. Only `expand` in `zy-midi` changed for this; the oracle counts the notes its own way.
+- Q9 answered (Marshall: "yes to E♭"): an ornament's neighbour follows every sign on the page, a named chord's too. The resolver keeps that separately from the rule for plain letters, which has not changed. Fixture `044n-named-chord-signs`, not in the contract.
+- Evidence: `cargo test` and clippy; 365 fixtures through every layer including the render, 2705 checks; 356 WebAssembly comparisons; 53 browser tests on port 4273; selftest 12/12; 440 random pieces with all four signs, named chords and `q`, in all of which the MIDI file equalled the oracle's reading. CI's plain `./verify` is the full check.
+- In the Mozart (045k) the trill has only 4 notes: an eighth at 132 lasts 0.23 seconds.

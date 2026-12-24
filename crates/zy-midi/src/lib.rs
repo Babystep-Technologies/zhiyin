@@ -34,7 +34,9 @@ pub fn notes(piece: &Piece) -> Vec<MidiNote> {
     let mut out = Vec::new();
     for (index, note) in struck.into_iter().enumerate() {
         match ornaments.next_if(|(at, _)| *at == index) {
-            Some((_, ornament)) => out.extend(expand(piece.tempo, &note, ornament)),
+            Some((_, ornament)) => {
+                out.extend(expand(piece.tempo, piece.ornaments, &note, ornament))
+            }
             None => out.push(note),
         }
     }
@@ -42,7 +44,7 @@ pub fn notes(piece: &Piece) -> Vec<MidiNote> {
 }
 
 /// The notes an ornament plays in place of `note`, which they fill exactly.
-fn expand(tempo: u32, note: &MidiNote, ornament: Ornament) -> Vec<MidiNote> {
+fn expand(tempo: u32, style: OrnamentStyle, note: &MidiNote, ornament: Ornament) -> Vec<MidiNote> {
     let main = note.key;
     let key = |p: Option<Pitch>| p.map_or(main, |p| p.midi() as u8);
     let (above, below) = (key(ornament.above), key(ornament.below));
@@ -51,8 +53,25 @@ fn expand(tempo: u32, note: &MidiNote, ornament: Ornament) -> Vec<MidiNote> {
         // D4: as quick as acciaccaturas, and together at most half of the note.
         Sign::Prall => (vec![main, above], acciaccatura_ticks(tempo, 2, note.length)),
         Sign::Mordent => (vec![main, below], acciaccatura_ticks(tempo, 2, note.length)),
-        // Built with F60; `compile` does not let them through before that.
-        Sign::Trill | Sign::Turn => (Vec::new(), 0),
+        // D7: at trill speed, or four equal notes when there is no time for that.
+        Sign::Turn => {
+            let each = (i64::from(tempo) * TICKS_PER_QUARTER / 720).min(note.length / 4);
+            (vec![above, main, below], each)
+        }
+        // D6: as many equal notes as fit at 12 a second, ending on the main note.
+        Sign::Trill => {
+            let most = note.length * 720 / (i64::from(tempo) * TICKS_PER_QUARTER);
+            let (first, second, count) = match style {
+                // Starts on the note above: an even number, at least 4.
+                OrnamentStyle::Baroque => (above, main, (most / 2 * 2).max(4)),
+                // Starts on the main note: an odd number, at least 3.
+                OrnamentStyle::Modern => (main, above, ((most - 1) / 2 * 2 + 1).max(3)),
+            };
+            let quick = (0..count - 1)
+                .map(|n| if n % 2 == 0 { first } else { second })
+                .collect();
+            (quick, note.length / count)
+        }
     };
     // Too short to divide: the note alone.
     let quick = if each > 0 { quick } else { Vec::new() };
