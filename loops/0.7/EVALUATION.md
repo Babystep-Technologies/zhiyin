@@ -153,3 +153,78 @@ All other protected changes are the ones section 6 or Q9 allows: 011-E0208, 031c
 - **Look:** 038l and 039g beside their editions, and `acciaccatura { D4/8 E4/16 F4/16 } A4/2`.
 - **Small wording:** `acciaccatura { d4 }` says "`d4` cannot be a grace note", without the usual "write D4"; `{ D4/3 }` does not say that `/3` is the problem.
 - The playground's heading still says 0.6, as planned until the version is set.
+
+---
+
+# Second evaluation (after the fixes)
+
+2026-12-23, at commit 4ead435, against section 8 of the contract and Q10 to Q12. CI's plain `./verify` for this commit: PASS 2427/2427, selftest 11/11 (run 51506653605). Run here: `cargo test` passes, the eleven 043 fixtures pass one by one with `./verify --fixture`, `./verify --selftest` is 11/11, and the browser tests on port 4273 are 44/44 (temporary config as before, deleted). I did not repeat the full `./verify` here.
+
+## Summary
+
+Seven of the nine fixes hold: E01, E02, E03, E04, E05, E08 and E10 (E01 and E05 leave a small remainder each, F2 and F4). E07 is not fully fixed: eight graces, which section 8 allows, can still get no time and never stop sounding (F1). E06 is fixed for listed chords but not for a fingering on a named chord's bass or quality (F3). Findings: 0 blocking, 0 major, 4 minor, 1 note. The input in F1 is rare, but the result is a wrong sound with no message, so I would fix it before Gate B.
+
+## Findings
+
+### F1 · minor · E07 not fully fixed · Eight graces can still round to nothing and never stop
+**Input:**
+```
+part fl flute
+ornaments modern
+fl: appoggiatura { D5/64.. } C5/32 acciaccatura { C4 D E F G A B C5 } E5/32 r/16 r/8 r/4 r/2
+```
+The same happens across a barline (`… appoggiatura { D5/64.. } C5/32 | acciaccatura { C4 D E F G A B C5 } E5/1`) and with `appoggiatura { D5/64. } C5/64..` before the group.
+**Expected:** section 8 allows one to eight notes, and Q11 gives the reason for the limit: large groups "rounded to no time at all and never stopped sounding". `progress.md` claims "nothing can round to zero".
+**Observed:** no diagnostic. The appoggiatura leaves C5 15 ticks. Half of that is 7, and 7 ÷ 8 rounds to 0. All eight graces are written as a note-off and then a note-on at one tick, and are never turned off. `zy play` is still at a steady loudness of about 0.05 in the rests, up to the end of the bar; with seven graces the rests fall to 0.0. The oracle gives the eight graces length 0.
+**Extent:** I tried `baroque` and `modern`, every main note up to an eighth, with every shorter written appoggiatura, with eight graces of its own, or with none, and then a group of eight. 252 combinations compiled. Only those that leave the note before exactly 15 ticks failed, always with `modern` and all eight graces. Tied and barline-cut notes were right.
+**Kind:** code bug
+**Suggested fixture:** the input above. Expected: at least 1 tick for each grace (8 of C5's 15 ticks), or a diagnostic; D6's cap of half does not settle it, so it needs a decision.
+
+### F2 · minor · E01 · A real E0320 is now hidden when an unreadable word is not the note
+**Input:**
+```
+melody: C4/1 acciaccatura { D4 } !sym
+```
+```
+melody: acciaccatura { D4 } p r/1
+```
+```
+melody: acciaccatura { D4 } r/3
+```
+**Expected:** D5: a grace at the end of a bar or before a rest is E0320. These have two mistakes, so two errors. A mark or a dynamic is not a note, and `r/3` is plainly a rest.
+**Observed:** only the first mistake is reported (E0116, E0208, E0103). E0320 appears once that is corrected. No score is ever produced from such an input, so nothing wrong gets through. E0320 is still reported at a barline, before a readable rest, before another grace and at the end of a line.
+**Kind:** code bug (small)
+**Suggested fixture:** `melody: acciaccatura { D4 } p r/1` expects E0208 at 1:29 and E0320 at 1:9.
+
+### F3 · minor · E06 · Fingering on a named chord's bass or quality
+**Input:** `melody: [C4 maj7 bass E^1]/1` and `melody: [C4 maj7^1]/1`
+**Expected:** one E0208 at the `^` (section 2; R22: "`^` after a note, in a chord too").
+**Observed:** the first gives E0208 at 1:24 and a false E0115 "`bass` needs a note after it". The second gives E0206 "`maj7^1` is not a note"; a quality is not a note, so R22 does not strictly cover it.
+**Kind:** code bug
+**Suggested fixture:** `melody: [C4 maj7 bass E^1]/1` expects only E0208 at 1:24.
+
+### F4 · minor · E05 · `Grace { … }` and a digit in the word still cascade
+**Input:** `melody: Grace { D4 } C4/1` and `melody: acciaccatura2 { D4 } C4/1`
+**Expected:** one E0212, as for `grace { D4 }` and for a word one letter away (D1, D10).
+**Observed:** three errors each: a "not a note" error, "`{` is not a note", and E0207. The second is a step back: at 520d4f4 the near-miss check accepted digits, so it gave one E0212.
+**Kind:** code bug
+**Suggested fixture:** `melody: Grace { D4 } C4/1` expects one E0212 at 1:9.
+
+### F5 · note · E07 · The spec promises 1.1 for longer runs
+R19 says a longer run is "for `run` in 1.1". Q11 records that version as "not yet confirmed". Marshall should confirm it or the spec should not name a version. The message itself names none.
+
+## Each fix, as tested
+
+- **E01 holds:** 12 kinds of broken note after a grace give no E0320 (wrong letter, lower case, length, fingering, dynamic, hidden rest, slur, empty and unclosed chords, unknown names). `[H4]/1` gives E0206 and E0112, as it does without a grace. See F2 for the opposite error.
+- **E02 holds:** `grace`, `acciaccatura`, `appoggiatura` and `acciacatura` as `let` names: alone, with a length, a tie and `!sym`, after `|`, before `q`, after a grace, in a key scope (and E0319 outside it). `acciaccatura { D4 } acciaccatura` plays a grace and then the chord.
+- **E03 holds (Q10):** one E0118 at the top and in a key scope, whether the use is bare, has a length, a tie or a mark, or follows a grace. `part ornaments flute` still works, with an `ornaments` line too.
+- **E04 holds:** all 9,837 groupings of `/8`, `/16` and `/32` from 2 to 8 notes. Every beam number begins, continues and ends correctly, with hooks where a note stands alone at its level. The expected beams came from my own script.
+- **E05 holds** for capitals and accented letters, also in a block and after a barline (see F4).
+- **E06 holds** for listed chords: one E0208 per chord, also with a tie, for `^a`, and in a `let` (see F3).
+- **E07:** nine notes is E0215 at the ninth, and twelve is one error (see F1).
+- **E08 holds:** the grammar has `grace`, and `EventKind` has `Chord` and `Grace`.
+- **E10 holds (Q12):** a second line is E0203, also when it repeats the same value; a wrong value is still E0119.
+- **Regressions:** no existing fixture, snapshot, test or tool changed; the commit only adds 043 files there. Section 8 is an addition to the contract, and the commit is marked approved. Against 520d4f4, 735 inputs: 56 differ. I read all the named ones and most of the random ones, and each is a consequence of these fixes. Against v0.6.7, 766 inputs: 33 differ, all from changes the contract asks for; `let grace` is no longer among them. 250 new random pieces, 159 of which compiled, agree between score and MIDI and pass the XSD.
+- **WebAssembly:** 125 of the new inputs give the same bytes as `zy build`.
+
+E09 (the oracle does not check beams) and E11 (approvals only in commit messages) stay open as notes, as `progress.md` says.

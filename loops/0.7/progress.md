@@ -64,5 +64,11 @@ Surprises: (1) 038d and 038e have written rests, and the harness requires `expec
 - Marshall's decisions (`QUESTIONS.md` Q10 to Q12, contract section 8): `ornaments` stays blocked as a chord name, now with one error (E03); at most 8 notes in an acciaccatura, else E0215 (E07); a second `ornaments` line is E0203 (E10).
 - 11 new fixtures, `043*`. No existing fixture or snapshot changed.
 - Evidence: a full run gave 2424/2427; the three failures were browser tests P17, P28 and P32 timing out while the machine was heavily loaded (load average 23). All 44 browser tests then passed on their own at the same code; selftest 11/11. The browser tests ran on port 4273 and the fixtures in parallel, as in F58. CI's plain `./verify` is the full check.
-- With 8 notes, the tightest case (`ornaments modern`, between two 64ths that both have 8) still gives each grace note 2 ticks. A note cut by a barline into less than a 64th is refused already (E0402), so nothing can round to zero.
+- With 8 notes, the tightest case (`ornaments modern`, between two 64ths that both have 8) still gives each grace note 2 ticks. (Corrected by the second evaluation: a rarer case still rounds to zero; see Q13.)
 - Not changed: E09 (the oracle does not check beams), which would be a change to `tools/`; E11 is a note about process.
+
+## After the second evaluation (2026-12-23)
+
+- CI's plain `./verify` at `4ead435`: PASS 2427/2427, selftest 11/11.
+- Fixed: a real E0320 is reported again when the unreadable word is a mark, a `~`, a bare dynamic or a rest (F2); fingering on a chord name's bass gives one error (F3); `Grace` and `acciaccatura2` are one E0212 (F4). Three new fixtures (`043-E0320-dynamic`, `043-E0208-bass`, `043-E0212-grace`), not in the contract; Marshall sees them at Gate B.
+- Open: F1 is Q13, for Marshall. F5: `run` in 1.1 is what the plan already says; Marshall has not confirmed it for longer runs.

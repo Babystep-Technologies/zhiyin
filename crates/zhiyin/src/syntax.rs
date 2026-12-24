@@ -1334,7 +1334,11 @@ fn parse_chord(
                         diags.push(later(source, at, &message, None));
                         fingering_reported = true;
                     }
-                    notes.push(n);
+                    // After `bass` it is the bass; beside a chord's name it is not listed.
+                    want_bass = false;
+                    if named.is_none() {
+                        notes.push(n);
+                    }
                 } else {
                     diags.push(not_a_note(source, text, *sp));
                 }
@@ -1446,12 +1450,14 @@ fn staff_line(
         pipes: Vec::new(),
     };
     // Where each token would go, with the number of errors before it was read: a place whose
-    // token gave an error holds something unreadable, not nothing (see `grace_places`).
-    let mut places: Vec<(usize, usize, usize)> = Vec::new();
+    // token gave an error holds a note that could not be read (see `grace_places`), unless the
+    // token was not meant as one.
+    let mut places: Vec<(usize, usize, usize, bool)> = Vec::new();
     *i += 2;
     while let Some((tok, span)) = toks.get(*i) {
         let bar = line.bars.len() - 1;
-        places.push((bar, line.bars[bar].len(), diags.len()));
+        let text = &source[span.start as usize..span.end as usize];
+        places.push((bar, line.bars[bar].len(), diags.len(), may_be_note(text)));
         match tok {
             Tok::Newline | Tok::RBrace => break,
             Tok::Note(n) => line
@@ -1638,17 +1644,7 @@ fn staff_line(
             Tok::Name(word) if word == "grace" || grace_near_miss(word).is_some() => {
                 // E0212: a grace note is written with the musicians' word (D1), and the two
                 // words are easy to misspell. One error, then skip the line.
-                let (message, help) = match grace_near_miss(word) {
-                    Some(meant) if word != "grace" => (
-                        format!("`{word}` is not a word of zhiyin"),
-                        format!("did you mean `{meant}`?"),
-                    ),
-                    _ => (
-                        "`grace` is not a word of zhiyin".to_string(),
-                        "write `acciaccatura { … }` for a short grace note or `appoggiatura { … }` for a long one"
-                            .to_string(),
-                    ),
-                };
+                let (message, help) = not_a_grace_word(word);
                 diags.push(err(source, "E0212", *span, &message, Some(&help)));
                 *i = line_end(toks, *i);
                 break;
@@ -1673,17 +1669,13 @@ fn staff_line(
             }
             // `Acciaccatura { D4 }`: a capital letter is a misspelling too (E0212).
             Tok::Other(_)
-                if grace_near_miss(&source[span.start as usize..span.end as usize]).is_some() =>
+                if grace_near_miss(&source[span.start as usize..span.end as usize]).is_some()
+                    || source[span.start as usize..span.end as usize]
+                        .eq_ignore_ascii_case("grace") =>
             {
                 let text = &source[span.start as usize..span.end as usize];
-                let meant = grace_near_miss(text).unwrap_or_default();
-                diags.push(err(
-                    source,
-                    "E0212",
-                    *span,
-                    &format!("`{text}` is not a word of zhiyin"),
-                    Some(&format!("did you mean `{meant}`?")),
-                ));
+                let (message, help) = not_a_grace_word(text);
+                diags.push(err(source, "E0212", *span, &message, Some(&help)));
                 *i = line_end(toks, *i);
                 break;
             }
@@ -1699,8 +1691,8 @@ fn staff_line(
         *i += 1;
     }
     let mut unread = HashSet::new();
-    for (k, &(bar, at, errors)) in places.iter().enumerate() {
-        if places.get(k + 1).map_or(diags.len(), |next| next.2) > errors {
+    for (k, &(bar, at, errors, note)) in places.iter().enumerate() {
+        if note && places.get(k + 1).map_or(diags.len(), |next| next.2) > errors {
             unread.insert((bar, at));
         }
     }
@@ -1710,6 +1702,15 @@ fn staff_line(
     }
     grace_places(source, &mut line, &unread, diags);
     line
+}
+
+/// False for a word that is plainly not a note, even a misspelled one: a mark, a stray `~`, a
+/// dynamic, or a rest with a wrong length or an octave (`r/3`, `r4`).
+fn may_be_note(text: &str) -> bool {
+    let rest = text
+        .strip_prefix(['r', 'R'])
+        .is_some_and(|after| !after.starts_with(char::is_alphabetic));
+    !(text.starts_with(['!', '~']) || is_dynamic(text) || rest)
 }
 
 /// The most notes one `acciaccatura { }` may have (contract 0.7, section 8).
@@ -1832,10 +1833,22 @@ fn grace(source: &str, toks: &[(Tok, Span)], i: &mut usize, long: bool) -> Grace
     })
 }
 
+/// E0212's message and help for `grace` and for a misspelled grace-note word.
+fn not_a_grace_word(word: &str) -> (String, String) {
+    (
+        format!("`{word}` is not a word of zhiyin"),
+        match grace_near_miss(word) {
+            Some(meant) => format!("did you mean `{meant}`?"),
+            None => "write `acciaccatura { … }` for a short grace note or `appoggiatura { … }` for a long one"
+                .to_string(),
+        },
+    )
+}
+
 /// The grace-note word that `word` is one or two letters away from, if any (contract 0.7, D1).
 /// Capitals count as the same letters, so `Acciaccatura` is a near miss.
 fn grace_near_miss(word: &str) -> Option<&'static str> {
-    if !word.chars().all(char::is_alphabetic) {
+    if word.contains(['/', '~', '^', '!']) {
         return None;
     }
     let lower = word.to_lowercase();
