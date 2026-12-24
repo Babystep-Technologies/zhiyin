@@ -10,6 +10,7 @@ import { VerovioToolkit } from "./verovio/verovio.mjs";
 import { Player } from "./playback.mjs";
 import { decodeSource, shareLink } from "./share.mjs";
 import { WHATS_NEW } from "./whatsnew.mjs";
+import { TUNES } from "./tunes.mjs";
 
 const DEBOUNCE_MS = 150;
 const SCALE = 40;
@@ -29,6 +30,7 @@ const [zy, verovioModule] = await Promise.all([
 ]);
 const toolkit = new VerovioToolkit(verovioModule);
 
+let timer; // the compile waiting for a pause in typing
 let lastGood = null; // the MusicXML of the last score that compiled
 let lastGoodMidi = null; // and its MIDI file, which Play sounds
 const player = new Player();
@@ -44,6 +46,7 @@ function showPlayState() {
 
 playButton.addEventListener("click", async () => {
   if (player.busy) return;
+  if (timer !== undefined) update(); // Play sounds the text on screen, not the one before the last edit
   if (player.playing) {
     player.stop();
   } else if (lastGoodMidi !== null) {
@@ -123,6 +126,8 @@ function goTo(line, column) {
 }
 
 function update() {
+  clearTimeout(timer);
+  timer = undefined;
   const out = zy.compile(source.value);
   showDiagnostics(out.diagnostics);
   if (out.musicxml !== null) {
@@ -214,8 +219,10 @@ function buildWhatsNew() {
       tryIt.className = "try";
       tryIt.textContent = "Try it";
       tryIt.addEventListener("click", () => {
+        keepMine();
         source.value = item.example;
         whatsNew.close();
+        showTune();
         update();
         source.focus();
       });
@@ -234,8 +241,46 @@ whatsNew.addEventListener("click", (e) => {
   if (e.target === whatsNew) whatsNew.close(); // a click on the backdrop
 });
 
-let timer;
+// Try this music: the arrows step through the tunes. Text the person wrote is kept
+// when a tune or an example replaces it, and "Back to your version" brings it back.
+let tuneAt = 0; // the tune the arrows count from
+let mine = null; // the person's own text, while something else is in the editor
+const isOurs = (text) =>
+  text.trim() === "" || TUNES.some((t) => t.text === text) || WHATS_NEW.some((r) => r.items.some((i) => i.example === text));
+
+function keepMine() {
+  if (!isOurs(source.value)) mine = source.value;
+}
+
+function showTune() {
+  const tune = TUNES.find((t) => t.text === source.value);
+  document.getElementById("tune-count").textContent = tune ? `Try this music · ${tuneAt + 1} of ${TUNES.length}` : "Try this music";
+  document.getElementById("tune-name").textContent = tune ? tune.name : isOurs(source.value) ? "Pick a tune" : "Your version";
+  document.getElementById("tune-about").textContent = tune ? `${tune.by} · ${tune.shows}` : "Use the arrows for a tune";
+  document.getElementById("tune-mine").hidden = mine === null || mine === source.value;
+}
+
+function replaceText(text) {
+  if (player.playing) player.stop();
+  source.value = text;
+  source.scrollTop = 0;
+  showTune();
+  update();
+}
+
+function openTune(i) {
+  keepMine();
+  tuneAt = (i + TUNES.length) % TUNES.length;
+  replaceText(TUNES[tuneAt].text);
+}
+document.getElementById("tune-prev").addEventListener("click", () => openTune(tuneAt - 1));
+document.getElementById("tune-next").addEventListener("click", () => openTune(tuneAt + 1));
+document.getElementById("tune-mine").addEventListener("click", () => replaceText(mine));
+
 source.addEventListener("input", () => {
+  if (!isOurs(source.value)) mine = null; // what is on screen is now the person's version
+  showTune();
+  score.dataset.state = "pending"; // the score on screen is not this text's yet
   clearTimeout(timer);
   timer = setTimeout(update, DEBOUNCE_MS);
 });
@@ -275,6 +320,9 @@ if (fragment) {
   } catch {
     say("This link could not be opened");
   }
+} else {
+  source.value = TUNES[0].text; // a first visit opens with music, not an empty page
 }
+showTune();
 update();
 document.body.dataset.ready = "true";
