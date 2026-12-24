@@ -56,7 +56,27 @@ pub struct Piece {
     pub title: Option<String>,
     /// Quarter notes per minute. A tempo map replaces this in 0.8.
     pub tempo: u32,
+    /// When short grace notes sound (contract 0.7, D9); left out of the JSON when `baroque`.
+    #[serde(default, skip_serializing_if = "OrnamentStyle::is_baroque")]
+    pub ornaments: OrnamentStyle,
     pub parts: Vec<Part>,
+}
+
+/// `ornaments baroque` or `ornaments modern`: where an acciaccatura's time comes from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum OrnamentStyle {
+    /// On the beat: from the start of the note it belongs to.
+    #[default]
+    Baroque,
+    /// Before the beat: from the end of the event before it.
+    Modern,
+}
+
+impl OrnamentStyle {
+    fn is_baroque(&self) -> bool {
+        *self == OrnamentStyle::Baroque
+    }
 }
 
 /// The music of one player on one instrument: one or more staves.
@@ -887,6 +907,7 @@ mod tests {
         Piece {
             title: None,
             tempo: 120,
+            ornaments: OrnamentStyle::Baroque,
             parts: vec![Part {
                 id: "melody".into(),
                 instrument: Instrument {

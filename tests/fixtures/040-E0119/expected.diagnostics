@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0119",
+    "severity": "error",
+    "line": 1,
+    "column": 11,
+    "message": "`classical` is not an ornaments style",
+    "help": "`ornaments baroque` or `ornaments modern`"
+  }
+]

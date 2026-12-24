@@ -4,7 +4,7 @@
 //! Track 0 holds the tempo and time signature; each part gets its own track,
 //! named after the part, on its own channel, with its General MIDI program.
 
-use zy_ir::{Duration, EventKind, Piece, Pitch, Time, midi_channel};
+use zy_ir::{Duration, EventKind, OrnamentStyle, Piece, Pitch, Time, midi_channel};
 
 pub const TICKS_PER_QUARTER: i64 = 960;
 const VELOCITY: u8 = 80;
@@ -36,6 +36,9 @@ pub fn notes(piece: &Piece) -> Vec<MidiNote> {
                 let mut open: Vec<(u8, usize)> = Vec::new();
                 // Grace notes waiting for the note they belong to (contract 0.7, D6).
                 let mut graces: Vec<(Pitch, Option<Duration>)> = Vec::new();
+                // The event before this one: its notes, as indexes into `out` (none for a rest),
+                // and how long it sounds after its own grace notes, in ticks.
+                let mut before: Option<(Vec<usize>, i64)> = None;
                 for event in &voice.events {
                     if let Some((pitch, written, long)) = event.kind.as_grace() {
                         graces.push((pitch, long.then_some(written)));
@@ -57,7 +60,28 @@ pub fn notes(piece: &Piece) -> Vec<MidiNote> {
                     };
                     let mut start = to_ticks(event.at.time);
                     let mut length = to_ticks(event.kind.length());
-                    if !graces.is_empty() {
+                    let modern = piece.ornaments == OrnamentStyle::Modern
+                        && !matches!(graces.first(), Some((_, Some(_))));
+                    if let (false, true, Some((notes, sounds))) =
+                        (graces.is_empty(), modern, before.take())
+                    {
+                        // Before the beat: the grace notes end where this note starts, and the
+                        // event before them makes room. A rest gives up its silence.
+                        let count = graces.len() as i64;
+                        let each = acciaccatura_ticks(piece.tempo, count, sounds);
+                        for index in notes {
+                            out[index].length -= count * each;
+                        }
+                        for (j, (pitch, _)) in graces.drain(..).enumerate() {
+                            out.push(MidiNote {
+                                track: part.id.clone(),
+                                channel: midi_channel(i),
+                                key: pitch.midi() as u8,
+                                start: start - (count - j as i64) * each,
+                                length: each,
+                            });
+                        }
+                    } else if !graces.is_empty() {
                         // On the beat: the grace notes take their time from the start of this
                         // note, which then sounds that much later and shorter.
                         let first_piece = match (event.kind.as_chord(), event.kind.as_note_pieces())
@@ -89,6 +113,7 @@ pub fn notes(piece: &Piece) -> Vec<MidiNote> {
                         length -= count * each;
                     }
                     let mut next_open = Vec::new();
+                    let mut sounding = Vec::new();
                     for (pitch, tie_next) in pitches {
                         let key = pitch.midi() as u8;
                         let index = match open.iter().find(|(k, _)| *k == key) {
@@ -108,11 +133,13 @@ pub fn notes(piece: &Piece) -> Vec<MidiNote> {
                                 out.len() - 1
                             }
                         };
+                        sounding.push(index);
                         if tie_next {
                             next_open.push((key, index));
                         }
                     }
                     open = next_open;
+                    before = Some((sounding, length));
                 }
             }
         }

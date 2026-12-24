@@ -115,6 +115,7 @@ piece       = { NL } { header_item NL { NL } } ( { top_item { NL } } | { staff_l
 header_item = "title" STRING
             | "time"  FRACTION                 (* time 3/4 *)
             | "tempo" INT                      (* tempo 100, quarter notes per minute *)
+            | "ornaments" ( "baroque" | "modern" )   (* 0.7; R21 *)
             | "part"  NAME NAME ;              (* part pno piano: a part name and an instrument *)
 
 top_item    = key_scope | block ;
@@ -194,6 +195,7 @@ The resolver and checker walk the tree and enforce the rules that a context-free
 | R18 | Printing names (0.6). `chord-symbols on` (a header line; `off` is the default) prints the name of every chord written with a name, above its first beat; `!sym` after a chord (or a use of a `let` name) prints that one, `!nosym` hides it. A `q` prints nothing. The text is the root, the quality and the alterations as written (`G7b9`), and `/` and the bass if there is one (`Cmaj7/E`). Any other value is E0117; a mark that does not follow a named chord is E0116 | `chord-symbols on` |
 | R19 | Acciaccaturas (0.7). In a bar, `acciaccatura { D4 }` or `acciaccatura { C5 B4 }` writes short grace notes before the note, chord, named chord, `q` or `let` name that follows in the same bar; `acciaccatura` is special only there, and the braces close on the same line. The braces hold pitches only; each may have the length `/8`, `/16` or `/32`, else one grace is an eighth and a group sixteenths. Grace pitches carry the octave like notes (R13); lengths never carry into or out of the braces. A grace pitch is a written pitch for accidentals (A1 to A4). Grace notes add nothing to the bar's length. Sound, on the beat: each sounds 1/16 of a second at the tempo, one after another from the main note's start, never more than half of the main note's first written piece (rounded down to whole ticks); the main note sounds that much later and shorter. Score: a lone acciaccatura is slashed; a group is beamed with no slash. Errors: E0212 (no braces, a `{` not closed on its line, `grace`, a spelling one or two letters away), E0213 (empty braces, or something that is not a pitch, or a tie, inside), E0214 (a length other than `/8`, `/16`, `/32`), E0320 (no note after it in its bar), E0321 (a tie over grace notes) | `C4/4 acciaccatura { D4 } C4/4` |
 | R20 | Appoggiaturas (0.7). `appoggiatura { D5 }` writes one long grace note, in the same places and with the same rules for octaves, accidentals and the bar's length as R19. It may have any length shorter than the note it leans on, `appoggiatura { F5/16 } E5/8.`; without one it is half of that note's first written piece, or two thirds when that piece has exactly one dot (so before a quarter it is an eighth, before a dotted quarter a quarter). It is printed at that length, small and without a slash, and sounds that length on the beat, whatever the tempo; the main note, or the whole main chord, keeps the rest. Errors: those of R19, with E0214 for a length not shorter than the note, E0215 (more than one pitch), E0322 (no length written, before a note whose share would be shorter than a 64th) | `appoggiatura { D5 } C5/4` |
+| R21 | `ornaments` (0.7). A header line, `ornaments baroque` (the default) or `ornaments modern`, says when acciaccaturas sound. `baroque`: on the beat, as R19. `modern`: just before it. The grace notes have the same lengths but end where their main note starts, and the event before them on the staff (a note, a chord or a rest) is that much shorter; together they never take more than half of what that event sounds. With no event before them they are played on the beat. The score, and appoggiaturas (R20), are the same in both. Any other value is E0119 | `ornaments modern` |
 | R12 | A part whose instrument has two staves (the piano) is written with one line per staff, `pno.rh:` and `pno.lh:`; a bare `pno:` or an unknown staff is an error. A staff left out of a block rests, as in R5. In the score the two staves are one part (a grand staff); in the sound they are one track | `pno:` alone; `pno.ll:` |
 | R11 | A note that is the last in its bar and runs past the barline, but not past the whole of the next bar, is split at the barline and tied, each side written with the fewest notes that add up exactly; the held part counts first in the next bar, and the hint H0401 says how to write the tie. A note in the last bar of a line, one that would pass two barlines, a rest, or a note that starts at or after the barline is a bar-length error as before (0.4) | `time 3/4` ⏎ `C4/4 D/2. \| E/2` (H0401); `C4/1. \| D/2` in 2/4 (E0402) |
 
@@ -266,6 +268,7 @@ In MusicXML a printed sign is an explicit `<accidental>` element; the pitch itse
 | E0116 | error | `!sym` or `!nosym` after something that is not a named chord | 0.6 |
 | E0117 | error | `chord-symbols` with a value other than `on` or `off` | 0.6 |
 | E0118 | error | a `let` that is in the wrong place or the wrong shape: in a block, after the music, no brackets, a length or tie, a reserved name | 0.6 |
+| E0119 | error | `ornaments` with a value other than `baroque` or `modern` | 0.7 |
 | E0316 | error | a name defined twice | 0.6 |
 | E0319 | error | a name used outside the key scope it was defined in | 0.6 |
 | E0212 | error | grace notes written wrongly: no braces, a `{` not closed on its line, the word `grace`, or a near-miss spelling of `acciaccatura` or `appoggiatura` | 0.7 |
@@ -291,6 +294,7 @@ The Core IR is the piece with every shorthand resolved: no carried octaves, no k
 pub struct Piece {
     pub title: Option<String>,
     pub tempo: Tempo,                    // quarter notes per minute; a time map from 0.9
+    pub ornaments: OrnamentStyle,        // Baroque (the default, left out of the JSON) or Modern; 0.7
     pub parts: Vec<Part>,
 }
 

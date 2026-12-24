@@ -1,0 +1,4 @@
+# Contract 0.7, section 6, 040c-after-a-rest.
+# staff   bar  start  length  pitch   (start counts from the beginning of the piece, in whole notes)
+melody 1 15/32 1/32 D4
+melody 1 1/2 1/2 C4

@@ -751,6 +751,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
     let piece = Piece {
         title: file.title.clone(),
         tempo: file.tempo.unwrap_or(DEFAULT_TEMPO),
+        ornaments: file.ornaments.unwrap_or_default(),
         parts: {
             // A piano's two staves are one part (R12).
             let mut out: Vec<Part> = Vec::new();

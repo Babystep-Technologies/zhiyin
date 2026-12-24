@@ -14,6 +14,7 @@ Prints one JSON object per layer to stdout.
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
@@ -124,13 +125,14 @@ def part_of(staff: str) -> str:
     return staff.split(".")[0]
 
 
-def notes_from_musicxml(xml: Path) -> list[dict]:
+def notes_from_musicxml(xml: Path, modern: bool = False) -> list[dict]:
     import music21  # imported here so layers 4 and 6 run without it
 
     score = music21.converter.parse(str(xml), format="musicxml")
     printed = printed_accidentals(xml)
     # music21 renames parts after their part-name, so take the ids from the file itself, in order.
     part_ids = staff_names(ET.parse(xml).getroot())
+    all_rests = rests_from_musicxml(xml) if modern else []
     rows = []
     for part, staff in zip(score.parts, part_ids):
         # A chord is read as one note per pitch, low to high as written (contract 0.5, D10); each
@@ -142,7 +144,7 @@ def notes_from_musicxml(xml: Path) -> list[dict]:
             where = (n.measureNumber, Fraction(n.getOffsetInHierarchy(part)) / 4, Fraction(n.quarterLength) / 4)
             for single in (n.notes if n.isChord else [n]):
                 notes.append((single, where))
-        notes = time_graces(notes, tempo_of(xml), printed_graces(xml).get(staff, []))
+        notes = time_graces(notes, tempo_of(xml), printed_graces(xml).get(staff, []), modern, [r for r in all_rests if r["staff"] == staff])
         signs = printed.get(staff, [])
         for i, (n, (bar, start, length)) in enumerate(notes):
             p = n.pitch
@@ -173,6 +175,8 @@ def notes_from_musicxml(xml: Path) -> list[dict]:
                 "pitch": (p.step, alter, p.octave),
                 "sign": signs[i] if i < len(signs) else None,
             }
+            if n.duration.isGrace and "taken_from_before" in n.editorial:
+                row["before_beat"] = True
             rows.append(row)
     return rows
 
@@ -202,7 +206,15 @@ def printed_graces(xml: Path) -> dict[str, list[tuple[bool, Fraction]]]:
     return out
 
 
-def time_graces(notes: list, tempo: int, printed: list) -> list:
+def modern_ornaments(fixture: Path) -> bool:
+    """Whether the input asks for grace notes before the beat (contract 0.7, D9): its header line
+    `ornaments modern`, or the same field in Core IR JSON. The score does not say."""
+    if (fixture / "input.zy").exists():
+        return re.search(r"^[ \t]*ornaments[ \t]+modern\b", (fixture / "input.zy").read_text(), re.M) is not None
+    return json.loads((fixture / "input.ir.json").read_text()).get("ornaments") == "modern"
+
+
+def time_graces(notes: list, tempo: int, printed: list, modern: bool, rests: list) -> list:
     """When grace notes sound (contract 0.7, D6), worked out here from the score alone.
 
     A grace note has no time in the bar, so music21 gives it length 0 at its main note's offset.
@@ -211,30 +223,66 @@ def time_graces(notes: list, tempo: int, printed: list) -> list:
     half of the main note's first written piece; rounded down to whole MIDI ticks. A grace note on
     its own without a slash is an appoggiatura: it sounds the length it is printed with. `printed`
     holds each grace note's slash and printed length, in order. The main note (every note of a main
-    chord) starts that much later and is that much shorter."""
+    chord) starts that much later and is that much shorter.
+
+    With `modern`, acciaccaturas end where the main note starts, and the note, chord or rest before
+    them on the staff is that much shorter (never by more than half of what it still sounds). With
+    nothing before them they stay on the beat."""
     ticks_per_quarter = TICKS_PER_WHOLE // 4
     out, waiting = [], []
     printed = list(printed)
     shifted = None  # (offset of the main note as written, how much later it now sounds)
+    written = []  # the offset each entry of `out` is written at; None for a grace note
     for n, (bar, start, length) in notes:
         if n.duration.isGrace:
             waiting.append((n, bar, start))
             continue
         if waiting:
-            first = int(length * TICKS_PER_WHOLE)
+            group, printed = printed[: len(waiting)], printed[len(waiting) :]
+            long = len(group) == 1 and not group[0][0]
+            # The event before, for `modern`: the latest one written before the main note.
+            last_note = max((w for w in written if w is not None and w < start), default=None)
+            last_rest = max((r for r in rests if r["start"] < start), key=lambda r: r["start"], default=None)
+            before = modern and not long and (last_note is not None or last_rest is not None)
+            lender = []  # the notes of the event before, as indexes into `out`
+            if before and (last_note is None or (last_rest is not None and last_rest["start"] > last_note)):
+                source, before_bar = last_rest["length"], last_rest["bar"]
+            elif before:
+                lender = [k for k, w in enumerate(written) if w == last_note]
+                before_bar, _, source = out[lender[0]][1]
+                # A tied note is one event: all its pieces lend.
+                k = lender[0]
+                while len(lender) == 1 and out[k][0].tie is not None and out[k][0].tie.type in ("stop", "continue"):
+                    k -= 1
+                    source += out[k][1][2]
+            else:
+                source = length
+            first = int(source * TICKS_PER_WHOLE)
             each = tempo * ticks_per_quarter // 960
             if len(waiting) * each > first // 2:
                 each = (first // 2) // len(waiting)
-            step = Fraction(each, TICKS_PER_WHOLE)
-            group, printed = printed[: len(waiting)], printed[len(waiting) :]
-            if len(group) == 1 and not group[0][0]:
-                step = group[0][1]
+            step = group[0][1] if long else Fraction(each, TICKS_PER_WHOLE)
+            if before:
+                total = len(waiting) * step
+                for k in lender:
+                    m, (mbar, mstart, mlength) = out[k]
+                    out[k] = (m, (mbar, mstart, mlength - total))
+                for j, (g, _, _) in enumerate(waiting):
+                    g.editorial.taken_from_before = True
+                    out.append((g, (before_bar, start - total + j * step, step)))
+                    written.append(None)
+                waiting, shifted = [], None
+                out.append((n, (bar, start, length)))
+                written.append(start)
+                continue
             for j, (g, gbar, gstart) in enumerate(waiting):
                 out.append((g, (gbar, gstart + j * step, step)))
+                written.append(None)
             shifted = (start, len(waiting) * step)
             waiting = []
         elif shifted is not None and start != shifted[0]:
             shifted = None
+        written.append(start)
         if shifted is not None:
             # The main note, and every other note of a main chord at the same offset.
             out.append((n, (bar, start + shifted[1], length - shifted[1])))
@@ -351,7 +399,7 @@ def check_reader(fixture: Path, out: Path) -> dict:
             problems.append(f"MusicXML rest {i + 1}: expected {fmt_rest(e) if e else 'nothing'}, got {fmt_rest(g) if g else 'nothing'}")
             break
 
-    got = notes_from_musicxml(xml)
+    got = notes_from_musicxml(xml, modern_ornaments(fixture))
     for i, g in enumerate(got):
         for why in g.get("bad_tie", []):
             problems.append(f"MusicXML note {i + 1}: {why}")
@@ -394,8 +442,11 @@ def check_reader(fixture: Path, out: Path) -> dict:
                 gone = {"staff": part_of(e["staff"]), "start": e["start"], "length": e["length"], "key": midi_of(*e["pitch"])}
                 if gone in pool:
                     pool.remove(gone)
+        # Grace notes before the beat after a rest take their time from its end (contract 0.7, D6).
+        borrowed = [g["start"] for g in got if g.get("before_beat") and g["staff"] == r["staff"] and r["start"] < g["start"] < r["start"] + r["length"]]
+        silent_until = min(borrowed, default=r["start"] + r["length"])
         for n in pool:
-            if n["start"] < r["start"] + r["length"] and r["start"] < n["start"] + n["length"]:
+            if n["start"] < silent_until and r["start"] < n["start"] + n["length"]:
                 problems.append(f"MIDI note {n['key']} sounds at {n['start']} inside the rest {fmt_rest(r)}")
 
     return result("5-reader", not problems, "\n".join(problems[:10]))

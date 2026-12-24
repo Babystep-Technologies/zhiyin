@@ -1,0 +1,5 @@
+# Contract 0.7, section 6, 040d-across-barline.
+# staff   bar  start  length  pitch   (start counts from the beginning of the piece, in whole notes)
+melody 1 0 31/32 C4
+melody 1 31/32 1/32 D4
+melody 2 1 1 C4

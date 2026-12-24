@@ -7,7 +7,7 @@
 
 use crate::Diagnostic;
 use std::collections::HashSet;
-use zy_ir::{Key, Letter, Mode, Span, TimeSig};
+use zy_ir::{Key, Letter, Mode, OrnamentStyle, Span, TimeSig};
 
 /// A note exactly as written: carried parts stay `None` here.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -269,6 +269,8 @@ pub struct File {
     pub scopes: Vec<ScopeInfo>,
     /// `chord-symbols on` or `off`; None means the default, off.
     pub chord_symbols: Option<bool>,
+    /// `ornaments baroque` or `modern`; None means the default, baroque.
+    pub ornaments: Option<OrnamentStyle>,
 }
 
 /// `part NAME NAME`: a part's name and its instrument, as written.
@@ -346,7 +348,7 @@ pub fn parse(source: &str) -> (File, Vec<Diagnostic>) {
             Tok::Name(word)
                 if matches!(
                     word.as_str(),
-                    "title" | "time" | "tempo" | "part" | "chord-symbols"
+                    "title" | "time" | "tempo" | "part" | "chord-symbols" | "ornaments"
                 ) && !colon_next =>
             {
                 let end = line_end(&toks, i);
@@ -785,7 +787,7 @@ fn key_scope(
             Some((Tok::Name(word), span))
                 if matches!(
                     word.as_str(),
-                    "title" | "time" | "tempo" | "part" | "chord-symbols"
+                    "title" | "time" | "tempo" | "part" | "chord-symbols" | "ornaments"
                 ) && !matches!(toks.get(*i + 1), Some((Tok::Colon, _))) =>
             {
                 diags.push(err(
@@ -965,7 +967,14 @@ fn block(
             Some((Tok::Name(word), _))
                 if matches!(
                     word.as_str(),
-                    "block" | "title" | "time" | "tempo" | "part" | "key" | "chord-symbols"
+                    "block"
+                        | "title"
+                        | "time"
+                        | "tempo"
+                        | "part"
+                        | "key"
+                        | "chord-symbols"
+                        | "ornaments"
                 ) =>
             {
                 if has_brace {
@@ -1798,6 +1807,33 @@ fn header(source: &str, file: &mut File, line: &[(Tok, Span)]) -> Option<Diagnos
             )),
         };
     }
+    if keyword == "ornaments" {
+        // E0119 at the word that is wrong: the value, or whatever follows a right one.
+        let style = match line.get(1) {
+            Some((Tok::Name(v), _)) if v == "baroque" => Some(OrnamentStyle::Baroque),
+            Some((Tok::Name(v), _)) if v == "modern" => Some(OrnamentStyle::Modern),
+            _ => None,
+        };
+        let wrong_at = line.get(if style.is_some() { 2 } else { 1 });
+        if style.is_some() && wrong_at.is_none() {
+            file.ornaments = style;
+            return None;
+        }
+        let (at, message) = match wrong_at {
+            Some((_, span)) => {
+                let text = &source[span.start as usize..span.end as usize];
+                (*span, format!("`{text}` is not an ornaments style"))
+            }
+            None => (whole, "`ornaments` needs a style".to_string()),
+        };
+        return Some(err(
+            source,
+            "E0119",
+            at,
+            &message,
+            Some("`ornaments baroque` or `ornaments modern`"),
+        ));
+    }
     if keyword == "part" {
         return match line {
             [
@@ -2066,6 +2102,7 @@ fn reserved(name: &str) -> bool {
             | "major"
             | "minor"
             | "chord-symbols"
+            | "ornaments"
     )
 }
 
