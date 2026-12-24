@@ -1,6 +1,6 @@
 @font-face { font-family: Figtree; font-weight: 400 800; font-display: swap; src: url("Figtree.woff2") format("woff2"); }
 @font-face { font-family: "JetBrains Mono"; font-weight: 500 700; font-display: swap; src: url("JetBrainsMono.woff2") format("woff2"); }
-/* Zhiyin brand: seal red on cream, ink text (zhiyin-studio/brand). */
+/* zhiyin brand: seal red on cream, ink text (zhiyin-studio/brand). */
 :root {
   --bg: #F1ECE0;
   --surface: #F7F3EA;

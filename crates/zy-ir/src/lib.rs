@@ -1,4 +1,4 @@
-//! Zhiyin Core IR.
+//! zhiyin Core IR.
 //!
 //! The Core IR is the piece with every shorthand resolved: no carried octaves,
 //! no key-relative letters, no blocks. Both readings (score and sound) are

@@ -2184,7 +2184,7 @@ fn word_error(source: &str, word: &str, span: Span, e: NoteError) -> Diagnostic 
             sub_span(span, 0, 1),
             format!("`{first}` is not a note letter"),
             Some(if first == 'H' {
-                "in German notation H means B; Zhiyin uses A to G".into()
+                "in German notation H means B; zhiyin uses A to G".into()
             } else {
                 "note letters are A to G".into()
             }),

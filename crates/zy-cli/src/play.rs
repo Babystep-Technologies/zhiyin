@@ -190,7 +190,7 @@ fn soundfont(flag: Option<&Path>) -> Result<(Vec<u8>, String), String> {
         // The copy kept from the first download must still be that file (D17).
         if zy_synth::sha256_hex(&bytes) != SOUNDFONT_SHA256 {
             return Err(format!(
-                "the kept sound file `{}` is not the file Zhiyin expects (it may be damaged); delete it and run again to fetch a fresh copy, or pass one with --soundfont",
+                "the kept sound file `{}` is not the file zhiyin expects (it may be damaged); delete it and run again to fetch a fresh copy, or pass one with --soundfont",
                 path.display()
             ));
         }
@@ -230,7 +230,7 @@ fn soundfont(flag: Option<&Path>) -> Result<(Vec<u8>, String), String> {
     if zy_synth::sha256_hex(&bytes) != SOUNDFONT_SHA256 {
         let _ = std::fs::remove_file(&part);
         return Err(format!(
-            "the downloaded {SOUNDFONT_NAME} is not the file Zhiyin expects, so it was thrown away"
+            "the downloaded {SOUNDFONT_NAME} is not the file zhiyin expects, so it was thrown away"
         ));
     }
     std::fs::rename(&part, &path).map_err(|e| format!("cannot keep the download: {e}"))?;

@@ -1,4 +1,4 @@
-// The Zhiyin playground (F13): editor, live score, error panel.
+// The zhiyin playground (F13): editor, live score, error panel.
 //
 // Compiles 150 ms after the last keystroke with the same compile() as `zy build`
 // (zy-wasm), and draws the MusicXML with Verovio. While the text has errors, the

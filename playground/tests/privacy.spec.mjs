@@ -1,7 +1,7 @@
 // Contract 0.2, section 6, "Playground browser tests": P13 (F22, Q2 and Q3).
 //
 // The playground collects no feedback and carries no email address. The page has no
-// Feedback control and no mailto: link, and none of the text files Zhiyin writes for
+// Feedback control and no mailto: link, and none of the text files zhiyin writes for
 // a version (plus Verovio's NOTICE.txt) contains `mailto:` or an email address.
 // Verovio's two JavaScript files are third-party and served unmodified; they hold
 // lookalike strings (MEI attribute names such as att.beaming.vis@beam.rend), so they

@@ -8,7 +8,7 @@ expression: out.diagnostics_json()
     "severity": "error",
     "line": 1,
     "column": 9,
-    "message": "`tuba` is not an instrument Zhiyin knows",
+    "message": "`tuba` is not an instrument zhiyin knows",
     "help": "use violin, flute, cello or piano"
   }
 ]

@@ -1,4 +1,4 @@
-// Zhiyin in JavaScript: the hand-written wrapper around zy_wasm.wasm (Q7).
+// zhiyin in JavaScript: the hand-written wrapper around zy_wasm.wasm (Q7).
 //
 //   import { load } from "./zhiyin.mjs";
 //   const zy = await load(wasmBytesOrUrl);

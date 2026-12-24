@@ -9,7 +9,7 @@ const open = async (page) => {
 test("the logo links to the homepage, and the alpha bar shows", async ({ page }) => {
   await open(page);
   await expect(page.locator("h1 a")).toHaveAttribute("href", "https://zhiyin-lang.org/");
-  await expect(page.locator(".alpha")).toContainText("Zhiyin is in alpha");
+  await expect(page.locator(".alpha")).toContainText("zhiyin is in alpha");
 });
 
 test("text you wrote can be brought back after leaving the page", async ({ page }) => {

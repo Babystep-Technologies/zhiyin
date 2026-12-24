@@ -718,12 +718,12 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
             "E0000",
             blocks[0].anchor,
             format!("internal error: {e}"),
-            Some("this is a bug in Zhiyin; please report it with the source that caused it".into()),
+            Some("this is a bug in zhiyin; please report it with the source that caused it".into()),
         )]),
     }
 }
 
-/// R9: every pitch is at most G9, MIDI key 127 (E0501). The lowest pitch Zhiyin
+/// R9: every pitch is at most G9, MIDI key 127 (E0501). The lowest pitch zhiyin
 /// can write, Cbb0, is key 10, so only the top can be exceeded (Q6).
 fn midi_range(source: &str, span: Span, pitch: Pitch) -> Option<Diagnostic> {
     let key = pitch.midi();
@@ -851,7 +851,7 @@ fn declare_parts(source: &str, file: &File) -> (Vec<PartInfo>, HashSet<String>, 
                 source,
                 "E0305",
                 p.instrument_span,
-                format!("`{}` is not an instrument Zhiyin knows", p.instrument),
+                format!("`{}` is not an instrument zhiyin knows", p.instrument),
                 Some("use violin, flute, cello or piano".into()),
             ));
         }

@@ -1,6 +1,6 @@
 # The `zy` command (draft, decided 2026-11-29)
 
-Zhiyin ships as one binary named `zy`. Where a package registry needs a name, the package is `zhiyin` (`zy` is taken on crates.io); the command is always `zy`.
+zhiyin ships as one binary named `zy`. Where a package registry needs a name, the package is `zhiyin` (`zy` is taken on crates.io); the command is always `zy`.
 
 ## Commands
 
@@ -43,5 +43,5 @@ Windows gets a one-line PowerShell installer. Prebuilt binaries cover macOS (App
 
 ## Open
 
-- Verovio is LGPL-3.0. Since 0.4 `zy render` runs the separate `verovio` program rather than building it into the binary, so Zhiyin's binary does not contain Verovio; the playground serves Verovio with its own notice.
+- Verovio is LGPL-3.0. Since 0.4 `zy render` runs the separate `verovio` program rather than building it into the binary, so zhiyin's binary does not contain Verovio; the playground serves Verovio with its own notice.
 - Which SoundFont, and where `zy play` caches it.

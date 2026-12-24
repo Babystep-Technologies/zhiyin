@@ -1,6 +1,6 @@
 // "Try this music": tunes to play and change, in the order the arrows step through them.
 // Only tunes that are free to use: traditional, by a composer who died over 100 years ago,
-// or written for Zhiyin. Melody and our own simple accompaniment; no lyrics.
+// or written for zhiyin. Melody and our own simple accompaniment; no lyrics.
 // Every tune must compile with no problems; tests/tunes.spec.mjs checks it.
 
 export const TUNES = [
@@ -52,7 +52,7 @@ pno.lh: [C3 E3 G3]/1 | [B2 D3 G3]/1 | [C3 E3 G3]/1 | [C3 E3 G3]/2 [B2 D3 G3]/2` 
   { name: "Mo Li Hua", by: "Jasmine Flower, traditional", shows: "One simple line", text: `title "Mo Li Hua"
 tempo 84
 melody: E4/4 E/8 G A C5 C A4 | G/4 G/8 A G/2 | E4/4 E/8 G A C5 C A4 | G/4 G/8 A G/2` },
-  { name: "Four-chord pop", by: "Written for Zhiyin", shows: "The loop behind many hits", text: `title "Four-chord pop"
+  { name: "Four-chord pop", by: "Written for zhiyin", shows: "The loop behind many hits", text: `title "Four-chord pop"
 key G major
 tempo 116
 let one = [G2 D3 B3]
@@ -62,7 +62,7 @@ let four = [C3 E3 G3]
 part pno piano
 pno.rh: r/8 B4 D5 B4 A/4 G | A/4. F/8 D/2 | r/8 G4 A B D5/4 B4 | C5/4. B4/8 A/2
 pno.lh: one/4 q q q | five/4 q q q | six/4 q q q | four/4 q q q` },
-  { name: "Lo-fi loop", by: "Written for Zhiyin", shows: "Jazz chords by name", text: `title "Lo-fi loop"
+  { name: "Lo-fi loop", by: "Written for zhiyin", shows: "Jazz chords by name", text: `title "Lo-fi loop"
 tempo 76
 chord-symbols on
 part pno piano

@@ -1,6 +1,6 @@
 [package]
 name = "zhiyin"
-description = "Zhiyin: compile .zy source to MusicXML and MIDI"
+description = "zhiyin: compile .zy source to MusicXML and MIDI"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true

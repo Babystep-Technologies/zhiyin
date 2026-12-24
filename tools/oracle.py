@@ -1,6 +1,6 @@
 """Independent checks on one fixture's outputs (layers 4, 5, 6 and 7).
 
-None of these checks use Zhiyin's own code to read the outputs:
+None of these checks use zhiyin's own code to read the outputs:
   4. schema     xmllint validates score.musicxml against the official MusicXML 4.0 XSD
   5. reader     music21 reads the MusicXML and mido reads the MIDI file; both must equal expected.notes;
                 the rests must equal expected.rests, and no MIDI note may sound inside one

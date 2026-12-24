@@ -1,10 +1,10 @@
-# Zhiyin — Grammar and Core IR (Draft v0.1)
+# zhiyin — Grammar and Core IR (Draft v0.1)
 
 Nov 18, 2026 · @Marshall
 
 ## Purpose and scope
 
-This draft defines Zhiyin precisely enough to write the lexer, parser, checker and Core IR for versions **0.1 (playground), 0.2 (pitch), 0.3 (rests) and 0.4 (ties)**: notes, rests, bars, blocks, staves, parts, key-signature scopes and accidentals. Chords (0.5) and everything later are sketched only as extensions. It turns the decisions in the white paper and the implementation plan into rules; where they leave a gap, the gap is listed as an open question rather than filled silently.
+This draft defines zhiyin precisely enough to write the lexer, parser, checker and Core IR for versions **0.1 (playground), 0.2 (pitch), 0.3 (rests) and 0.4 (ties)**: notes, rests, bars, blocks, staves, parts, key-signature scopes and accidentals. Chords (0.5) and everything later are sketched only as extensions. It turns the decisions in the white paper and the implementation plan into rules; where they leave a gap, the gap is listed as an open question rather than filled silently.
 
 **A note on the title.** Strictly, only source text has a grammar in the everyday sense. The Core IR is data, not text, so it is defined by an *abstract grammar*: a set of data types saying which shapes are valid. This document covers both, because they are designed together.
 
@@ -17,7 +17,7 @@ This draft defines Zhiyin precisely enough to write the lexer, parser, checker a
 | Static semantics | Rules that depend on context: bars add up, names exist, `f` means F-sharp in G major | Context-sensitive checks over the tree | Resolver and checker, `zy-sema` |
 | Abstract grammar (Core IR) | The fully resolved piece, with no shorthand left | Algebraic data types and invariants | `zy-ir` |
 
-A fifth layer, the **dynamic semantics**, says what a valid piece *means*. For Zhiyin it is the two readings, score and sound, given in the section of that name. The pipeline runs left to right: text, tokens, syntax tree, checked tree, Core IR, then MusicXML and MIDI.
+A fifth layer, the **dynamic semantics**, says what a valid piece *means*. For zhiyin it is the two readings, score and sound, given in the section of that name. The pipeline runs left to right: text, tokens, syntax tree, checked tree, Core IR, then MusicXML and MIDI.
 
 &#91;embedded content: compiler pipeline · four layers, two readings\]
 
@@ -97,7 +97,7 @@ error: notes use capital letters
    |           ^^^ write Bb4 (B-flat)
 
 error: `H` is not a note letter
-   = help: in German notation H means B; Zhiyin uses A to G
+   = help: in German notation H means B; zhiyin uses A to G
 
 error: `/3` is not a note length
    = help: lengths are 1, 2, 4, 8, 16, 32 or 64; tuplets arrive in 1.1
@@ -184,7 +184,7 @@ The resolver and checker walk the tree and enforce the rules that a context-free
 | R6 | Each bar's written lengths add up exactly to the time signature | "Bar 2 of pno.rh lasts 5/8; 3/4 needs 1/8 more" |
 | R7 | The first note of every staff line states its octave, and the first event states its length (a rest before the first note may give the length); later notes and rests may carry them | "The first note of a staff line needs an octave", "needs a length", or "an octave and a length"; "the first rest of a staff line needs a length" |
 | R8 | Key scopes do not nest, and a key's tonic has no octave or length (`key G major`, `key F# minor`) | Nested key scope; `key G4 major` |
-| R9 | Every pitch fits MIDI's range: at most G9 (key 127). MIDI's lowest key is C−1 (0), and the lowest pitch Zhiyin can write, Cbb0, is key 10, so only the top can be exceeded. Once transposing instruments or octave marks arrive, the check applies to the sounding pitch | "A9 is above the highest MIDI note, G9" (E0501) |
+| R9 | Every pitch fits MIDI's range: at most G9 (key 127). MIDI's lowest key is C−1 (0), and the lowest pitch zhiyin can write, Cbb0, is key 10, so only the top can be exceeded. Once transposing instruments or octave marks arrive, the check applies to the sounding pitch | "A9 is above the highest MIDI note, G9" (E0501) |
 | R10 | A `~` is written directly after a note and ties it to the next note on the line, after any number of `\|`; the two must be the same pitch, a plain letter after a tie keeps the tied note's alteration (A4), a rest cannot be tied, and a tie reaches only into the same line of the same block (0.4) | `C4/2 ~ C/2` (E0109); `C4/2~~` (E0109); `r~` (E0109); a `~` with no note after it (E0313); `C4/2~ D/2` (E0503) |
 | R14 | `q` inside a bar repeats the last chord written on the same line: the same sounding pitches, with the length written after it (`q/4`) or carried (the running length). Signs follow the usual rules at the new position. `q` with no chord before it on the line is an error (E0317); nothing carries across lines | `q` first on a line; `q` after only single notes |
 | R13 | **The running octave.** A pitch written without an octave takes the octave of the pitch written before it on the line, in a chord as well as outside one: the last pitch written in a chord sets the running octave for what follows. The running octave (with its partner, the running length) is *carrying* (R7); it starts fresh on every line and a rest never changes it. A chord is `[` pitches `]` with an optional length touching the `]`: `[G3 B D4]/2.`; a pitch in a chord has no length of its own. The chord's pitches are stored low to high. The carried-octave hint (H0301) looks from the previous note, or chord's last pitch, to the chord's first pitch only | A length inside a chord (E0111, 0.5) |
@@ -197,12 +197,12 @@ The resolver and checker walk the tree and enforce the rules that a context-free
 
 **What a part is.** A *part* is the music of one player on one instrument. It has one or more staves (a piano part has two), and the score lists parts in the order they are declared. This is the meaning the word has in notation: in MusicXML a `<part>` holds one player's music, with several staves where the instrument needs them, and an orchestral "violin I part" is the music one section plays. Other tools use different words for the same idea or a neighbouring one:
 
-| Where | Term | Relation to a Zhiyin part |
+| Where | Term | Relation to a zhiyin part |
 | --- | --- | --- |
-| MusicXML | `part` (`score-part`) | The same: one Zhiyin part becomes one MusicXML part |
+| MusicXML | `part` (`score-part`) | The same: one zhiyin part becomes one MusicXML part |
 | Orchestral and printed music | part | The same; a "printed part" is the sheet given to that player |
-| MIDI files and DAWs (Logic, Ableton, Pro Tools) | track | One Zhiyin part becomes one MIDI track; MusicXML notes that parts often correspond to MIDI tracks |
-| Dorico | player, holding instruments | A Dorico player can switch instruments (flute to piccolo). Zhiyin has no instrument changes within a part until a later version |
+| MIDI files and DAWs (Logic, Ableton, Pro Tools) | track | One zhiyin part becomes one MIDI track; MusicXML notes that parts often correspond to MIDI tracks |
+| Dorico | player, holding instruments | A Dorico player can switch instruments (flute to piccolo). zhiyin has no instrument changes within a part until a later version |
 | Sibelius, MuseScore | instrument, staff | One instrument entry, with its staves |
 
 Inside a part, a *staff* is one five-line system (`pno.rh`), and from 1.1 a *voice* is one independent line on a staff.
@@ -424,7 +424,7 @@ The Core IR stores only the spelled pitch. The *Printed accidental* column is no
 
 A valid Core IR has two meanings, a score and a sound, defined as two functions from the Core IR. Defining them as functions, rather than as whatever the code happens to do, is what lets the paper state and test that they agree.
 
-**CS concept: denotational semantics.** A *denotational* definition gives a program's meaning as a mathematical object, built from the meanings of its parts. Zhiyin has two such meaning functions, one into scores and one into sound. The research claim of the white paper is that they can be designed together so that they always agree where they overlap.
+**CS concept: denotational semantics.** A *denotational* definition gives a program's meaning as a mathematical object, built from the meanings of its parts. zhiyin has two such meaning functions, one into scores and one into sound. The research claim of the white paper is that they can be designed together so that they always agree where they overlap.
 
 **The sound reading in 0.1–0.2.** Each note becomes a key number, an onset and a length in seconds, with a fixed loudness (velocity 80) until dynamics arrive in 0.9. With time t in whole notes and tempo T in quarter notes per minute:
 
@@ -444,7 +444,7 @@ where step is C 0, D 2, E 4, F 5, G 7, A 9, B 11. So F-sharp 4 is 12 × 5 + 5 + 
 
 **Where the file ends (0.4).** The MIDI file ends where the score ends: the end-of-track of every track is at the end of the last bar, so a rest at the end of a piece is heard as silence (`C4/4 D E r` lasts 2.0 seconds at 120, not 1.5). A tied note is one note-on and one note-off, as long as all its pieces. The text dump of the file ends with a line `end <ticks>`.
 
-**The agreement property.** Both readings must agree on which notes exist, when they start, how long they last and what pitch they sound. Drawn as a diagram, the two paths from a Core IR value to "a list of sounding notes" must give the same answer: directly through the sound reading, or through the score and a MusicXML reader. In CS terms this is a *commuting diagram*. It is also check 3 of the implementation plan: music21 reads Zhiyin's MusicXML, and its notes are compared with the MIDI dump and the hand-written expected list. Every fixture runs it.
+**The agreement property.** Both readings must agree on which notes exist, when they start, how long they last and what pitch they sound. Drawn as a diagram, the two paths from a Core IR value to "a list of sounding notes" must give the same answer: directly through the sound reading, or through the score and a MusicXML reader. In CS terms this is a *commuting diagram*. It is also check 3 of the implementation plan: music21 reads zhiyin's MusicXML, and its notes are compared with the MIDI dump and the hand-written expected list. Every fixture runs it.
 
 ## How it extends
 
