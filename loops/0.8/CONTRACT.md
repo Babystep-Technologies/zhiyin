@@ -1,6 +1,6 @@
 # Version 0.8 contract: ornaments and piano fingering
 
-**Status:** draft, written 2026-12-24, waiting for Marshall at Gate A. Nothing is built. Marshall confirmed on 2026-12-24 that ornaments keep the `!` (`!tr`). The open questions are in `QUESTIONS.md` (Q1 to Q8); this draft assumes the recommendations there.
+**Status:** approved by Marshall at Gate A on 2026-12-24 ("the Bach bar is right, approved, start implementing"), with the recommendations of `QUESTIONS.md` Q1 to Q7 as drafted, and the Bach bar (Q8) checked by Marshall. Ornaments keep the `!` (`!tr`), confirmed the same day.
 
 **Process:** the same loop as 0.1 to 0.7: a contract approved by Marshall (Gate A), one feature per session checked by `./verify`, an independent evaluation, then `VERIFY.md` and Gate B. Scope: iteration 13 of the implementation plan (version 0.8; white paper section 8, "Ornaments"; the grammar document's "Fingering, dynamics and marks", decided 2026-12-22). **Gate A approves F59 to F64 in full, the Core IR change (D9), and the changes to approved tests and tools listed in section 6.**
 
@@ -75,7 +75,7 @@ Notes lines are `staff bar start length pitch`, as in every earlier fixture, in 
 | 044i before a grace note, `modern` | `ornaments modern` ⏎ `melody: C5/4!prall acciaccatura { E5 } D5/4 r/2` | 0 1/32 C5; 1/32 1/32 D5; 1/16 5/32 C5; 7/32 1/32 E5; 1/4 1/4 D5 |
 | 044j a `let` name and `q` | `let tri = [C4 E4 G4]` ⏎ `melody: tri/4!prall q q!mordent q` | 0 1/4 C4; 0 1/4 E4; 0 1/32 G4; 1/32 1/32 A4; 1/16 3/16 G4; 1/4 1/4 C4, E4, G4; 1/2 1/4 C4; 1/2 1/4 E4; 1/2 1/32 G4; 17/32 1/32 F4; 9/16 3/16 G4; 3/4 1/4 C4, E4, G4 |
 | 044k a neighbour on the same key | `melody: E#5/2!prall r/2` | 0 1/32 E#5; 1/32 1/32 F#5; 1/16 7/16 E#5 |
-| 044l Bach, Two-Part Invention No. 1, bar 1 (**from memory: check against an edition**, Q8) | `part pno piano` ⏎ `pno.rh: r/16 C4 D E F D E C G/8 C5 B4!mordent C5` ⏎ `pno.lh: r/2 r/16 C3 D E F D E C` | pno.rh: from 1/16, 1/16 each: C4 D4 E4 F4 D4 E4 C4; 1/2 1/8 G4; 5/8 1/8 C5; 3/4 1/32 B4; 25/32 1/32 A4; 13/16 1/16 B4; 7/8 1/8 C5. pno.lh: from 9/16, 1/16 each: C3 D3 E3 F3 D3 E3 C3 |
+| 044l Bach, Two-Part Invention No. 1, bar 1 (checked by Marshall, Q8) | `part pno piano` ⏎ `pno.rh: r/16 C4 D E F D E C G/8 C5 B4!mordent C5` ⏎ `pno.lh: r/2 r/16 C3 D E F D E C` | pno.rh: from 1/16, 1/16 each: C4 D4 E4 F4 D4 E4 C4; 1/2 1/8 G4; 5/8 1/8 C5; 3/4 1/32 B4; 25/32 1/32 A4; 13/16 1/16 B4; 7/8 1/8 C5. pno.lh: from 9/16, 1/16 each: C3 D3 E3 F3 D3 E3 C3 |
 
 | Fixture | Input | Diagnostics |
 | --- | --- | --- |

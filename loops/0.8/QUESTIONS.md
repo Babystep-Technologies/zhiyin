@@ -36,3 +36,7 @@ Approval of D9 (the `ornament` and `finger` fields, invariants 13 and 14), and o
 ## Q8 · 2026-12-24 · Gate A · the Bach Invention
 
 Fixture 044l is bar 1 of Bach's Invention No. 1, one of V1's two test pieces. The music21 corpus does not have it, so I wrote it from memory, with a mordent on the right hand's B. **Please check it against your edition**; some editions may print another sign there. If you have no edition at hand, **recommendation:** keep the fixture, since it is a fair test of the sound either way, but take Bach's name off it.
+
+## Gate A · 2026-12-24 · Marshall
+
+"the Bach bar is right, approved, start implementing". Q1 to Q7 are approved as recommended. Q8: Marshall checked bar 1 of the Invention, with the mordent on the right hand's B, so fixture 044l keeps Bach's name.
