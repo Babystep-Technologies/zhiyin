@@ -82,3 +82,7 @@ Surprises: (1) 038d and 038e have written rests, and the harness requires `expec
 ## Gate B · 2026-12-24 · Marshall approved 0.7
 
 Marshall approved 0.7 in the conversation ("keep 0.7 as it, and approve"), after `VERIFY.md` was given to them. The spelling of the two grace-note words stays (Q14). CI's plain `./verify` on the approved code, `f75eca9`: PASS 2456/2456, selftest 11/11. Version set to 0.7.0 (Cargo.toml, playground heading; the playground builds to `/v0.7/`); after that change `cargo test` and the 44 browser tests pass. No tag: `v0.7.0` publishes the playground and is made only when Marshall asks.
+
+## Published · 2026-12-24
+
+Marshall: "yes, tag v0.7.0 and publish once it's green". `v0.7.0` is on `ef318ad`, which is the approved 0.7.0 plus 0.6.8 (the Share button hidden, merged by another session); tagging the commit before it would have shown the button again. CI's plain `./verify` on `ef318ad`: PASS 2456/2456, selftest 11/11. Checked live: playground.zhiyin-lang.org opens `/v0.7/`, draws and plays a grace note, and `/v0.6/` still opens.
