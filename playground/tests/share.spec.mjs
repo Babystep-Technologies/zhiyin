@@ -20,7 +20,7 @@ async function typeAndShare(page, context) {
   await open(page);
   await page.locator("#source").fill(SOURCE);
   await expect(page.locator("#score svg g.note")).toHaveCount(4);
-  await page.locator("#share").click();
+  await page.locator("#share").dispatchEvent("click"); // Share is hidden for now
   await expect(page.locator("#share-status")).toContainText("copied");
   return page.evaluate(() => navigator.clipboard.readText());
 }
