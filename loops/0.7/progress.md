@@ -25,3 +25,11 @@ Surprises: (1) 038d and 038e have written rests, and the harness requires `expec
 - `expected.rests` was added for 039a, 039b, 039d and 039f (the harness needs it wherever a score has rests); the rests are those written in the inputs.
 - Choice not spelled out in the contract: when the barline cuts the main note in two (H0401), the default length is taken from the first piece (D6), and a written length is compared with the note as written.
 - To settle before `v0.7.0`: the live playground (0.6.1 to 0.6.3) comes from the branch `playground-brand`, which is not in this branch. Merge it first, or 0.7 loses the brand.
+
+## F55: `ornaments baroque` and `ornaments modern` (2026-12-23)
+
+- A header line, the Core IR field `ornaments` (`OrnamentStyle`, left out of the JSON when `baroque`, so no older snapshot changed) and E0119. With `modern`, acciaccaturas end where their note starts and the event before them is shorter; after a rest they use its silence; with nothing before them they stay on the beat. Appoggiaturas do not change. Spec: R21, E0119.
+- The oracle reads the setting from the input's header line and works out the timing itself. Its "no sound inside a rest" check now ends a rest where grace notes borrowed from it begin (040c needs this); every other sound in a rest still fails.
+- Evidence: verify PASS 2229/2229 at dd46ada; selftest 11/11 (fixture checks run 6 at a time, as in F54). Also 33 throwaway probes (ties, chords, rests, several graces in a row; tempos 97, 120 and 173): the MIDI equalled the oracle's timing in all of them.
+- Choices not spelled out in the contract: (1) "half of that event's length" is half of what the event still sounds after its own grace notes, so it can never be used up; (2) a note tied from single notes counts as one event, at its full length; (3) `ornaments` with no value, or with a word after the value, is also E0119; (4) `ornaments` cannot name a chord (E0118), like the other header words.
+- `expected.rests` was added for 040c and 040g, with the rests as written in the inputs.

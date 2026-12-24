@@ -76,8 +76,8 @@
         "F53",
         "F54"
       ],
-      "passes": false,
-      "evidence": ""
+      "passes": true,
+      "evidence": "verify PASS 2229/2229 at dd46ada; selftest 11/11"
     },
     {
       "id": "F56",
