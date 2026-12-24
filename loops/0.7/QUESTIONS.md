@@ -75,3 +75,7 @@ Eight acciaccaturas in `ornaments modern` can still get no time at all, and then
 **Recommendation:** each grace note sounds at least 1 tick, even where that passes the half (here 8 of 15 ticks). It changes D6's rounding rule, one line in `crates/zy-midi` and the matching line in `tools/oracle.py`, and adds one fixture. The alternative is an error for a group that does not fit, which would be hard to explain to a musician.
 
 **Revised recommendation (2026-12-24), after Marshall asked what musicians would expect:** when the note before leaves no time for the group, play the group on the beat, taking its time from the main note, as D6 already does when nothing comes before it. Every grace note then has at least 3 ticks, so no new rounding rule is needed. The other options are 1 tick each (as above) and an error. **Answer (Marshall, 2026-12-24):** "Lets do C", the group on the beat.
+
+## Q14 · 2026-12-24 · Gate B · a shorter word for grace notes
+
+Marshall asked whether `acciaccatura` and `appoggiatura` have commonly known short forms. None is standard. `grace { }` could later be a short way to write `acciaccatura { }`; `grace {` is an error today, so adding it breaks nothing. **Answer (Marshall):** "keep 0.7 as it". Adding it later is not decided.

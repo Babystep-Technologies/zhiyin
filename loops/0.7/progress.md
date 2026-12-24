@@ -78,3 +78,7 @@ Surprises: (1) 038d and 038e have written rests, and the harness requires `expec
 - Marshall chose option C of Q13: with `ornaments modern`, a group that would round to nothing is played on the beat, from the main note. `crates/zy-midi`, `tools/oracle.py` and R21 say so; fixture `043e-no-time-before`. No existing fixture or snapshot changed.
 - Evidence: CI's plain `./verify` at `b59113a` (before this change) PASS 2448/2448, selftest 11/11. For this change, locally: `cargo test`, the new fixture through every layer but the render, the 44 browser tests on port 4273 and the selftest 11/11. A sweep of 700 tight combinations (short notes before and after, 1, 5 or 8 grace notes, five tempos) had no stuck, overlapping or zero-length note. CI runs the full check on the commit.
 - `VERIFY.md` is written. Next: Gate B.
+
+## Gate B · 2026-12-24 · Marshall approved 0.7
+
+Marshall approved 0.7 in the conversation ("keep 0.7 as it, and approve"), after `VERIFY.md` was given to them. The spelling of the two grace-note words stays (Q14). CI's plain `./verify` on the approved code, `f75eca9`: PASS 2456/2456, selftest 11/11. Version set to 0.7.0 (Cargo.toml, playground heading; the playground builds to `/v0.7/`); after that change `cargo test` and the 44 browser tests pass. No tag: `v0.7.0` publishes the playground and is made only when Marshall asks.
