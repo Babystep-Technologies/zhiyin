@@ -3,6 +3,16 @@
 
 export const WHATS_NEW = [
   {
+    version: "0.8",
+    summary: "Ornaments and fingering: the signs a keyboard player reads.",
+    items: [
+      { topic: "trill", name: "Trill", text: "!tr right after a note is a trill: the note and the one above it, in quick alternation. It starts on the upper note; ornaments modern at the top starts it on the main note.", example: "key G major\nmelody: B4/2!tr A4/4 G4/4" },
+      { topic: "mordent", name: "Mordent and prall", text: "!mordent dips to the note below and back; !prall goes to the note above and back. The neighbour comes from the key.", example: "key G major\nmelody: G4/2!mordent B4/2!prall" },
+      { topic: "turn", name: "Turn", text: "!turn plays the note above, the note, the note below, and the note.", example: "melody: C5/2!turn G4/2" },
+      { topic: "fingering", name: "Fingering", text: "^3 after a note prints a finger number: above the right hand, below the left. In a chord each note has its own, and ^4-5 changes finger. The sound stays the same.", example: "part pno piano\npno.rh: C5/4^1 D^2 E^3 F^1\npno.lh: [C3^5 G^1]/1" },
+    ],
+  },
+  {
     version: "0.7",
     summary: "Grace notes: small notes that decorate a melody.",
     items: [

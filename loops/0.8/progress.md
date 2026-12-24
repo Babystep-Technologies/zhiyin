@@ -62,3 +62,11 @@
 - P46 and two more browser tests (grace notes after ornaments; a tied trill) are in `spotlight-ornaments.spec.mjs`.
 - Evidence: `cargo test` and clippy; 385 fixtures through every layer including the render, 2858 checks; 376 WebAssembly comparisons; 56 browser tests on port 4273; selftest 12/12. CI's plain `./verify` is the full check.
 - For F64: the Spotlight test over every example changes as Q11 says (approved by Marshall).
+
+## F64: the playground for 0.8 (2026-12-24)
+
+- All syntax has a 0.8 section with the contract's four items. The heading stays 0.7 until Gate B.
+- P41 to P45 are in `ornaments.spec.mjs`; P7 also asks for the four topics; `tools/verify.py` requires P1 to P5 and P7 to P46. All of this is in the contract.
+- The Spotlight test over every tune and example reads the sound without the ornament signs (Q11, approved by Marshall).
+- Evidence: 61 browser tests on port 4273; `cargo test`; selftest 12/12. The compiler has not changed since F63. CI's plain `./verify` is the full check.
+- All features of 0.8 are built. Next: the independent evaluation, then `VERIFY.md` and Gate B.
