@@ -391,6 +391,9 @@ pub struct ChordNote {
     /// Tied to the same pitch of the next event.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub tie_next: bool,
+    /// The finger number printed with this note of the chord (contract 0.8, D9).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub finger: Option<Finger>,
 }
 
 /// How a rest is drawn. Both sound the same: silence is the absence of notes.
@@ -463,12 +466,21 @@ impl EventKind {
         }
     }
 
-    /// The finger number on a note or grace note.
+    /// The finger number on a note or grace note. A chord's are on its notes.
     pub fn as_finger(&self) -> Option<Finger> {
         match self {
             EventKind::Note { finger, .. } | EventKind::Grace { finger, .. } => *finger,
             _ => None,
         }
+    }
+
+    /// Every finger number on the event.
+    fn fingers(&self) -> impl Iterator<Item = Finger> + '_ {
+        let chord = self.as_chord().map_or(&[][..], |(notes, _)| notes);
+        chord
+            .iter()
+            .filter_map(|n| n.finger)
+            .chain(self.as_finger())
     }
 
     /// The ornament on the event, and the note it decorates: a chord's highest.
@@ -894,11 +906,11 @@ fn validate_staff(staff: &Staff, ids: &mut std::collections::HashSet<u32>) -> Re
         let mut wanted: Vec<Pitch> = Vec::new();
         for event in &voice.events {
             // Invariant 14 (contract 0.8, D9): fingers are 1 to 5, and a change is to another.
-            if let Some(f) = event.kind.as_finger()
-                && (!(1..=5).contains(&f.first)
+            if event.kind.fingers().any(|f| {
+                !(1..=5).contains(&f.first)
                     || f.change
-                        .is_some_and(|c| !(1..=5).contains(&c) || c == f.first))
-            {
+                        .is_some_and(|c| !(1..=5).contains(&c) || c == f.first)
+            }) {
                 return err(format!("event {} has a finger no hand has", event.id));
             }
             validate_ornament(&event.kind, &wanted)
@@ -1396,6 +1408,7 @@ mod tests {
                         octave,
                     },
                     tie_next: false,
+                    finger: None,
                 })
                 .collect(),
             written: Duration { base: 1, dots: 0 },
@@ -1449,7 +1462,11 @@ mod tests {
         let chord = |pitches: &[(Pitch, bool)]| EventKind::Chord {
             notes: pitches
                 .iter()
-                .map(|&(pitch, tie_next)| ChordNote { pitch, tie_next })
+                .map(|&(pitch, tie_next)| ChordNote {
+                    pitch,
+                    tie_next,
+                    finger: None,
+                })
                 .collect(),
             written: half,
             name: None,
@@ -1543,6 +1560,7 @@ mod tests {
                     octave: 5,
                 },
                 tie_next,
+                finger: None,
             }],
             written: Duration { base: 2, dots: 0 },
             name: None,
@@ -1594,5 +1612,30 @@ mod tests {
         assert!(with(1, None) && with(5, None) && with(4, Some(5)));
         assert!(!with(0, None) && !with(6, None));
         assert!(!with(4, Some(6)) && !with(3, Some(3)));
+        // Each note of a chord too.
+        let chord = |first| {
+            let note = |letter, finger| ChordNote {
+                pitch: Pitch {
+                    letter,
+                    alter: 0,
+                    octave: 4,
+                },
+                tie_next: false,
+                finger,
+            };
+            let second = Finger {
+                first,
+                change: None,
+                place: None,
+            };
+            let chord = EventKind::Chord {
+                notes: vec![note(Letter::C, None), note(Letter::E, Some(second))],
+                written: Duration { base: 1, dots: 0 },
+                name: None,
+                ornament: None,
+            };
+            one_bar(vec![chord]).validate().is_ok()
+        };
+        assert!(chord(3) && !chord(6));
     }
 }

@@ -1,0 +1,7 @@
+# Contract 0.8, section 6, 047a-each-hand.
+# staff   bar  start  length  pitch   (start counts from the beginning of the piece, in whole notes)
+pno.rh 1 0 1 C4
+pno.rh 1 0 1 E4
+pno.rh 1 0 1 G4
+pno.lh 1 0 1 C3
+pno.lh 1 0 1 G3

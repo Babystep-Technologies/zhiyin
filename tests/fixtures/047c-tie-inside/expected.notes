@@ -1,0 +1,5 @@
+# Contract 0.8, section 6, 047c-tie-inside.
+# staff   bar  start  length  pitch   (start counts from the beginning of the piece, in whole notes)
+melody 1 0 1 C4
+melody 1 0 1/2 E4
+melody 1 1/2 1/2 F4

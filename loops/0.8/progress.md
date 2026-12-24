@@ -42,3 +42,13 @@
 - Evidence: `cargo test` and clippy; 379 fixtures through every layer including the render, 2811 checks; the WebAssembly comparison; 53 browser tests on port 4273; selftest 12/12; 240 random piano pieces, in all of which the MIDI file was byte for byte the one without fingers and every finger was printed once. CI's plain `./verify` is the full check.
 - `fingering_messages.rs` is new and not in the contract: 15 mistakes with a finger, one error each.
 - To judge at Gate B (D10): a number can touch its note's stem.
+
+**F61 passes:** CI's plain `./verify` at `22a1a14`, PASS 3237/3237, selftest 12/12. Marshall looked: "fingering looks right".
+
+## F62: fingering in chords (2026-12-24)
+
+- Each written-out note of a chord may have a finger; `ChordNote` gains `finger`, and invariant 14 covers it. `q` repeats the chord without them.
+- E0217 for a finger after the `]`, on a named chord, in or on a `let` name, on `q`, and on a chord note that a tie leads into. One error for each chord, at the first finger. The contract gives no text for `q`: "a chord repeated with `q` has no fingers", help "write the chord out again to finger it".
+- Also fixed: a finger on a single note held by a tie from a chord (`[C4]/2~ C4^2`) was accepted; it is E0217 now.
+- Evidence: `cargo test` and clippy; 385 fixtures through every layer including the render, 2858 checks; 376 WebAssembly comparisons; 53 browser tests on port 4273; selftest 12/12; 240 random piano pieces with fingered chords, in all of which the MIDI file was byte for byte the one without fingers and every finger was printed once. In a drawn page both hands stack the numbers with the top note's on top. CI's plain `./verify` is the full check.
+- `chord_fingering.rs` is new and not in the contract: 17 mistakes, one error each.

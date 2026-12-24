@@ -467,8 +467,11 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                                     diags.push(error(source, "E0504", n.span, message, help));
                                 }
                                 seen.push((pitch, name));
+                                let held = pending.iter().any(|t| t.pitch == pitch);
+                                diags.extend(held_finger(source, n, held));
                                 notes.push(ChordNote {
                                     pitch,
+                                    finger: n.finger.map(|(finger, _)| finger),
                                     tie_next: n.tie.is_some() || c.tie.is_some(),
                                 });
                             }
@@ -522,6 +525,8 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                                     .map(|n| ChordNote {
                                         pitch: n.pitch,
                                         tie_next: false,
+                                        // `q` repeats a chord without its fingers (0.8, D8).
+                                        finger: None,
                                     })
                                     .collect(),
                             );
@@ -695,15 +700,8 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                             false
                         }
                     };
-                    if let Some((_, at)) = n.finger.filter(|_| joined) {
-                        diags.push(error(
-                            source,
-                            "E0217",
-                            at,
-                            "this note is held by a tie, so its finger is on the first note".into(),
-                            Some("to change finger while holding, write `^1-2` there".into()),
-                        ));
-                    }
+                    let held = joined || pending.iter().any(|t| t.pitch == pitch);
+                    diags.extend(held_finger(source, n, held));
                     if !joined {
                         events[k].push(Event {
                             id: next_id,
@@ -876,6 +874,18 @@ fn midi_range(source: &str, span: Span, pitch: Pitch) -> Option<Diagnostic> {
             )),
         )
     })
+}
+
+/// E0217: a finger on a note that a tie leads into: it is not struck, so no finger plays it.
+fn held_finger(source: &str, n: &NoteSyntax, held: bool) -> Option<Diagnostic> {
+    let (_, at) = n.finger.filter(|_| held)?;
+    Some(error(
+        source,
+        "E0217",
+        at,
+        "this note is held by a tie, so its finger is on the first note".into(),
+        Some("to change finger while holding, write `^1-2` there".into()),
+    ))
 }
 
 /// E0325: fingering is for the piano, and for the default part, which plays as one, until after 1.0

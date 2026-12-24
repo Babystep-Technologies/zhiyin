@@ -322,6 +322,8 @@ enum Tok {
         length: Option<(u8, u8)>,
         tie: Option<Span>,
         ornament: Option<OrnamentSyntax>,
+        /// Where a finger was written after the `]`, which is a mistake (0.8, D8).
+        finger: Option<Span>,
     },
     /// A `~` on its own, after a space: it should have touched the note before it.
     StrayTie,
@@ -1097,7 +1099,7 @@ fn let_line(
         return;
     }
     let mut k = start + 3;
-    let Some(mut chord) = parse_chord(source, toks, &mut k, diags) else {
+    let Some(mut chord) = parse_chord(source, toks, &mut k, diags, true) else {
         return;
     };
     if let Some((base, dots)) = chord.length {
@@ -1168,11 +1170,13 @@ fn name_word_help(after_quality: bool, word: &str) -> Option<String> {
 
 /// A chord from its `[` at `toks[*i]` to its `]`, with the pitches or the name inside. Leaves
 /// `*i` on the last token it read. None when the chord is empty or not closed (reported).
+/// `in_let` when a `let` names the chord, so its notes take no fingers.
 fn parse_chord(
     source: &str,
     toks: &[(Tok, Span)],
     i: &mut usize,
     diags: &mut Vec<Diagnostic>,
+    in_let: bool,
 ) -> Option<ChordSyntax> {
     // Notes up to the `]`. A chord that is not closed, or holds anything but
     // pitches, is reported as a word that is not a note.
@@ -1180,7 +1184,8 @@ fn parse_chord(
     let mut notes: Vec<NoteSyntax> = Vec::new();
     let mut named: Option<NamedSyntax> = None;
     let mut want_bass = false;
-    let mut fingering_reported = false;
+    // A finger on a word of the chord's name, or after the `]`.
+    let mut stray_finger: Option<Span> = None;
     let mut j = *i + 1;
     let mut closed = None;
     while let Some((t, sp)) = toks.get(j) {
@@ -1195,15 +1200,6 @@ fn parse_chord(
             }),
             _ => None,
         };
-        if let Tok::Note(NoteSyntax {
-            finger: Some((_, at)),
-            ..
-        }) = t
-            && !fingering_reported
-        {
-            diags.push(chord_finger(source, *at));
-            fingering_reported = true;
-        }
         match undecorated.as_ref().unwrap_or(t) {
             // E0216 again, after a chord's name or on its own: `[C4 maj7!tr]`, `[C4 E4 !tr]`.
             Tok::Ornament(..) => diags.push(ornament_in_chord(source, *sp)),
@@ -1235,6 +1231,7 @@ fn parse_chord(
                             )),
                         ));
                     }
+                    stray_finger = stray_finger.or(n.finger.map(|(_, at)| at));
                     if let Some(named) = named.as_mut() {
                         named.bass = Some(n.clone());
                     }
@@ -1345,7 +1342,9 @@ fn parse_chord(
                 length,
                 tie,
                 ornament,
+                finger,
             } => {
+                stray_finger = stray_finger.or(*finger);
                 closed = Some((*length, *tie, *ornament, *sp));
                 break;
             }
@@ -1377,9 +1376,38 @@ fn parse_chord(
                     Some(&help),
                 ));
             }
+            // `[C4 E4 ^3]`: it says itself what is wrong.
+            Tok::Other(d) if source[sp.start as usize..].starts_with('^') => {
+                diags.push((**d).clone());
+            }
             _ => {
                 let text = &source[sp.start as usize..sp.end as usize];
-                if let Some(at) = text
+                // `[C4 maj7^3]`: the word is read without its finger.
+                if let Some(at) = text.find('^').filter(|&at| {
+                    notes.len() == 1
+                        && if named.is_some() {
+                            crate::chordname::is_alteration(&text[..at])
+                        } else {
+                            crate::chordname::is_quality(&text[..at])
+                        }
+                }) {
+                    stray_finger = stray_finger.or(Some(sub_span(*sp, at, text.len())));
+                    let word = WordSyntax {
+                        text: text[..at].to_string(),
+                        span: sub_span(*sp, 0, at),
+                    };
+                    match named.as_mut() {
+                        Some(named) => named.alterations.push(word),
+                        None => {
+                            named = Some(NamedSyntax {
+                                root: (notes[0].letter, notes[0].accidental.unwrap_or(0)),
+                                quality: word,
+                                alterations: Vec::new(),
+                                bass: None,
+                            });
+                        }
+                    }
+                } else if let Some(at) = text
                     .find('!')
                     .filter(|at| mark_name(source, &text[at + 1..], *sp).is_ok())
                 {
@@ -1414,9 +1442,39 @@ fn parse_chord(
             None
         }
         Some((length, tie, ornament, end)) => {
+            // E0217: only the written-out notes of a chord in a bar have fingers. Said once, and
+            // the chord is read without them, so nothing else is reported.
+            let on_a_note = notes.iter().find_map(|n| n.finger).map(|(_, at)| at);
+            let wrong = if in_let || named.is_some() {
+                let first = [on_a_note, stray_finger].into_iter().flatten();
+                first.min_by_key(|at| at.start)
+            } else {
+                stray_finger
+            };
+            if let Some(at) = wrong {
+                let on = if in_let {
+                    FingerOn::Let
+                } else if named.is_some() {
+                    FingerOn::Name
+                } else {
+                    FingerOn::Chord
+                };
+                diags.push(chord_finger(source, at, on));
+                for n in &mut notes {
+                    n.finger = None;
+                }
+            }
             // E0111: a chord has one length, written after the `]`. The pitch is
             // read without its length, so no bar error follows.
-            let pitches: Vec<&str> = notes.iter().map(|n| pitch_text(source, n)).collect();
+            let pitches: Vec<String> = notes
+                .iter()
+                .map(|n| {
+                    let finger = n
+                        .finger
+                        .map_or("", |(_, at)| &source[at.start as usize..at.end as usize]);
+                    format!("{}{finger}", pitch_text(source, n))
+                })
+                .collect();
             let shown = length
                 .or_else(|| notes.iter().find_map(|n| n.length))
                 .map_or(String::new(), |(base, dots)| {
@@ -1513,7 +1571,7 @@ fn staff_line(
                 .expect("one bar")
                 .push(BarItem::Note(n.clone())),
             Tok::LBracket => {
-                if let Some(chord) = parse_chord(source, toks, i, diags) {
+                if let Some(chord) = parse_chord(source, toks, i, diags, false) {
                     line.bars
                         .last_mut()
                         .expect("one bar")
@@ -1760,7 +1818,7 @@ fn staff_line(
             Tok::Other(d) => {
                 let text = &source[span.start as usize..span.end as usize];
                 // `tri/1^3` names a chord that exists: its finger is what is wrong.
-                let finger = text.contains('^') && matches!(d.code.as_str(), "E0208" | "E0217");
+                let finger = d.code == "E0217";
                 let unknown = unknown_use(source, text, *span).filter(|_| !finger);
                 diags.push(unknown.unwrap_or_else(|| (**d).clone()));
             }
@@ -2264,7 +2322,6 @@ const ARRIVES: &[(&str, &str)] = &[
     ("hidden rests", "1.1"),
     ("tuplets", "1.1"),
     ("ornaments", "0.8"),
-    ("fingering", "0.8"),
     ("dynamics", "0.9"),
     ("marks and slurs", "0.9"),
     ("tempo changes", "0.9"),
@@ -2519,13 +2576,15 @@ impl Marks {
             }
         };
         // A finger belongs to one note, not to a whole chord.
-        let is_chord = match &tok {
-            Tok::Repeat(_) | Tok::Use(_) => true,
-            Tok::Name(name) => name == "q" || lets.contains(name),
-            _ => false,
+        let chord = match &tok {
+            Tok::Repeat(_) => Some(FingerOn::Repeat),
+            Tok::Use(_) => Some(FingerOn::Let),
+            Tok::Name(name) if name == "q" => Some(FingerOn::Repeat),
+            Tok::Name(name) if lets.contains(name) => Some(FingerOn::Let),
+            _ => None,
         };
-        if let Some((_, at)) = self.finger.filter(|_| is_chord) {
-            return Ok(Tok::Other(Box::new(chord_finger(source, at))));
+        if let Some(((_, at), on)) = self.finger.zip(chord) {
+            return Ok(Tok::Other(Box::new(chord_finger(source, at, on))));
         }
         let on_a_rest = || match (self.ornament, self.finger) {
             (Some((_, at)), _) => {
@@ -2648,7 +2707,15 @@ fn take_marks(source: &str, word: &str, start: usize, diags: &mut Vec<Diagnostic
                 Some(&format!("`{shown}{held}{tail}{marks}~`")),
             ));
             fixed = format!("{held}{tail}~");
-        } else if tail.starts_with('/') && !stem.contains('/') {
+        } else if tail.starts_with('/')
+            && !stem.contains('/')
+            // `tri^3/1`, `[C4 E4]^3/1`: what takes no finger is told so, wherever it stands.
+            && !(finger.is_some()
+                && ornament.is_none()
+                && (is_bracket || stem.starts_with(|c: char| c.is_ascii_lowercase())))
+            // `[C4^1/2 E4]`: there the length itself is the mistake (E0111).
+            && !in_brackets(source, start)
+        {
             // E0216: `C4!tr/1`; E0217: `C4^3/1`.
             let code = if marks.starts_with('^') {
                 "E0217"
@@ -2753,8 +2820,8 @@ fn loose_finger(source: &str, word: &str, at: Span) -> Diagnostic {
         .next()
         .unwrap_or("");
     let on = line
-        .split_whitespace()
-        .next_back()
+        .split([' ', '\t', '['])
+        .rfind(|w| !w.is_empty())
         .filter(|w| note(w, at).is_ok())
         .unwrap_or("C4/1");
     err(
@@ -2766,10 +2833,45 @@ fn loose_finger(source: &str, word: &str, at: Span) -> Diagnostic {
     )
 }
 
-/// A finger on a chord, or on a note inside one: F62 builds these.
-fn chord_finger(source: &str, at: Span) -> Diagnostic {
-    let message = format!("fingering arrives in {}", version_of("fingering"));
-    later(source, at, &message, None)
+/// What a finger was written on, when that is a chord that takes none there.
+enum FingerOn {
+    /// After the `]`: `[C4 E4]/1^3`.
+    Chord,
+    /// On a named chord: `[C4 maj7 bass E^1]`.
+    Name,
+    /// In a `let`, or on a use of its name.
+    Let,
+    /// On a `q`.
+    Repeat,
+}
+
+/// E0217: a finger on a whole chord, or on one whose notes are not written out in the bar.
+fn chord_finger(source: &str, at: Span, on: FingerOn) -> Diagnostic {
+    let (message, help) = match on {
+        FingerOn::Chord => (
+            "a chord's fingers go inside it, one for each note",
+            "such as `[C4^1 E4^3]`",
+        ),
+        FingerOn::Name => (
+            "a named chord has no fingers",
+            "write the chord's notes out to finger them",
+        ),
+        FingerOn::Let => (
+            "a chord named with `let` has no fingers",
+            "write the chord out in the bar to finger it",
+        ),
+        FingerOn::Repeat => (
+            "a chord repeated with `q` has no fingers",
+            "write the chord out again to finger it",
+        ),
+    };
+    err(source, "E0217", at, message, Some(help))
+}
+
+/// True inside a chord's brackets: its notes have no length of their own.
+fn in_brackets(source: &str, at: usize) -> bool {
+    let line = source[..at].rsplit('\n').next().unwrap_or("");
+    line.rfind('[') > line.rfind(']')
 }
 
 /// E0216: `C4/1!tr!turn`.
@@ -2902,9 +3004,6 @@ fn lex(source: &str, lets: &HashSet<String>) -> (Vec<(Tok, Span)>, Vec<Diagnosti
                 let marked = &source[start + 1..i];
                 let found = diags.len();
                 let marks = take_marks(source, marked, start + 1, &mut diags);
-                if let Some((_, at)) = marks.finger {
-                    diags.push(chord_finger(source, at));
-                }
                 let suffix = marks.word.as_str();
                 let (length, tie, bad) = chord_end(suffix);
                 let tok = match bad {
@@ -2915,12 +3014,14 @@ fn lex(source: &str, lets: &HashSet<String>) -> (Vec<(Tok, Span)>, Vec<Diagnosti
                             end: i as u32,
                         }),
                         ornament: marks.ornament,
+                        finger: marks.finger.map(|(_, at)| at),
                     },
                     // The marks were wrong, and that is reported already.
                     Some(_) if diags.len() > found => Tok::ChordEnd {
                         length: None,
                         tie: None,
                         ornament: None,
+                        finger: None,
                     },
                     Some(e) => Tok::Other(Box::new(word_error(
                         source,

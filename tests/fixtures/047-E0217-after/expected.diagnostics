@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0217",
+    "severity": "error",
+    "line": 1,
+    "column": 18,
+    "message": "a chord's fingers go inside it, one for each note",
+    "help": "such as `[C4^1 E4^3]`"
+  }
+]

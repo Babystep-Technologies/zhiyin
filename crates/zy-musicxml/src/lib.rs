@@ -463,7 +463,7 @@ fn slots(events: &[Event]) -> Vec<Placed> {
                         tie_stop: tied_in.contains(&n.pitch),
                         chord: i > 0,
                         ornament: ornament.filter(|_| i + 1 == notes.len()),
-                        finger: None,
+                        finger: n.finger,
                     },
                     harmony: if i == 0 { harmony.clone() } else { None },
                 });

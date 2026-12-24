@@ -1,0 +1,5 @@
+# Contract 0.8, section 6, 047c-tie-inside.
+# staff bar start pitch mark place
+melody 1 0 C4 finger=1 above
+melody 1 0 E4 finger=3 above
+melody 1 1/2 F4 finger=4 above

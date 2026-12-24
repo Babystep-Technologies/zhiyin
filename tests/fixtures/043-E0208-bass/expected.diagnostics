@@ -1,9 +1,10 @@
 [
   {
-    "code": "E0208",
+    "code": "E0217",
     "severity": "error",
     "line": 1,
     "column": 24,
-    "message": "fingering arrives in 0.8"
+    "message": "a named chord has no fingers",
+    "help": "write the chord's notes out to finger them"
   }
 ]

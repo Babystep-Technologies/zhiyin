@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0217",
+    "severity": "error",
+    "line": 1,
+    "column": 14,
+    "message": "a chord named with `let` has no fingers",
+    "help": "write the chord out in the bar to finger it"
+  }
+]
