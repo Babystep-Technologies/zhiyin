@@ -65,7 +65,7 @@ Everything else in F57 is implemented locally and every other fixture's diagnost
 ## Q10 to Q12 · 2026-12-23 · after the evaluation
 
 - **Q10 (E03): can a chord be named `ornaments`?** It could in 0.6. **Answer (Marshall):** "why would a chord be named ornaments? Let's block it in 0.7". It stays E0118; using the blocked name gives no second error.
-- **Q11 (E07): how many notes may an acciaccatura have?** Very large groups rounded to no time at all and never stopped sounding. Recommended: at most 8 (an octave scale; half a second), because a longer run is a small cadenza, played freely. **Answer (Marshall):** "beyond 8 ornaments, yes let's make it its own feature version with examples". More than 8 is E0215. Recommended version for longer runs: 1.1, where the plan has `run`; not yet confirmed.
+- **Q11 (E07): how many notes may an acciaccatura have?** Very large groups rounded to no time at all and never stopped sounding. Recommended: at most 8 (an octave scale; half a second), because a longer run is a small cadenza, played freely. **Answer (Marshall):** "beyond 8 ornaments, yes let's make it its own feature version with examples". More than 8 is E0215. Longer runs come in 1.1, with `run` (Marshall, 2026-12-24: "yes to 2").
 - **Q12 (E10): is a second `ornaments` line an error?** **Answer (Marshall):** "Yes, make it an error". It is E0203, like a second `tempo`.
 
 ## Q13 · 2026-12-23 · second evaluation, F1 · eight grace notes that round to nothing
@@ -73,3 +73,5 @@ Everything else in F57 is implemented locally and every other fixture's diagnost
 Eight acciaccaturas in `ornaments modern` can still get no time at all, and then never stop sounding, when the note before them has already given almost all of its own time to an appoggiatura: `appoggiatura { D5/64.. } C5/32 acciaccatura { C4 D E F G A B C5 } E5/32`. That leaves 15 ticks; half is 7, and 7 shared by 8 rounds down to 0. D6 says "rounded down to whole ticks" and nothing about zero.
 
 **Recommendation:** each grace note sounds at least 1 tick, even where that passes the half (here 8 of 15 ticks). It changes D6's rounding rule, one line in `crates/zy-midi` and the matching line in `tools/oracle.py`, and adds one fixture. The alternative is an error for a group that does not fit, which would be hard to explain to a musician.
+
+**Revised recommendation (2026-12-24), after Marshall asked what musicians would expect:** when the note before leaves no time for the group, play the group on the beat, taking its time from the main note, as D6 already does when nothing comes before it. Every grace note then has at least 3 ticks, so no new rounding rule is needed. The other options are 1 tick each (as above) and an error. **Waiting for Marshall's answer.**
