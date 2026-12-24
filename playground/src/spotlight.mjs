@@ -62,8 +62,7 @@ export class Spotlight {
   /** The score was drawn again: its notes are new elements. */
   scoreChanged() {
     this.#printed = null;
-    this.#shown = "";
-    this.#lit = [];
+    this.#clear(); // the marks in the source go too: the text may be another tune's
   }
 
   /** Follows the player until it stops. */
