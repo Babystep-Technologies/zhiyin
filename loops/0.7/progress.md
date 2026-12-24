@@ -16,3 +16,12 @@
 Snapshots read: 038a D4 at tick 960 for 120 ticks and C4 at 1080 for 840; 038d four graces of 30 ticks; 038m 60 ticks at tempo 60, 038n 180 at tempo 180; 038h the tied E4 5640 ticks; 038b two beamed sixteenths, no slash; 038e the grace's sharp printed, the later F with none.
 Evidence: verify PASS 2081/2081 at 3eb665b, selftest 11/11.
 Surprises: (1) 038d and 038e have written rests, and the harness requires `expected.rests` wherever a score has rests (since 0.3); the contract lists only notes, so the two files were added with the rests as written in the inputs. (2) The contract gives no help line for E0212-unclosed, E0213-empty and E0321, so those messages have none.
+
+## F54: appoggiaturas (2026-12-23)
+
+- `appoggiatura { D5 }` is one long grace note, printed without a slash and played on the beat for the length it is printed with: half of its note, two thirds when the note has one dot, or the length written for it. E0214 (not shorter than its note), E0215 (more than one pitch), E0322 (before a 64th). Spec: R20 and the codes.
+- The oracle reads each grace note's slash and printed length from the MusicXML itself, because music21 reports every grace note as slashed. A lone grace note without a slash is timed as an appoggiatura, so a wrong slash also fails layer 5.
+- Evidence: verify PASS 2158/2158 at 96bffa7; selftest 11/11. The fixture checks ran 4 at a time from a throwaway driver around `tools/verify.py` (same checks, same report); the browser tests ran alone at the end.
+- `expected.rests` was added for 039a, 039b, 039d and 039f (the harness needs it wherever a score has rests); the rests are those written in the inputs.
+- Choice not spelled out in the contract: when the barline cuts the main note in two (H0401), the default length is taken from the first piece (D6), and a written length is compared with the note as written.
+- To settle before `v0.7.0`: the live playground (0.6.1 to 0.6.3) comes from the branch `playground-brand`, which is not in this branch. Merge it first, or 0.7 loses the brand.
