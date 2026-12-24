@@ -1,0 +1,8 @@
+# Contract 0.7, section 8, 043d-eight-smallest: the rests written in the input.
+# staff   bar  start  length  style
+melody 1 1/64 1/64 normal
+melody 1 1/32 1/32 normal
+melody 1 1/16 1/16 normal
+melody 1 1/8 1/8 normal
+melody 1 1/4 1/4 normal
+melody 1 1/2 1/2 normal

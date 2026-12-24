@@ -1150,6 +1150,7 @@ fn parse_chord(
     let mut notes: Vec<NoteSyntax> = Vec::new();
     let mut named: Option<NamedSyntax> = None;
     let mut want_bass = false;
+    let mut fingering_reported = false;
     let mut j = *i + 1;
     let mut closed = None;
     while let Some((t, sp)) = toks.get(j) {
@@ -1322,7 +1323,21 @@ fn parse_chord(
             }
             _ => {
                 let text = &source[sp.start as usize..sp.end as usize];
-                diags.push(not_a_note(source, text, *sp));
+                // `C4^1`: fingering is not here yet (E0208, once a chord); the note is read.
+                let fingered = text
+                    .split_once('^')
+                    .and_then(|(pitch, _)| note(pitch, *sp).ok())
+                    .zip(later_in_word(text));
+                if let Some((n, (at, message))) = fingered {
+                    if !fingering_reported {
+                        let at = sub_span(*sp, at, text.len());
+                        diags.push(later(source, at, &message, None));
+                        fingering_reported = true;
+                    }
+                    notes.push(n);
+                } else {
+                    diags.push(not_a_note(source, text, *sp));
+                }
             }
         }
         j += 1;
@@ -1430,8 +1445,13 @@ fn staff_line(
         bars: vec![Vec::new()],
         pipes: Vec::new(),
     };
+    // Where each token would go, with the number of errors before it was read: a place whose
+    // token gave an error holds something unreadable, not nothing (see `grace_places`).
+    let mut places: Vec<(usize, usize, usize)> = Vec::new();
     *i += 2;
     while let Some((tok, span)) = toks.get(*i) {
+        let bar = line.bars.len() - 1;
+        places.push((bar, line.bars[bar].len(), diags.len()));
         match tok {
             Tok::Newline | Tok::RBrace => break,
             Tok::Note(n) => line
@@ -1582,6 +1602,22 @@ fn staff_line(
                 .last_mut()
                 .expect("one bar")
                 .push(BarItem::Use(u.clone())),
+            // A name from a `let`. The grace-note words are special only before `{`, so a chord
+            // may have one as its name, as it could before 0.7.
+            Tok::Name(word)
+                if known.contains(word) && !matches!(toks.get(*i + 1), Some((Tok::LBrace, _))) =>
+            {
+                line.bars
+                    .last_mut()
+                    .expect("one bar")
+                    .push(BarItem::Use(UseSyntax {
+                        name: word.clone(),
+                        length: None,
+                        tie: None,
+                        sym: None,
+                        span: *span,
+                    }));
+            }
             Tok::Name(word) if word == "acciaccatura" || word == "appoggiatura" => {
                 match grace(source, toks, i, word == "appoggiatura") {
                     Grace::Read(g) => line
@@ -1617,18 +1653,6 @@ fn staff_line(
                 *i = line_end(toks, *i);
                 break;
             }
-            Tok::Name(word) if known.contains(word) => {
-                line.bars
-                    .last_mut()
-                    .expect("one bar")
-                    .push(BarItem::Use(UseSyntax {
-                        name: word.clone(),
-                        length: None,
-                        tie: None,
-                        sym: None,
-                        span: *span,
-                    }));
-            }
             Tok::Name(word) if is_dynamic(word) => {
                 diags.push(dynamic_in_bar(source, word, *span));
             }
@@ -1647,6 +1671,22 @@ fn staff_line(
                 }
                 diags.push(d);
             }
+            // `Acciaccatura { D4 }`: a capital letter is a misspelling too (E0212).
+            Tok::Other(_)
+                if grace_near_miss(&source[span.start as usize..span.end as usize]).is_some() =>
+            {
+                let text = &source[span.start as usize..span.end as usize];
+                let meant = grace_near_miss(text).unwrap_or_default();
+                diags.push(err(
+                    source,
+                    "E0212",
+                    *span,
+                    &format!("`{text}` is not a word of zhiyin"),
+                    Some(&format!("did you mean `{meant}`?")),
+                ));
+                *i = line_end(toks, *i);
+                break;
+            }
             Tok::Other(d) => {
                 let text = &source[span.start as usize..span.end as usize];
                 diags.push(unknown_use(source, text, *span).unwrap_or_else(|| (**d).clone()));
@@ -1658,13 +1698,22 @@ fn staff_line(
         }
         *i += 1;
     }
+    let mut unread = HashSet::new();
+    for (k, &(bar, at, errors)) in places.iter().enumerate() {
+        if places.get(k + 1).map_or(diags.len(), |next| next.2) > errors {
+            unread.insert((bar, at));
+        }
+    }
     // A closing `|` at the end of a line ends the last bar; it does not open a new one.
     if line.bars.len() > 1 && line.bars.last().is_some_and(Vec::is_empty) {
         line.bars.pop();
     }
-    grace_places(source, &mut line, diags);
+    grace_places(source, &mut line, &unread, diags);
     line
 }
+
+/// The most notes one `acciaccatura { }` may have (contract 0.7, section 8).
+const MAX_ACCIACCATURAS: usize = 8;
 
 /// What reading `acciaccatura { … }` gave.
 enum Grace {
@@ -1748,6 +1797,16 @@ fn grace(source: &str, toks: &[(Tok, Span)], i: &mut usize, long: bool) -> Grace
                 None,
             ));
         }
+        // A longer run is not an ornament but a small cadenza, which `run` will write (1.1).
+        if notes.len() == MAX_ACCIACCATURAS {
+            return Grace::Inside(err(
+                source,
+                "E0215",
+                *span,
+                &format!("an acciaccatura has at most {MAX_ACCIACCATURAS} notes"),
+                Some("write a longer run as ordinary notes"),
+            ));
+        }
         // An appoggiatura's length is checked against its main note, once that is known (D2).
         if let Some(length) = n.length
             && !long
@@ -1774,16 +1833,29 @@ fn grace(source: &str, toks: &[(Tok, Span)], i: &mut usize, long: bool) -> Grace
 }
 
 /// The grace-note word that `word` is one or two letters away from, if any (contract 0.7, D1).
+/// Capitals count as the same letters, so `Acciaccatura` is a near miss.
 fn grace_near_miss(word: &str) -> Option<&'static str> {
+    if !word.chars().all(char::is_alphabetic) {
+        return None;
+    }
+    let lower = word.to_lowercase();
     ["acciaccatura", "appoggiatura"]
         .into_iter()
-        .find(|w| word != *w && crate::resolve::edit_distance(word, w) <= 2)
+        .find(|w| word != *w && crate::resolve::edit_distance(&lower, w) <= 2)
 }
 
 /// E0320 and E0321 (contract 0.7, D5): grace notes need a note, chord, `q` or name after them in
 /// their bar, and a tie cannot pass over them. A tie that does is reported and removed, so no
 /// second error follows.
-fn grace_places(source: &str, line: &mut StaffLine, diags: &mut Vec<Diagnostic>) {
+///
+/// `unread` holds the places (bar, item) where something was written that could not be read. A
+/// grace note before one has its note, whose own error is enough.
+fn grace_places(
+    source: &str,
+    line: &mut StaffLine,
+    unread: &HashSet<(usize, usize)>,
+    diags: &mut Vec<Diagnostic>,
+) {
     for b in 0..line.bars.len() {
         for j in 0..line.bars[b].len() {
             let BarItem::Grace(g) = &line.bars[b][j] else {
@@ -1794,6 +1866,7 @@ fn grace_places(source: &str, line: &mut StaffLine, diags: &mut Vec<Diagnostic>)
                 Some(
                     BarItem::Note(_) | BarItem::Chord(_) | BarItem::Repeat(_) | BarItem::Use(_),
                 ) => {}
+                _ if unread.contains(&(b, j + 1)) => {}
                 next => {
                     let help = matches!(next, Some(BarItem::Rest(_) | BarItem::BarRest(_)))
                         .then_some("a rest cannot have grace notes");
@@ -1888,6 +1961,12 @@ fn header(source: &str, file: &mut File, line: &[(Tok, Span)]) -> Option<Diagnos
         };
         let wrong_at = line.get(if style.is_some() { 2 } else { 1 });
         if style.is_some() && wrong_at.is_none() {
+            if file.ornaments.is_some() {
+                return twice(
+                    "the ornaments style is already set",
+                    Some("keep one `ornaments` line, at the top of the file"),
+                );
+            }
             file.ornaments = style;
             return None;
         }
@@ -2243,7 +2322,8 @@ fn is_name(word: &str) -> bool {
 }
 
 /// Names the lexer treats as chord names: every `let NAME` in the file, wherever it is.
-/// Words that mean something else are left out, so `q/4` is still a repeat.
+/// Words that mean something else are left out, so `q/4` is still a repeat. `ornaments` cannot
+/// name a chord either, but it is kept here so that using it gives no second error.
 fn let_names(source: &str) -> HashSet<String> {
     source
         .lines()
@@ -2254,7 +2334,7 @@ fn let_names(source: &str) -> HashSet<String> {
                 .chars()
                 .take_while(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || *c == '-')
                 .collect();
-            (is_name(&name) && !reserved(&name)).then_some(name)
+            (is_name(&name) && (!reserved(&name) || name == "ornaments")).then_some(name)
         })
         .collect()
 }

@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0203",
+    "severity": "error",
+    "line": 2,
+    "column": 1,
+    "message": "the ornaments style is already set",
+    "help": "keep one `ornaments` line, at the top of the file"
+  }
+]

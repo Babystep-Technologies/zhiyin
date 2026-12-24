@@ -1,0 +1,5 @@
+# Contract 0.7, section 8, 043b-mixed-beams.
+# staff   bar  start  length  pitch   (start counts from the beginning of the piece, in whole notes)
+melody 1 0 1/32 D4
+melody 1 1/32 1/32 E4
+melody 1 1/16 15/16 A4

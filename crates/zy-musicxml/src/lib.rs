@@ -220,7 +220,7 @@ pub fn write(piece: &Piece) -> String {
                         pitch,
                         written,
                         slash,
-                        beam,
+                        beams,
                     } = slot.what
                     {
                         // A grace note (contract 0.7, D8): no duration; its sign follows the
@@ -245,13 +245,9 @@ pub fn write(piece: &Piece) -> String {
                         let from_key = key.map_or(0, |k| k.alter_for(pitch.letter));
                         out.push_str(&accidental(pitch, from_key, &mut in_force, ended_altered));
                         out.push_str(&staff_tag);
-                        if let Some(state) = beam {
-                            for level in 1..=beam_levels(written.base) {
-                                let _ = writeln!(
-                                    out,
-                                    "        <beam number=\"{level}\">{state}</beam>"
-                                );
-                            }
+                        for (level, state) in (1..).zip(beams.iter().flatten()) {
+                            let _ =
+                                writeln!(out, "        <beam number=\"{level}\">{state}</beam>");
                         }
                         out.push_str("      </note>\n");
                     } else if let Slot::Rest {
@@ -404,8 +400,8 @@ enum Slot {
         pitch: Pitch,
         written: Duration,
         slash: bool,
-        /// `begin`, `continue` or `end` when the grace note is beamed in a group.
-        beam: Option<&'static str>,
+        /// The beams of a grace note in a group, the eighths' first (see `beam_states`).
+        beams: [Option<&'static str>; 4],
     },
 }
 
@@ -467,7 +463,7 @@ fn slots(events: &[Event]) -> Vec<Placed> {
                     pitch,
                     written,
                     slash: false,
-                    beam: None,
+                    beams: [None; 4],
                 },
                 harmony: None,
             });
@@ -486,6 +482,25 @@ fn slots(events: &[Event]) -> Vec<Placed> {
     }
     group_graces(events, &mut out);
     out
+}
+
+/// What each beam does at note `k` of a beamed group, whose notes have `levels` beams each. A
+/// beam joins the neighbours that have it too; with none, it is a short hook, forward on the
+/// group's first note and backward on any other.
+fn beam_states(levels: &[u8], k: usize) -> [Option<&'static str>; 4] {
+    std::array::from_fn(|n| {
+        let has = |j: usize| levels.get(j).is_some_and(|&l| usize::from(l) > n);
+        if levels.len() < 2 || !has(k) {
+            return None;
+        }
+        Some(match (k > 0 && has(k - 1), has(k + 1)) {
+            (false, true) => "begin",
+            (true, true) => "continue",
+            (true, false) => "end",
+            (false, false) if k == 0 => "forward hook",
+            (false, false) => "backward hook",
+        })
+    })
 }
 
 /// D8: a lone acciaccatura is slashed; a group is beamed and has no slash, nor has an
@@ -511,16 +526,17 @@ fn group_graces(events: &[Event], out: &mut [Placed]) {
         }
         let count = i - first;
         let long = long_at.contains(&out[first].at);
+        let levels: Vec<u8> = out[first..i]
+            .iter()
+            .map(|placed| match placed.what {
+                Slot::Grace { written, .. } => beam_levels(written.base),
+                _ => 0,
+            })
+            .collect();
         for (k, placed) in out[first..i].iter_mut().enumerate() {
-            if let Slot::Grace { slash, beam, .. } = &mut placed.what {
+            if let Slot::Grace { slash, beams, .. } = &mut placed.what {
                 *slash = count == 1 && !long;
-                *beam = (count > 1).then_some(if k == 0 {
-                    "begin"
-                } else if k + 1 == count {
-                    "end"
-                } else {
-                    "continue"
-                });
+                *beams = beam_states(&levels, k);
             }
         }
         if i < out.len() && out[i].at == out[first].at && out[i].harmony.is_some() {

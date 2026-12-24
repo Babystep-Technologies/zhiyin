@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0212",
+    "severity": "error",
+    "line": 1,
+    "column": 9,
+    "message": "`Acciaccatura` is not a word of zhiyin",
+    "help": "did you mean `acciaccatura`?"
+  }
+]

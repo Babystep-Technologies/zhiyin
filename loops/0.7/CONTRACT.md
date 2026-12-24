@@ -186,3 +186,25 @@ A section `0.7`, summary "Grace notes: small notes that decorate a melody." with
 ## 7. Done means
 
 F53 to F58 pass `./verify` with evidence; the evaluator's findings are fixed or accepted by Marshall; `VERIFY.md` is written; Marshall completes it at Gate B; the version is set to 0.7.0 in the same commit as his approval, the playground builds to `/v0.7/`, and the tag `v0.7.0` is made when Marshall asks.
+
+## 8. Added after the evaluation (2026-12-23)
+
+Marshall decided three things the contract was silent on (`QUESTIONS.md` Q10 to Q12). The other fixtures are the evaluator's, for findings in `EVALUATION.md` that contradicted this contract.
+
+- **Q10 (E03):** `ornaments` cannot name a chord (E0118).
+- **Q11 (E07):** an `acciaccatura { }` has one to eight notes; more is E0215. Longer runs are their own feature.
+- **Q12 (E10):** a second `ornaments` line is E0203.
+
+| Fixture | Input | Expected |
+| --- | --- | --- |
+| 043-E0101 | `melody: acciaccatura { D4 } c4/1` | E0101 1:29 "notes use capital letters", help "write C4" |
+| 043-E0118-ornaments | `let ornaments = [C4 E4]` ⏎ `melody: C4/2 ornaments` | E0118 1:5 "`ornaments` is a word of the language, so it cannot name a chord", help "choose another name, such as `tri`" |
+| 043-E0203-ornaments | `ornaments modern` ⏎ `ornaments baroque` ⏎ `melody: C4/1` | E0203 2:1 "the ornaments style is already set", help "keep one `ornaments` line, at the top of the file" |
+| 043-E0208-after | `melody: acciaccatura { D4 } C4/1^3` | E0208 1:33 "fingering arrives in 0.8" |
+| 043-E0208-chord | `melody: [C4^1 E4]/1` | E0208 1:12 "fingering arrives in 0.8" |
+| 043-E0212-capital | `melody: Acciaccatura { D4 } C4/1` | E0212 1:9 "`Acciaccatura` is not a word of zhiyin", help "did you mean `acciaccatura`?" |
+| 043-E0215-nine | `melody: acciaccatura { C4 D E F G A B C5 D } E5/1` | E0215 1:42 "an acciaccatura has at most 8 notes", help "write a longer run as ordinary notes" |
+| 043a-let-grace | `let grace = [C4 E4]` ⏎ `melody: C4/2 grace` | 0 1/2 C4; 1/2 1/2 C4; 1/2 1/2 E4 |
+| 043b-mixed-beams | `melody: acciaccatura { D4/16 E4/8 } A4/1` | 0 1/32 D4; 1/32 1/32 E4; 1/16 15/16 A4. Score: beam 1 begin, end; beam 2 a forward hook on the D |
+| 043c-eight | `melody: acciaccatura { C4 D E F G A B C5 } D5/1` | 0 1/32 C4; 1/32 1/32 D4; 2/32 1/32 E4; 3/32 1/32 F4; 4/32 1/32 G4; 5/32 1/32 A4; 6/32 1/32 B4; 7/32 1/32 C5; 1/4 3/4 D5 |
+| 043d-eight-smallest | `melody: acciaccatura { C4 D E F G A B C5 } D5/64 r/64 r/32 r/16 r/8 r/4 r/2` | 0 1/1280 C4; 1/1280 1/1280 D4; 2/1280 1/1280 E4; 3/1280 1/1280 F4; 4/1280 1/1280 G4; 5/1280 1/1280 A4; 6/1280 1/1280 B4; 7/1280 1/1280 C5; 1/160 3/320 D5 |

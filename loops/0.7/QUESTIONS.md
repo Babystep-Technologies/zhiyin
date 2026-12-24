@@ -61,3 +61,9 @@ D12 and fixture `042-E0208-bang-dynamic` say `melody: C4/1 !p` is E0208 "dynamic
 Everything else in F57 is implemented locally and every other fixture's diagnostics match.
 
 **Answer (Marshall, 2026-12-23):** "yes approve": `031c-E0208-mark` now uses `!accent`.
+
+## Q10 to Q12 · 2026-12-23 · after the evaluation
+
+- **Q10 (E03): can a chord be named `ornaments`?** It could in 0.6. **Answer (Marshall):** "why would a chord be named ornaments? Let's block it in 0.7". It stays E0118; using the blocked name gives no second error.
+- **Q11 (E07): how many notes may an acciaccatura have?** Very large groups rounded to no time at all and never stopped sounding. Recommended: at most 8 (an octave scale; half a second), because a longer run is a small cadenza, played freely. **Answer (Marshall):** "beyond 8 ornaments, yes let's make it its own feature version with examples". More than 8 is E0215. Recommended version for longer runs: 1.1, where the plan has `run`; not yet confirmed.
+- **Q12 (E10): is a second `ornaments` line an error?** **Answer (Marshall):** "Yes, make it an error". It is E0203, like a second `tempo`.
