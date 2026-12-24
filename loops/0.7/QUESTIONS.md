@@ -51,3 +51,11 @@ Following your rule for Q3, "what musicians expect": players today usually take 
 ## Gate A · 2026-12-23 · Marshall
 
 "approved the updated v0.7 version contract". Q2 is approved as drafted: `ornaments baroque` (on the beat) is the default.
+
+## Q9 · 2026-12-23 · F57 · `!p` has two approved answers
+
+D12 and fixture `042-E0208-bang-dynamic` say `melody: C4/1 !p` is E0208 "dynamics are written without `!`: `p`; they arrive in 0.9". The approved 0.5 fixture `031c-E0208-mark` has the same input and expects "marks and slurs arrive in 0.9". Section 6 says no existing fixture has `!p`; that was a mistake, and both cannot pass.
+
+**Recommendation:** in `tests/fixtures/031c-E0208-mark/input.zy`, change `!p` to `!accent`. The fixture then still checks what it was written for (a mark that is not built yet); its expected message, its position (1:14) and its snapshot stay as they are, and `!p` is covered by the 042 fixture. The alternative is to keep the old message for `!p`, dropping that part of D12 and the 042 fixture.
+
+Everything else in F57 is implemented locally and every other fixture's diagnostics match.
