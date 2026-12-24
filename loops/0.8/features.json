@@ -1,0 +1,148 @@
+{
+  "version": "0.8",
+  "status": "draft",
+  "rules": "Agents may change only `passes` and `evidence`. Everything else changes only in a commit marked approved-by: Marshall.",
+  "features": [
+    {
+      "id": "F59",
+      "title": "!mordent and !prall (D1 to D5, D9, D10): syntax, neighbour notes, the Core IR ornament and invariant 13, MusicXML signs, MIDI, the oracle expanding signs, expected.marks, one selftest case, !sym touching its chord, E0120, E0216, E0324, E0506",
+      "fixtures": [
+        "044a",
+        "044b",
+        "044c",
+        "044d",
+        "044e",
+        "044f",
+        "044g",
+        "044h",
+        "044i",
+        "044j",
+        "044k",
+        "044l",
+        "044-E0120-spelling",
+        "044-E0216-rest",
+        "044-E0216-two",
+        "044-E0216-in-chord",
+        "044-E0216-order",
+        "044-E0109-order",
+        "044-E0324",
+        "044-E0505",
+        "044-E0506",
+        "031b-E0208-ornament",
+        "041-E0104-mark",
+        "000-harness-broken-ornament",
+        "zy-ir invariant 13 test"
+      ],
+      "depends_on": [],
+      "passes": false,
+      "evidence": null
+    },
+    {
+      "id": "F60",
+      "title": "!turn and !tr (D6, D7): the counts, both ornaments styles",
+      "fixtures": [
+        "045a",
+        "045b",
+        "045c",
+        "045d",
+        "045e",
+        "045f",
+        "045g",
+        "045h",
+        "045i",
+        "045j",
+        "045k",
+        "045l",
+        "045m",
+        "045-E0501"
+      ],
+      "depends_on": [
+        "F59"
+      ],
+      "passes": false,
+      "evidence": null
+    },
+    {
+      "id": "F61",
+      "title": "Fingering on single notes (D8 to D10): placement, override, finger changes, trill fingers, tied and grace notes, invariant 14, E0217, E0325",
+      "fixtures": [
+        "046a",
+        "046b",
+        "046c",
+        "046d",
+        "046e",
+        "046f",
+        "046-E0217-six",
+        "046-E0217-same",
+        "046-E0217-two",
+        "046-E0217-side",
+        "046-E0217-order",
+        "046-E0217-rest",
+        "046-E0217-tied",
+        "046-E0325",
+        "042-E0208-fingering",
+        "042-E0208-caret",
+        "043-E0208-after",
+        "zy-ir invariant 14 test"
+      ],
+      "depends_on": [
+        "F60"
+      ],
+      "passes": false,
+      "evidence": null
+    },
+    {
+      "id": "F62",
+      "title": "Fingering in chords (D8)",
+      "fixtures": [
+        "047a",
+        "047b",
+        "047c",
+        "047d",
+        "047-E0217-after",
+        "047-E0217-let",
+        "043-E0208-chord",
+        "043-E0208-bass"
+      ],
+      "depends_on": [
+        "F61"
+      ],
+      "passes": false,
+      "evidence": null
+    },
+    {
+      "id": "F63",
+      "title": "Spotlight with ornaments (D12): the zy-wasm timeline counts an ornament's notes; the printed note and its word stay lit",
+      "fixtures": [
+        "zy-wasm timeline test",
+        "P46"
+      ],
+      "depends_on": [
+        "F60"
+      ],
+      "passes": false,
+      "evidence": null
+    },
+    {
+      "id": "F64",
+      "title": "Playground: All syntax for 0.8, browser tests P41 to P45, verify.py requires P1 to P5 and P7 to P46",
+      "fixtures": [
+        "P7",
+        "P41",
+        "P42",
+        "P43",
+        "P44",
+        "P45"
+      ],
+      "depends_on": [
+        "F59",
+        "F60",
+        "F61",
+        "F62",
+        "F63"
+      ],
+      "passes": false,
+      "evidence": null
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+# Questions for Marshall, version 0.8
+
+Each question has a recommendation, and the draft contract assumes it.
+
+## Q1 · 2026-12-24 · Gate A · a space before the mark
+
+`!tr` touches its note (`C5/4!tr`), so it is clear which note it belongs to, and `C5/4 !tr` is an error that shows the right way. But `!sym` (0.6) needs a space today, and touching is the error. **Recommendation:** ornaments touch; `!sym` and `!nosym` may be written either way, so "every `!` touches" is always right and old pieces still work. The alternative is to allow a space before ornaments too, which makes it easier to misread which note is meant.
+
+## Q2 · 2026-12-24 · Gate A · how fast a trill is
+
+**Recommendation:** about 12 notes a second at any tempo, evenly, filling the whole note (D6). One measured study gives pianists' average as 10.1 notes a second ([Performance of Piano Trills](https://www.academia.edu/116440221/Performance_of_Piano_Trills_Effects_of_Hands_Fingers_Notes_and_Emotions)); another gives a recorded Beethoven trill at 13.3 and an upper limit of about 12 to 14 ([Brown and Smaragdis](https://www.mit.edu/~paris/pubs/brown-smaragdis-jasa04.pdf)). These figures come from search summaries, not from reading the papers in full. The alternative is 10 a second, calmer. A trill that speeds up can come later.
+
+## Q3 · 2026-12-24 · Gate A · which neighbour note
+
+The white paper says the neighbour comes from the key. **Recommendation:** the key, and also any sign already written in that bar for the same letter and octave (D5), because that is how a player reads the page. In C.P.E. Bach's bar (fixture 045l) the two rules differ: the bar rule gives the prall on B a C natural, the key alone a C-sharp right after a C natural. What this cannot do is the raised seventh in a minor key; that needs a small sharp above the sign, left for a later version.
+
+## Q4 · 2026-12-24 · Gate A · the trill's first note, and very short notes
+
+**Recommendation:** `ornaments baroque` always starts on the upper note and `modern` always on the main note (D6). Two things to know:
+
+- Teachers list exceptions, such as starting on the main note when the note before was already the upper one. That is the case in Mozart's bar (045k), where a G comes just before the trill on F. A choice for one note can come later.
+- A trill on a very short note still plays at least 4 notes (3 in `modern`). On a sixteenth at ♩ = 120 each lasts 31 thousandths of a second, faster than a person plays; a pianist would play fewer. The alternative is to play such a note as `!prall` does.
+
+## Q5 · 2026-12-24 · Gate A · where fingering works
+
+**Recommendation:** the piano, and a piece with no `part` line, which already plays as a piano. For the violin, flute and cello it is an error that says it comes after 1.0.
+
+## Q6 · 2026-12-24 · Gate A · fingers on repeated chords
+
+**Recommendation:** `q` repeats a chord without its fingers or its ornament, and a chord named with `let` cannot have fingers: editions finger a chord once, not at every repeat. To finger such a chord, write it out in the bar.
+
+## Q7 · 2026-12-24 · Gate A · the Core IR change and the protected tests and tools
+
+Approval of D9 (the `ornament` and `finger` fields, invariants 13 and 14), and of the changes to seven approved fixtures, P7, `tools/oracle.py` and `tools/verify.py` in section 6 "Changed expectations". One difference from the white paper: the Core IR stores the neighbour notes beside the sign, instead of leaving the sound step to find them from the key. By Q3 the neighbour can depend on a sign earlier in the bar, and the Core IR holds only finished pitches. **Recommendation:** approve.
+
+## Q8 · 2026-12-24 · Gate A · the Bach Invention
+
+Fixture 044l is bar 1 of Bach's Invention No. 1, one of V1's two test pieces. The music21 corpus does not have it, so I wrote it from memory, with a mordent on the right hand's B. **Please check it against your edition**; some editions may print another sign there. If you have no edition at hand, **recommendation:** keep the fixture, since it is a fair test of the sound either way, but take Bach's name off it.
