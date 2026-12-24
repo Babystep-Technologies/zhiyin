@@ -194,6 +194,7 @@ Marshall decided three things the contract was silent on (`QUESTIONS.md` Q10 to 
 - **Q10 (E03):** `ornaments` cannot name a chord (E0118).
 - **Q11 (E07):** an `acciaccatura { }` has one to eight notes; more is E0215. Longer runs are their own feature.
 - **Q12 (E10):** a second `ornaments` line is E0203.
+- **Q13 (F1), added to D6 on 2026-12-24:** with `ornaments modern`, when the event before has so little time left that the grace notes would round to nothing, the group is played on the beat, taking its time from the main note, as when nothing comes before it. `tools/oracle.py` follows the same rule.
 
 | Fixture | Input | Expected |
 | --- | --- | --- |
@@ -208,3 +209,4 @@ Marshall decided three things the contract was silent on (`QUESTIONS.md` Q10 to 
 | 043b-mixed-beams | `melody: acciaccatura { D4/16 E4/8 } A4/1` | 0 1/32 D4; 1/32 1/32 E4; 1/16 15/16 A4. Score: beam 1 begin, end; beam 2 a forward hook on the D |
 | 043c-eight | `melody: acciaccatura { C4 D E F G A B C5 } D5/1` | 0 1/32 C4; 1/32 1/32 D4; 2/32 1/32 E4; 3/32 1/32 F4; 4/32 1/32 G4; 5/32 1/32 A4; 6/32 1/32 B4; 7/32 1/32 C5; 1/4 3/4 D5 |
 | 043d-eight-smallest | `melody: acciaccatura { C4 D E F G A B C5 } D5/64 r/64 r/32 r/16 r/8 r/4 r/2` | 0 1/1280 C4; 1/1280 1/1280 D4; 2/1280 1/1280 E4; 3/1280 1/1280 F4; 4/1280 1/1280 G4; 5/1280 1/1280 A4; 6/1280 1/1280 B4; 7/1280 1/1280 C5; 1/160 3/320 D5 |
+| 043e-no-time-before | `part fl flute` ⏎ `ornaments modern` ⏎ `fl: appoggiatura { D5/64.. } C5/32 acciaccatura { C4 D E F G A B C5 } E5/32 r/16 r/8 r/4 r/2` | 0 7/256 D5; 7/256 1/256 C5; 1/32 7/3840 C4; 127/3840 7/3840 D4; 67/1920 7/3840 E4; 47/1280 7/3840 F4; 37/960 7/3840 G4; 31/768 7/3840 A4; 27/640 7/3840 B4; 169/3840 7/3840 C5; 11/240 1/60 E5 |

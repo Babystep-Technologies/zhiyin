@@ -1,0 +1,376 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: ir.to_json()
+---
+{
+  "title": null,
+  "tempo": 120,
+  "ornaments": "modern",
+  "parts": [
+    {
+      "id": "fl",
+      "instrument": {
+        "name": "Flute",
+        "midi_program": 74
+      },
+      "staves": [
+        {
+          "id": "fl",
+          "clef": "treble",
+          "bars": [
+            {
+              "number": 1,
+              "start": "0",
+              "length": "1",
+              "time": {
+                "beats": 4,
+                "unit": 4
+              }
+            }
+          ],
+          "keys": [],
+          "voices": [
+            {
+              "events": [
+                {
+                  "id": 1,
+                  "at": {
+                    "time": "0",
+                    "order": -1
+                  },
+                  "kind": {
+                    "type": "grace",
+                    "pitch": {
+                      "letter": "D",
+                      "alter": 0,
+                      "octave": 5
+                    },
+                    "written": {
+                      "base": 64,
+                      "dots": 2
+                    },
+                    "long": true
+                  },
+                  "src": {
+                    "start": 50,
+                    "end": 57
+                  }
+                },
+                {
+                  "id": 2,
+                  "at": {
+                    "time": "0",
+                    "order": 0
+                  },
+                  "kind": {
+                    "type": "note",
+                    "pitch": {
+                      "letter": "C",
+                      "alter": 0,
+                      "octave": 5
+                    },
+                    "written": {
+                      "base": 32,
+                      "dots": 0
+                    }
+                  },
+                  "src": {
+                    "start": 60,
+                    "end": 65
+                  }
+                },
+                {
+                  "id": 3,
+                  "at": {
+                    "time": "1/32",
+                    "order": -8
+                  },
+                  "kind": {
+                    "type": "grace",
+                    "pitch": {
+                      "letter": "C",
+                      "alter": 0,
+                      "octave": 4
+                    },
+                    "written": {
+                      "base": 16,
+                      "dots": 0
+                    }
+                  },
+                  "src": {
+                    "start": 81,
+                    "end": 83
+                  }
+                },
+                {
+                  "id": 4,
+                  "at": {
+                    "time": "1/32",
+                    "order": -7
+                  },
+                  "kind": {
+                    "type": "grace",
+                    "pitch": {
+                      "letter": "D",
+                      "alter": 0,
+                      "octave": 4
+                    },
+                    "written": {
+                      "base": 16,
+                      "dots": 0
+                    }
+                  },
+                  "src": {
+                    "start": 84,
+                    "end": 85
+                  }
+                },
+                {
+                  "id": 5,
+                  "at": {
+                    "time": "1/32",
+                    "order": -6
+                  },
+                  "kind": {
+                    "type": "grace",
+                    "pitch": {
+                      "letter": "E",
+                      "alter": 0,
+                      "octave": 4
+                    },
+                    "written": {
+                      "base": 16,
+                      "dots": 0
+                    }
+                  },
+                  "src": {
+                    "start": 86,
+                    "end": 87
+                  }
+                },
+                {
+                  "id": 6,
+                  "at": {
+                    "time": "1/32",
+                    "order": -5
+                  },
+                  "kind": {
+                    "type": "grace",
+                    "pitch": {
+                      "letter": "F",
+                      "alter": 0,
+                      "octave": 4
+                    },
+                    "written": {
+                      "base": 16,
+                      "dots": 0
+                    }
+                  },
+                  "src": {
+                    "start": 88,
+                    "end": 89
+                  }
+                },
+                {
+                  "id": 7,
+                  "at": {
+                    "time": "1/32",
+                    "order": -4
+                  },
+                  "kind": {
+                    "type": "grace",
+                    "pitch": {
+                      "letter": "G",
+                      "alter": 0,
+                      "octave": 4
+                    },
+                    "written": {
+                      "base": 16,
+                      "dots": 0
+                    }
+                  },
+                  "src": {
+                    "start": 90,
+                    "end": 91
+                  }
+                },
+                {
+                  "id": 8,
+                  "at": {
+                    "time": "1/32",
+                    "order": -3
+                  },
+                  "kind": {
+                    "type": "grace",
+                    "pitch": {
+                      "letter": "A",
+                      "alter": 0,
+                      "octave": 4
+                    },
+                    "written": {
+                      "base": 16,
+                      "dots": 0
+                    }
+                  },
+                  "src": {
+                    "start": 92,
+                    "end": 93
+                  }
+                },
+                {
+                  "id": 9,
+                  "at": {
+                    "time": "1/32",
+                    "order": -2
+                  },
+                  "kind": {
+                    "type": "grace",
+                    "pitch": {
+                      "letter": "B",
+                      "alter": 0,
+                      "octave": 4
+                    },
+                    "written": {
+                      "base": 16,
+                      "dots": 0
+                    }
+                  },
+                  "src": {
+                    "start": 94,
+                    "end": 95
+                  }
+                },
+                {
+                  "id": 10,
+                  "at": {
+                    "time": "1/32",
+                    "order": -1
+                  },
+                  "kind": {
+                    "type": "grace",
+                    "pitch": {
+                      "letter": "C",
+                      "alter": 0,
+                      "octave": 5
+                    },
+                    "written": {
+                      "base": 16,
+                      "dots": 0
+                    }
+                  },
+                  "src": {
+                    "start": 96,
+                    "end": 98
+                  }
+                },
+                {
+                  "id": 11,
+                  "at": {
+                    "time": "1/32",
+                    "order": 0
+                  },
+                  "kind": {
+                    "type": "note",
+                    "pitch": {
+                      "letter": "E",
+                      "alter": 0,
+                      "octave": 5
+                    },
+                    "written": {
+                      "base": 32,
+                      "dots": 0
+                    }
+                  },
+                  "src": {
+                    "start": 101,
+                    "end": 106
+                  }
+                },
+                {
+                  "id": 12,
+                  "at": {
+                    "time": "1/16",
+                    "order": 0
+                  },
+                  "kind": {
+                    "type": "rest",
+                    "length": "1/16",
+                    "written": {
+                      "base": 16,
+                      "dots": 0
+                    },
+                    "style": "normal"
+                  },
+                  "src": {
+                    "start": 107,
+                    "end": 111
+                  }
+                },
+                {
+                  "id": 13,
+                  "at": {
+                    "time": "1/8",
+                    "order": 0
+                  },
+                  "kind": {
+                    "type": "rest",
+                    "length": "1/8",
+                    "written": {
+                      "base": 8,
+                      "dots": 0
+                    },
+                    "style": "normal"
+                  },
+                  "src": {
+                    "start": 112,
+                    "end": 115
+                  }
+                },
+                {
+                  "id": 14,
+                  "at": {
+                    "time": "1/4",
+                    "order": 0
+                  },
+                  "kind": {
+                    "type": "rest",
+                    "length": "1/4",
+                    "written": {
+                      "base": 4,
+                      "dots": 0
+                    },
+                    "style": "normal"
+                  },
+                  "src": {
+                    "start": 116,
+                    "end": 119
+                  }
+                },
+                {
+                  "id": 15,
+                  "at": {
+                    "time": "1/2",
+                    "order": 0
+                  },
+                  "kind": {
+                    "type": "rest",
+                    "length": "1/2",
+                    "written": {
+                      "base": 2,
+                      "dots": 0
+                    },
+                    "style": "normal"
+                  },
+                  "src": {
+                    "start": 120,
+                    "end": 123
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

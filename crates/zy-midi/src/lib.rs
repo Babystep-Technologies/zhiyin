@@ -62,13 +62,19 @@ pub fn notes(piece: &Piece) -> Vec<MidiNote> {
                     let mut length = to_ticks(event.kind.length());
                     let modern = piece.ornaments == OrnamentStyle::Modern
                         && !matches!(graces.first(), Some((_, Some(_))));
-                    if let (false, true, Some((notes, sounds))) =
-                        (graces.is_empty(), modern, before.take())
-                    {
+                    let count = graces.len() as i64;
+                    // Before the beat, if the event before has time to give: when the grace notes
+                    // would round to nothing, they are played on the beat (Q13).
+                    let lender = before
+                        .take()
+                        .filter(|_| modern && count > 0)
+                        .map(|(notes, sounds)| {
+                            (notes, acciaccatura_ticks(piece.tempo, count, sounds))
+                        })
+                        .filter(|&(_, each)| each > 0);
+                    if let Some((notes, each)) = lender {
                         // Before the beat: the grace notes end where this note starts, and the
                         // event before them makes room. A rest gives up its silence.
-                        let count = graces.len() as i64;
-                        let each = acciaccatura_ticks(piece.tempo, count, sounds);
                         for index in notes {
                             out[index].length -= count * each;
                         }
@@ -90,7 +96,6 @@ pub fn notes(piece: &Piece) -> Vec<MidiNote> {
                             (None, Some((_, pieces))) => to_ticks(pieces[0].value()),
                             (None, None) => length,
                         };
-                        let count = graces.len() as i64;
                         let each = match graces[0].1 {
                             // An appoggiatura sounds its written length, whatever the tempo.
                             // `compile` keeps it shorter than its note; other Core IR is capped.

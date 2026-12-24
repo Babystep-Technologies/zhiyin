@@ -72,3 +72,9 @@ Surprises: (1) 038d and 038e have written rests, and the harness requires `expec
 - CI's plain `./verify` at `4ead435`: PASS 2427/2427, selftest 11/11.
 - Fixed: a real E0320 is reported again when the unreadable word is a mark, a `~`, a bare dynamic or a rest (F2); fingering on a chord name's bass gives one error (F3); `Grace` and `acciaccatura2` are one E0212 (F4). Three new fixtures (`043-E0320-dynamic`, `043-E0208-bass`, `043-E0212-grace`), not in the contract; Marshall sees them at Gate B.
 - Open: F1 is Q13, for Marshall. F5: `run` in 1.1 is what the plan already says; Marshall has not confirmed it for longer runs.
+
+## F1 of the second evaluation: no time to borrow (2026-12-24)
+
+- Marshall chose option C of Q13: with `ornaments modern`, a group that would round to nothing is played on the beat, from the main note. `crates/zy-midi`, `tools/oracle.py` and R21 say so; fixture `043e-no-time-before`. No existing fixture or snapshot changed.
+- Evidence: CI's plain `./verify` at `b59113a` (before this change) PASS 2448/2448, selftest 11/11. For this change, locally: `cargo test`, the new fixture through every layer but the render, the 44 browser tests on port 4273 and the selftest 11/11. A sweep of 700 tight combinations (short notes before and after, 1, 5 or 8 grace notes, five tempos) had no stuck, overlapping or zero-length note. CI runs the full check on the commit.
+- `VERIFY.md` is written. Next: Gate B.

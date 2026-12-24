@@ -1,0 +1,19 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: zy_midi_dump(ir)
+---
+ticks-per-quarter 960
+tempo-us-per-quarter 500000
+track fl channel 1 program 74
+note fl key 74 start 0 length 105
+note fl key 72 start 105 length 15
+note fl key 60 start 120 length 7
+note fl key 62 start 127 length 7
+note fl key 64 start 134 length 7
+note fl key 65 start 141 length 7
+note fl key 67 start 148 length 7
+note fl key 69 start 155 length 7
+note fl key 71 start 162 length 7
+note fl key 72 start 169 length 7
+note fl key 76 start 176 length 64
+end 3840

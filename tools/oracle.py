@@ -227,7 +227,7 @@ def time_graces(notes: list, tempo: int, printed: list, modern: bool, rests: lis
 
     With `modern`, acciaccaturas end where the main note starts, and the note, chord or rest before
     them on the staff is that much shorter (never by more than half of what it still sounds). With
-    nothing before them they stay on the beat."""
+    nothing before them, or no time there to borrow, they stay on the beat."""
     ticks_per_quarter = TICKS_PER_WHOLE // 4
     out, waiting = [], []
     printed = list(printed)
@@ -261,6 +261,11 @@ def time_graces(notes: list, tempo: int, printed: list, modern: bool, rests: lis
             each = tempo * ticks_per_quarter // 960
             if len(waiting) * each > first // 2:
                 each = (first // 2) // len(waiting)
+            if before and each == 0:
+                # No time to borrow: on the beat, from the main note (contract 0.7, section 8, Q13).
+                before = False
+                first = int(length * TICKS_PER_WHOLE)
+                each = min(tempo * ticks_per_quarter // 960, (first // 2) // len(waiting))
             step = group[0][1] if long else Fraction(each, TICKS_PER_WHOLE)
             if before:
                 total = len(waiting) * step
