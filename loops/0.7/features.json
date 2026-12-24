@@ -110,8 +110,8 @@
         "042a-capital-f"
       ],
       "depends_on": [],
-      "passes": false,
-      "evidence": ""
+      "passes": true,
+      "evidence": "verify PASS 2340/2340 at 0d12f0e; selftest 11/11"
     },
     {
       "id": "F58",

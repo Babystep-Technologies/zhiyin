@@ -41,3 +41,11 @@ Surprises: (1) 038d and 038e have written rests, and the harness requires `expec
 - Rebased onto the merge of `playground-brand` (0.6.1 to 0.6.7), which came into main during this session; so the note under F54 about the brand is settled. One conflict, in the spec's R9: both texts kept, with `zhiyin` in lowercase.
 - Small extensions in the same spirit as D11: `M7`, `M9`, `M`, `Major7`, `maj7#11`, `m7b9` and `b9#11` are also answered with what to write; two notes of a name on one line or space (`[C4 sus2 b9 bass G]`) get the same kind of E0504. The mark rule also covers `C4/1!sym`, which is two mistakes and so two errors (E0104, and E0116 because a note has no name).
 - Left as it was: `[C4 E4]q` is still "`Cq` is not a note" (E12 mentions it, D11 does not).
+
+## F57: reserved dynamic words (2026-12-23)
+
+- `ppp pp p mp mf f ff fff` name neither a chord (E0118) nor a part (E0323). In a bar, a dynamic, `!p`, a fingering and `^` are E0208 with the version each arrives in. `F5/4` is still the note F. Spec: R22, E0323.
+- Evidence: verify PASS 2340/2340 at 0d12f0e; selftest 11/11 (run as for F56). No existing snapshot changed.
+- Q9: the contract missed that the 0.5 fixture `031c-E0208-mark` also used `!p`. Marshall approved changing its input to `!accent`; its expected message is the same.
+- Choices not in the contract: a lone `f` in a bar adds the help "for the note F, write `F`" (`f4/4` is still E0101); `p/4` is the dynamics message too; the name suggested by E0323 follows the instrument (`vn`, `vc`, `pno`, else `fl`); after `let f = ...`, uses of `f` give no second error.
+- The spec here and zhiyin-studio's `docs/grammar-and-core-ir.md` are the same file again; each had text the other lacked.
