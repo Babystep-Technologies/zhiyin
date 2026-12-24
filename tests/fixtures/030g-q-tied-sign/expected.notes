@@ -1,0 +1,5 @@
+# Marshall, 2026-12-24 (0.8, Q14): a sign carried by a tie into `q` does not last for later notes (A4).
+# staff   bar  start  length  pitch   (start counts from the beginning of the piece, in whole notes)
+melody 1 0 3/2 G4
+melody 1 0 3/2 Bb4
+melody 2 3/2 1/2 B4

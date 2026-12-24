@@ -79,8 +79,12 @@ In `[C4 G4~]/2!tr [G4 A4]/2` the trill on G goes on through the second chord, st
 
 **Recommendation:** make it E0506 too, at the ornament. No hand can hold a key and trill on it. The Core IR's invariant 13 would then also cover the notes of the chords a trill is tied into.
 
+**Answer (Marshall, 2026-12-24):** "making it an error". It is about the trill only: a mordent, prall or turn is over at once. Fixture `045-E0506-tied-trill`; invariant 13 and R23 say it too.
+
 ## Q14 · 2026-12-24 · evaluation, E07 · a plain letter after a tie into `q` (since 0.5)
 
 In `[Bb4 G4]/1~ | q/2 B4/2` the last B sounds B-flat. By rule A4 a sign carried by a tie does not count for later notes, so it should be B natural, and it is when the chord is written out instead of `q`. The bug is from 0.5; 0.8 made it visible, because an ornament there already uses B natural.
 
 **Recommendation:** fix it now, in 0.8, with a new fixture. It changes the sound and the printed sign only in a piece that ties a chord with a sign into `q` and then writes the same letter in that bar.
+
+**Answer (Marshall, 2026-12-24):** "fixing it". Fixture `030g-q-tied-sign`.

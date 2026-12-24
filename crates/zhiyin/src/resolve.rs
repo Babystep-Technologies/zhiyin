@@ -17,7 +17,7 @@ use crate::{Diagnostic, Severity, diagnostic, error};
 use std::collections::{HashMap, HashSet};
 use zy_ir::{
     Bar, ChordNote, Clef, Duration, Event, EventKind, Instrument, Key, KeySpan, Letter, Ornament,
-    Part, Piece, Pitch, Position, RestStyle, Span, Staff, Time, TimeSig, Voice, fmt_time,
+    Part, Piece, Pitch, Position, RestStyle, Sign, Span, Staff, Time, TimeSig, Voice, fmt_time,
 };
 
 const DEFAULT_TIME: TimeSig = TimeSig { beats: 4, unit: 4 };
@@ -235,6 +235,8 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
             diags.append(&mut found);
             // The note a `~` has just tied: its index in `events[k]` and its pitch.
             let mut pending: Vec<Tied> = Vec::new();
+            // The trill still sounding on a tied note.
+            let mut trill: Option<TiedTrill> = None;
             // The last chord of this line, for `q`: what it sounds, not how it was written.
             let mut last_chord: Option<Vec<ChordNote>> = None;
             // T12: how much of a note split at the last barline runs on into this bar.
@@ -491,6 +493,9 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                                 base: *base,
                                 dots: *dots,
                             };
+                            trill = TiedTrill::next(
+                                source, trill, ornament, c.ornament, &chord, &pending, &mut diags,
+                            );
                             // The ties waiting for this chord must find their pitch in it (D8).
                             diags.extend(match_ties(source, &pending, &seen, true, c.span));
                             set_note_ties(&pending, &seen, &mut events[k]);
@@ -568,8 +573,9 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                             // The signs follow the usual rules for the new position (D7).
                             for n in &notes {
                                 let place = (n.pitch.letter, n.pitch.octave);
-                                in_bar.insert(place, n.pitch.alter);
+                                // A sign that a tie carries here does not last (A4).
                                 if !pending.iter().any(|t| t.pitch == n.pitch) {
+                                    in_bar.insert(place, n.pitch.alter);
                                     on_page.insert(place, n.pitch.alter);
                                 }
                             }
@@ -583,6 +589,9 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                                 };
                                 here.ornament(source, written, &mut diags)
                             });
+                            trill = TiedTrill::next(
+                                source, trill, ornament, r.ornament, &chord, &pending, &mut diags,
+                            );
                             set_note_ties(&pending, &names, &mut events[k]);
                             pending.clear();
                             if let Some(tie) = r.tie {
@@ -661,6 +670,15 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                         };
                         here.ornament(source, written, &mut diags)
                     });
+                    trill = TiedTrill::next(
+                        source,
+                        trill,
+                        ornament,
+                        n.ornament,
+                        &[pitch],
+                        &pending,
+                        &mut diags,
+                    );
                     let mut dur = Duration {
                         base: *base,
                         dots: *dots,
@@ -909,6 +927,61 @@ fn no_fingering(source: &str, line: &StaffLine, part: &PartInfo) -> Option<Diagn
     ))
 }
 
+/// A trill on a note that may be tied on: it goes on striking its upper note until the tie ends.
+#[derive(Clone, Copy)]
+struct TiedTrill {
+    main: Pitch,
+    above: Pitch,
+    /// The `!tr`.
+    at: Span,
+}
+
+impl TiedTrill {
+    /// The trill that sounds after the event with these `pitches`: its own, or the one from before
+    /// when a tie brings that here. E0506 when the event holds the upper note of the latter (Q13).
+    fn next(
+        source: &str,
+        before: Option<TiedTrill>,
+        ornament: Option<Ornament>,
+        written: Option<OrnamentSyntax>,
+        pitches: &[Pitch],
+        pending: &[Tied],
+        diags: &mut Vec<Diagnostic>,
+    ) -> Option<TiedTrill> {
+        if let (
+            Some(Ornament {
+                sign: Sign::Trill,
+                above: Some(above),
+                ..
+            }),
+            Some((_, at)),
+        ) = (ornament, written)
+        {
+            let main = *pitches.last()?;
+            return Some(TiedTrill { main, above, at });
+        }
+        let trill = before.filter(|b| pending.iter().any(|t| t.pitch == b.main))?;
+        if !pitches.iter().any(|p| p.midi() == trill.above.midi()) {
+            return Some(trill);
+        }
+        let name = format!(
+            "{}{}",
+            crate::chordname::pitch_class(trill.above),
+            trill.above.octave
+        );
+        diags.push(error(
+            source,
+            "E0506",
+            trill.at,
+            format!("`!tr` needs {name}, which a chord it is tied into holds"),
+            Some(format!(
+                "leave {name} out of that chord, or end the tie before it"
+            )),
+        ));
+        None
+    }
+}
+
 /// A note or chord with an ornament, and what decides its neighbour notes: the ties waiting for
 /// it, the signs a player sees in its bar, and the key.
 struct Ornamented<'a> {
@@ -969,8 +1042,8 @@ impl Ornamented<'_> {
     }
 
     /// The next letter up or down, at the pitch a plain letter would have if it were written here
-    /// (A1 to A4), counting a named chord's signs, which are on the page too (Q9). Where that is not at least a semitone away (F above E-sharp), it is altered
-    /// until it is one (contract 0.8, D5).
+    /// (A1 to A4), counting a named chord's signs, which are on the page too (Q9). Where that is not
+    /// at least a semitone away (F above E-sharp), it is altered until it is one (contract 0.8, D5).
     fn neighbour(&self, main: Pitch, up: bool) -> Pitch {
         let (letter, wraps) = if up {
             main.letter.up()

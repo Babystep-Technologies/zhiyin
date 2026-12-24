@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0506",
+    "severity": "error",
+    "line": 1,
+    "column": 19,
+    "message": "`!tr` needs A4, which a chord it is tied into holds",
+    "help": "leave A4 out of that chord, or end the tie before it"
+  }
+]

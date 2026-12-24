@@ -904,6 +904,8 @@ fn validate_staff(staff: &Staff, ids: &mut std::collections::HashSet<u32>) -> Re
         // Invariant 10: a tie from a note or chord note goes to the same pitch of the very next
         // event, and no tie is left open at the end.
         let mut wanted: Vec<Pitch> = Vec::new();
+        // A trill that ties carry on, and its upper note: no chord on the way may hold that.
+        let mut trill: Option<(Pitch, Pitch)> = None;
         for event in &voice.events {
             // Invariant 14 (contract 0.8, D9): fingers are 1 to 5, and a change is to another.
             if event.kind.fingers().any(|f| {
@@ -921,6 +923,23 @@ fn validate_staff(staff: &Staff, ids: &mut std::collections::HashSet<u32>) -> Re
                 // A tie cannot pass over grace notes (E0321), nor end on one.
                 EventKind::Rest { .. } | EventKind::Grace { .. } => Vec::new(),
             };
+            trill = match event.kind.as_ornament() {
+                Some((
+                    Ornament {
+                        sign: Sign::Trill,
+                        above: Some(above),
+                        ..
+                    },
+                    main,
+                )) => Some((main, above)),
+                _ => trill.filter(|(main, _)| wanted.contains(main)),
+            };
+            if trill.is_some_and(|(_, above)| here.iter().any(|p| p.midi() == above.midi())) {
+                return err(format!(
+                    "event {} holds the upper note of a trill tied into it",
+                    event.id
+                ));
+            }
             if let Some(missing) = wanted.iter().find(|w| !here.contains(w)) {
                 return err(format!(
                     "event {} does not have {}{}{}, which is tied to it",
@@ -963,7 +982,8 @@ fn validate_staff(staff: &Staff, ids: &mut std::collections::HashSet<u32>) -> Re
 
 /// Invariant 13 (contract 0.8, D9): an ornament has exactly the neighbours its sign needs, each on
 /// the next letter and at least a semitone away on the right side; none is a note of its own
-/// chord; and the note it decorates is struck, not held by a tie from before (`tied_in`).
+/// chord; and the note it decorates is struck, not held by a tie from before (`tied_in`). That no
+/// chord a trill is tied into holds its upper note is checked where the ties are followed.
 fn validate_ornament(kind: &EventKind, tied_in: &[Pitch]) -> Result<(), String> {
     let Some((ornament, main)) = kind.as_ornament() else {
         return Ok(());
@@ -1637,5 +1657,42 @@ mod tests {
             one_bar(vec![chord]).validate().is_ok()
         };
         assert!(chord(3) && !chord(6));
+    }
+
+    #[test]
+    fn invariant_13_a_trill_is_not_tied_into_its_upper_note() {
+        let pitch = |letter| Pitch {
+            letter,
+            alter: 0,
+            octave: 4,
+        };
+        let half = |letters: &[Letter], tie_next, ornament| EventKind::Chord {
+            notes: letters
+                .iter()
+                .map(|&l| ChordNote {
+                    pitch: pitch(l),
+                    tie_next: tie_next && l == Letter::G,
+                    finger: None,
+                })
+                .collect(),
+            written: Duration { base: 2, dots: 0 },
+            name: None,
+            ornament,
+        };
+        let tied_into = |sign: Sign, second: &[Letter]| {
+            let (above, below) = sign.neighbours();
+            let ornament = Ornament {
+                sign,
+                above: above.then(|| pitch(Letter::A)),
+                below: below.then(|| pitch(Letter::F)),
+            };
+            let first = half(&[Letter::C, Letter::G], true, Some(ornament));
+            one_bar(vec![first, half(second, false, None)])
+                .validate()
+                .is_ok()
+        };
+        assert!(tied_into(Sign::Trill, &[Letter::G, Letter::B]));
+        assert!(!tied_into(Sign::Trill, &[Letter::G, Letter::A]));
+        assert!(tied_into(Sign::Prall, &[Letter::G, Letter::A]));
     }
 }
