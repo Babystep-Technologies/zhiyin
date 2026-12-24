@@ -85,3 +85,9 @@
 **Q13 and Q14 (2026-12-24), as Marshall answered:** a trill tied into a chord that holds its upper note is E0506 (E06), and a sign that a tie carries into `q` no longer lasts for later notes (E07, from 0.5). Two new fixtures, `tied_trill.rs` and an invariant test; no existing fixture or snapshot changed. In 2,357 random pieces `q` gave the same score and MIDI file as the chord written out. Q12 (`!sym~`) is still open.
 
 **Q12 (2026-12-24), as Marshall answered (B):** `[C4 maj7]/2!sym~` stays an error, now E0109 "the `~` comes before `!sym`", with the chord in the form with a space as help; `[C4 maj7]!sym/2` is E0116 in the same way. Fixture `035-E0109-sym-tie` and `sym_order.rs` are new; no existing fixture or snapshot changed. `VERIFY.md` is written, and each of its samples and mistakes was compiled. The three inputs left from E05 are a box in it. Next: Gate B.
+
+**Q12 fix passes:** CI's plain `./verify` at `efa2ed6`, PASS 3323/3323, selftest 12/12.
+
+## Gate B · 2026-12-24 · Marshall approved 0.8
+
+Marshall approved 0.8 in the conversation ("looks great! Approve!"), after `VERIFY.md` was given to them and after playing bars 1 to 12 of Mozart's K. 545 in the playground. E05 (three inputs), E09 and E10 stay as `VERIFY.md` section 4 lists them. There will be no `grace { }` as a short form (Marshall: "no leave it"). Version set to 0.8.0 (Cargo.toml, playground heading; the playground builds to `/v0.8/`). No tag: `v0.8.0` publishes the playground and is made only when Marshall asks.
