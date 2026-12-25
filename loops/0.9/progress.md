@@ -73,3 +73,5 @@ The eight words set the loudness of a part from the note they stand before; `p:r
 - **More than the fixtures:** 413 random pieces with tempo changes have the same notes and seconds from the score and from the MIDI file.
 - **For F70:** `000-harness-broken-tempo` uses `rit` and `a-tempo`, which are still errors, so other layers catch it too. Once `rit` works, confirm that `5-tempo` alone catches it. Until then the proof is by hand: 052d with the seconds of a constant tempo is caught by `5-tempo` alone.
 - **The listening check** in `tools/verify.py` takes its moments from all the tempos of the score (Q15, approved by Marshall).
+
+**Evidence (F69):** CI verify PASS 5189/5189 at 4fd8593; selftest 14/14.
