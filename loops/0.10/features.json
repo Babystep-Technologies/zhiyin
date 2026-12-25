@@ -45,8 +45,8 @@
         "000-harness-broken-performance"
       ],
       "depends_on": [],
-      "passes": false,
-      "evidence": ""
+      "passes": true,
+      "evidence": "CI verify PASS 6517/6517 at 6d043f4; selftest 15/15"
     },
     {
       "id": "F76",
