@@ -48,6 +48,8 @@ In bar 1 of the Minuet the quarter note becomes 3 percent longer and the eighths
 
 The plan puts a private dry run of the release pipeline (`dist`: programs and installers for macOS, Linux and Windows) at 0.10. The repository is public now, so a dry run would be visible, and it changes the workflow files rather than the language. **Recommendation:** leave it out of this contract and make it a step of its own between 0.10 and 1.0.
 
+**Answer to Q1 and Q3 to Q9 (Marshall, 2026-12-25):** "approve all recommendations, start with the guitar".
+
 ## Listening
 
 A throwaway prototype of the five rules, played with our own SoundFont. The files are only on Marshall's computer, in `/tmp/spike10/wav`, not in the repository: `minuet-plain` and `minuet-all` (all rules), one file for each rule alone (`gap`, `high`, `balance`, `contrast`, `ritard`), `minuet-contrast2`, and `plain` and `all` for `greensleeves` and `invention`.

@@ -1,6 +1,6 @@
 # Version 0.10 contract: performance and guitar
 
-**Status:** draft for Gate A, 2026-12-25. Nothing is built. The draft assumes the recommendations of `QUESTIONS.md`. Changed the same day at Marshall's word: no `perform plain` (Q2).
+**Status:** approved by Marshall at Gate A on 2026-12-25 ("approve all recommendations, start with the guitar"), with the recommendations of `QUESTIONS.md` Q1 and Q3 to Q9 as drafted. Q2: no `perform plain`; the rules are on for every piece.
 
 **Process:** the same loop as 0.1 to 0.9: a contract approved by Marshall (Gate A), one feature per session checked by `./verify`, an independent evaluation, then `VERIFY.md` and Gate B. Scope: version 0.10 of the implementation plan ("Performance and guitar"; white paper, "The performance model"). **Gate A approves F73 to F81 in full, the Core IR changes (D13), the second sound file (D4), and the changes to approved tests and tools listed in section 6.**
 
@@ -20,7 +20,7 @@ A piece sounds played, not typed. Plain notes get a small gap, high notes are a 
 
 Turning the rules off or changing their strength in the text (`perform` settings and presets, 1.6); phrase arch, punctuation, melodic charge, *rubato* and swing; a melody that starts earlier than its accompaniment (Q5); finding the melody inside a chord or in the left hand; balance between different instruments; guitar fingering, string numbers, plucking fingers, open strings, tablature, strumming, bends, a second voice, strings that ring on, and steel-string, electric or bass guitar; two dynamics in one place without a barline between them; the release dry run (Q9). No tutorial lessons (every lesson waits until V1 is ready).
 
-## 4. Decisions needed at Gate A
+## 4. Decisions (approved at Gate A)
 
 | # | Decision | Proposal |
 | --- | --- | --- |

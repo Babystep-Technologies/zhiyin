@@ -7,3 +7,7 @@
 - **Contract texts** that use only existing syntax were tried on the 0.9.0 compiler and compile. The expected seconds of 061a, 061b and 062 come from a separate script, not from the prototype.
 - **What the version would touch:** 244 approved sound snapshots if the rules changed `score.mid`; none with a second file (D4).
 - **Same day, Marshall:** `perform plain` is out of the draft (Q2). The rules are always on; `zy piece.zy --written` gives the written sound.
+
+## Gate A · 2026-12-25 · Marshall approved the 0.10 contract
+
+"approve all recommendations, start with the guitar". Implementation starts with F73.
