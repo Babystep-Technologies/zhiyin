@@ -66,3 +66,11 @@ Inside a bar the performance's tempo bends: long pieces a little slower, short o
 - **Checks:** `061a` to `061d`, a `zy-wasm` test for the timeline, and for every fixture the oracle's own seconds at each note and barline (`5-performance`). The listening check follows the performance's tempos. 166 random valid pieces agree to 0.02 ms, 136 of them with a bent bar.
 - No existing browser test had to change.
 - `tools/verify.py` now checks fixtures in processes, not threads (its own commit, approved): the same 6615 checks. In a trial on the same computer the fixtures took 59 s instead of 208; in CI the whole run is not faster (248 s, before 226).
+
+## F79 · 2026-12-25 · final ritard
+
+In the performance a piece of 8 bars or more slows down over the bar before the last one to three quarters of its tempo, and stays there, unless the writer says how it ends.
+
+- **Checks:** `062a` to `062d`, selftest `000-harness-broken-ritard` (16 selftests now), the `zy-wasm` timeline test, and the oracle's own seconds for every fixture. 158 random valid pieces agree to 0.03 ms; 44 of them slow down, and 49 long ones do not because of a written tempo, `rit`, `accel` or fermata.
+- **Read closely, for Gate B:** three quarters is exact, not rounded to a hundredth. A `rit` that ends right where the last two bars begin is over, so the piece slows down once more from there.
+- One browser test had to change, "in every tune and example, what lights up is what the sound file plays": Q13, approved.

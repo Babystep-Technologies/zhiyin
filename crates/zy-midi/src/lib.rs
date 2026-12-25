@@ -13,6 +13,8 @@ use zy_ir::{
 };
 
 pub const TICKS_PER_QUARTER: i64 = 960;
+/// How often the tempo changes in a bend.
+const THIRTY_SECOND: i64 = TICKS_PER_QUARTER / 8;
 /// How loud a note is with no mark and no dynamic: `mf` (contract 0.9, D4).
 const PLAIN: u8 = velocity_of(Level::Mf);
 
@@ -61,7 +63,8 @@ fn floor(t: Time) -> i64 {
 /// the first one at 0. What starts before the next tempo keeps its own (contract 0.9, D10, D14).
 /// A `rit` or `accel` has a tempo for every thirty-second note, each the average of the curve there.
 /// During a hold the tempo is that much slower (D12).
-/// In the performance the tempo bends in each steady bar too (contract 0.10, D9).
+/// In the performance the tempo bends in each steady bar too, and slows down at the end of a longer
+/// piece (contract 0.10, D9, D10).
 pub fn tempo_track(piece: &Piece, reading: Reading) -> Vec<(i64, u32)> {
     let clock = Clock::new(piece);
     let written = written_tempos(&clock);
@@ -83,7 +86,7 @@ fn written_tempos(clock: &Clock) -> Vec<(i64, u32)> {
         // thirty-second note.
         let mut cuts: Vec<i64> = clock.holds.iter().flat_map(|h| [h.from, h.to]).collect();
         if stretch.bend.is_some() {
-            cuts.extend((from..to).step_by(TICKS_PER_QUARTER as usize / 8));
+            cuts.extend((from..to).step_by(THIRTY_SECOND as usize));
         }
         cuts.extend([from, to]);
         cuts.retain(|tick| (from..=to).contains(tick));
@@ -121,6 +124,7 @@ fn contrast(seconds: f64) -> f64 {
 /// tempo is not steady, or with a fermata, is left alone (contract 0.10, D9).
 fn with_contrast(clock: &Clock, written: Vec<(i64, u32)>) -> Vec<(i64, u32)> {
     let piece = clock.piece;
+    let ritard = final_ritard(clock);
     let mut struck = Vec::new();
     for voice in piece
         .parts
@@ -135,6 +139,9 @@ fn with_contrast(clock: &Clock, written: Vec<(i64, u32)>) -> Vec<(i64, u32)> {
     let end = end_tick(piece);
     let mut out: BTreeMap<i64, u32> = written.into_iter().collect();
     for bar in bars.map_or(&[][..], |s| &s.bars) {
+        if ritard.is_some_and(|r| bar.start >= r.from) {
+            break;
+        }
         let (from, to) = (
             to_ticks(bar.start),
             to_ticks(bar.start + bar.length).min(end),
@@ -181,10 +188,51 @@ fn with_contrast(clock: &Clock, written: Vec<(i64, u32)>) -> Vec<(i64, u32)> {
             out.entry(to).or_insert((quarter * 1e6).floor() as u32);
         }
     }
+    if let Some((ritard, (last, arrives))) = ritard.and_then(|r| Some((r, r.bend?))) {
+        let (from, to) = (to_ticks(ritard.from), to_ticks(last));
+        for tick in (from..to).step_by(THIRTY_SECOND as usize) {
+            out.insert(tick, average(&ritard, tick, (tick + THIRTY_SECOND).min(to)));
+        }
+        out.insert(to, (60e6 / to_f64(arrives)).round() as u32);
+    }
     let mut now = None;
     out.into_iter()
         .filter(|&(_, us)| now.replace(us) != Some(us))
         .collect()
+}
+
+/// How a piece of 8 bars or more ends in the performance (contract 0.10, D10): over the bar before the
+/// last one it slows down to three quarters of its tempo, along the curve of a `rit`, and the last bar
+/// stays there. None when the writer says anything about the tempo in those two bars, with a fermata
+/// too, or a `rit` or `accel` is not over yet.
+fn final_ritard(clock: &Clock) -> Option<Stretch> {
+    let piece = clock.piece;
+    let bars = &piece.parts.first()?.staves.first()?.bars;
+    let [.., slows, last] = bars.as_slice() else {
+        return None;
+    };
+    let from = to_ticks(slows.start);
+    let written = piece.tempo_changes.iter().any(|c| c.at >= slows.start);
+    let bends = clock.stretches.iter().filter_map(|s| s.bend);
+    let waits = clock.holds.iter().any(|h| h.to > from);
+    if bars.len() < 8 || written || waits || bends.into_iter().any(|(to, _)| to > slows.start) {
+        return None;
+    }
+    let tempo = piece.tempo_at(slows.start);
+    // No slower than MIDI can say.
+    let arrives = (tempo * Time::new(3, 4)).max(Time::from_integer(4));
+    Some(Stretch {
+        from: slows.start,
+        tempo,
+        bend: Some((last.start, arrives)),
+    })
+}
+
+/// The average tempo between two ticks of a bend, in whole microseconds per quarter note.
+fn average(stretch: &Stretch, from: i64, to: i64) -> u32 {
+    let lasts = stretch.seconds(from_ticks(to)) - stretch.seconds(from_ticks(from));
+    let quarters = (to - from) as f64 / TICKS_PER_QUARTER as f64;
+    (lasts / quarters * 1e6).round() as u32
 }
 
 fn to_f64(t: Time) -> f64 {

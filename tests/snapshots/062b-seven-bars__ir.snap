@@ -1,0 +1,256 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: ir.to_json()
+---
+{
+  "title": null,
+  "tempo": 120,
+  "parts": [
+    {
+      "id": "melody",
+      "instrument": {
+        "name": "Melody",
+        "midi_program": 1
+      },
+      "staves": [
+        {
+          "id": "melody",
+          "clef": "treble",
+          "bars": [
+            {
+              "number": 1,
+              "start": "0",
+              "length": "1",
+              "time": {
+                "beats": 4,
+                "unit": 4
+              }
+            },
+            {
+              "number": 2,
+              "start": "1",
+              "length": "1",
+              "time": {
+                "beats": 4,
+                "unit": 4
+              }
+            },
+            {
+              "number": 3,
+              "start": "2",
+              "length": "1",
+              "time": {
+                "beats": 4,
+                "unit": 4
+              }
+            },
+            {
+              "number": 4,
+              "start": "3",
+              "length": "1",
+              "time": {
+                "beats": 4,
+                "unit": 4
+              }
+            },
+            {
+              "number": 5,
+              "start": "4",
+              "length": "1",
+              "time": {
+                "beats": 4,
+                "unit": 4
+              }
+            },
+            {
+              "number": 6,
+              "start": "5",
+              "length": "1",
+              "time": {
+                "beats": 4,
+                "unit": 4
+              }
+            },
+            {
+              "number": 7,
+              "start": "6",
+              "length": "1",
+              "time": {
+                "beats": 4,
+                "unit": 4
+              }
+            }
+          ],
+          "keys": [],
+          "voices": [
+            {
+              "events": [
+                {
+                  "id": 1,
+                  "at": {
+                    "time": "0",
+                    "order": 0
+                  },
+                  "kind": {
+                    "type": "note",
+                    "pitch": {
+                      "letter": "C",
+                      "alter": 0,
+                      "octave": 4
+                    },
+                    "written": {
+                      "base": 1,
+                      "dots": 0
+                    }
+                  },
+                  "src": {
+                    "start": 8,
+                    "end": 12
+                  }
+                },
+                {
+                  "id": 2,
+                  "at": {
+                    "time": "1",
+                    "order": 0
+                  },
+                  "kind": {
+                    "type": "note",
+                    "pitch": {
+                      "letter": "C",
+                      "alter": 0,
+                      "octave": 4
+                    },
+                    "written": {
+                      "base": 1,
+                      "dots": 0
+                    }
+                  },
+                  "src": {
+                    "start": 15,
+                    "end": 16
+                  }
+                },
+                {
+                  "id": 3,
+                  "at": {
+                    "time": "2",
+                    "order": 0
+                  },
+                  "kind": {
+                    "type": "note",
+                    "pitch": {
+                      "letter": "C",
+                      "alter": 0,
+                      "octave": 4
+                    },
+                    "written": {
+                      "base": 1,
+                      "dots": 0
+                    }
+                  },
+                  "src": {
+                    "start": 19,
+                    "end": 20
+                  }
+                },
+                {
+                  "id": 4,
+                  "at": {
+                    "time": "3",
+                    "order": 0
+                  },
+                  "kind": {
+                    "type": "note",
+                    "pitch": {
+                      "letter": "C",
+                      "alter": 0,
+                      "octave": 4
+                    },
+                    "written": {
+                      "base": 1,
+                      "dots": 0
+                    }
+                  },
+                  "src": {
+                    "start": 23,
+                    "end": 24
+                  }
+                },
+                {
+                  "id": 5,
+                  "at": {
+                    "time": "4",
+                    "order": 0
+                  },
+                  "kind": {
+                    "type": "note",
+                    "pitch": {
+                      "letter": "C",
+                      "alter": 0,
+                      "octave": 4
+                    },
+                    "written": {
+                      "base": 1,
+                      "dots": 0
+                    }
+                  },
+                  "src": {
+                    "start": 27,
+                    "end": 28
+                  }
+                },
+                {
+                  "id": 6,
+                  "at": {
+                    "time": "5",
+                    "order": 0
+                  },
+                  "kind": {
+                    "type": "note",
+                    "pitch": {
+                      "letter": "C",
+                      "alter": 0,
+                      "octave": 4
+                    },
+                    "written": {
+                      "base": 1,
+                      "dots": 0
+                    }
+                  },
+                  "src": {
+                    "start": 31,
+                    "end": 32
+                  }
+                },
+                {
+                  "id": 7,
+                  "at": {
+                    "time": "6",
+                    "order": 0
+                  },
+                  "kind": {
+                    "type": "note",
+                    "pitch": {
+                      "letter": "C",
+                      "alter": 0,
+                      "octave": 4
+                    },
+                    "written": {
+                      "base": 1,
+                      "dots": 0
+                    }
+                  },
+                  "src": {
+                    "start": 35,
+                    "end": 36
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

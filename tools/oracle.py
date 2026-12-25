@@ -723,15 +723,17 @@ def contrast(ms: float) -> float:
 
 
 def performed_tempos(xml: Path) -> Tempos:
-    """The tempos of the performance (contract 0.10, D9): the printed ones, but in a bar where these are
+    """The tempos of the performance (contract 0.10, D9, D10): the printed ones, but in a bar where these are
     steady, each piece between two places where a note starts goes a little slower or faster by how
-    long it lasts, so that the bar lasts as long as before."""
+    long it lasts, so that the bar lasts as long as before. A piece of 8 bars or more slows down over the
+    bar before the last one, and stays there, unless the page says how it ends."""
     written = tempos_of(xml)
     starts = note_starts(xml)
     bars = [at for at, _ in bar_starts(xml)] + [score_end(xml)]
     pieces: dict[Fraction, tuple] = {}
     back: dict[Fraction, tuple] = {}
-    for begin, end in zip(bars, bars[1:]):
+    ends = len(bars) - 1 >= 8 and not ending_is_written(xml, written, bars[-3])
+    for begin, end in zip(bars[: -3 if ends else None], bars[1:]):
         bent = any(until is not None and at < end and until > begin for at, _, until, _ in written)
         new = any(begin < at < end for at, _, _, _ in written)
         waits = any(a < end and b > begin for a, b, _ in written.holds)
@@ -748,9 +750,26 @@ def performed_tempos(xml: Path) -> Tempos:
     # A bar that is left alone goes on at the written tempo.
     printed = {t[0] for t in written}
     kept = [t for t in written if t[0] not in pieces] + [t for at, t in back.items() if at not in pieces and at not in printed]
+    if ends:
+        # Along the curve of a *rit.*, to three quarters of the tempo; no slower than a MIDI file can say.
+        slows, last = bars[-3], bars[-2]
+        tempo = tempo_at(written, slows)
+        arrives = max(tempo * Fraction(3, 4), Fraction(4))
+        kept = [t for t in kept if t[0] != slows] + [(slows, tempo, last, arrives), (last, arrives, None, None)]
     out = Tempos(sorted(kept + list(pieces.values()), key=lambda t: t[0]))
     out.holds = written.holds
     return out
+
+
+def ending_is_written(xml: Path, written: Tempos, begin: Fraction) -> bool:
+    """Whether the page says anything about the tempo from `begin` on (contract 0.10, D10): a tempo word
+    or metronome mark, *rit.*, *accel.*, *a tempo* or a fermata, or a *rit.* or *accel.* that is not
+    over yet."""
+    loud = set(LEVELS) | {"cresc", "dim", "cresc-end", "dim-end"}
+    said = [at for _, _, at, name, _ in directions_from_musicxml(xml) if name not in loud and not name.startswith("arrive:")]
+    waits = [end for _, end, _ in written.holds]
+    bends = [until for _, _, until, _ in written if until is not None]
+    return any(at >= begin for at in said) or any(end > begin for end in waits + bends)
 
 
 def note_starts(xml: Path) -> set[Fraction]:

@@ -407,6 +407,14 @@ mod tests {
         for (start, wanted) in [(1.0, 0.481), (4.0, 2.0)] {
             assert!((seconds(start) - wanted).abs() < 0.0006, "{start}");
         }
+        // D10, 062a: eight bars slow down over the seventh, and the last one stays slow.
+        let long = "melody: C4/1 | C | C | C | C | C | C | C\n";
+        let v: serde_json::Value = serde_json::from_slice(&compile_to_parts(long).json).unwrap();
+        let slowing = v["timeline"]["tempos"].as_array().unwrap();
+        let last = slowing.last().unwrap();
+        assert_eq!(last["start"], 28.0);
+        assert!((last["seconds"].as_f64().unwrap() - 14.270).abs() < 0.0006);
+        assert_eq!(last["quarter"], 0.666667);
         // What the page shows is what it plays: the tempos of `performance`.
         let piece = zhiyin::compile(source).ir.unwrap();
         let track = zy_midi::tempo_track(&piece, zy_midi::Reading::Performed);

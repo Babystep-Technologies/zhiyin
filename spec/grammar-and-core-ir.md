@@ -588,6 +588,8 @@ So at `mf` (80), C5 is played at 86 and C3 at 74. The written loudness has its d
 
 with straight lines between and no change outside. Then all pieces are stretched evenly, so that the bar lasts as long as before. The numbers are rule DDC 1 of Friberg, "Generative Rules for Music Performance" (1991). It is the tempo that bends, so the hands stay together and every note keeps its place in the bar. A bar of even notes does not change. A bar with a `rit`, an `accel`, a fermata or a new tempo after its start is left alone. The playground's Spotlight follows these tempos.
 
+**Final ritard (0.10).** In the performance a piece of 8 bars or more slows down over the bar before the last one, from its tempo to exactly three quarters of it, along the curve of a `rit` (R30), and the last bar stays there. Short pieces keep their tempo to the end. The writer's own ending comes first: the rule does nothing if a `tempo`, `rit`, `accel`, `a-tempo` or fermata stands in the last two bars, on any staff, or a `rit` or `accel` is not over when they begin. There is no duration contrast in those two bars. Nothing is printed.
+
 **The agreement property.** Both readings must agree on which notes exist, when they start, how long they last and what pitch they sound. Drawn as a diagram, the two paths from a Core IR value to "a list of sounding notes" must give the same answer: directly through the sound reading, or through the score and a MusicXML reader. In CS terms this is a *commuting diagram*. It is also check 3 of the implementation plan: music21 reads zhiyin's MusicXML, and its notes are compared with the MIDI dump and the hand-written expected list. Every fixture runs it.
 
 ## How it extends

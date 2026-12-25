@@ -144,13 +144,24 @@ test("in every tune and example, what lights up is what the sound file plays", a
       // Nor does a note's light go out early when it sounds short (contract 0.9, D16), so the signs
       // that shorten a note go too: slurs, staccato, tenuto and portato.
       const plain = text.replace(/!(tr|mordent|prall|turn)\b/g, "").replace(/[()]/g, "").replace(/(?<=\S)(-'|'|-)(?=\s|$)/g, "");
-      const notes = readMidi(compile(plain).midi);
+      const written = compile(plain);
+      const notes = readMidi(written.midi);
+      // The page plays the performance (contract 0.10, D15), whose tempo bends. So each moment of the
+      // written sound is looked at when the performance gets there: both files have the same notes.
+      const starts = (midi) => [...new Set(readMidi(midi).map((n) => n.start))].sort((a, b) => a - b);
+      const [from, to] = [starts(written.midi), starts(written.performance)];
+      const played = (at) => {
+        const i = from.findLastIndex((start) => start <= at);
+        if (i < 0) return at;
+        const pace = i + 1 < from.length ? (to[i + 1] - to[i]) / (from[i + 1] - from[i]) : 1;
+        return to[i] + (at - from[i]) * pace;
+      };
       const times = [...new Set(notes.flatMap((n) => [n.start, n.end]))].sort((a, b) => a - b);
       Object.defineProperty(player, "playing", { value: true, configurable: true });
       spotlight.follow(text, out.timeline);
       for (let i = 0; i + 1 < times.length; i++) {
         const at = (times[i] + times[i + 1]) / 2;
-        Object.defineProperty(player, "position", { value: at, configurable: true });
+        Object.defineProperty(player, "position", { value: played(at), configurable: true });
         spotlight.start();
         await frame();
         await frame();

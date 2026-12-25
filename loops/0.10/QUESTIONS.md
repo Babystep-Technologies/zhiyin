@@ -88,3 +88,5 @@ Marshall played `melody: C5/4 D E F | (C5/4 D E F) | G5/1` and heard no differen
 **The change:** the test compares the same notes in the same tunes and examples, and looks at each moment when the performance gets there. It works that out from the two MIDI files, not from Spotlight's own times. With Spotlight put on the written tempos on purpose, the changed test fails, as it should.
 
 **Recommendation:** approve it. Everything else in F79 is done and waits for this.
+
+**Answer (Marshall, 2026-12-25):** "approve the Spotlight test change, finish F79".
