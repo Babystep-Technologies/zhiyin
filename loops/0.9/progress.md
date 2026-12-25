@@ -21,3 +21,5 @@
 - **Found on the way and fixed:** a mark on a grace note compiled silently (now E0213); a very short last note of a tie whose time grace notes had taken could have been lengthened by its dot.
 - **`000-harness-broken-loudness`** uses `p` and `f`, which arrive with F66, so until then it is caught because the text does not compile. The loudness check itself was tried by hand with a wrong number in a copy of 048c: `5-loudness` failed for the score and for the MIDI file. F66 must confirm that the selftest is caught by `5-loudness`.
 - **Q11** (new, not blocking): `-` on the first note of a tie and `'` on its last; D3 and invariant 15 disagree. The invariant is kept: E0216.
+
+**Evidence:** CI `verify` PASS 3818/3818 at 5601e23; selftest 13/13; the 61 browser tests pass.
