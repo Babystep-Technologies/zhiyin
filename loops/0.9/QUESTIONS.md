@@ -127,3 +127,29 @@ The test "in every tune and example, what lights up is what the sound file plays
 **Recommendation:** yes. With it the test passes, and it still fails when Spotlight is made 0.3 of a quarter late on purpose. The rest of F72 is built: the local `./verify --no-render` gives PASS 4822/4822, the selftest 14/14, and the other 70 browser tests pass. It waits for this answer; nothing of it is committed.
 
 **Answer (Marshall, 2026-12-25):** "approve the Spotlight test change, finish F72".
+
+## Q17 · 2026-12-25 · evaluation E02 · how should a dynamic and `!sfz` on one note look?
+
+`f C5/4!sfz` prints `f` and `sfz` on top of each other. Tried with Verovio 6.4.1: (a) side by side below the staff, `f sfz`, as one `<dynamics>` with both; (b) `sfz` above the staff and `f` below.
+
+**Recommendation:** (a). A pianist finds both where dynamics always are, between the staves; in (b) a `sfz` of the left hand would have to go somewhere else. The two signs stand close, so I would look for a small space between them.
+
+## Q18 · 2026-12-25 · evaluation E07 · may a tempo stand between the `}` of a `rit` and the barline?
+
+`rit { C5/4 D E F } tempo 60 | G5/1` and `rit { … } a-tempo | G5/1` are errors today, and their help leads to a second error. A dynamic may stand there after a hairpin (D6); D11 does not say.
+
+**Recommendation:** allow both, right after a `}` only, with the same meaning as after the barline.
+
+## Q19 · 2026-12-25 · evaluation E05 · may `tools/oracle.py` work out the lift of a slur in seconds?
+
+D8 says the lift is at most 1/8 of a second. The compiler works that out with the tempo at the end of the slur, so a tempo change or a fermata inside the lift can make it longer (0.53 seconds in the worst example). The oracle has the same shortcut, so fixing the compiler alone makes the two disagree.
+
+**Recommendation:** yes: both measure the lift in real seconds. Pieces whose tempo is steady there do not change.
+
+## Q20 · 2026-12-25 · evaluation E09, E10 · confirm what the contract does not say
+
+1. A note under `!fermata` that zhiyin cuts at the barline: only the part after the barline is doubled, as when the tie is written by hand.
+2. Two fermatas that end at different places under one long note: each hold keeps to the 2 seconds, so the long note can last more than 2 seconds longer.
+3. The fixtures `051i`, `054f` and `054g`, and the choices listed in `EVALUATION.md`, "For Marshall at Gate B", item 5. One of them: `cresc { … } ff | p G5/1`, "grow to `ff`, then suddenly `p`", cannot be written. `cresc { … } | p G5/1` can, and grows by one word.
+
+**Recommendation:** keep all of them, and put "grow to `ff`, then suddenly `p`" on the list for 0.10.
