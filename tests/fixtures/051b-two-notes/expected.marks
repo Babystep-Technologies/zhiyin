@@ -1,0 +1,4 @@
+# Contract 0.9, section 6, 051b-two-notes.
+# staff bar start pitch mark place
+melody 1 0 E5 slur-start -
+melody 1 1/4 D5 slur-end -

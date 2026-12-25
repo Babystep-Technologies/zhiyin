@@ -1,0 +1,8 @@
+time 3/4
+part pno piano
+key Eb major {
+block 1..2 {
+pno.rh: D5/16 E Db G4 B/4.!accent (B=/8 | B/16) C5 B4 A (G A C5 E cresc { A C6 } B5 A)
+pno.lh: [G3 Db4]/8 [E3 E4] [G3 Db4] [E3 E4] [G3 Db4] [E3 E4] | [A3 C4]/8 [E3 E4] [A3 C4] [E3 E4] [A3 C4] [E3 E4]
+}
+}

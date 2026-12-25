@@ -1,0 +1,6 @@
+# Contract 0.9, section 6, 051i-both-hands.
+# staff bar start pitch mark place
+pno.rh 1 0 C5 slur-start -
+pno.rh 2 1 E5 slur-end -
+pno.lh 1 1/2 E3 slur-start -
+pno.lh 2 1 C3 slur-end -

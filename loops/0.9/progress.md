@@ -49,3 +49,13 @@ The eight words set the loudness of a part from the note they stand before; `p:r
 - **Q14** (new, not blocking): a dynamic inside the braces, after the last `}`, and two hairpins at once.
 
 **Evidence (F66 and F67):** CI `verify` PASS 4488/4488 at cf76d71; selftest 13/13; the 61 browser tests pass.
+
+## F68 · 2026-12-24 · slurs, and the dynamic after a last hairpin (Q14)
+
+`( )` over notes, barlines and blocks. The parentheses are tokens of their own; the resolver joins them across lines. `Staff.slurs` (invariant 18) names the two events of each. The oracle reads the slurs from the page and works out the lift, the softer second note and the dots under a slur by itself. `dim { … } pp` may now end a line.
+
+- **Found by looking at the page, not by the checks:** with a slur in each hand of a piano, both were number 1, and the engraver joined the left hand's start to the right hand's end. Each hand has its own number now. The oracle failed to see it, so it now follows slurs by their number; new fixture `051i-both-hands`, which that check fails with the old numbering.
+- **Also seen there:** a `pp` at the very end was drawn after the last barline. It and the hairpin's end now have a MusicXML `<offset>` of a sixteenth, which moves the drawing and not the sound.
+- **`C5/4( D E F)`,** the way LilyPond writes a slur, is an error and not a slur from D. Slurs that start or end on grace notes are errors too: a slur from a grace note is in the list of later things.
+- **A tenuto on the first of several tied notes** counts for the end of the slur: no lift.
+- **More than the fixtures:** 467 random pieces with slurs, marks, ties, graces, dynamics and hairpins sound the same from the score and from the MIDI file.

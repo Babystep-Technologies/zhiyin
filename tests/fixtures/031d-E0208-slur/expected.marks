@@ -1,0 +1,4 @@
+# Contract 0.9, section 6, 031d-E0208-slur.
+# staff bar start pitch mark place
+melody 1 0 C4 slur-start -
+melody 1 1/2 D4 slur-end -

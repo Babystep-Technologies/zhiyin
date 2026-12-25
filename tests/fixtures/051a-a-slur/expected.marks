@@ -1,0 +1,4 @@
+# Contract 0.9, section 6, 051a-a-slur.
+# staff bar start pitch mark place
+melody 1 0 C5 slur-start -
+melody 1 3/4 F5 slur-end -

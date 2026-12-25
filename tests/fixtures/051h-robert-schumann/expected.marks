@@ -1,0 +1,10 @@
+# Contract 0.9, section 6, 051h-robert-schumann.
+# staff bar start pitch mark place
+melody 1 1/8 A4 staccato -
+melody 1 1/4 A4 staccato -
+melody 1 3/8 A4 staccato -
+melody 1 1/8 A4 slur-start -
+melody 1 3/8 A4 slur-end -
+melody 2 1/2 F#4 accent -
+melody 2 1/2 F#4 slur-start -
+melody 2 3/4 E4 slur-end -

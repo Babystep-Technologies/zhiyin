@@ -5,8 +5,8 @@
 //! named after the part, on its own channel, with its General MIDI program.
 
 use zy_ir::{
-    Duration, EventKind, Level, Loudness, Mark, Ornament, OrnamentStyle, Piece, Pitch, Sign, Time,
-    midi_channel,
+    Duration, Event, EventKind, Level, Loudness, Mark, Ornament, OrnamentStyle, Piece, Pitch, Sign,
+    Slur, Time, is_struck, midi_channel,
 };
 
 pub const TICKS_PER_QUARTER: i64 = 960;
@@ -121,12 +121,15 @@ fn expand(tempo: u32, style: OrnamentStyle, note: &MidiNote, ornament: Ornament)
 pub fn written_notes(piece: &Piece) -> (Vec<MidiNote>, Vec<(usize, Ornament)>) {
     let mut out: Vec<MidiNote> = Vec::new();
     let mut ornaments = Vec::new();
-    // Notes that end early (contract 0.9, D2): the index into `out`, the mark, and how long the
-    // last written piece sounds, which is the part the mark shortens (D3).
-    let mut early: Vec<(usize, Mark, i64)> = Vec::new();
+    // Notes that end early (contract 0.9, D2, D8): the index into `out`, why, and how long the last
+    // written piece sounds, which is the part that is shortened (D3).
+    let mut early: Vec<(usize, Early, i64)> = Vec::new();
     for (i, part) in piece.parts.iter().enumerate() {
         for (si, staff) in part.staves.iter().enumerate() {
             for voice in &staff.voices {
+                let slurred = slurred(&staff.slurs, &voice.events);
+                // True while a tie holds a note with a tenuto.
+                let mut held_tenuto = false;
                 // Notes tied into the next event, as indexes into `out`: that event's note of the
                 // same key goes on sounding instead of starting again.
                 let mut open: Vec<(u8, usize)> = Vec::new();
@@ -135,7 +138,7 @@ pub fn written_notes(piece: &Piece) -> (Vec<MidiNote>, Vec<(usize, Ornament)>) {
                 // The event before this one: its notes, as indexes into `out` (none for a rest),
                 // and how long it sounds after its own grace notes, in ticks.
                 let mut before: Option<(Vec<usize>, i64)> = None;
-                for event in &voice.events {
+                for (event, slurred) in voice.events.iter().zip(slurred) {
                     if let Some((pitch, written, long)) = event.kind.as_grace() {
                         graces.push((pitch, long.then_some(written)));
                         continue;
@@ -221,9 +224,14 @@ pub fn written_notes(piece: &Piece) -> (Vec<MidiNote>, Vec<(usize, Ornament)>) {
                         length -= count * each;
                     }
                     let marks = event.kind.marks();
-                    let velocity = loudness(level, marks);
+                    let velocity = loudness(level, marks, slurred.softer);
                     let mut next_open = Vec::new();
                     let mut sounding = Vec::new();
+                    let mut tied_on = Vec::new();
+                    let is_held = pitches
+                        .iter()
+                        .all(|(p, _)| open.iter().any(|(k, _)| *k == p.midi() as u8));
+                    held_tenuto = marks.contains(&Mark::Tenuto) || (held_tenuto && is_held);
                     for (pitch, tie_next) in pitches {
                         let key = pitch.midi() as u8;
                         let index = match open.iter().find(|(k, _)| *k == key) {
@@ -246,14 +254,25 @@ pub fn written_notes(piece: &Piece) -> (Vec<MidiNote>, Vec<(usize, Ornament)>) {
                         };
                         sounding.push(index);
                         if tie_next {
+                            tied_on.push(index);
                             next_open.push((key, index));
                         }
                     }
-                    if let Some(&mark) = marks.iter().find(|m| m.at_end()) {
+                    let why = match marks.iter().find(|m| m.at_end()) {
+                        // Dots under a slur mean portato on paper (D8).
+                        Some(Mark::Staccato) if slurred.inside => Some(Early::Mark(Mark::Portato)),
+                        Some(&mark) => Some(Early::Mark(mark)),
+                        // The hand lifts at the end of a slur, unless the last note is held long.
+                        None if slurred.last && !held_tenuto => Some(Early::Lift(piece.tempo)),
+                        None => None,
+                    };
+                    if let Some(why) = why {
                         let last = event.kind.as_note_pieces().map_or(length, |(_, pieces)| {
                             to_ticks(pieces[pieces.len() - 1].value()).min(length)
                         });
-                        early.extend(sounding.iter().map(|&index| (index, mark, last)));
+                        // What a tie holds on into the next chord does not lift.
+                        let ends = sounding.iter().filter(|index| !tied_on.contains(index));
+                        early.extend(ends.map(|&index| (index, why, last)));
                     }
                     // A chord's notes are stored low to high, and its highest is decorated (D3).
                     if let (Some((ornament, _)), Some(&index)) =
@@ -268,21 +287,64 @@ pub fn written_notes(piece: &Piece) -> (Vec<MidiNote>, Vec<(usize, Ornament)>) {
         }
     }
     // Grace notes of the next note may have taken the whole of a short last piece already.
-    for (index, mark, last) in early.into_iter().filter(|&(_, _, last)| last > 0) {
-        out[index].length -= last - shortened(mark, last);
+    for (index, why, last) in early.into_iter().filter(|&(_, _, last)| last > 0) {
+        out[index].length -= last - shortened(why, last);
     }
     (out, ornaments)
 }
 
-/// What is left of `ticks` under a mark (contract 0.9, D2): half for staccato, three quarters for
-/// portato, rounded down to a whole tick but never to nothing.
-fn shortened(mark: Mark, ticks: i64) -> i64 {
-    match mark {
-        Mark::Staccato => ticks / 2,
-        Mark::Portato => ticks * 3 / 4,
-        _ => ticks,
+/// Why a note ends early.
+#[derive(Clone, Copy)]
+enum Early {
+    /// Staccato or portato.
+    Mark(Mark),
+    /// The end of a slur, at this many quarter notes a minute.
+    Lift(u32),
+}
+
+/// What is left of `ticks`, rounded down to a whole tick but never to nothing: half for staccato,
+/// three quarters for portato (contract 0.9, D2). At the end of a slur a quarter goes, but at most
+/// 1/8 of a second (D8), which at `tempo` quarter notes a minute is `2 * tempo` ticks.
+fn shortened(why: Early, ticks: i64) -> i64 {
+    match why {
+        Early::Mark(Mark::Staccato) => ticks / 2,
+        Early::Mark(Mark::Portato) => ticks * 3 / 4,
+        Early::Mark(_) => ticks,
+        Early::Lift(tempo) => (ticks * 3 / 4).max(ticks - 2 * i64::from(tempo)),
     }
     .max(1)
+}
+
+/// What a slur does to one event (contract 0.9, D8).
+#[derive(Clone, Copy, Default)]
+struct Slurred {
+    /// It is under a slur, its two ends included.
+    inside: bool,
+    /// It is where the slur ends.
+    last: bool,
+    /// It is the second note of a slur of exactly two.
+    softer: bool,
+}
+
+/// What the slurs of a staff do to each of its events.
+fn slurred(slurs: &[Slur], events: &[Event]) -> Vec<Slurred> {
+    let mut out = vec![Slurred::default(); events.len()];
+    let place = |id| events.iter().position(|e| e.id == id);
+    for slur in slurs {
+        let (Some(first), Some(last)) = (place(slur.first), place(slur.last)) else {
+            continue;
+        };
+        for event in &mut out[first..=last] {
+            event.inside = true;
+        }
+        out[last].last = true;
+        // Everything a tie holds is one note.
+        let struck: Vec<usize> = (first..=last).filter(|&i| is_struck(events, i)).collect();
+        if let [_, second] = struck[..] {
+            out[second].softer = true;
+        }
+    }
+    out
 }
 
 /// The MIDI loudness on the way between two dynamics, rounded down (contract 0.9, D6).
@@ -292,8 +354,9 @@ fn velocity_at(l: Loudness) -> u8 {
     now.floor().to_integer() as u8
 }
 
-/// The loudness of a note with `marks` where a plain one has `level` (contract 0.9, D2).
-fn loudness(level: u8, marks: &[Mark]) -> u8 {
+/// The loudness of a note with `marks` where a plain one has `level` (contract 0.9, D2), a little
+/// `softer` as the second of two under a slur (D8).
+fn loudness(level: u8, marks: &[Mark], softer: bool) -> u8 {
     let more: u8 = marks
         .iter()
         .map(|m| match m {
@@ -303,7 +366,8 @@ fn loudness(level: u8, marks: &[Mark]) -> u8 {
             _ => 0,
         })
         .sum();
-    level.saturating_add(more).min(127)
+    let less = if softer { 8 } else { 0 };
+    (level + more - less).min(127)
 }
 
 /// How long each of `count` acciaccaturas sounds, in ticks (contract 0.7, D6): 1/16 of a second,

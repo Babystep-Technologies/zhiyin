@@ -1,0 +1,9 @@
+[
+  {
+    "code": "E0218",
+    "severity": "error",
+    "line": 1,
+    "column": 16,
+    "message": "there is no slur to close here"
+  }
+]

@@ -1,0 +1,50 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: zy_midi_dump(ir)
+---
+ticks-per-quarter 960
+tempo-us-per-quarter 500000
+track pno channel 1 program 1
+note pno key 74 start 0 length 240
+note pno key 75 start 240 length 240
+note pno key 73 start 480 length 240
+note pno key 67 start 720 length 240
+note pno key 70 start 960 length 1440 velocity 96
+note pno key 71 start 2400 length 480
+note pno key 70 start 2880 length 180 velocity 72
+note pno key 72 start 3120 length 240
+note pno key 70 start 3360 length 240
+note pno key 68 start 3600 length 240
+note pno key 67 start 3840 length 240
+note pno key 68 start 4080 length 240
+note pno key 72 start 4320 length 240
+note pno key 75 start 4560 length 240
+note pno key 80 start 4800 length 240
+note pno key 84 start 5040 length 240 velocity 88
+note pno key 82 start 5280 length 240 velocity 96
+note pno key 80 start 5520 length 180 velocity 96
+note pno key 55 start 0 length 480
+note pno key 61 start 0 length 480
+note pno key 51 start 480 length 480
+note pno key 63 start 480 length 480
+note pno key 55 start 960 length 480
+note pno key 61 start 960 length 480
+note pno key 51 start 1440 length 480
+note pno key 63 start 1440 length 480
+note pno key 55 start 1920 length 480
+note pno key 61 start 1920 length 480
+note pno key 51 start 2400 length 480
+note pno key 63 start 2400 length 480
+note pno key 56 start 2880 length 480
+note pno key 60 start 2880 length 480
+note pno key 51 start 3360 length 480
+note pno key 63 start 3360 length 480
+note pno key 56 start 3840 length 480
+note pno key 60 start 3840 length 480
+note pno key 51 start 4320 length 480
+note pno key 63 start 4320 length 480
+note pno key 56 start 4800 length 480
+note pno key 60 start 4800 length 480
+note pno key 51 start 5280 length 480 velocity 96
+note pno key 63 start 5280 length 480 velocity 96
+end 5760

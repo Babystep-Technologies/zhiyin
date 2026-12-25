@@ -119,6 +119,9 @@ pub struct Staff {
     /// The hairpins written on this staff, in order (contract 0.9, D13).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub hairpins: Vec<Hairpin>,
+    /// The slurs written on this staff, in order (contract 0.9, D13).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub slurs: Vec<Slur>,
     /// Exactly one voice per staff until 1.1.
     pub voices: Vec<Voice>,
 }
@@ -127,7 +130,7 @@ pub struct Staff {
 /// sets both, unless the other staff has its own at the same moment.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Dynamic {
-    /// Where an event of its staff starts.
+    /// Where an event of its staff starts, or a hairpin of its staff ends (Q14).
     #[serde(with = "time_serde")]
     pub at: Time,
     pub level: Level,
@@ -212,6 +215,35 @@ impl Hairpin {
             HairpinKind::Dim => Level::ALL[at.saturating_sub(1)],
         }
     }
+}
+
+/// `( )` (contract 0.9, D7): the notes from one event to another are played in one breath.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Slur {
+    /// The id of the note or chord it starts on.
+    pub first: u32,
+    /// The id of the note or chord it ends on.
+    pub last: u32,
+}
+
+/// Whether event `i` is a note or chord with something struck: not a rest, a grace note, or one that
+/// ties from the event before hold whole.
+pub fn is_struck(events: &[Event], i: usize) -> bool {
+    let sounds = |e: &Event| -> Vec<(Pitch, bool)> {
+        match &e.kind {
+            EventKind::Note {
+                pitch, tie_next, ..
+            } => vec![(*pitch, *tie_next)],
+            EventKind::Chord { notes, .. } => notes.iter().map(|n| (n.pitch, n.tie_next)).collect(),
+            _ => Vec::new(),
+        }
+    };
+    let held = i
+        .checked_sub(1)
+        .map_or(Vec::new(), |before| sounds(&events[before]));
+    sounds(&events[i])
+        .iter()
+        .any(|(pitch, _)| !held.contains(&(*pitch, true)))
 }
 
 /// How loud the music is at one place: on a dynamic, or on its way from one to another.
@@ -965,15 +997,15 @@ fn validate_staff(staff: &Staff, ids: &mut std::collections::HashSet<u32>) -> Re
         }
     }
     // Invariant 16 (contract 0.9, D13): dynamics are in order, one at a time, each where an event
-    // starts.
+    // starts or a hairpin ends.
     if staff.dynamics.windows(2).any(|w| w[0].at >= w[1].at) {
         return err("its dynamics are not in order, one at a time".into());
     }
     for d in &staff.dynamics {
-        let events = staff.voices.iter().flat_map(|v| &v.events);
-        if !events.into_iter().any(|e| e.at.time == d.at) {
+        let mut events = staff.voices.iter().flat_map(|v| &v.events);
+        if !events.any(|e| e.at.time == d.at) && !staff.hairpins.iter().any(|h| h.to == d.at) {
             return err(format!(
-                "the dynamic at {} is not where an event starts",
+                "the dynamic at {} is not where an event starts or a hairpin ends",
                 fmt_time(d.at)
             ));
         }
@@ -1242,6 +1274,8 @@ fn validate_staff(staff: &Staff, ids: &mut std::collections::HashSet<u32>) -> Re
         if !wanted.is_empty() {
             return err("the last event is tied to nothing".to_string());
         }
+        validate_slurs(&staff.slurs, &voice.events)
+            .map_err(|msg| Invalid(format!("staff {}: {msg}", staff.id)))?;
         validate_graces(&voice.events)
             .map_err(|msg| Invalid(format!("staff {}: {msg}", staff.id)))?;
         // Invariant 3: the bars are filled exactly.
@@ -1252,6 +1286,30 @@ fn validate_staff(staff: &Staff, ids: &mut std::collections::HashSet<u32>) -> Re
                 fmt_time(expected_start)
             ));
         }
+    }
+    Ok(())
+}
+
+/// Invariant 18 (contract 0.9, D13): a slur's events are two different notes or chords in order on
+/// its staff, and slurs do not overlap.
+fn validate_slurs(slurs: &[Slur], events: &[Event]) -> Result<(), String> {
+    let place = |id: u32| {
+        let played = |e: &Event| matches!(e.kind, EventKind::Note { .. } | EventKind::Chord { .. });
+        events
+            .iter()
+            .position(|e| e.id == id && played(e))
+            .ok_or(format!("a slur names {id}, which is not a note or chord"))
+    };
+    let mut free_from = 0;
+    for slur in slurs {
+        let (first, last) = (place(slur.first)?, place(slur.last)?);
+        if first >= last || first < free_from {
+            return Err(format!(
+                "the slur from event {} to {} is backwards, on one note, or overlaps the one before it",
+                slur.first, slur.last
+            ));
+        }
+        free_from = last + 1;
     }
     Ok(())
 }
@@ -1481,6 +1539,7 @@ mod tests {
                     keys: Vec::new(),
                     dynamics: Vec::new(),
                     hairpins: Vec::new(),
+                    slurs: Vec::new(),
                     voices: vec![Voice { events }],
                 }],
             }],
@@ -2131,6 +2190,71 @@ mod tests {
         assert!(!ok(&[(0, 2), (1, 3)], false));
         assert!(!ok(&[(2, 5)], false));
         assert!(!ok(&[(0, 2)], true));
+    }
+
+    #[test]
+    fn invariant_16_a_dynamic_may_stand_where_a_hairpin_ends() {
+        let mut piece = one_bar(vec![full_bar(Ratio::from_integer(1))]);
+        let staff = &mut piece.parts[0].staves[0];
+        staff.dynamics = vec![Dynamic {
+            at: Ratio::from_integer(1),
+            level: Level::Pp,
+            one_hand: false,
+        }];
+        assert!(piece.validate().is_err());
+        piece.parts[0].staves[0].hairpins = vec![Hairpin {
+            from: Ratio::from_integer(0),
+            to: Ratio::from_integer(1),
+            kind: HairpinKind::Dim,
+            one_hand: false,
+        }];
+        assert!(piece.validate().is_ok());
+    }
+
+    #[test]
+    fn invariant_18_slurs_join_two_notes_and_do_not_overlap() {
+        let quarter = |pitch: Option<Pitch>| match pitch {
+            Some(pitch) => EventKind::Note {
+                pitch,
+                written: Duration { base: 4, dots: 0 },
+                tied: Vec::new(),
+                tie_next: false,
+                ornament: None,
+                finger: None,
+                marks: Vec::new(),
+            },
+            None => quarter_rest(),
+        };
+        let c4 = Pitch {
+            letter: Letter::C,
+            alter: 0,
+            octave: 4,
+        };
+        // Note, rest, note, note.
+        let piece = one_bar(vec![
+            quarter(Some(c4)),
+            quarter(None),
+            quarter(Some(c4)),
+            quarter(Some(c4)),
+        ]);
+        let id = |i: usize| piece.parts[0].staves[0].voices[0].events[i].id;
+        let ok = |slurs: &[(u32, u32)]| {
+            let mut piece = piece.clone();
+            piece.parts[0].staves[0].slurs = slurs
+                .iter()
+                .map(|&(first, last)| Slur { first, last })
+                .collect();
+            piece.validate().is_ok()
+        };
+        assert!(!piece.to_json().contains("slurs"));
+        assert!(ok(&[(id(0), id(2))]));
+        assert!(ok(&[(id(2), id(3))]));
+        // On one note, backwards, on a rest, on nothing, and two that share a note.
+        assert!(!ok(&[(id(0), id(0))]));
+        assert!(!ok(&[(id(2), id(0))]));
+        assert!(!ok(&[(id(1), id(2))]));
+        assert!(!ok(&[(id(0), 999)]));
+        assert!(!ok(&[(id(0), id(2)), (id(2), id(3))]));
     }
 
     #[test]

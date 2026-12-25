@@ -1,0 +1,5 @@
+# Contract 0.9, section 6, 051b-two-notes.
+# staff bar start pitch loudness
+melody 1 0 E5 80
+melody 1 1/4 D5 72
+melody 1 1/2 C5 80

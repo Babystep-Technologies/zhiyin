@@ -264,6 +264,16 @@ pub struct HairpinSyntax {
     pub span: Span,
 }
 
+/// A `(` or `)` as written (contract 0.9, D7).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ParenSyntax {
+    pub open: bool,
+    /// The bar and the item of `StaffLine::bars` it stands before.
+    pub bar: usize,
+    pub item: usize,
+    pub span: Span,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Hand {
     Right,
@@ -291,6 +301,8 @@ pub struct StaffLine {
     pub dynamics: Vec<DynamicSyntax>,
     /// The hairpins, in order.
     pub hairpins: Vec<HairpinSyntax>,
+    /// Every `(` and `)`, as written.
+    pub slurs: Vec<ParenSyntax>,
 }
 
 /// `block [range] { staff lines }`.
@@ -381,6 +393,8 @@ enum Tok {
     Loose(Sort, bool),
     /// `=` on its own.
     Equals,
+    /// `(` (true) or `)` (false): a slur opens or closes.
+    Paren(bool),
     /// `[`: a chord opens.
     LBracket,
     /// `]` and what touches it: the chord's length, then a `~` that ties the whole chord.
@@ -1486,6 +1500,18 @@ fn parse_chord(
                     Some(&help),
                 ));
             }
+            // One error for the pair: `[C4 7(b9)]`, `[(C4 E4)]`.
+            Tok::Paren(_) if toks[*i..j].iter().any(|(t, _)| matches!(t, Tok::Paren(_))) => {}
+            Tok::Paren(_) if named.is_some() => {
+                let message = "a chord name has no parentheses";
+                let help = "write the alterations after the quality, such as `[C4 7 b9]`";
+                diags.push(err(source, "E0113", *sp, message, Some(help)));
+            }
+            Tok::Paren(_) => {
+                let message = "a slur goes around whole chords, outside the brackets";
+                let help = "such as `([C4 E4]/2 [D4 F4])`";
+                diags.push(err(source, "E0218", *sp, message, Some(help)));
+            }
             // `[C4 E4 ^3]`: it says itself what is wrong.
             Tok::Other(d) if source[sp.start as usize..].starts_with('^') => {
                 diags.push((**d).clone());
@@ -1675,6 +1701,7 @@ fn staff_line(
         pipes: Vec::new(),
         dynamics: Vec::new(),
         hairpins: Vec::new(),
+        slurs: Vec::new(),
     };
     // Where each token would go, with the number of errors before it was read: a place whose
     // token gave an error holds a note that could not be read (see `grace_places`), unless the
@@ -1737,6 +1764,16 @@ fn staff_line(
                 .last_mut()
                 .expect("one bar")
                 .push(BarItem::Rest(r.clone())),
+            // `C4/2)~`: the tie goes on, so the slur cannot end here.
+            Tok::StrayTie if after_close(source, *span) => {
+                diags.push(err(
+                    source,
+                    "E0109",
+                    *span,
+                    "a tie goes right after its note",
+                    Some("write the `)` after the last note of the tie"),
+                ));
+            }
             Tok::StrayTie => {
                 // E0109: the `~` belongs to the note before it, which is read as tied.
                 let across_barline = line.bars.last().is_some_and(Vec::is_empty);
@@ -1772,6 +1809,23 @@ fn staff_line(
                     "a tie goes right after its note",
                     Some(&help),
                 ));
+            }
+            Tok::Paren(open) => {
+                match misplaced_paren(source, &line, *open, *span) {
+                    Some(d) => {
+                        // `( )`: the pair is one mistake.
+                        if !open {
+                            line.slurs.pop();
+                        }
+                        diags.push(d);
+                    }
+                    None => line.slurs.push(ParenSyntax {
+                        open: *open,
+                        bar,
+                        item: line.bars[bar].len(),
+                        span: *span,
+                    }),
+                }
             }
             Tok::Pipe => {
                 line.bars.push(Vec::new());
@@ -1901,13 +1955,15 @@ fn staff_line(
                             ""
                         };
                         let on = on.trim_end_matches('~');
-                        diags.push(err(
-                            source,
-                            "E0120",
-                            *span,
-                            &format!("`{text}` goes right after its note, with no space"),
-                            Some(&format!("`{on}{mark}{tie}`")),
-                        ));
+                        let (message, close) = if after_close(source, *span) {
+                            (format!("`{text}` goes before the `)`"), ")")
+                        } else {
+                            let message =
+                                format!("`{text}` goes right after its note, with no space");
+                            (message, "")
+                        };
+                        let help = format!("`{on}{mark}{tie}{close}`");
+                        diags.push(err(source, "E0120", *span, &message, Some(&help)));
                     }
                     Some((ornament, marks, _)) => match mark {
                         Sort::Ornament(sign) => *ornament = Some((*sign, *span)),
@@ -2184,7 +2240,62 @@ fn staff_line(
         }
     }
     dynamic_places(source, &line, &unread, diags);
+    if !skipped {
+        slur_places(source, &line, &unread, diags);
+    }
     line
+}
+
+/// True when a `)` stands right before `at`.
+fn after_close(source: &str, at: Span) -> bool {
+    source[..at.start as usize].ends_with(')')
+}
+
+/// E0218 for a `(` written after its first note, as in `C5/4( D E)`, and for `( )` around nothing.
+fn misplaced_paren(source: &str, line: &StaffLine, open: bool, at: Span) -> Option<Diagnostic> {
+    let touches = |c: char| !c.is_whitespace() && !matches!(c, ':' | '|' | '{' | '}' | '(' | ')');
+    if open && source[..at.start as usize].ends_with(touches) {
+        let message = "a slur opens before its first note, not after it";
+        let help = "write a space and the `(`, then the note, such as `(C5/4 D E)`";
+        return Some(err(source, "E0218", at, message, Some(help)));
+    }
+    let here = (line.bars.len() - 1, line.bars.last().map_or(0, Vec::len));
+    let last = line.slurs.last().filter(|_| !open)?;
+    (last.open && (last.bar, last.item) == here).then(|| {
+        let message = "a slur needs two notes or more";
+        err(source, "E0218", last.span, message, None)
+    })
+}
+
+/// E0218 for a `(` with no note after it in its bar, and a `)` with none before it. `unread` is as
+/// in `grace_places`.
+fn slur_places(
+    source: &str,
+    line: &StaffLine,
+    unread: &HashSet<(usize, usize)>,
+    diags: &mut Vec<Diagnostic>,
+) {
+    for s in &line.slurs {
+        let filled = line.bars.get(s.bar).map_or(0, Vec::len);
+        let wrong = if unread.contains(&(s.bar, s.item)) {
+            None
+        } else if s.open && s.item >= filled {
+            Some((
+                "`(` has no note after it in this bar",
+                "write it right before the first note of the slur",
+            ))
+        } else if !s.open && s.item == 0 {
+            Some((
+                "`)` has no note before it in this bar",
+                "write it right after the last note of the slur",
+            ))
+        } else {
+            None
+        };
+        if let Some((message, help)) = wrong {
+            diags.push(err(source, "E0218", s.span, message, Some(help)));
+        }
+    }
 }
 
 /// A hairpin being read, up to its `}`.
@@ -2299,6 +2410,10 @@ fn dynamic_places(
                 &format!("this note already has a dynamic, `{}`", text(e.span)),
                 None,
             ),
+            (None, Some(e)) if line.hairpins.iter().any(|h| h.to == place) => wrong(
+                &format!("this hairpin already ends at a dynamic, `{}`", text(e.span)),
+                None,
+            ),
             // One error for `C4/1 p f`, and the grace notes' own for `acciaccatura { D4 } p r/1`.
             (None, Some(_)) => {}
             (None | Some(BarItem::Rest(_) | BarItem::BarRest(_)), _)
@@ -2321,14 +2436,12 @@ fn dynamic_places(
                 } else {
                     ""
                 };
-                let message = format!("`{word}` has no note after it in this bar");
+                // `dim { … } pp` at the end of a line: where the hairpin goes (Q14).
                 if line.hairpins.iter().any(|h| h.to == place) {
-                    let help = "a dynamic goes before the note it starts on; with none, the hairpin ends one word further by itself";
-                    wrong(&message, Some(help));
                     continue;
                 }
                 wrong(
-                    &message,
+                    &format!("`{word}` has no note after it in this bar"),
                     Some(&format!(
                         "a dynamic goes before the note it starts on: `{word} {on}`{note_f}"
                     )),
@@ -2409,6 +2522,10 @@ fn grace(source: &str, toks: &[(Tok, Span)], i: &mut usize, long: bool) -> Grace
             _ => None,
         }) else {
             let text = &source[span.start as usize..span.end as usize];
+            if matches!(tok, Tok::Paren(_)) {
+                let message = "a slur cannot start or end inside grace notes";
+                return Grace::Inside(err(source, "E0218", *span, message, None));
+            }
             if is_dynamic(text) {
                 let end = toks[close].1.end;
                 return Grace::Inside(err(
@@ -2885,10 +3002,7 @@ fn later_in_word(word: &str) -> Option<(usize, String)> {
     if word.starts_with('!') {
         return Some((0, arrives("marks and slurs")));
     }
-    word.char_indices().find_map(|(at, c)| match c {
-        '(' | ')' => Some((at, arrives("marks and slurs"))),
-        _ => None,
-    })
+    None
 }
 
 fn sub_span(span: Span, from: usize, to: usize) -> Span {
@@ -2952,7 +3066,10 @@ fn mark_at(source: &str, at: usize) -> Option<&'static str> {
 }
 
 fn in_word(b: u8) -> bool {
-    !matches!(b, b' ' | b'\t' | b'\r' | b'\n' | b':' | b'|' | b'{' | b'}')
+    !matches!(
+        b,
+        b' ' | b'\t' | b'\r' | b'\n' | b':' | b'|' | b'{' | b'}' | b'(' | b')'
+    )
 }
 
 /// `NAME = lower { lower | digit } { "-" ( lower | digit ) { lower | digit } }`.
@@ -3898,6 +4015,10 @@ fn lex(source: &str, lets: &HashSet<String>) -> (Vec<(Tok, Span)>, Vec<Diagnosti
             }
             b'}' => {
                 toks.push((Tok::RBrace, span(i + 1)));
+                i += 1;
+            }
+            b'(' | b')' => {
+                toks.push((Tok::Paren(c == b'('), span(i + 1)));
                 i += 1;
             }
             b'[' => {

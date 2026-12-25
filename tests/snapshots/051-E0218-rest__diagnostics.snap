@@ -1,0 +1,13 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0218",
+    "severity": "error",
+    "line": 1,
+    "column": 9,
+    "message": "a slur starts on a note, not on a rest"
+  }
+]

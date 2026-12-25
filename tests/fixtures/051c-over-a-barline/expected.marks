@@ -1,0 +1,4 @@
+# Contract 0.9, section 6, 051c-over-a-barline.
+# staff bar start pitch mark place
+melody 1 1/2 D5 slur-start -
+melody 2 1 E5 slur-end -

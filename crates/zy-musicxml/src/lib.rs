@@ -12,7 +12,7 @@ use std::collections::{HashMap, HashSet};
 use std::fmt::Write;
 use zy_ir::{
     ChordName, Clef, Duration, Event, EventKind, Finger, Hairpin, HairpinKind, Letter, Mark, Mode,
-    Part, Piece, Pitch, PitchClass, Place, RestStyle, Sign, Time, midi_channel,
+    Part, Piece, Pitch, PitchClass, Place, RestStyle, Sign, Slur, Time, midi_channel,
 };
 
 /// Lowers a piece to a MusicXML 4.0 document.
@@ -63,10 +63,11 @@ pub fn write(piece: &Piece) -> String {
         let all_slots: Vec<Vec<Placed>> = part
             .staves
             .iter()
-            .map(|s| slots(&s.voices[0].events))
+            .zip(1..)
+            .map(|(s, number)| slots(&s.voices[0].events, &s.slurs, number))
             .collect();
         // Each staff's dynamics and hairpins still to print, first ones last.
-        let mut directions = printed_directions(part);
+        let mut directions = printed_directions(part, divisions);
         let mut prev_time_sig = None;
         // Letters and octaves that ended the previous bar altered away from their
         // key, which earns a courtesy sign in the next bar (C1), for each staff.
@@ -316,10 +317,12 @@ pub fn write(piece: &Piece) -> String {
                         out.push_str("      </note>\n");
                     }
                 }
-                // A hairpin that ends with the bar stops before the barline.
-                while let Some((_, _, direction)) = directions[si]
-                    .pop_if(|(at, order, _)| *at <= end && *order == Order::HairpinEnd)
-                {
+                // A hairpin that ends with the bar stops before the barline, and in the last bar
+                // so does the dynamic it goes to.
+                let is_last_bar = staff.bars.last().is_some_and(|b| b.number == bar.number);
+                while let Some((_, _, direction)) = directions[si].pop_if(|(at, order, _)| {
+                    *at <= end && (*order == Order::HairpinEnd || is_last_bar)
+                }) {
                     out.push_str(&direction);
                 }
                 ended[si] = in_force
@@ -464,15 +467,32 @@ enum Order {
     HairpinStart,
 }
 
+/// How much earlier the last hairpin's end and the dynamic after it are drawn, when a part ends with
+/// one (Q14): after the last barline there is no staff to draw it on. A sixteenth note, or half of a
+/// very short hairpin.
+fn closing_offset(part: &Part) -> Option<Time> {
+    let end = part.staves[0].bars.last().map(|b| b.start + b.length)?;
+    let mut dynamics = part.staves.iter().flat_map(|s| &s.dynamics);
+    dynamics.any(|d| d.at == end).then(|| {
+        let hairpins = part.staves.iter().flat_map(|s| &s.hairpins);
+        hairpins
+            .filter(|h| h.to == end)
+            .map(|h| (h.to - h.from) / 2)
+            .fold(Time::new(1, 16), Time::min)
+    })
+}
+
 /// Every dynamic and hairpin of a part, for the staff it is written on, latest first (contract 0.9,
 /// D14). One for both hands prints between the staves, once if both hands have the same; one
 /// hand's own prints above the right hand's staff or below the left's.
-fn printed_directions(part: &Part) -> Vec<Vec<Direction>> {
+fn printed_directions(part: &Part, divisions: i64) -> Vec<Vec<Direction>> {
     let multi = part.staves.len() > 1;
+    let end = part.staves[0].bars.last().map(|b| b.start + b.length);
+    let earlier = closing_offset(part);
     let mut out = Vec::new();
     for (si, staff) in part.staves.iter().enumerate() {
         // `twin`: the other hand has the very same. `own`: it is for this hand alone.
-        let direction = |twin: bool, own: bool, what: &str| {
+        let direction = |at: Time, twin: bool, own: bool, what: &str| {
             let (place, on) = match (twin, own) {
                 (true, _) if si > 0 => return None,
                 (true, _) | (_, false) => ("below", 1),
@@ -484,8 +504,12 @@ fn printed_directions(part: &Part) -> Vec<Vec<Direction>> {
             } else {
                 String::new()
             };
+            let offset = match earlier.filter(|_| Some(at) == end) {
+                Some(by) => format!("<offset>-{}</offset>", ticks(by, divisions)),
+                None => String::new(),
+            };
             Some(format!(
-                "      <direction placement=\"{place}\"><direction-type>{what}</direction-type>{tag}</direction>\n"
+                "      <direction placement=\"{place}\"><direction-type>{what}</direction-type>{offset}{tag}</direction>\n"
             ))
         };
         let others = || part.staves.iter().enumerate().filter(|(i, _)| *i != si);
@@ -495,7 +519,8 @@ fn printed_directions(part: &Part) -> Vec<Vec<Direction>> {
             let twin = other.is_some_and(|o| o.level == d.level);
             let own = other.is_some() || part.is_one_hand(si, d);
             let word = format!("<dynamics><{}/></dynamics>", d.level.as_str());
-            printed.extend(direction(twin, own, &word).map(|xml| (d.at, Order::Dynamic, xml)));
+            printed
+                .extend(direction(d.at, twin, own, &word).map(|xml| (d.at, Order::Dynamic, xml)));
         }
         for h in &staff.hairpins {
             let same = |o: &Hairpin| (o.from, o.to, o.kind) == (h.from, h.to, h.kind);
@@ -512,7 +537,7 @@ fn printed_directions(part: &Part) -> Vec<Vec<Direction>> {
             ];
             for (at, order, kind) in ends {
                 let wedge = format!("<wedge type=\"{kind}\" number=\"{}\"/>", si + 1);
-                printed.extend(direction(twin, own, &wedge).map(|xml| (at, order, xml)));
+                printed.extend(direction(at, twin, own, &wedge).map(|xml| (at, order, xml)));
             }
         }
         printed.sort_by_key(|(at, order, _)| std::cmp::Reverse((*at, *order)));
@@ -528,6 +553,10 @@ struct Printed {
     tenuto: bool,
     accent: bool,
     sfz: bool,
+    slur_start: bool,
+    slur_end: bool,
+    /// The hands of a piano may have a slur each at the same time, told apart by this number.
+    slur_no: usize,
 }
 
 impl Printed {
@@ -572,8 +601,15 @@ impl Printed {
     }
 }
 
-fn slots(events: &[Event]) -> Vec<Placed> {
+fn slots(events: &[Event], slurs: &[Slur], slur_no: usize) -> Vec<Placed> {
     let mut out = Vec::new();
+    // The marks of one written piece of an event, with the ends of its slur (0.9, D7, D14).
+    let marks_on = |event: &Event, first: bool, last: bool| Printed {
+        slur_start: first && slurs.iter().any(|s| s.first == event.id),
+        slur_end: last && slurs.iter().any(|s| s.last == event.id),
+        slur_no,
+        ..Printed::on(event.kind.marks(), first, last)
+    };
     // The pitches the event before ties on into this one.
     let mut tied_in: Vec<Pitch> = Vec::new();
     for event in events {
@@ -596,7 +632,7 @@ fn slots(events: &[Event]) -> Vec<Placed> {
                         // The sign is on the first written piece (contract 0.8, D10).
                         ornament: ornament.filter(|_| i == 0),
                         finger: finger.filter(|_| i == 0),
-                        marks: Printed::on(event.kind.marks(), i == 0, i == last),
+                        marks: marks_on(event, i == 0, i == last),
                     },
                     harmony: None,
                 });
@@ -624,7 +660,7 @@ fn slots(events: &[Event]) -> Vec<Placed> {
                         ornament: ornament.filter(|_| i + 1 == notes.len()),
                         finger: n.finger,
                         // Once for the chord, at its first note.
-                        marks: Printed::on(event.kind.marks(), i == 0, i == 0),
+                        marks: marks_on(event, i == 0, i == 0),
                     },
                     harmony: if i == 0 { harmony.clone() } else { None },
                 });
@@ -736,14 +772,21 @@ fn write_notations(
     marks: Printed,
 ) {
     let articulations = marks.articulations();
-    if tie_start || tie_stop || ornament.is_some() || finger.is_some() || !articulations.is_empty()
-    {
+    let slurred = marks.slur_start || marks.slur_end;
+    let decorated = ornament.is_some() || finger.is_some() || !articulations.is_empty();
+    if tie_start || tie_stop || slurred || decorated {
         out.push_str("        <notations>");
         if tie_stop {
             out.push_str("<tied type=\"stop\"/>");
         }
         if tie_start {
             out.push_str("<tied type=\"start\"/>");
+        }
+        if marks.slur_end {
+            let _ = write!(out, "<slur type=\"stop\" number=\"{}\"/>", marks.slur_no);
+        }
+        if marks.slur_start {
+            let _ = write!(out, "<slur type=\"start\" number=\"{}\"/>", marks.slur_no);
         }
         if let Some(sign) = ornament {
             let element = match sign {
@@ -779,6 +822,9 @@ fn write_notations(
 fn divisions(piece: &Piece) -> i64 {
     let mut d = 1i64;
     for part in &piece.parts {
+        if let Some(offset) = closing_offset(part) {
+            d = d.lcm((offset * 4).denom());
+        }
         for staff in &part.staves {
             for voice in &staff.voices {
                 for event in &voice.events {

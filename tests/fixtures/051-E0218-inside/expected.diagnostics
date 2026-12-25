@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0218",
+    "severity": "error",
+    "line": 1,
+    "column": 17,
+    "message": "a slur is already open",
+    "help": "close it first with `)`"
+  }
+]

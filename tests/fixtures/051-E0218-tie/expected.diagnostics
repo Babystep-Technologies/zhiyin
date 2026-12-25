@@ -1,0 +1,9 @@
+[
+  {
+    "code": "E0218",
+    "severity": "error",
+    "line": 1,
+    "column": 19,
+    "message": "a slur ends on the last note of a tie"
+  }
+]

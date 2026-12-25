@@ -1,0 +1,5 @@
+# Contract 0.9, section 6, 051b-two-notes.
+# staff   bar  start  length  pitch   (start counts from the beginning of the piece, in whole notes)
+melody 1 0 1/4 E5
+melody 1 1/4 3/16 D5
+melody 1 1/2 1/2 C5

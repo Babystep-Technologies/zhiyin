@@ -17,8 +17,8 @@ use crate::{Diagnostic, Severity, diagnostic, error};
 use std::collections::{HashMap, HashSet};
 use zy_ir::{
     Bar, ChordNote, Clef, Duration, Dynamic, Event, EventKind, Hairpin, HairpinKind, Instrument,
-    Key, KeySpan, Letter, Mark, Ornament, Part, Piece, Pitch, Position, RestStyle, Sign, Span,
-    Staff, Time, TimeSig, Voice, fmt_time,
+    Key, KeySpan, Letter, Mark, Ornament, Part, Piece, Pitch, Position, RestStyle, Sign, Slur,
+    Span, Staff, Time, TimeSig, Voice, fmt_time, is_struck,
 };
 
 const DEFAULT_TIME: TimeSig = TimeSig { beats: 4, unit: 4 };
@@ -94,6 +94,9 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
     let mut hints = Vec::new();
     let mut events: Vec<Vec<Event>> = parts.iter().map(|_| Vec::new()).collect();
     let mut dynamics: Vec<Vec<Dynamic>> = vec![Vec::new(); parts.len()];
+    let mut slurs: Vec<Vec<Slur>> = vec![Vec::new(); parts.len()];
+    // The slur still open on each staff: it may close on a later line (0.9, D7).
+    let mut open_slurs: Vec<Option<OpenSlur>> = vec![None; parts.len()];
     let mut hairpins: Vec<Vec<Hairpin>> = vec![Vec::new(); parts.len()];
     let mut next_id = 1;
     // u64: a written range can end at u32::MAX, and one past it must not overflow (E01).
@@ -244,8 +247,10 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
             let mut last_chord: Option<Vec<ChordNote>> = None;
             // T12: how much of a note split at the last barline runs on into this bar.
             let mut held = Time::from_integer(0);
-            // Where each item of the line starts and ends, for its hairpins.
-            let mut spans: Vec<((usize, usize), Time, Time)> = Vec::new();
+            // Where each item of the line starts and ends, for its hairpins, and how many events the
+            // staff had before it, for its slurs.
+            let mut spans: Vec<((usize, usize), Time, Time, usize)> = Vec::new();
+            let errors_before = diags.len();
             for (j, written) in full.iter().enumerate() {
                 // Fits u32: a block's bar count matches its lines, or it was reported above.
                 let number = (start + j as u64) as u32;
@@ -308,7 +313,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                         Item::BarRest(_) => time.bar_length(),
                         _ => item.length().map_or(Time::from_integer(0), Duration::value),
                     };
-                    spans.push(((j, at), now, now + lasts));
+                    spans.push(((j, at), now, now + lasts, events[k].len()));
                     if let Some(d) = dynamic {
                         diags.extend(wrong_hand(
                             source,
@@ -317,11 +322,24 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                             d.span,
                             &parts[k],
                         ));
-                        dynamics[k].push(Dynamic {
-                            at: now,
-                            level: d.level,
-                            one_hand: d.hand.is_some(),
-                        });
+                        // `dim { … } pp` at the end of the block before (Q14).
+                        match dynamics[k].last().filter(|before| before.at == now) {
+                            Some(before) => diags.push(error(
+                                source,
+                                "E0219",
+                                d.span,
+                                format!(
+                                    "this note already has a dynamic, `{}`, at the end of the line before",
+                                    before.level.as_str()
+                                ),
+                                Some("keep one of the two".into()),
+                            )),
+                            None => dynamics[k].push(Dynamic {
+                                at: now,
+                                level: d.level,
+                                one_hand: d.hand.is_some(),
+                            }),
+                        }
                     }
                     let (n, octave, (base, dots)) = match item {
                         Item::Grace(g, notes) => {
@@ -840,8 +858,121 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                     });
                 }
             }
+            // A dynamic after the last `}` of the line stands where that hairpin ends (Q14).
+            for d in &line.dynamics {
+                let at_end = full.get(d.bar).is_some_and(|bar| bar.len() == d.item);
+                if let Some(last) = spans.iter().rfind(|s| s.0.0 == d.bar).filter(|_| at_end) {
+                    let word = d.level.as_str();
+                    diags.extend(wrong_hand(source, word, d.hand, d.span, &parts[k]));
+                    dynamics[k].push(Dynamic {
+                        at: last.2,
+                        level: d.level,
+                        one_hand: d.hand.is_some(),
+                    });
+                }
+            }
             // A `~` on the line's last note or chord has nothing to join.
             diags.extend(no_note_to_join(source, std::mem::take(&mut pending)));
+            // A wrong tie is one mistake: a slur that ends on it is not another.
+            let wrong_tie = diags[errors_before..]
+                .iter()
+                .any(|d| matches!(d.code.as_str(), "E0313" | "E0503"));
+            for paren in &line.slurs {
+                let place = |item| {
+                    let at = spans.iter().position(|s| s.0 == (paren.bar, item))?;
+                    let to = spans.get(at + 1).map_or(events[k].len(), |s| s.3);
+                    Some((full[paren.bar].get(item)?, spans[at].3, to))
+                };
+                let open = &mut open_slurs[k];
+                if paren.open {
+                    if let Some(open) = open {
+                        open.inside += 1;
+                        let help = "close it first with `)`";
+                        diags.push(slur_error(
+                            source,
+                            paren.span,
+                            "a slur is already open",
+                            Some(help),
+                        ));
+                        continue;
+                    }
+                    let first = place(paren.item).and_then(|(item, from, to)| {
+                        let wrong = match item {
+                            Item::Rest(..) | Item::BarRest(_) => {
+                                "a slur starts on a note, not on a rest"
+                            }
+                            Item::Grace(..) => {
+                                "a slur starts on a note of the bar, not on its grace notes"
+                            }
+                            // It could not be read, and that is reported already.
+                            Item::Chord(..) | Item::Repeat(..) if from == to => return None,
+                            _ if from == to || !is_struck(&events[k], from) => {
+                                "a slur starts on the first note of a tie"
+                            }
+                            _ => return Some(from),
+                        };
+                        diags.push(slur_error(source, paren.span, wrong, None));
+                        None
+                    });
+                    *open = Some(OpenSlur {
+                        at: paren.span,
+                        first,
+                        inside: 0,
+                    });
+                    continue;
+                }
+                match open {
+                    None => {
+                        let message = "there is no slur to close here";
+                        diags.push(slur_error(source, paren.span, message, None));
+                    }
+                    Some(open) if open.inside > 0 => open.inside -= 1,
+                    Some(OpenSlur { at, first, .. }) => {
+                        let (at, first) = (*at, *first);
+                        *open = None;
+                        // None after an error of the slur's start, or of the line's bars.
+                        let (Some(first), Some((item, from, to))) =
+                            (first, paren.item.checked_sub(1).and_then(place))
+                        else {
+                            continue;
+                        };
+                        let tied_on = match item {
+                            Item::Note(n, ..) => n.tie.is_some(),
+                            Item::Chord(c, ..) => {
+                                c.tie.is_some() || c.notes.iter().all(|n| n.tie.is_some())
+                            }
+                            Item::Repeat(r, _) => r.tie.is_some(),
+                            _ => false,
+                        };
+                        let wrong = match item {
+                            Item::Rest(..) | Item::BarRest(_) => {
+                                "a slur ends on a note, not on a rest"
+                            }
+                            Item::Grace(..) => {
+                                "a slur ends on a note of the bar, not on its grace notes"
+                            }
+                            Item::Chord(..) | Item::Repeat(..) if from == to => continue,
+                            _ if tied_on && wrong_tie => continue,
+                            _ if tied_on => "a slur ends on the last note of a tie",
+                            _ => {
+                                // A tied note that goes on added no event of its own.
+                                let last = if from == to { from - 1 } else { from };
+                                if (first + 1..=last).all(|e| !is_struck(&events[k], e)) {
+                                    let message = "a slur needs two notes or more";
+                                    diags.push(slur_error(source, at, message, None));
+                                } else {
+                                    slurs[k].push(Slur {
+                                        first: events[k][first].id,
+                                        last: events[k][last].id,
+                                    });
+                                }
+                                continue;
+                            }
+                        };
+                        diags.push(slur_error(source, paren.span, wrong, None));
+                    }
+                }
+            }
         }
         // R5: a staff left out of a block rests (L6): one whole-bar rest per bar, and a hint.
         for (k, part) in parts.iter().enumerate() {
@@ -894,6 +1025,14 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
         }
         next_bar = start + count;
     }
+    // After another error the `)` may be on a line that was not read.
+    if diags.is_empty() {
+        for open in open_slurs.iter().flatten() {
+            let help = "write `)` after its last note";
+            let message = "this slur is never closed";
+            diags.push(slur_error(source, open.at, message, Some(help)));
+        }
+    }
     if !diags.is_empty() {
         return Err(diags);
     }
@@ -914,8 +1053,10 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
         parts: {
             // A piano's two staves are one part (R12).
             let mut out: Vec<Part> = Vec::new();
-            let marks = dynamics.into_iter().zip(hairpins);
-            for ((p, events), (dynamics, hairpins)) in parts.into_iter().zip(events).zip(marks) {
+            let marks = dynamics.into_iter().zip(hairpins).zip(slurs);
+            for ((p, events), ((dynamics, hairpins), slurs)) in
+                parts.into_iter().zip(events).zip(marks)
+            {
                 let staff = Staff {
                     id: p.id,
                     clef: p.clef,
@@ -923,6 +1064,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                     keys: keys.clone(),
                     dynamics,
                     hairpins,
+                    slurs,
                     voices: vec![Voice { events }],
                 };
                 match out.last_mut() {
@@ -1024,6 +1166,21 @@ fn held_dynamic(source: &str, d: Option<&DynamicSyntax>, held: bool) -> Option<D
             "write `{text}` before the first note of the tie, or before the next note"
         )),
     ))
+}
+
+/// A slur whose `)` is still to come.
+#[derive(Clone, Copy)]
+struct OpenSlur {
+    /// Its `(`.
+    at: Span,
+    /// The event it starts on, by index; none when that was an error.
+    first: Option<usize>,
+    /// How many wrong ones were opened inside it, whose `)` are not its own.
+    inside: usize,
+}
+
+fn slur_error(source: &str, at: Span, message: &str, help: Option<&str>) -> Diagnostic {
+    error(source, "E0218", at, message.into(), help.map(String::from))
 }
 
 /// The marks of a note or chord, without those a tie leaves no place for (contract 0.9, D3): one

@@ -1,0 +1,9 @@
+# Contract 0.9, section 6, 051i-both-hands.
+# staff bar start pitch loudness
+pno.rh 1 0 C5 80
+pno.rh 1 1/2 D5 80
+pno.rh 2 1 E5 80
+pno.lh 1 0 C3 80
+pno.lh 1 1/2 E3 80
+pno.lh 2 1 C3 72
+pno.lh 2 3/2 G3 80

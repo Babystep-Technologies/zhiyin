@@ -1,0 +1,6 @@
+# Contract 0.9, section 6, 051c-over-a-barline.
+# staff bar start pitch loudness
+melody 1 0 C5 80
+melody 1 1/2 D5 80
+melody 2 1 E5 72
+melody 2 3/2 F5 80

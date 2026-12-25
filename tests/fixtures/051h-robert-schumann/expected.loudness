@@ -1,0 +1,16 @@
+# Contract 0.9, section 6, 051h-robert-schumann.
+# staff bar start pitch loudness
+melody 1 0 A4 52
+melody 1 0 C#5 52
+melody 1 1/8 A4 52
+melody 1 1/8 C#5 52
+melody 1 1/4 A4 52
+melody 1 1/4 C#5 52
+melody 1 3/8 A4 52
+melody 1 3/8 C#5 52
+melody 2 1/2 F#4 68
+melody 2 1/2 A4 68
+melody 2 1/2 D5 68
+melody 2 3/4 E4 44
+melody 2 3/4 A4 44
+melody 2 3/4 C#5 44

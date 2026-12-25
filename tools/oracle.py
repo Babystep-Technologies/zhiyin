@@ -153,6 +153,7 @@ def notes_from_musicxml(xml: Path, modern: bool = False) -> list[dict]:
         signs = printed.get(staff, [])
         ornaments = printed_ornaments(xml).get(staff, [])
         touches = printed_touches(xml).get(staff, [])
+        slurs = printed_slurs(xml).get(staff, [])
         dynamics = directions_from_musicxml(xml)
         for i, (n, (bar, start, length)) in enumerate(notes):
             p = n.pitch
@@ -160,7 +161,8 @@ def notes_from_musicxml(xml: Path, modern: bool = False) -> list[dict]:
             # Staccato and portato shorten the written piece they are printed on (contract 0.9, D2,
             # D3), which an ornament then fills.
             touch = {t for t, _ in touches[i]} if i < len(touches) else set()
-            cut = early(length, touch)
+            touch |= slurs[i] if i < len(slurs) else set()
+            cut = early(length, touch, tempo_of(xml))
             # A note that continues a tie is the same sound as the note before it (contract 0.4,
             # T6): one row, from the first piece's start, as long as all the pieces together.
             if n.tie is not None and n.tie.type in ("stop", "continue") and rows:
@@ -283,6 +285,54 @@ def printed_touches(xml: Path) -> dict[str, list[list[tuple[str, str]]]]:
     return out
 
 
+def printed_slurs(xml: Path) -> dict[str, list[set[str]]]:
+    """For each printed note, per staff in document order, what the slurs on the page do to it
+    (contract 0.9, D8): `under` from the note a slur starts on to the one it ends on; `lift` on the
+    last, unless a tie takes it on or it is held long by a tenuto; `softer` on the second of exactly
+    two notes. What ties join is one note."""
+    out: dict[str, list[set[str]]] = {}
+    for part in ET.parse(xml).getroot().iter("part"):
+        multi = part.find(".//staves") is not None
+        # The notes of each staff, a chord together: where each is in `out`, and its element.
+        staves: dict[str, list[list]] = {}
+        for el in part.iter("note"):
+            name = part.get("id") + ((".rh" if (el.findtext("staff") or "1") == "1" else ".lh") if multi else "")
+            groups = staves.setdefault(name, [])
+            if el.find("rest") is not None:
+                continue
+            here = out.setdefault(name, [])
+            here.append(set())
+            if el.find("chord") is None:
+                groups.append([])
+            groups[-1].append((len(here) - 1, el))
+        for name, groups in staves.items():
+            here, inside, struck, tenuto = out.get(name, []), False, [], False
+            for group in groups:
+                if group[0][1].find("grace") is not None:
+                    continue
+                ties = [{t.get("type") for t in el.findall("tie")} for _, el in group]
+                held = all("stop" in t for t in ties)
+                tenuto = any(el.find("notations/articulations/tenuto") is not None for _, el in group) or (held and tenuto)
+                ends = {s.get("type") for _, el in group for s in el.findall("notations/slur")}
+                if "start" in ends:
+                    inside, struck = True, []
+                if not inside:
+                    continue
+                if not held:
+                    struck.append(group)
+                for i, _ in group:
+                    here[i].add("under")
+                if "stop" in ends:
+                    if not tenuto:
+                        for (i, _), tie in zip(group, ties):
+                            here[i] |= set() if "start" in tie else {"lift"}
+                    if len(struck) == 2:
+                        for i, _ in struck[1]:
+                            here[i].add("softer")
+                    inside = False
+    return out
+
+
 # The MIDI loudness of each dynamic (contract 0.9, D4).
 LEVELS = {"ppp": 30, "pp": 40, "p": 52, "mp": 66, "mf": 80, "f": 96, "ff": 112, "fff": 127}
 
@@ -372,19 +422,28 @@ def level_at(directions: list[tuple], staff: str, at: Fraction) -> int:
     return LEVELS[level]
 
 
-def early(length: Fraction, touch: set[str]) -> Fraction:
-    """How much earlier a note ends (contract 0.9, D2): a staccato keeps half, a portato three
-    quarters, in whole MIDI ticks, and at least one of them."""
+def early(length: Fraction, touch: set[str], tempo: int) -> Fraction:
+    """How much earlier a note ends (contract 0.9, D2, D8): a staccato keeps half, a portato, which a
+    staccato under a slur is too, three quarters; the end of a slur gives up a quarter, but at most
+    1/8 of a second. In whole MIDI ticks, and at least one of them is kept."""
     ticks = int(length * TICKS_PER_WHOLE)
-    if ticks <= 0 or not touch & {"staccato", "portato"}:
+    if ticks <= 0:
         return Fraction(0)
-    kept = max(1, ticks // 2 if "staccato" in touch else 3 * ticks // 4)
-    return Fraction(ticks - kept, TICKS_PER_WHOLE)
+    if "staccato" in touch and "under" not in touch:
+        kept = ticks // 2
+    elif touch & {"staccato", "portato"}:
+        kept = 3 * ticks // 4
+    elif "lift" in touch:
+        eighth_of_a_second = Fraction(tempo * TICKS_PER_WHOLE, 4 * 60 * 8)
+        kept = int(ticks - min(Fraction(ticks, 4), eighth_of_a_second))
+    else:
+        return Fraction(0)
+    return Fraction(ticks - max(1, kept), TICKS_PER_WHOLE)
 
 
 def louder(touch: set[str], level: int = PLAIN) -> int:
     """How loud a note with these marks is where a plain one has `level` (contract 0.9, D2)."""
-    more = {"tenuto": 8, "accent": 16, "sfz": 32}
+    more = {"tenuto": 8, "accent": 16, "sfz": 32, "softer": -8}
     return min(127, level + sum(more.get(t, 0) for t in touch))
 
 
@@ -798,6 +857,7 @@ def check_loudness(fixture: Path, out: Path) -> dict:
     midi = notes_from_midi(mid, loudness=True)
     marked = any(louder({t for t, _ in touch}) != PLAIN for notes in printed_touches(xml).values() for touch in notes)
     marked = marked or any(LEVELS.get(word) != PLAIN for _, _, _, word, _ in directions_from_musicxml(xml))
+    marked = marked or any("softer" in slurred for notes in printed_slurs(xml).values() for slurred in notes)
     if not path.exists():
         if marked or any(n["loudness"] != PLAIN for n in midi):
             return result("5-loudness", False, "a note is not as loud as a plain one but expected.loudness is missing")
@@ -830,6 +890,9 @@ def marks_from_musicxml(xml: Path) -> list[tuple]:
     for part_el in ET.parse(xml).getroot().iter("part"):
         multi = part_el.find(".//staves") is not None
         divisions, measure_start = 1, 0
+        # Where each slur that is open started: a reader joins a start and a stop by their number,
+        # so two open at once need two numbers, and a slur has both ends on one staff.
+        open_slurs: dict[str, str] = {}
         for measure in part_el.findall("measure"):
             pos, onset, longest = measure_start, measure_start, measure_start
             for child in measure:
@@ -849,6 +912,13 @@ def marks_from_musicxml(xml: Path) -> list[tuple]:
                         staff += ".rh" if (child.findtext("staff") or "1") == "1" else ".lh"
                     marks = [(ORNAMENTS.get(o.tag, o.tag), o.get("placement") or "unplaced") for o in child.findall("notations/ornaments/*")]
                     marks += [(f"finger={f.text}", f.get("placement") or "unplaced") for f in child.findall("notations/technical/fingering")]
+                    for slur in child.findall("notations/slur"):
+                        number, starts = slur.get("number") or "1", slur.get("type") == "start"
+                        joined = number not in open_slurs if starts else open_slurs.pop(number, None) == staff
+                        if starts:
+                            open_slurs[number] = staff
+                        name = ("slur-start" if starts else "slur-end") if joined else "slur-crossed"
+                        marks.append((name, slur.get("placement") or "-"))
                     if child.find("rest") is None:
                         touch = next(touches[staff])
                         marks += touch if child.find("chord") is None else []

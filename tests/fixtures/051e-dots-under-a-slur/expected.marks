@@ -1,0 +1,7 @@
+# Contract 0.9, section 6, 051e-dots-under-a-slur.
+# staff bar start pitch mark place
+melody 1 0 C5 staccato -
+melody 1 0 C5 slur-start -
+melody 1 1/4 D5 staccato -
+melody 1 1/2 E5 staccato -
+melody 1 1/2 E5 slur-end -

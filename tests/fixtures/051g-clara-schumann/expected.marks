@@ -1,0 +1,7 @@
+# Contract 0.9, section 6, 051g-clara-schumann.
+# staff bar start pitch mark place
+pno.rh 1 1/4 Bb4 accent -
+pno.rh 1 5/8 B4 slur-start -
+pno.rh 2 3/4 Bb4 slur-end -
+pno.rh 2 1 G4 slur-start -
+pno.rh 2 23/16 Ab5 slur-end -

@@ -105,3 +105,5 @@ None blocks F67. It does this:
 3. **Both hands with different hairpins at once:** each follows its own, and they print above the right hand's staff and below the left's. A dynamic that one hand writes inside the other's hairpin is for the writing hand alone.
 
 **Recommendation:** keep 1 and 3. For 2, allow it: `dim { C5/4 D E F } pp` at the end of a line would fade to `pp` and print it under the end of the hairpin. It needs a change to D15 and to invariant 16.
+
+**Answer (Marshall, 2026-12-24):** "approve, continue with F68": 1 and 3 stay, and 2 is allowed. D6, D13 (invariant 16) and D15 say so, with the fixture 050h. The `one_hand` field of a hairpin is approved with it.

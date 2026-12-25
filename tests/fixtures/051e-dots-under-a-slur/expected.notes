@@ -1,0 +1,5 @@
+# Contract 0.9, section 6, 051e-dots-under-a-slur.
+# staff   bar  start  length  pitch   (start counts from the beginning of the piece, in whole notes)
+melody 1 0 3/16 C5
+melody 1 1/4 3/16 D5
+melody 1 1/2 3/16 E5
