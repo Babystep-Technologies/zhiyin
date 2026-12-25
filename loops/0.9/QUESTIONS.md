@@ -10,6 +10,8 @@ The alternative is one dynamic per hand, which is easier to explain, but then a 
 
 **Marshall, 2026-12-24:** "Pianist would expect `p` is just one hand right? if so, Let's only have it for 1 hand". **Still open:** checked, and the expectation is the other way round. A dynamic between the staves is read for both hands ([Dorico](https://steinberg.help/dorico/v1/en/dorico/topics/notation_reference/notation_reference_dynamics_placement_c.html) puts dynamics above and below only when each staff needs its own; a [forum post](https://forums.steinberg.net/t/piano-keyboard-dynamics-placement-playback-and-multiple-voices/1041809) quotes Gould, p. 323, to the same effect). The recommendation stays; asked again.
 
+**Answer (Marshall, 2026-12-24):** "'and only places them above and below when each hand needs its own', so there needs to be a way to specify only `p` for one hand right?" So a plain dynamic sets both hands, and one hand alone gets a form of its own: Q10.
+
 ## Q2 · 2026-12-24 · Gate A · where `rit` and a new tempo are written
 
 The white paper has `rit 6..7 to 4=90`, a line of its own that names bars. **Recommendation:** write them in the bar, like `cresc { }`: `rit { E5/4 D C5 B4 } | a-tempo C5/1`. A *rit.* often starts in the middle of a bar, which bar numbers cannot say; the words stand where they are printed; and adding a bar earlier does not break them. The tempo is for everyone, so it is written on one staff only. This changes the white paper's decided form, so it needs your word.
@@ -27,6 +29,8 @@ The white paper says a plain note has a small gap after it and a slurred one doe
 The alternative is to add the gap now. Slurs would stand out more, but it changes the sound of every piece written so far, and nearly every approved sound file.
 
 **Marshall, 2026-12-24:** "what would musicians, like concert pianist expect here?" **Still open:** inside a slur the notes are joined; at its end the hand lifts, so the last note is shorter and lighter ([Pianoaddict](https://pianoaddict.com/?p=100), [Piano Adventures](https://pianoadventures.com/blog/2016/02/01/level-1-articulation-and-the-wrist/)); dots under a slur are about three quarters ([Dolmetsch](https://dolmetsch.com/musictheory21.htm)). These are read from search summaries. D8 does all of this. How detached plain notes are depends on the style of the piece, and no source was found for one number.
+
+**Answer (Marshall, 2026-12-24):** "sounds good".
 
 ## Q5 · 2026-12-24 · Gate A · the signs for staccato, tenuto and fermata
 
@@ -55,3 +59,13 @@ Approval of D13 (marks on events; dynamics, hairpins and slurs on a staff; the t
 This is the largest version so far: eight features, and the plan gives it 25 to 35 hours where 0.8 had 6 to 10. It could be split into 0.9 (marks, dynamics, hairpins, slurs: F65 to F68) and 0.10 (tempo and fermata: F69 to F71), which moves the performance rules to 0.11. **Recommendation:** keep it as one. The features are already separate steps that you can hear one at a time, and the two halves share the new checks.
 
 **Answer (Marshall, 2026-12-24):** "Yes please": one version.
+
+## Gate A · 2026-12-24 · Marshall
+
+"approve", after asking in the same message for a way to write a dynamic for one hand (Q10). Q3 and Q8 are approved as recommended with it. Implementation starts with F65, which Q10 does not touch.
+
+## Q10 · 2026-12-24 · before F66 · how to write a dynamic for one hand only
+
+**Recommendation:** `p:rh` on the right hand's line and `p:lh` on the left hand's, and the same for hairpins, `cresc:rh { }`. It says what it does, and uses the names of the lines, `pno.rh` and `pno.lh`. It sets that hand and leaves the other as it was; the next plain dynamic, in either line, sets both again. It prints above the right hand's staff or below the left hand's. A plain `p` in both lines at the same moment keeps working as D5 says. On a part with one staff, or with the other hand's name, it is an error.
+
+The alternative is `p:above` and `p:below`, like `^3:above` for fingers: it follows the page, where the place shows whose dynamic it is, but a reader of the text has to know that.

@@ -1,6 +1,6 @@
 # Version 0.9 contract: expression
 
-**Status:** draft for Gate A (2026-12-24). Nothing is built. The recommendations of `QUESTIONS.md` Q1 to Q9 are assumed throughout.
+**Status:** approved by Marshall at Gate A on 2026-12-24 ("approve"), with the recommendations of `QUESTIONS.md` Q2 to Q9 as drafted. Q1: a dynamic sets both hands, and Marshall asked for a way to set one hand only; how to write it is Q10, to be answered before F66.
 
 **Process:** the same loop as 0.1 to 0.8: a contract approved by Marshall (Gate A), one feature per session checked by `./verify`, an independent evaluation, then `VERIFY.md` and Gate B. Scope: iteration 14 of the implementation plan (version 0.9; white paper, "Tempo", "Dynamics" and "Articulation and legato"; the grammar document's "Fingering, dynamics and marks"). **Gate A approves F65 to F72 in full, the Core IR change (D13), and the changes to approved tests and tools listed in section 6.**
 
