@@ -10,15 +10,15 @@
 //! and every bar must fill its time signature (R6). Header defaults are 4/4 and 120 (R3).
 
 use crate::syntax::{
-    BarItem, BarRange, ChordSyntax, File, GraceSyntax, MarkSyntax, NoteSyntax, OrnamentSyntax,
-    RepeatSyntax, RestSyntax, ScopeInfo, StaffLine,
+    BarItem, BarRange, ChordSyntax, DynamicSyntax, File, GraceSyntax, Hand, MarkSyntax, NoteSyntax,
+    OrnamentSyntax, RepeatSyntax, RestSyntax, ScopeInfo, StaffLine,
 };
 use crate::{Diagnostic, Severity, diagnostic, error};
 use std::collections::{HashMap, HashSet};
 use zy_ir::{
-    Bar, ChordNote, Clef, Duration, Event, EventKind, Instrument, Key, KeySpan, Letter, Mark,
-    Ornament, Part, Piece, Pitch, Position, RestStyle, Sign, Span, Staff, Time, TimeSig, Voice,
-    fmt_time,
+    Bar, ChordNote, Clef, Duration, Dynamic, Event, EventKind, Instrument, Key, KeySpan, Letter,
+    Mark, Ornament, Part, Piece, Pitch, Position, RestStyle, Sign, Span, Staff, Time, TimeSig,
+    Voice, fmt_time,
 };
 
 const DEFAULT_TIME: TimeSig = TimeSig { beats: 4, unit: 4 };
@@ -93,6 +93,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
     let names = define_lets(source, file, &mut diags);
     let mut hints = Vec::new();
     let mut events: Vec<Vec<Event>> = parts.iter().map(|_| Vec::new()).collect();
+    let mut dynamics: Vec<Vec<Dynamic>> = vec![Vec::new(); parts.len()];
     let mut next_id = 1;
     // u64: a written range can end at u32::MAX, and one past it must not overflow (E01).
     let mut next_bar: u64 = 1;
@@ -299,6 +300,15 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                 // struck note's alteration, a named chord's too.
                 let mut on_page: HashMap<(Letter, i8), i8> = HashMap::new();
                 for (at, item) in written.iter().enumerate() {
+                    let dynamic = line.dynamics.iter().find(|d| (d.bar, d.item) == (j, at));
+                    if let Some(d) = dynamic {
+                        diags.extend(wrong_hand(source, d, &parts[k]));
+                        dynamics[k].push(Dynamic {
+                            at: now,
+                            level: d.level,
+                            one_hand: d.hand.is_some(),
+                        });
+                    }
                     let (n, octave, (base, dots)) = match item {
                         Item::Grace(g, notes) => {
                             // One event per grace note at the main note's time, orders -k..-1 (D7).
@@ -490,10 +500,13 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                                 };
                                 here.ornament(source, written, &mut diags)
                             });
+                            let held_over =
+                                chord.iter().all(|p| pending.iter().any(|t| t.pitch == *p));
+                            diags.extend(held_dynamic(source, dynamic, held_over));
                             let marks = played(
                                 source,
                                 &c.marks,
-                                chord.iter().all(|p| pending.iter().any(|t| t.pitch == *p)),
+                                held_over,
                                 notes.iter().any(|n| n.tie_next),
                                 &mut diags,
                             );
@@ -601,13 +614,11 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                             trill = TiedTrill::next(
                                 source, trill, ornament, r.ornament, &chord, &pending, &mut diags,
                             );
-                            let marks = played(
-                                source,
-                                &r.marks,
-                                chord.iter().all(|p| pending.iter().any(|t| t.pitch == *p)),
-                                r.tie.is_some(),
-                                &mut diags,
-                            );
+                            let held_over =
+                                chord.iter().all(|p| pending.iter().any(|t| t.pitch == *p));
+                            diags.extend(held_dynamic(source, dynamic, held_over));
+                            let marks =
+                                played(source, &r.marks, held_over, r.tie.is_some(), &mut diags);
                             set_note_ties(&pending, &names, &mut events[k]);
                             pending.clear();
                             if let Some(tie) = r.tie {
@@ -737,6 +748,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                     };
                     let held = joined || pending.iter().any(|t| t.pitch == pitch);
                     diags.extend(held_finger(source, n, held));
+                    diags.extend(held_dynamic(source, dynamic, held));
                     let marks = played(source, &n.marks, held, n.tie.is_some(), &mut diags);
                     if let Some(t) = pending.first().filter(|_| joined)
                         && let EventKind::Note { marks: before, .. } = &mut events[k][t.event].kind
@@ -871,12 +883,13 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
         parts: {
             // A piano's two staves are one part (R12).
             let mut out: Vec<Part> = Vec::new();
-            for (p, events) in parts.into_iter().zip(events) {
+            for ((p, events), dynamics) in parts.into_iter().zip(events).zip(dynamics) {
                 let staff = Staff {
                     id: p.id,
                     clef: p.clef,
                     bars: bars.clone(),
                     keys: keys.clone(),
+                    dynamics,
                     voices: vec![Voice { events }],
                 };
                 match out.last_mut() {
@@ -928,6 +941,51 @@ fn midi_range(source: &str, span: Span, pitch: Pitch) -> Option<Diagnostic> {
             )),
         )
     })
+}
+
+/// E0219: `p:rh` on a part with one staff, or on the left hand's line (contract 0.9, D5).
+fn wrong_hand(source: &str, d: &DynamicSyntax, part: &PartInfo) -> Option<Diagnostic> {
+    let hand = d.hand?;
+    let word = d.level.as_str();
+    let is_right = part.id.ends_with(".rh");
+    let (message, help) = if !part.two_staff {
+        (
+            format!("`{word}:{hand}` is for one hand of a piano, and this line has no hands"),
+            format!("write `{word}`"),
+        )
+    } else if is_right != (hand == Hand::Right) {
+        let (theirs, here) = match hand {
+            Hand::Right => ("right", "left"),
+            Hand::Left => ("left", "right"),
+        };
+        let line_hand = if is_right { Hand::Right } else { Hand::Left };
+        (
+            format!("`{word}:{hand}` is for the {theirs} hand, and this is the {here} hand's line"),
+            format!(
+                "write `{word}:{line_hand}`, or `{word}:{hand}` on the `{}.{hand}` line",
+                part.part
+            ),
+        )
+    } else {
+        return None;
+    };
+    Some(error(source, "E0219", d.span, message, Some(help)))
+}
+
+/// E0219: a dynamic on a note that a tie leads into. It is sounding already, so nothing starts
+/// there to be loud or soft (Q12 of 0.9).
+fn held_dynamic(source: &str, d: Option<&DynamicSyntax>, held: bool) -> Option<Diagnostic> {
+    let d = d.filter(|_| held)?;
+    let text = &source[d.span.start as usize..d.span.end as usize];
+    Some(error(
+        source,
+        "E0219",
+        d.span,
+        format!("the note after `{text}` is held by a tie, so it does not start there"),
+        Some(format!(
+            "write `{text}` before the first note of the tie, or before the next note"
+        )),
+    ))
 }
 
 /// The marks of a note or chord, without those a tie leaves no place for (contract 0.9, D3): one

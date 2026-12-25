@@ -11,8 +11,8 @@ use num_integer::Integer;
 use std::collections::{HashMap, HashSet};
 use std::fmt::Write;
 use zy_ir::{
-    ChordName, Clef, Duration, Event, EventKind, Finger, Letter, Mark, Mode, Piece, Pitch,
-    PitchClass, Place, RestStyle, Sign, Time, midi_channel,
+    ChordName, Clef, Duration, Event, EventKind, Finger, Letter, Mark, Mode, Part, Piece, Pitch,
+    PitchClass, Place, RestStyle, Sign, Staff, Time, midi_channel,
 };
 
 /// Lowers a piece to a MusicXML 4.0 document.
@@ -65,6 +65,8 @@ pub fn write(piece: &Piece) -> String {
             .iter()
             .map(|s| slots(&s.voices[0].events))
             .collect();
+        // Each staff's dynamics still to print, first ones last.
+        let mut dynamics = printed_dynamics(part);
         let mut prev_time_sig = None;
         // Letters and octaves that ended the previous bar altered away from their
         // key, which earns a courtesy sign in the next bar (C1), for each staff.
@@ -164,6 +166,10 @@ pub fn write(piece: &Piece) -> String {
                 // barline, so the next bar's first plain note of that letter gets a reminder.
                 let mut carried: HashSet<(Letter, i8)> = HashSet::new();
                 for slot in slots.iter().filter(|e| e.at >= bar.start && e.at < end) {
+                    // Before the grace notes, which are at their main note's time.
+                    while let Some((_, direction)) = dynamics[si].pop_if(|(at, _)| *at <= slot.at) {
+                        out.push_str(&direction);
+                    }
                     if let Some(harmony) = &slot.harmony {
                         out.push_str(harmony);
                     }
@@ -437,6 +443,45 @@ enum Slot {
         beams: [Option<&'static str>; 4],
         finger: Option<Finger>,
     },
+}
+
+/// The `<direction>` of every dynamic of a part, for the staff it is written on, latest first
+/// (contract 0.9, D14). A dynamic for both hands prints between the staves, once if both hands
+/// have it; one hand's own prints above the right hand's staff or below the left's.
+fn printed_dynamics(part: &Part) -> Vec<Vec<(Time, String)>> {
+    let multi = part.staves.len() > 1;
+    let mut out = Vec::new();
+    for (si, staff) in part.staves.iter().enumerate() {
+        let mut printed = Vec::new();
+        for d in staff.dynamics.iter().rev() {
+            let same_time = |s: &(usize, &Staff)| {
+                let there = s.1.dynamics.iter().find(|o| s.0 != si && o.at == d.at);
+                there.map(|o| o.level)
+            };
+            let other = part.staves.iter().enumerate().find_map(|s| same_time(&s));
+            let (place, on) = match other {
+                Some(level) if level == d.level && si > 0 => continue,
+                Some(level) if level == d.level => ("below", 1),
+                None if !d.one_hand => ("below", 1),
+                _ if si == 0 => ("above", 1),
+                _ => ("below", si + 1),
+            };
+            let tag = if multi {
+                format!("<staff>{on}</staff>")
+            } else {
+                String::new()
+            };
+            let word = d.level.as_str();
+            printed.push((
+                d.at,
+                format!(
+                    "      <direction placement=\"{place}\"><direction-type><dynamics><{word}/></dynamics></direction-type>{tag}</direction>\n"
+                ),
+            ));
+        }
+        out.push(printed);
+    }
+    out
 }
 
 /// The marks printed at one written note (contract 0.9, D14).

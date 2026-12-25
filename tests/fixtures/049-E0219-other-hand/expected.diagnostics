@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0219",
+    "severity": "error",
+    "line": 2,
+    "column": 9,
+    "message": "`p:lh` is for the left hand, and this is the right hand's line",
+    "help": "write `p:rh`, or `p:lh` on the `pno.lh` line"
+  }
+]

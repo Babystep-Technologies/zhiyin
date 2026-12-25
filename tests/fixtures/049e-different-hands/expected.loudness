@@ -1,0 +1,6 @@
+# Contract 0.9, section 6, 049e-different-hands.
+# staff bar start pitch loudness
+pno.rh 1 0 C5 96
+pno.rh 1 1/2 D5 66
+pno.lh 1 0 C3 52
+pno.lh 1 1/2 D3 66

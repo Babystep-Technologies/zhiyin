@@ -113,8 +113,84 @@ pub struct Staff {
     /// The key-signature timeline, used for printing. Empty means no signature.
     #[serde(default)]
     pub keys: Vec<KeySpan>,
+    /// The dynamics written on this staff, in order (contract 0.9, D13).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub dynamics: Vec<Dynamic>,
     /// Exactly one voice per staff until 1.1.
     pub voices: Vec<Voice>,
+}
+
+/// How loud the music is from one place on (contract 0.9, D4, D5). On a part with two staves it
+/// sets both, unless the other staff has its own at the same moment.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Dynamic {
+    /// Where an event of its staff starts.
+    #[serde(with = "time_serde")]
+    pub at: Time,
+    pub level: Level,
+    /// `p:rh`: for its own staff alone, on a part with two (Q10).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub one_hand: bool,
+}
+
+/// The eight dynamic words, from softest to loudest.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Level {
+    Ppp,
+    Pp,
+    P,
+    Mp,
+    Mf,
+    F,
+    Ff,
+    Fff,
+}
+
+impl Level {
+    pub const ALL: [Level; 8] = [
+        Level::Ppp,
+        Level::Pp,
+        Level::P,
+        Level::Mp,
+        Level::Mf,
+        Level::F,
+        Level::Ff,
+        Level::Fff,
+    ];
+
+    /// The word, as it is written and printed.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Level::Ppp => "ppp",
+            Level::Pp => "pp",
+            Level::P => "p",
+            Level::Mp => "mp",
+            Level::Mf => "mf",
+            Level::F => "f",
+            Level::Ff => "ff",
+            Level::Fff => "fff",
+        }
+    }
+}
+
+impl Part {
+    /// The dynamic in force on one staff at `time`: `mf` before the first one (contract 0.9, D4,
+    /// D5). A staff's own dynamic goes before one of the other staff at the same moment.
+    pub fn level_at(&self, staff: usize, time: Time) -> Level {
+        let mut found: Option<(Time, bool, Level)> = None;
+        for (i, s) in self.staves.iter().enumerate() {
+            let here = s.dynamics.iter().rev();
+            let last = here
+                .filter(|d| d.at <= time && (i == staff || !d.one_hand))
+                .map(|d| (d.at, i == staff, d.level))
+                .next();
+            if last.map(|(at, own, _)| (at, own)) > found.map(|(at, own, _)| (at, own)) {
+                found = last;
+            }
+        }
+        found.map_or(Level::Mf, |(_, _, level)| level)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -693,6 +769,12 @@ impl Piece {
             }
             for staff in &part.staves {
                 validate_staff(staff, &mut ids)?;
+                if part.staves.len() == 1 && staff.dynamics.iter().any(|d| d.one_hand) {
+                    return Err(Invalid(format!(
+                        "staff {}: a dynamic for one hand is on a part with one staff",
+                        staff.id
+                    )));
+                }
             }
         }
         Ok(())
@@ -757,6 +839,20 @@ fn validate_staff(staff: &Staff, ids: &mut std::collections::HashSet<u32>) -> Re
                     span.from_bar
                 ));
             }
+        }
+    }
+    // Invariant 16 (contract 0.9, D13): dynamics are in order, one at a time, each where an event
+    // starts.
+    if staff.dynamics.windows(2).any(|w| w[0].at >= w[1].at) {
+        return err("its dynamics are not in order, one at a time".into());
+    }
+    for d in &staff.dynamics {
+        let events = staff.voices.iter().flat_map(|v| &v.events);
+        if !events.into_iter().any(|e| e.at.time == d.at) {
+            return err(format!(
+                "the dynamic at {} is not where an event starts",
+                fmt_time(d.at)
+            ));
         }
     }
     if staff.voices.len() != 1 {
@@ -1249,6 +1345,7 @@ mod tests {
                         time,
                     }],
                     keys: Vec::new(),
+                    dynamics: Vec::new(),
                     voices: vec![Voice { events }],
                 }],
             }],
@@ -1825,5 +1922,51 @@ mod tests {
             assert!(!ok(half(true, &[mark]), half(false, &[])));
             assert!(ok(half(true, &[]), half(false, &[mark])));
         }
+    }
+
+    #[test]
+    fn invariant_16_dynamics_are_in_order_where_events_start() {
+        let c4 = EventKind::Rest {
+            length: Ratio::new(1, 2),
+            written: Some(Duration { base: 2, dots: 0 }),
+            style: RestStyle::Normal,
+        };
+        let ok = |places: &[(i64, i64)], one_hand| {
+            let mut piece = one_bar(vec![c4.clone(), c4.clone()]);
+            piece.parts[0].staves[0].dynamics = places
+                .iter()
+                .map(|&(n, d)| Dynamic {
+                    at: Ratio::new(n, d),
+                    level: Level::P,
+                    one_hand,
+                })
+                .collect();
+            piece.validate().is_ok()
+        };
+        assert!(ok(&[(0, 1), (1, 2)], false));
+        // Out of order, twice in one place, where nothing starts, after the end.
+        assert!(!ok(&[(1, 2), (0, 1)], false));
+        assert!(!ok(&[(0, 1), (0, 1)], false));
+        assert!(!ok(&[(1, 4)], false));
+        assert!(!ok(&[(1, 1)], false));
+        // One hand's own needs a part with two staves.
+        assert!(!ok(&[(0, 1)], true));
+    }
+
+    #[test]
+    fn a_dynamic_holds_for_both_staves_unless_it_is_for_one() {
+        let mut part = one_bar(Vec::new()).parts.remove(0);
+        part.staves.push(part.staves[0].clone());
+        let d = |n, level, one_hand| Dynamic {
+            at: Ratio::new(n, 4),
+            level,
+            one_hand,
+        };
+        part.staves[0].dynamics = vec![d(0, Level::P, true), d(2, Level::F, false)];
+        part.staves[1].dynamics = vec![d(1, Level::Pp, false), d(2, Level::Mp, false)];
+        let at = |staff, n| part.level_at(staff, Ratio::new(n, 4));
+        assert_eq!([at(0, 0), at(1, 0)], [Level::P, Level::Mf]);
+        assert_eq!([at(0, 1), at(1, 1)], [Level::Pp, Level::Pp]);
+        assert_eq!([at(0, 2), at(1, 3)], [Level::F, Level::Mp]);
     }
 }

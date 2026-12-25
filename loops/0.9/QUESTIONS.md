@@ -79,3 +79,15 @@ D3 allows both: tenuto goes on the first note of a tie and staccato on the last,
 **Recommendation:** keep the error. The two marks ask for opposite things from one sound, and the text can be written without the line. Allowing it later breaks no piece.
 
 **Answer (Marshall, 2026-12-24):** "let's keep it as an error (not allowed) and also update the contract to reflect the decision". D3, D15 and the fixture 048-E0216-tie say so now.
+
+## Q12 · 2026-12-24 · F66 · a dynamic before a note that a tie holds
+
+`C4/2~ p C4/2`: the contract does not say. The second C does not start there, and invariant 16 puts a dynamic where an event starts, so F66 makes it an error (E0219): "the note after `p` is held by a tie, so it does not start there", help "write `p` before the first note of the tie, or before the next note".
+
+**Recommendation:** keep the error. A piano cannot change a note that is sounding, and if the other hand plays there, the dynamic can be written in its line.
+
+## Q13 · 2026-12-24 · F66 · browser test P40 and the new message for `let f`
+
+Section 6 changes the message to "`f` is a dynamic, so it cannot name a chord". P40 in `playground/tests/grace.spec.mjs` asks for the word "dynamics" in that message, and is not among the approved changes. Until it is, `let f` keeps its old message and `042-E0118-dynamic` is unchanged, so F66 is not marked as passed.
+
+**Recommendation:** change the word in P40 from "dynamics" to "dynamic". The test still checks the same error at the same place.

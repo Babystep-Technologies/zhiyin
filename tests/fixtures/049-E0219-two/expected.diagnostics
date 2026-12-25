@@ -1,0 +1,9 @@
+[
+  {
+    "code": "E0219",
+    "severity": "error",
+    "line": 1,
+    "column": 11,
+    "message": "this note already has a dynamic, `p`"
+  }
+]

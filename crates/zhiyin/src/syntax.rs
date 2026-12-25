@@ -7,7 +7,7 @@
 
 use crate::Diagnostic;
 use std::collections::HashSet;
-use zy_ir::{Finger, Key, Letter, Mark, Mode, OrnamentStyle, Place, Sign, Span, TimeSig};
+use zy_ir::{Finger, Key, Letter, Level, Mark, Mode, OrnamentStyle, Place, Sign, Span, TimeSig};
 
 /// An ornament as written, `!prall`: which one, and where its `!` is.
 pub type OrnamentSyntax = (Sign, Span);
@@ -224,6 +224,47 @@ pub enum BarItem {
     BarRest(Span),
 }
 
+impl BarItem {
+    fn span(&self) -> Span {
+        match self {
+            BarItem::Grace(g) => g.span,
+            BarItem::Use(u) => u.span,
+            BarItem::Repeat(r) => r.span,
+            BarItem::Chord(c) => c.span,
+            BarItem::Note(n) => n.span,
+            BarItem::Rest(r) => r.span,
+            BarItem::BarRest(span) => *span,
+        }
+    }
+}
+
+/// A dynamic as written, `p` or `p:rh` (contract 0.9, D4, D5).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DynamicSyntax {
+    pub level: Level,
+    /// The hand it is for, when it is for one.
+    pub hand: Option<Hand>,
+    /// The bar and the item of `StaffLine::bars` it stands before.
+    pub bar: usize,
+    pub item: usize,
+    pub span: Span,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Hand {
+    Right,
+    Left,
+}
+
+impl std::fmt::Display for Hand {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Hand::Right => "rh",
+            Hand::Left => "lh",
+        })
+    }
+}
+
 /// `name: bar | bar | …`, one line of source.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StaffLine {
@@ -232,6 +273,8 @@ pub struct StaffLine {
     pub bars: Vec<Vec<BarItem>>,
     /// Every `|` in the line, in order: bar k is closed by `pipes[k]`, if any.
     pub pipes: Vec<Span>,
+    /// The dynamics among the notes, in order.
+    pub dynamics: Vec<DynamicSyntax>,
 }
 
 /// `block [range] { staff lines }`.
@@ -1273,6 +1316,30 @@ fn parse_chord(
                 }
             }
             Tok::Note(n) => notes.push(n.clone()),
+            // E0219: `[C4 p E4]/1`.
+            Tok::Name(word) if is_dynamic(word) => {
+                let at = match hand_after(source, toks, &mut j, *sp) {
+                    Ok((_, at)) => at,
+                    Err(_) => *sp,
+                };
+                let ends = toks[*i..]
+                    .iter()
+                    .find(|(t, _)| matches!(t, Tok::ChordEnd { .. } | Tok::Newline));
+                let help = match ends {
+                    _ if in_let => {
+                        format!("write it where you use the chord, before its name: `{word} tri/1`")
+                    }
+                    Some((Tok::ChordEnd { .. }, end)) => moved_out(source, open.start, end.end, at),
+                    _ => format!("such as `{word} [C4 E4]/1`"),
+                };
+                diags.push(err(
+                    source,
+                    "E0219",
+                    at,
+                    "a dynamic goes before the chord",
+                    Some(&help),
+                ));
+            }
             // E0113: `[C4 bass E]` has no quality. The bass is read, so nothing else is reported.
             Tok::Name(word) if notes.len() == 1 && named.is_none() && word == "bass" => {
                 diags.push(err(
@@ -1590,6 +1657,7 @@ fn staff_line(
         staff_span: *span,
         bars: vec![Vec::new()],
         pipes: Vec::new(),
+        dynamics: Vec::new(),
     };
     // Where each token would go, with the number of errors before it was read: a place whose
     // token gave an error holds a note that could not be read (see `grace_places`), unless the
@@ -1904,7 +1972,17 @@ fn staff_line(
                 break;
             }
             Tok::Name(word) if is_dynamic(word) => {
-                diags.push(dynamic_in_bar(source, word, *span));
+                let level = level(word).expect("a dynamic word");
+                match hand_after(source, toks, i, *span) {
+                    Ok((hand, span)) => line.dynamics.push(DynamicSyntax {
+                        level,
+                        hand,
+                        bar,
+                        item: line.bars[bar].len(),
+                        span,
+                    }),
+                    Err(d) => diags.push(d),
+                }
             }
             Tok::Name(word) => {
                 let after_bar_rest = matches!(
@@ -1958,7 +2036,112 @@ fn staff_line(
         line.bars.pop();
     }
     grace_places(source, &mut line, &unread, diags);
+    dynamic_places(source, &line, &unread, diags);
     line
+}
+
+/// Reads the `:rh` or `:lh` that may follow the dynamic at `toks[*i]`, leaving `*i` on its last
+/// token: the hand, and the span of the whole. E0219 for anything else after the `:`.
+fn hand_after(
+    source: &str,
+    toks: &[(Tok, Span)],
+    i: &mut usize,
+    word: Span,
+) -> Result<(Option<Hand>, Span), Diagnostic> {
+    let Some((Tok::Colon, colon)) = toks.get(*i + 1) else {
+        return Ok((None, word));
+    };
+    *i += 1;
+    let mut end = colon.end;
+    let mut hand = None;
+    if let Some((tok, at)) = toks.get(*i + 1).filter(|(_, at)| at.start == colon.end)
+        && !matches!(tok, Tok::Newline | Tok::RBrace | Tok::Pipe)
+    {
+        *i += 1;
+        end = at.end;
+        hand = match &source[at.start as usize..at.end as usize] {
+            "rh" => Some(Hand::Right),
+            "lh" => Some(Hand::Left),
+            _ => None,
+        };
+    }
+    let span = Span {
+        start: word.start,
+        end,
+    };
+    if hand.is_some() && colon.start == word.end {
+        return Ok((hand, span));
+    }
+    let text = &source[word.start as usize..word.end as usize];
+    Err(err(
+        source,
+        "E0219",
+        span,
+        &format!(
+            "`{}` is not a dynamic",
+            &source[span.start as usize..span.end as usize]
+        ),
+        Some(&format!(
+            "`{text}:rh` is for the right hand alone and `{text}:lh` for the left"
+        )),
+    ))
+}
+
+/// Checks that each dynamic has something to start on (E0219, contract 0.9, D4). `unread` is as in
+/// `grace_places`: what stands there has its own error.
+fn dynamic_places(
+    source: &str,
+    line: &StaffLine,
+    unread: &HashSet<(usize, usize)>,
+    diags: &mut Vec<Diagnostic>,
+) {
+    let text = |at: Span| &source[at.start as usize..at.end as usize];
+    for (k, d) in line.dynamics.iter().enumerate() {
+        let place = (d.bar, d.item);
+        let word = text(d.span);
+        let bar = line.bars.get(d.bar).map_or(&[][..], Vec::as_slice);
+        let before = d.item.checked_sub(1).and_then(|j| bar.get(j));
+        let earlier = line.dynamics[..k].iter().find(|e| (e.bar, e.item) == place);
+        let mut wrong = |message: &str, help: Option<&str>| {
+            diags.push(err(source, "E0219", d.span, message, help));
+        };
+        match (bar.get(d.item), earlier) {
+            _ if unread.contains(&place) => {}
+            (Some(_), Some(e)) => wrong(
+                &format!("this note already has a dynamic, `{}`", text(e.span)),
+                None,
+            ),
+            // One error for `C4/1 p f`, and the grace notes' own for `acciaccatura { D4 } p r/1`.
+            (None, Some(_)) => {}
+            (None | Some(BarItem::Rest(_) | BarItem::BarRest(_)), _)
+                if matches!(before, Some(BarItem::Grace(_))) => {}
+            (Some(_), None) => {
+                if let Some(BarItem::Grace(g)) = before {
+                    wrong(
+                        "a dynamic goes before the grace notes",
+                        Some(&format!(
+                            "`{word} {}`",
+                            source[g.span.start as usize..d.span.start as usize].trim_end()
+                        )),
+                    );
+                }
+            }
+            (None, None) => {
+                let on = before.map_or("C4/1", |b| text(b.span()));
+                let note_f = if word == "f" {
+                    "; for the note F, write `F`"
+                } else {
+                    ""
+                };
+                wrong(
+                    &format!("`{word}` has no note after it in this bar"),
+                    Some(&format!(
+                        "a dynamic goes before the note it starts on: `{word} {on}`{note_f}"
+                    )),
+                );
+            }
+        }
+    }
 }
 
 /// False for a word that is plainly not a note, even a misspelled one: a mark, a stray `~`, a
@@ -2032,6 +2215,16 @@ fn grace(source: &str, toks: &[(Tok, Span)], i: &mut usize, long: bool) -> Grace
             _ => None,
         }) else {
             let text = &source[span.start as usize..span.end as usize];
+            if is_dynamic(text) {
+                let end = toks[close].1.end;
+                return Grace::Inside(err(
+                    source,
+                    "E0219",
+                    *span,
+                    "a dynamic goes before the grace notes",
+                    Some(&moved_out(source, keyword.start, end, *span)),
+                ));
+            }
             return Grace::Inside(err(
                 source,
                 "E0213",
@@ -2283,7 +2476,7 @@ fn header(source: &str, file: &mut File, line: &[(Tok, Span)]) -> Option<Diagnos
                         source,
                         "E0323",
                         *name_span,
-                        &kept_for_dynamics(name),
+                        &format!("`{name}` is a dynamic, so it cannot name a part"),
                         Some(&format!("choose another name, such as `{other}`")),
                     )
                 })
@@ -2396,7 +2589,15 @@ fn unknown_use(source: &str, word: &str, span: Span) -> Option<Diagnostic> {
     }
     use_word(word, &HashSet::from([name.to_string()]), span)?;
     if is_dynamic(name) {
-        return Some(dynamic_in_bar(source, name, sub_span(span, 0, at)));
+        return Some(err(
+            source,
+            "E0219",
+            sub_span(span, 0, at),
+            &format!("`{name}` is a dynamic, so it takes no length or tie"),
+            Some(&format!(
+                "write it before the note it starts on, such as `{name} C4/1`"
+            )),
+        ));
     }
     Some(err(
         source,
@@ -2463,24 +2664,30 @@ fn arrives(what: &str) -> String {
 
 /// The eight dynamic words, kept for 0.9 so that no piece breaks then (contract 0.7, D12).
 fn is_dynamic(word: &str) -> bool {
-    matches!(word, "ppp" | "pp" | "p" | "mp" | "mf" | "f" | "ff" | "fff")
+    level(word).is_some()
 }
 
-/// Why a dynamic word cannot name a chord (E0118) or a part (E0323).
+fn level(word: &str) -> Option<Level> {
+    Level::ALL.into_iter().find(|l| l.as_str() == word)
+}
+
+/// The text from `from` to `to` with the dynamic at `at` moved in front of it: `p [C4 E4]/1`.
+fn moved_out(source: &str, from: u32, to: u32, at: Span) -> String {
+    let text = |a: u32, b: u32| &source[a as usize..b as usize];
+    let (before, after) = (text(from, at.start), text(at.end, to));
+    format!(
+        "`{} {}{}`",
+        text(at.start, at.end),
+        before,
+        after.trim_start()
+    )
+}
+
+/// Why a dynamic word cannot name a chord (E0118).
 fn kept_for_dynamics(word: &str) -> String {
     format!(
         "`{word}` is kept for dynamics, which arrive in {}",
         version_of("dynamics")
-    )
-}
-
-/// E0208: a dynamic word in a bar. A bare `f` may have been meant as the note F.
-fn dynamic_in_bar(source: &str, word: &str, span: Span) -> Diagnostic {
-    later(
-        source,
-        span,
-        &arrives("dynamics"),
-        (word == "f").then_some("for the note F, write `F`"),
     )
 }
 
@@ -2490,16 +2697,7 @@ fn later_in_word(word: &str) -> Option<(usize, String)> {
     if base == "_" {
         return Some((0, arrives("hidden rests")));
     }
-    if let Some(name) = word.strip_prefix('!') {
-        if is_dynamic(name) {
-            return Some((
-                0,
-                format!(
-                    "dynamics are written without `!`: `{name}`; they arrive in {}",
-                    version_of("dynamics")
-                ),
-            ));
-        }
+    if word.starts_with('!') {
         return Some((0, arrives("marks and slurs")));
     }
     word.char_indices().find_map(|(at, c)| match c {
@@ -3394,7 +3592,30 @@ fn mark_name(source: &str, name: &str, at: Span) -> Result<Sort, Diagnostic> {
         "sfz" => return Ok(Sort::Played(Mark::Sforzando)),
         _ => {}
     }
-    if name != "fermata" && !is_dynamic(name) {
+    if is_dynamic(name) {
+        // The note it was written after, if there is one.
+        let line = source[..at.start as usize].rsplit(['\n', '|', '{']).next();
+        let before = line.unwrap_or("").trim_end();
+        let from = match before.rfind(['[', ']']) {
+            Some(n) if before[n..].starts_with(']') && !before[n..].contains(' ') => {
+                before.rfind('[').unwrap_or(n)
+            }
+            _ => before.rfind(char::is_whitespace).map_or(0, |n| n + 1),
+        };
+        let on = Some(&before[from..])
+            .filter(|t| t.starts_with(|c: char| c == '[' || c.is_ascii_uppercase()));
+        let on = on
+            .filter(|_| !in_brackets(source, at.start as usize))
+            .unwrap_or("C4/1");
+        return Err(err(
+            source,
+            "E0120",
+            at,
+            &format!("dynamics are written without `!`: `{name}`"),
+            Some(&format!("before the note they start on: `{name} {on}`")),
+        ));
+    }
+    if name != "fermata" {
         let help = match mark_near_miss(name) {
             Some(("", help)) => help.to_string(),
             Some((meant, _)) => format!("did you mean `!{meant}`?"),

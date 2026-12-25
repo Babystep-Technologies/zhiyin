@@ -1,9 +1,0 @@
-[
-  {
-    "code": "E0208",
-    "severity": "error",
-    "line": 1,
-    "column": 9,
-    "message": "dynamics arrive in 0.9"
-  }
-]

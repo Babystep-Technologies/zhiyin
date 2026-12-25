@@ -4,7 +4,7 @@
     "severity": "error",
     "line": 1,
     "column": 6,
-    "message": "`mf` is kept for dynamics, which arrive in 0.9",
+    "message": "`mf` is a dynamic, so it cannot name a part",
     "help": "choose another name, such as `fl`"
   }
 ]

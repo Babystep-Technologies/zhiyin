@@ -1,12 +1,5 @@
 [
   {
-    "code": "E0208",
-    "severity": "error",
-    "line": 1,
-    "column": 29,
-    "message": "dynamics arrive in 0.9"
-  },
-  {
     "code": "E0320",
     "severity": "error",
     "line": 1,

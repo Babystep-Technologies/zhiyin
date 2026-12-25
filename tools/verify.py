@@ -6,7 +6,7 @@ Layers (see zhiyin-studio/loops/LOOP-DESIGN.md, section 6):
   3 snapshots       cargo test (tests/snapshots, via insta; never updated here)
   4 schema          MusicXML validates against the official XSD
   5 reader          music21 and mido read the outputs; they must equal expected.notes, and
-                    expected.rests, .names, .marks and .loudness where those exist
+                    expected.rests, .names, .marks, .loudness and .directions where those exist
   6 diagnostics     diagnostics.json equals expected.diagnostics
   7 render          Verovio renders every score (skipped with --no-render)
   8 playground      browser tests P1-P7 in headless Chromium via Playwright
@@ -209,15 +209,24 @@ def check_sound_wav(d: Path, out: Path, wav: bytes) -> dict:
     seconds = lambda whole: float(whole) * 4 * 60 / tempo  # a whole note is four quarters
     notes = oracle.load_expected(d / "expected.notes")
     rests = oracle.load_expected_rests(d / "expected.rests") if (d / "expected.rests").exists() else []
+    # A note softer than `mf` (80) may be as much quieter as its loudness number says: a sound's
+    # size goes with the square of the number (contract 0.9, D4).
+    loudness = {}
+    if (d / "expected.loudness").exists():
+        rows = [l.split() for l in (d / "expected.loudness").read_text().splitlines() if l.strip() and not l.startswith("#")]
+        loudness = {(staff, start, pitch): int(v) for staff, _, start, pitch, v in rows}
     problems = []
     for n in notes:
+        letter, alter, octave = n["pitch"]
+        spelled = f"{letter}{'#' * alter}{'b' * -alter}{octave}"
+        floor = NOTE_FLOOR * min(1, loudness.get((n["staff"], str(n["start"]), spelled), 80) / 80) ** 2
         t, length = seconds(n["start"]), seconds(n["length"])
         end = t + min(0.15, length)
         if end - (t + 0.05) < 0.02:
             continue  # too short to measure
         loud = rms(left, t + 0.05, end)
-        if loud < NOTE_FLOOR:
-            problems.append(f"{n['staff']} bar {n['bar']}: the note at {t:.2f} s is not heard (loudness {loud:.4f}, needs {NOTE_FLOOR})")
+        if loud < floor:
+            problems.append(f"{n['staff']} bar {n['bar']}: the note at {t:.2f} s is not heard (loudness {loud:.4f}, needs {floor:.4f})")
     for r in rests:
         t, length = seconds(r["start"]), seconds(r["length"])
         if length < 0.4:

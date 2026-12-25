@@ -1,9 +1,10 @@
 [
   {
-    "code": "E0208",
+    "code": "E0120",
     "severity": "error",
     "line": 1,
     "column": 14,
-    "message": "dynamics are written without `!`: `p`; they arrive in 0.9"
+    "message": "dynamics are written without `!`: `p`",
+    "help": "before the note they start on: `p C4/1`"
   }
 ]

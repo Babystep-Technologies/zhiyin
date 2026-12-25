@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0219",
+    "severity": "error",
+    "line": 1,
+    "column": 13,
+    "message": "a dynamic goes before the chord",
+    "help": "`p [C4 E4]/1`"
+  }
+]

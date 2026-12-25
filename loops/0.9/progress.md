@@ -27,3 +27,13 @@
 ## Q10 and Q11 answered · 2026-12-24
 
 Q10: `p:rh` and `p:lh` (D5); 049i, 050g and two E0219 rows are proposed in the contract for F66 and F67. Q11: the error stays; new fixture 048-E0216-tie, which passed as it was built.
+
+## F66 · 2026-12-24 · dynamics
+
+The eight words set the loudness of a part from the note they stand before; `p:rh` and `p:lh` set one hand (Q10). They are kept beside the bar's items in `syntax.rs` (`StaffLine::dynamics`), so carrying, bar lengths and barline splits did not change. `Staff.dynamics` in the Core IR (invariant 16) says what is written; `Part::level_at` says which one holds on a staff. The oracle reads the loudness from where each word is printed; `expected.directions` is a new check (`5-directions`).
+
+- **`000-harness-broken-loudness` is now caught by `5-loudness` and nothing else**, as F65 asked to confirm.
+- **More than the fixtures:** 61 random pieces (most with two hands and a violin, marks, ties, graces in both styles) sound the same from the score and from the MIDI file.
+- **Seen in Verovio:** a plain dynamic written in the left hand while the right holds a note prints between the staves at the right moment.
+- **Listening check:** a note softer than `mf` may be quieter by the square of its loudness number; `ppp` measured 16 decibels below `mf`, and the rule gives 17.
+- **Q12** (new, not blocking): a dynamic before a tied note is an error. **Q13** (new, blocking the last fixture): P40 asks for a word the approved message no longer has.

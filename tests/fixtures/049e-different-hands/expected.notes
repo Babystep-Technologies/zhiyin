@@ -1,0 +1,6 @@
+# Contract 0.9, section 6, 049e-different-hands.
+# staff   bar  start  length  pitch   (start counts from the beginning of the piece, in whole notes)
+pno.rh 1 0 1/2 C5
+pno.rh 1 1/2 1/2 D5
+pno.lh 1 0 1/2 C3
+pno.lh 1 1/2 1/2 D3

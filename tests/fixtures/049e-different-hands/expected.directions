@@ -1,0 +1,5 @@
+# Contract 0.9, section 6, 049e-different-hands.
+# staff bar start mark place
+pno.rh 1 0 f above
+pno.lh 1 0 p below
+pno.rh 1 1/2 mp below

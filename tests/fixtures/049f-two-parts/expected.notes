@@ -1,0 +1,4 @@
+# Contract 0.9, section 6, 049f-two-parts.
+# staff   bar  start  length  pitch   (start counts from the beginning of the piece, in whole notes)
+vn 1 0 1 C5
+vc 1 0 1 C3

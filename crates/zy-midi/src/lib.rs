@@ -5,12 +5,28 @@
 //! named after the part, on its own channel, with its General MIDI program.
 
 use zy_ir::{
-    Duration, EventKind, Mark, Ornament, OrnamentStyle, Piece, Pitch, Sign, Time, midi_channel,
+    Duration, EventKind, Level, Mark, Ornament, OrnamentStyle, Piece, Pitch, Sign, Time,
+    midi_channel,
 };
 
 pub const TICKS_PER_QUARTER: i64 = 960;
-/// How loud a note is with no mark: `mf` (contract 0.9, D4).
-const PLAIN: u8 = 80;
+/// How loud a note is with no mark and no dynamic: `mf` (contract 0.9, D4).
+const PLAIN: u8 = velocity_of(Level::Mf);
+
+/// The MIDI loudness of a dynamic (contract 0.9, D4). The softest ones are louder than the usual
+/// numbers, which on our piano are close to silence.
+const fn velocity_of(level: Level) -> u8 {
+    match level {
+        Level::Ppp => 30,
+        Level::Pp => 40,
+        Level::P => 52,
+        Level::Mp => 66,
+        Level::Mf => 80,
+        Level::F => 96,
+        Level::Ff => 112,
+        Level::Fff => 127,
+    }
+}
 
 /// One sounding note, as the MIDI file will contain it. Used for snapshots and checks.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -109,7 +125,7 @@ pub fn written_notes(piece: &Piece) -> (Vec<MidiNote>, Vec<(usize, Ornament)>) {
     // last written piece sounds, which is the part the mark shortens (D3).
     let mut early: Vec<(usize, Mark, i64)> = Vec::new();
     for (i, part) in piece.parts.iter().enumerate() {
-        for staff in &part.staves {
+        for (si, staff) in part.staves.iter().enumerate() {
             for voice in &staff.voices {
                 // Notes tied into the next event, as indexes into `out`: that event's note of the
                 // same key goes on sounding instead of starting again.
@@ -138,6 +154,8 @@ pub fn written_notes(piece: &Piece) -> (Vec<MidiNote>, Vec<(usize, Ornament)>) {
                             .into_iter()
                             .collect(),
                     };
+                    // Grace notes take the dynamic of their main note, but not its marks.
+                    let level = velocity_of(part.level_at(si, event.at.time));
                     let mut start = to_ticks(event.at.time);
                     let mut length = to_ticks(event.kind.length());
                     let modern = piece.ornaments == OrnamentStyle::Modern
@@ -168,7 +186,7 @@ pub fn written_notes(piece: &Piece) -> (Vec<MidiNote>, Vec<(usize, Ornament)>) {
                                 key: pitch.midi() as u8,
                                 start: start - (count - j as i64) * each,
                                 length: each,
-                                velocity: PLAIN,
+                                velocity: level,
                             });
                         }
                     } else if !graces.is_empty() {
@@ -196,14 +214,14 @@ pub fn written_notes(piece: &Piece) -> (Vec<MidiNote>, Vec<(usize, Ornament)>) {
                                 key: pitch.midi() as u8,
                                 start: start + j as i64 * each,
                                 length: each,
-                                velocity: PLAIN,
+                                velocity: level,
                             });
                         }
                         start += count * each;
                         length -= count * each;
                     }
                     let marks = event.kind.marks();
-                    let velocity = loudness(PLAIN, marks);
+                    let velocity = loudness(level, marks);
                     let mut next_open = Vec::new();
                     let mut sounding = Vec::new();
                     for (pitch, tie_next) in pitches {
