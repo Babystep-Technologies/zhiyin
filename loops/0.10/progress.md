@@ -6,3 +6,4 @@
 - **Prototype of the five rules** in Python on the Minuet (16 bars), the Invention's first bar and "Greensleeves", rendered with our SoundFont. Duration contrast bends the tempo by -1.7 to +3.3 percent in the Minuet and up to 6 percent in "Greensleeves"; the final ritard adds 0.75 s to the Minuet's 25.71 s. Nobody has judged them by ear yet.
 - **Contract texts** that use only existing syntax were tried on the 0.9.0 compiler and compile. The expected seconds of 061a, 061b and 062 come from a separate script, not from the prototype.
 - **What the version would touch:** 244 approved sound snapshots if the rules changed `score.mid`; none with a second file (D4).
+- **Same day, Marshall:** `perform plain` is out of the draft (Q2). The rules are always on; `zy piece.zy --written` gives the written sound.

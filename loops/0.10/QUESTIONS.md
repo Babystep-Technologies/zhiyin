@@ -12,11 +12,11 @@ Some guitar music prints a plain treble clef and leaves the octave unsaid. Ours 
 
 ## Q2 · 2026-12-25 · Gate A · are the rules on for every piece?
 
-**Recommendation:** yes, with one line, `perform plain`, that turns them all off. A beginner then hears a played piece without asking for it, which is what the white paper plans ("built-in defaults"). The line is for hearing exactly what is written, for sending the notes to other music software, and for comparing the two.
+**First recommendation:** yes, with one line in the text, `perform plain`, that turns them all off.
 
-The approved sound files do not change: today's written sound stays as a file of its own, and the performance is a second file made from it. Play, `zy play` and `zy piece.zy` use the performance.
+**Marshall, 2026-12-25:** "One main thesis for zhiyin is to generate human like sounds, would `perform plain` contradict that thesis?" and then "yes, take `perform plain` out and update the draft".
 
-The alternatives: off until asked for (nobody would find them), or on with no way to turn them off.
+**Answer:** the rules are on for every piece, and nothing in the language turns them off. A `.zy` file describes the music; hearing it as a machine would play it is a wish of tools. So the written sound stays as a second file, which our tests use and `zy piece.zy --written` gives to other music software. Strengths for each rule, 0 included, can come with the `perform` settings in 1.6. The approved sound files do not change.
 
 ## Q3 · 2026-12-25 · Gate A · how big is the gap between plain notes?
 
@@ -38,7 +38,7 @@ In bar 1 of the Minuet the quarter note becomes 3 percent longer and the eighths
 
 ## Q7 · 2026-12-25 · Gate A · when does a piece slow down at its end?
 
-**Recommendation:** in a piece of 8 bars or more, over the next-to-last bar, to three quarters of the tempo. A written *rit.* goes to two thirds, so this one is gentler. Short snippets, which is most of what people type in the playground, never slow down. If you write any tempo word or fermata in the last two bars, your ending is the one that plays. A piece meant to loop needs `perform plain`.
+**Recommendation:** in a piece of 8 bars or more, over the next-to-last bar, to three quarters of the tempo. A written *rit.* goes to two thirds, so this one is gentler. Short snippets, which is most of what people type in the playground, never slow down. If you write any tempo word or fermata in the last two bars, your ending is the one that plays. A piece meant to loop stays steady if a tempo stands in its last two bars, such as `a-tempo` before the last bar. That also prints *a tempo*; there is no silent way until the settings of 1.6.
 
 ## Q8 · 2026-12-25 · Gate A · one version, or two?
 

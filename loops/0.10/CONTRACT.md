@@ -1,6 +1,6 @@
 # Version 0.10 contract: performance and guitar
 
-**Status:** draft for Gate A, 2026-12-25. Nothing is built. The draft assumes the recommendations of `QUESTIONS.md`.
+**Status:** draft for Gate A, 2026-12-25. Nothing is built. The draft assumes the recommendations of `QUESTIONS.md`. Changed the same day at Marshall's word: no `perform plain` (Q2).
 
 **Process:** the same loop as 0.1 to 0.9: a contract approved by Marshall (Gate A), one feature per session checked by `./verify`, an independent evaluation, then `VERIFY.md` and Gate B. Scope: version 0.10 of the implementation plan ("Performance and guitar"; white paper, "The performance model"). **Gate A approves F73 to F81 in full, the Core IR changes (D13), the second sound file (D4), and the changes to approved tests and tools listed in section 6.**
 
@@ -12,13 +12,13 @@ A piece sounds played, not typed. Plain notes get a small gap, high notes are a 
 
 - **Guitar** (D1, D2): name, sound, clef.
 - **"Grow to `ff`, then suddenly `p`"** (D3): `cresc { … } ff | p`.
-- **The performance** (D4, D5): on for every piece, kept apart from the written sound, and `perform plain` to turn it off.
+- **The performance** (D4, D5): on for every piece, and kept apart from the written sound.
 - **Five rules** (D6 to D10): the gap between plain notes, and the plan's four: high loud, the left hand under the melody, duration contrast, final ritard.
 - **Core IR** (D13), **errors** (D14), **playground and Spotlight** (D15).
 
 ## 3. Out of scope (later versions)
 
-Settings for each rule and presets (`perform` with a block, 1.6); phrase arch, punctuation, melodic charge, *rubato* and swing; a melody that starts earlier than its accompaniment (Q5); finding the melody inside a chord or in the left hand; balance between different instruments; guitar fingering, string numbers, plucking fingers, open strings, tablature, strumming, bends, a second voice, strings that ring on, and steel-string, electric or bass guitar; two dynamics in one place without a barline between them; the release dry run (Q9). No tutorial lessons (every lesson waits until V1 is ready).
+Turning the rules off or changing their strength in the text (`perform` settings and presets, 1.6); phrase arch, punctuation, melodic charge, *rubato* and swing; a melody that starts earlier than its accompaniment (Q5); finding the melody inside a chord or in the left hand; balance between different instruments; guitar fingering, string numbers, plucking fingers, open strings, tablature, strumming, bends, a second voice, strings that ring on, and steel-string, electric or bass guitar; two dynamics in one place without a barline between them; the release dry run (Q9). No tutorial lessons (every lesson waits until V1 is ready).
 
 ## 4. Decisions needed at Gate A
 
@@ -27,17 +27,17 @@ Settings for each rule and presets (`perform` with a block, 1.6); phrase arch, p
 | D1 | What a guitar's `E4` means (Q1) | The note you **hear**, as for every other instrument. `E4` is the open top string; the low open string is `E2`. The clef with the 8 puts it where guitarists read it, in the top space |
 | D2 | The guitar | `part gt guitar`: one staff, printed as "Guitar", the nylon-string guitar (General MIDI program 25), a treble clef with a small 8 below. Chords, named chords, ties, grace notes, ornaments and the 0.9 marks work as on any one-staff part. A finger number is E0325, as on the violin. There is no check of what one hand can reach |
 | D3 | `cresc { … } ff \| p` | A hairpin may have two dynamics after it if a barline (or the end of a block) stands between them: it arrives at the first, and the second starts suddenly on the next note. The same for `dim`, and for `cresc:rh`. The first must lie in the hairpin's direction. Without the barline, two dynamics in one place stay an error. In print the hairpin and its `ff` end a little before the barline: by three quarters of the last note's length, at most a dotted eighth. At the barline itself Verovio prints the two on top of each other |
-| D4 | Two sound files | The **written** sound is today's `score.mid`, unchanged: every approved note, length and loudness stays as it is. The **performance** is a second MIDI file made from it by the rules. The playground's Play, `zy play` and `zy piece.zy` use the performance. The harness command `zy build <input> --out <dir>` keeps writing `score.mid` and adds `performance.mid`. `compile(source)` keeps its signature; its `Output` gains `performance` beside `midi` |
-| D5 | On or off (Q2) | The rules are on for every piece. `perform plain` at the top of the file turns all of them off, and the performance is then the same as the written sound. Settings and presets come later under the same word |
+| D4 | Two sound files | The **written** sound is today's `score.mid`, unchanged: every approved note, length and loudness stays as it is. The **performance** is a second MIDI file made from it by the rules. The playground's Play, `zy play` and `zy piece.zy` use the performance. The harness command `zy build <input> --out <dir>` keeps writing `score.mid` and adds `performance.mid`. For other music software, `zy piece.zy --written` writes the written sound as `piece.mid` instead of the performance. `compile(source)` keeps its signature; its `Output` gains `performance` beside `midi` |
+| D5 | Always on (Q2) | Every piece is played with the rules, and the language has no word to turn them off: a `.zy` file describes the music, and a machine-like reading is a wish of tools, not of the piece. The writer still decides wherever a rule steps aside: tenuto and slurs (D6), different dynamics for the hands (D8), a written tempo or fermata (D9, D10) |
 | D6 | Rule 1: the gap (Q3) | A plain note stops early by an **eighth** of its last written length, at most 1/16 of a second. Slurred notes stay joined, tenuto keeps its full length, staccato, portato and the end of a slur keep their own (0.9), and a note under a fermata has no gap. An accented note has the gap. On a tie only the end is shortened. An ornament fills the shortened note. Grace notes have no gap |
 | D7 | Rule 2: high loud (Q4) | One step of MIDI loudness for every two semitones above C4, and one less for every two below, rounded toward C4: C5 +6, G5 +9, C3 -6. That is about 1 decibel an octave on our piano, a third of the published 3 |
 | D8 | Rule 3: the left hand under the melody (Q5) | On a piano the left hand plays 8 steps softer, half a dynamic word, in every bar in which the right hand sounds. Where the two hands have different dynamics or hairpins (`p:lh`, or `f` in one and `p` in the other), the writer has set the balance and the rule steps aside. Other instruments are left alone |
 | D9 | Rule 4: duration contrast (Q6) | Inside a bar, long notes get a little longer and short ones a little shorter; the bar keeps its length. All staves are read together: the bar is cut wherever a note starts, on any staff, and at its two ends. A piece of the bar that lasts 30, 200, 400 or 600 thousandths of a second changes by 0, -16.5, -10.5 or 0, with straight lines between and no change outside; then all the pieces are stretched evenly so that the bar lasts as long as before. The tempo track does the bending, so the hands stay together and no note moves in the bar. Even notes do not change. A bar with a `rit`, an `accel`, a fermata or a tempo that changes after the bar's start is left alone |
 | D10 | Rule 5: final ritard (Q7) | A piece of **8 bars or more** slows over its next-to-last bar to three quarters of the tempo, along the curve of `rit` (*q* = 3), and the last bar stays there. If the last two bars hold any written `tempo`, `rit`, `accel`, `a-tempo` or fermata, or the piece is still inside a `rit`, the writer has decided the ending and the rule does nothing. In those two bars there is no duration contrast. It prints nothing |
 | D11 | Order and limits | Loudness is the written one (dynamics, hairpins, marks, slurs), then D7, then D8. The rules never take a note below 30 or above 127; a note already softer than 30 keeps its loudness. "At most 1/16 of a second", and the speed of ornaments and grace notes, are measured at the written tempo. Grace and ornament notes each follow D7 with their own pitch, and D8 |
-| D12 | The score | Nothing the rules do appears in the MusicXML, and the Core IR holds only what is written. `./verify` compares the score with and without `perform plain` |
-| D13 | The Core IR (needs approval) | `Clef` gains `TrebleOctaveDown`. `Hairpin` gains `arrives: Option<Level>`, used only when another dynamic starts where the hairpin ends (D3). `Piece` gains `performance`, `Plain` for `perform plain`. All are left out of the JSON when not used, so no snapshot changes. **Invariant 17** also says: `arrives` lies in the hairpin's direction and stands only where the staff has a dynamic at the hairpin's end. Invariant 16, one dynamic at a time, stays |
-| D14 | Errors | New: **E0222** `perform` without a word, or with one zhiyin does not know. Wider: **E0203** a second `perform` line; **E0219** a hairpin with two dynamics that cannot arrive at the first. **E0305** names the guitar in its help, and **E0323** suggests `gt` for one. `perform` is kept as a name exactly as far as `ornaments` is |
+| D12 | The score | Nothing the rules do appears in the MusicXML, and the Core IR holds only what is written. Every existing score snapshot staying as it is shows this |
+| D13 | The Core IR (needs approval) | `Clef` gains `TrebleOctaveDown`. `Hairpin` gains `arrives: Option<Level>`, used only when another dynamic starts where the hairpin ends (D3). Both are left out of the JSON when not used, so no snapshot changes. **Invariant 17** also says: `arrives` lies in the hairpin's direction and stands only where the staff has a dynamic at the hairpin's end. Invariant 16, one dynamic at a time, stays |
+| D14 | Errors | No new codes. Wider: **E0219** a hairpin with two dynamics that cannot arrive at the first. **E0305** names the guitar in its help, and **E0323** suggests `gt` for one |
 | D15 | Playground | Play sounds the performance and Spotlight follows its tempo. All syntax gains a 0.10 section |
 
 **Where the rules come from.** D7, D9 and D10 follow the KTH rules ([Director Musices](https://www.diva-portal.org/smash/get/diva2:1246181/FULLTEXT01.pdf) lists them). The numbers of D9 are from Friberg's [formal description](https://www.researchgate.net/publication/239060393_Generative_Rules_for_Music_Performance_A_Formal_Description_of_a_Rule_System), read in an extract and not yet in the paper itself; F78 checks them against it first. D8 is our simple form of what pianists do: they play the melody louder ([Goebl 2001](https://iwk.mdw.ac.at/goebl/papers/Goebl_JASA2001_melodyLead.pdf)). The sizes in D6, D7, D8 and D10 are our own choices, to be judged by ear.
@@ -50,13 +50,13 @@ Settings for each rule and presets (`perform` with a block, 1.6); phrase arch, p
 | --- | --- | --- | --- |
 | F73 | Guitar (D1, D2): the third clef, MusicXML, sound, messages | `056a` to `056c`, all `056-E…`, `011-E0305`, `031e-E0305-piano` (changed) | none |
 | F74 | Two dynamics after a hairpin (D3): invariant 17 | `057a` to `057c`, all `057-E…` | none |
-| F75 | The performance file, `perform plain`, and the gap (D4 to D6, D11, D12); the oracle works out the performance of every fixture; one selftest case | `058a` to `058e`, all `058-E…`, selftest `000-harness-broken-performance` | none |
+| F75 | The performance file and the gap (D4 to D6, D11, D12), `--written`; the oracle works out the performance of every fixture; one selftest case | `058a` to `058d`, a `zy-cli` test, selftest `000-harness-broken-performance` | none |
 | F76 | High loud (D7) | `059a` to `059c` | F75 |
 | F77 | The left hand under the melody (D8) | `060a` to `060d` | F76 |
 | F78 | Duration contrast (D9), Spotlight's seconds | `061a` to `061d`, a `zy-wasm` test | F75 |
 | F79 | Final ritard (D10); one selftest case | `062a` to `062d`, a `zy-wasm` test, selftest `000-harness-broken-ritard` | F78 |
 | F80 | All rules together on real music | `063a` | F73, F77, F79 |
-| F81 | Playground: All syntax for 0.10, browser tests P54 to P59; `tools/verify.py` requires them | P54 to P59 | F73 to F80 |
+| F81 | Playground: All syntax for 0.10, browser tests P54 to P58; `tools/verify.py` requires them | P54 to P58 | F73 to F80 |
 
 ## 6. Expected results (to be approved)
 
@@ -104,13 +104,8 @@ The snapshot of the score shows sign G, line 2 and `<clef-octave-change>-1</clef
 | 058b beside the marks | `melody: C4/4- C C' C \| (C C C) C` | 0 1/4 (88); 1/4 7/32; 1/2 1/8; 3/4 7/32; 1 1/4; 5/4 1/4; 3/2 3/16; 7/4 7/32. All C4, 80 but the first |
 | 058c a tie, slowly | `tempo 60` ⏎ `melody: C4/2~ C/4 C` | 0 47/64 C4; 3/4 15/64 C4. All 80 |
 | 058d a trill | `melody: B3/2!tr r` | from 0, 3/64 each, ten notes: C4 B3, five times. All 80 |
-| 058e off | `perform plain` ⏎ `melody: C5/4 C3 C5/8 C C/4` | 0 1/4 C5; 1/4 1/4 C3; 1/2 1/8 C5; 5/8 1/8 C5; 3/4 1/4 C5. All 80. Seconds: 1/4 0.500; 1/2 1.000; 5/8 1.250; 1 2.000 |
 
-| Fixture | Input | Diagnostics |
-| --- | --- | --- |
-| 058-E0222-word | `perform loud` ⏎ `melody: C4/1` | E0222 1:9 "`loud` is not a way to perform", help "`perform plain`, or leave the line out" |
-| 058-E0222-none | `perform` ⏎ `melody: C4/1` | E0222 1:1 "`perform` needs a word", help "`perform plain`, or leave the line out" |
-| 058-E0203 | `perform plain` ⏎ `perform plain` ⏎ `melody: C4/1` | E0203 2:1 "how to perform is already set", help "keep one `perform` line, at the top of the file" |
+The `zy-cli` test: `zy piece.zy` on 058a writes notes of 7/32 in `piece.mid`, and with `--written` notes of 1/4.
 
 ### 059 high loud (F76)
 
@@ -176,8 +171,8 @@ Seconds in the performance: 3/4 1.607; 21/2 22.500; 45/4 24.324; 12 26.467 (writ
 | --- | --- | --- |
 | `011-E0305`, `031e-E0305-piano`, their fixtures and snapshots | help "use violin, flute, cello or piano" | help "use violin, flute, cello, guitar or piano" |
 | `tools/oracle.py` | reads the written sound | also reads the clef's octave, works out the performance of every fixture, and reads the two new files. Its checks of `score.mid` stay |
-| `tools/verify.py` | browser tests P1 to P5 and P7 to P53; 14 selftest checks; the listening check plays `score.mid` | P1 to P5 and P7 to P59; 16 checks; the listening check plays the performance and expects its lengths and loudness; the score with and without `perform plain` is the same |
-| Browser tests that press Play or follow Spotlight and check a time, a length or a loudness of the **written** sound | the text as it is | the same text with `perform plain` as its first line. No number in them changes. F75 lists each test in its commit; if one cannot be kept this way, that is a question for Marshall |
+| `tools/verify.py` | browser tests P1 to P5 and P7 to P53; 14 selftest checks; the listening check plays `score.mid` | P1 to P5 and P7 to P58; 16 checks; the listening check plays the performance and expects its lengths and loudness |
+| Browser tests that press Play or follow Spotlight and check a time, a length or a loudness of the **written** sound | the text as it is | the same text and the same numbers, read from the written sound, which the page gives to tests beside the performance. F75 lists each test in its commit; if one cannot be kept this way, that is a question for Marshall |
 | `spec/grammar-and-core-ir.md`, `spec/cli.md` | one MIDI file; four instruments | D1 to D14 |
 
 All other fixtures and every existing sound snapshot stay as they are.
@@ -186,17 +181,16 @@ All other fixtures and every existing sound snapshot stay as they are.
 
 | # | Steps | Expected |
 | --- | --- | --- |
-| P54 | Open All syntax | A 0.10 section above 0.9 with items `guitar`, `perform`, `sudden`; each example compiles with no errors |
+| P54 | Open All syntax | A 0.10 section above 0.9 with items `guitar`, `sudden`; each example compiles with no errors |
 | P55 | Type the 056a text | A treble clef with an 8 below, "Guitar" before the staff; Play sounds |
 | P56 | Type the 057a text | One hairpin, `ff` before the barline and `p` after it, not touching |
-| P57 | Type the 062a text and play it | The last note starts at 14.270 s; with `perform plain` on the first line, at 14.000 s |
+| P57 | Type the 062a text and play it | The last note starts at 14.270 s; in the written sound, at 14.000 s |
 | P58 | Play 062a with Spotlight on | At 14.1 s the note of bar 7 is lit, at 14.4 s the note of bar 8 |
-| P59 | Type `perform loud` above a good score | One error E0222 at 1:9; the last good score stays |
 
 ### All syntax for 0.10 (F81)
 
-A section `0.10`, summary "Performance: the sound of a player, and a guitar." with three items: `guitar` ("Guitar": "A nylon-string guitar. Write the note you hear; the 8 under the clef puts it where guitarists read it.", example `part gt guitar` ⏎ `gt: [E2 B2 E3 G3 B3 E4]/2 G4/4 A | B4/1`), `perform` ("Played, or plain": "Every piece is played with small gaps, a softer left hand and a slower ending. perform plain turns that off.", example `perform plain` ⏎ `melody: C5/4 D E F | G5/1`), `sudden` ("Suddenly soft": "A hairpin can arrive at one dynamic and the next bar can start with another.", example `melody: p cresc { C5/4 D E F } ff | p G5/1`).
+A section `0.10`, summary "Every piece is now played with small gaps, a softer left hand and a gentler ending. And there is a guitar." with two items: `guitar` ("Guitar": "A nylon-string guitar. Write the note you hear; the 8 under the clef puts it where guitarists read it.", example `part gt guitar` ⏎ `gt: [E2 B2 E3 G3 B3 E4]/2 G4/4 A | B4/1`), `sudden` ("Suddenly soft": "A hairpin can arrive at one dynamic and the next bar can start with another.", example `melody: p cresc { C5/4 D E F } ff | p G5/1`).
 
 ## 7. Done means
 
-F73 to F81 pass `./verify` with evidence; the evaluator's findings are fixed or accepted by Marshall; `VERIFY.md` is written; Marshall listens to the Minuet with and without `perform plain` and finds the playback musical (the plan's exit test); they complete `VERIFY.md` at Gate B; the version is set to 0.10.0 in the same commit as their approval, the playground builds to `/v0.10/`, and the tag `v0.10.0` is made when Marshall asks.
+F73 to F81 pass `./verify` with evidence; the evaluator's findings are fixed or accepted by Marshall; `VERIFY.md` is written; Marshall listens to the Minuet, as written and as performed (two sound files made for Gate B), and finds the playback musical (the plan's exit test); they complete `VERIFY.md` at Gate B; the version is set to 0.10.0 in the same commit as their approval, the playground builds to `/v0.10/`, and the tag `v0.10.0` is made when Marshall asks.

@@ -35,16 +35,13 @@
     },
     {
       "id": "F75",
-      "title": "The performance file, perform plain, and the gap (D4 to D6, D11, D12): the oracle works out the performance of every fixture; one selftest case",
+      "title": "The performance file and the gap (D4 to D6, D11, D12), --written: the oracle works out the performance of every fixture; one selftest case",
       "fixtures": [
         "058a",
         "058b",
         "058c",
         "058d",
-        "058e",
-        "058-E0222-word",
-        "058-E0222-none",
-        "058-E0203",
+        "zy-cli --written test",
         "000-harness-broken-performance"
       ],
       "depends_on": [],
@@ -129,14 +126,13 @@
     },
     {
       "id": "F81",
-      "title": "Playground: All syntax for 0.10, browser tests P54 to P59; tools/verify.py requires P1 to P5 and P7 to P59",
+      "title": "Playground: All syntax for 0.10, browser tests P54 to P58; tools/verify.py requires P1 to P5 and P7 to P58",
       "fixtures": [
         "P54",
         "P55",
         "P56",
         "P57",
-        "P58",
-        "P59"
+        "P58"
       ],
       "depends_on": [
         "F73",
