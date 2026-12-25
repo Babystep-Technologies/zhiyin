@@ -80,3 +80,11 @@ Section 6 lists `tools/oracle.py` and `tools/verify.py` as the tools that change
 Marshall played `melody: C5/4 D E F | (C5/4 D E F) | G5/1` and heard no difference between the two bars. Measured in the sound: just before each new note the plain bar was only about 4 decibels quieter than the slurred one, because the piano goes on ringing. With a gap twice as long it is about 7.
 
 **Answer (Marshall, 2026-12-25):** "double the gap, and approve the two check scripts". D6 is now a quarter of the note, at most 1/8 of a second (Revision 1 of the contract).
+
+## Q13 · 2026-12-25 · F79 · one Spotlight test must look at the performance's clock
+
+`playground/tests/spotlight.spec.mjs`, "in every tune and example, what lights up is what the sound file plays", takes its moments from the written sound. Spotlight follows the performance (D15), and "Für Elise" has 9 bars, so it now slows down at the end and the test looks too early. Section 6 lets such tests read the written sound instead, but then this one would no longer check what the page plays.
+
+**The change:** the test compares the same notes in the same tunes and examples, and looks at each moment when the performance gets there. It works that out from the two MIDI files, not from Spotlight's own times. With Spotlight put on the written tempos on purpose, the changed test fails, as it should.
+
+**Recommendation:** approve it. Everything else in F79 is done and waits for this.
