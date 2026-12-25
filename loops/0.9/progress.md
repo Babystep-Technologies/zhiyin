@@ -75,3 +75,13 @@ The eight words set the loudness of a part from the note they stand before; `p:r
 - **The listening check** in `tools/verify.py` takes its moments from all the tempos of the score (Q15, approved by Marshall).
 
 **Evidence (F69):** CI verify PASS 5189/5189 at 4fd8593; selftest 14/14.
+
+## F70 · 2026-12-24 · `rit { }`, `accel { }` and `a-tempo`
+
+Three new kinds of `TempoChange`. The Core IR stores where a `rit` ends, not where it arrives; `Piece::stretches` works that out, with the curve (Friberg and Sundberg, q = 3), for the MIDI file, the grace notes, the ornaments and Spotlight. The curve uses only the four basic operations, so WebAssembly gives the same bytes. The oracle reads *rit.* from the page and works the curve out by itself.
+
+- **Where a `rit` ends is not printed,** so the score has a `<sound tempo>` there, which shows nothing. Other programs read the arrived tempo from it.
+- **Decided here, because the contract does not say:** `a-tempo` at the start of the piece is an error (E0219), and may stand before a note a tie holds, as `tempo` may; a `tempo` or `a-tempo` inside the braces is an error; `tempo 60 rit { … }` starts from the new tempo; `rit.`, `rall` and `ritardando` are errors that say `rit`; a `tempo` right after a `rit` that is not slower starts suddenly, and the `rit` still goes to two thirds. The tempo it arrives at is rounded to a hundredth and stays within 4 to 999, however many follow each other.
+- **Seen on the page:** *a tempo* was bold, because the engraver makes every mark with a tempo bold. The weight is now written.
+- **`000-harness-broken-tempo`** is now caught by `5-tempo` alone, as F69 asked to confirm.
+- **More than the fixtures:** 541 random pieces with `rit`, `accel` and `a-tempo` have the same notes from the score and the MIDI file, and the same seconds at every thirty-second note, to 9 millionths of a second. Between them the MIDI file, whose tempo is steady there, is at most 11 thousandths away.

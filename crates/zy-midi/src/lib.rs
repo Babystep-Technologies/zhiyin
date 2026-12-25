@@ -6,7 +6,7 @@
 
 use zy_ir::{
     Duration, Event, EventKind, Level, Loudness, Mark, Ornament, OrnamentStyle, Piece, Pitch, Sign,
-    Slur, TempoKind, Time, is_struck, midi_channel,
+    Slur, Time, is_struck, midi_channel,
 };
 
 pub const TICKS_PER_QUARTER: i64 = 960;
@@ -56,14 +56,30 @@ fn floor(t: Time) -> i64 {
 
 /// The tempo track: each tempo with the tick it starts at, in whole microseconds per quarter note,
 /// the first one at 0. What starts before the next tempo keeps its own (contract 0.9, D10, D14).
+/// A `rit` or `accel` has a tempo for every thirty-second note, each the average of the curve there.
 pub fn tempo_track(piece: &Piece) -> Vec<(i64, u32)> {
     let micros = |tempo: Time| floor(Time::from_integer(60_000_000) / tempo) as u32;
-    let changes = piece.tempo_changes.iter().map(|change| match change.kind {
-        TempoKind::Tempo { tempo, .. } => (to_ticks(change.at), micros(tempo)),
-    });
-    std::iter::once((0, micros(piece.tempo)))
-        .chain(changes)
-        .collect()
+    let mut out: Vec<(i64, u32)> = Vec::new();
+    for stretch in piece.stretches() {
+        let from = to_ticks(stretch.from);
+        // Where two stretches start in one place, the later one counts.
+        out.pop_if(|(tick, _)| *tick == from);
+        let Some((to, _)) = stretch.bend else {
+            out.push((from, micros(stretch.tempo)));
+            continue;
+        };
+        let to = to_ticks(to);
+        for tick in (from..to).step_by(TICKS_PER_QUARTER as usize / 8) {
+            let next = to.min(tick + TICKS_PER_QUARTER / 8);
+            let lasts = stretch.seconds(from_ticks(next)) - stretch.seconds(from_ticks(tick));
+            let quarters = (next - tick) as f64 / TICKS_PER_QUARTER as f64;
+            out.push((tick, (lasts / quarters * 1e6).round() as u32));
+        }
+    }
+    // The last bend may end with the piece.
+    let end = to_ticks(piece.length());
+    out.retain(|(tick, _)| *tick < end || *tick == 0);
+    out
 }
 
 /// The notes the MIDI file will contain, in track order, then time order.

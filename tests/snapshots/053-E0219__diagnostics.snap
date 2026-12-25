@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0219",
+    "severity": "error",
+    "line": 1,
+    "column": 14,
+    "message": "`a-tempo` has no note after it in this bar",
+    "help": "it goes before the note it starts on: `a-tempo C5/1`"
+  }
+]

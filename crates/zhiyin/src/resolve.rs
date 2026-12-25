@@ -10,8 +10,9 @@
 //! and every bar must fill its time signature (R6). Header defaults are 4/4 and 120 (R3).
 
 use crate::syntax::{
-    BarItem, BarRange, ChordSyntax, DynamicSyntax, File, GraceSyntax, Hand, MarkSyntax, NoteSyntax,
-    OrnamentSyntax, RepeatSyntax, RestSyntax, ScopeInfo, StaffLine, TempoSpeed, TempoSyntax,
+    BarItem, BarRange, Bend, ChordSyntax, DynamicSyntax, File, GraceSyntax, Hand, MarkSyntax,
+    NoteSyntax, OrnamentSyntax, RepeatSyntax, RestSyntax, ScopeInfo, StaffLine, TempoSpeed,
+    TempoSyntax,
 };
 use crate::{Diagnostic, Severity, diagnostic, error};
 use std::collections::{HashMap, HashSet};
@@ -97,7 +98,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
     let mut dynamics: Vec<Vec<Dynamic>> = vec![Vec::new(); parts.len()];
     let mut slurs: Vec<Vec<Slur>> = vec![Vec::new(); parts.len()];
     // Every new tempo, with the staff it is written on: it is for all of them (0.9, D10).
-    let mut tempos: Vec<(Time, String, &TempoSyntax)> = Vec::new();
+    let mut tempos: Vec<Pace> = Vec::new();
     // The slur still open on each staff: it may close on a later line (0.9, D7).
     let mut open_slurs: Vec<Option<OpenSlur>> = vec![None; parts.len()];
     let mut hairpins: Vec<Vec<Hairpin>> = vec![Vec::new(); parts.len()];
@@ -881,20 +882,33 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                 let Some(place) = spans.iter().find(|s| s.0 == (t.bar, t.item)) else {
                     continue;
                 };
-                let (at, tempo) = (place.1, &t.tempo);
-                let word = Span {
-                    start: tempo.span.start,
-                    end: tempo.span.start + "tempo".len() as u32,
+                let start = place.1 == Time::from_integer(0);
+                // Only the word is wrong, not the number after it.
+                let word = match t.tempo {
+                    Some(_) => "tempo",
+                    None => "a-tempo",
                 };
-                if let Some((_, staff, _)) = tempos.iter().find(|other| other.0 == at) {
+                let word = Span {
+                    start: t.span.start,
+                    end: t.span.start + word.len() as u32,
+                };
+                let pace = Pace {
+                    at: place.1,
+                    to: place.1,
+                    staff: line.staff.clone(),
+                    what: t.tempo.as_ref().map_or(PaceKind::Back, PaceKind::New),
+                };
+                if let Some(d) = tempo_twice(source, &tempos, &pace, word) {
+                    diags.push(d);
+                } else if start && t.tempo.is_none() {
                     diags.push(error(
                         source,
-                        "E0327",
+                        "E0219",
                         word,
-                        format!("`{staff}` already changes the tempo here"),
-                        Some("the tempo is for everyone, so write it once".into()),
+                        "the piece starts here, so there is no earlier tempo to go back to".into(),
+                        Some("`a-tempo` goes after a `rit` or `accel`".into()),
                     ));
-                } else if at == Time::from_integer(0) && file.tempo.is_some() {
+                } else if start && file.tempo.is_some() {
                     diags.push(error(
                         source,
                         "E0221",
@@ -903,7 +917,23 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                         Some("keep one of the two".into()),
                     ));
                 } else {
-                    tempos.push((at, line.staff.clone(), tempo));
+                    tempos.push(pace);
+                }
+            }
+            for b in &line.bends {
+                let inside = || spans.iter().filter(|s| b.from <= s.0 && s.0 < b.to);
+                let (Some(first), Some(last)) = (inside().next(), inside().next_back()) else {
+                    continue;
+                };
+                let pace = Pace {
+                    at: first.1,
+                    to: last.2,
+                    staff: line.staff.clone(),
+                    what: PaceKind::Bends(b.kind),
+                };
+                match tempo_twice(source, &tempos, &pace, b.span) {
+                    Some(d) => diags.push(d),
+                    None => tempos.push(pace),
                 }
             }
             // A wrong tie is one mistake: a slur that ends on it is not another.
@@ -1071,9 +1101,19 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
     }
 
     // A tempo in the first bar, before its first note, is the tempo the piece starts at.
-    tempos.sort_by_key(|(at, _, _)| *at);
-    let starts = tempos.first().is_some_and(|t| t.0 == Time::from_integer(0));
-    let first = starts.then(|| tempos.remove(0).2);
+    // Where a `rit` starts on a new tempo, the tempo comes first.
+    tempos.sort_by_key(|t| (t.at, t.to));
+    let first = match tempos.first() {
+        Some(Pace {
+            at,
+            what: PaceKind::New(tempo),
+            ..
+        }) if *at == Time::from_integer(0) => Some(*tempo),
+        _ => None,
+    };
+    if first.is_some() {
+        tempos.remove(0);
+    }
     let (tempo, tempo_mark) = match (&file.tempo, first) {
         (_, Some(tempo)) => (speed(tempo), Some(printed_tempo(tempo))),
         // On its header line, a number alone prints nothing (D9).
@@ -1087,15 +1127,23 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
         .tempo
         .iter()
         .chain(first)
-        .chain(tempos.iter().map(|t| t.2));
+        .chain(tempos.iter().filter_map(|t| match t.what {
+            PaceKind::New(tempo) => Some(tempo),
+            _ => None,
+        }));
     hints.extend(written.filter_map(|t| tempo_word_hint(source, t)));
     let tempo_changes = tempos
         .iter()
-        .map(|(at, _, tempo)| TempoChange {
-            at: *at,
-            kind: TempoKind::Tempo {
-                tempo: speed(tempo),
-                mark: printed_tempo(tempo),
+        .map(|t| TempoChange {
+            at: t.at,
+            kind: match t.what {
+                PaceKind::New(tempo) => TempoKind::Tempo {
+                    tempo: speed(tempo),
+                    mark: printed_tempo(tempo),
+                },
+                PaceKind::Back => TempoKind::ATempo,
+                PaceKind::Bends(Bend::Rit) => TempoKind::Rit { to: t.to },
+                PaceKind::Bends(Bend::Accel) => TempoKind::Accel { to: t.to },
             },
         })
         .collect();
@@ -1155,6 +1203,37 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
             Some("this is a bug in zhiyin; please report it with the source that caused it".into()),
         )]),
     }
+}
+
+/// A change of the tempo, and the staff it is written on.
+struct Pace<'a> {
+    at: Time,
+    /// Where it ends: `at`, or later for a `rit` or `accel`.
+    to: Time,
+    staff: String,
+    what: PaceKind<'a>,
+}
+
+enum PaceKind<'a> {
+    New(&'a TempoSyntax),
+    /// `a-tempo`.
+    Back,
+    Bends(Bend),
+}
+
+/// E0327: another staff already changes the tempo where `new` does (contract 0.9, D10). What the
+/// staff itself writes there, the parser has checked.
+fn tempo_twice(source: &str, tempos: &[Pace], new: &Pace, word: Span) -> Option<Diagnostic> {
+    let clash =
+        |t: &&Pace| t.staff != new.staff && (t.at == new.at || (t.at < new.to && new.at < t.to));
+    let other = tempos.iter().find(clash)?;
+    Some(error(
+        source,
+        "E0327",
+        word,
+        format!("`{}` already changes the tempo here", other.staff),
+        Some("the tempo is for everyone, so write it once".into()),
+    ))
 }
 
 /// The tempo words zhiyin knows, with the usual number of quarter notes a minute (0.9, D9).

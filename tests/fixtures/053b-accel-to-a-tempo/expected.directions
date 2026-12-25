@@ -1,0 +1,4 @@
+# Contract 0.9, section 6, 053b-accel-to-a-tempo.
+# staff bar start mark place
+melody 1 0 accel above
+melody 2 1 4=180 above

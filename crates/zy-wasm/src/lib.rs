@@ -351,6 +351,16 @@ mod tests {
             points("tempo 4.=60\nmelody: C5/1\n"),
             [(0.0, 0.0, 0.666666)]
         );
+        // 053a: a tempo for each thirty-second note of the `rit`, slower and slower, then the first
+        // one again. The B starts 3.678 seconds in, and the last bar 4.368.
+        let bent = points("melody: C5/4 D E F | rit { E5/4 D C5 B4 } | a-tempo C5/1\n");
+        assert_eq!(bent.len(), 1 + 32 + 1);
+        assert!(bent[1..33].windows(2).all(|w| w[0].2 < w[1].2));
+        let seconds = |start: f64| bent.iter().find(|p| p.0 == start).unwrap().1;
+        assert!((seconds(4.0) - 2.0).abs() < 0.0005);
+        assert!((seconds(7.0) - 3.678).abs() < 0.0005);
+        assert!((seconds(8.0) - 4.368).abs() < 0.0005);
+        assert_eq!(bent[33].2, 0.5);
     }
 
     #[test]

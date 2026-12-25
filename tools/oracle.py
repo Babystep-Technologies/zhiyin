@@ -364,7 +364,8 @@ def directions_from_musicxml(xml: Path) -> list[tuple]:
                         staff += ".rh" if (child.findtext("staff") or "1") == "1" else ".lh"
                     for mark in child.findall("direction-type/*"):
                         if mark.tag == "words":
-                            name = "_".join(mark.text.split())
+                            italic = mark.get("font-style") == "italic"
+                            name = BENDS.get(mark.text, "?") if italic else "_".join(mark.text.split())
                         elif mark.tag == "metronome":
                             name = f"{BEATS[mark.findtext('beat-unit')]}{'.' * len(mark.findall('beat-unit-dot'))}={mark.findtext('per-minute')}"
                         else:
@@ -503,6 +504,9 @@ def play_ornaments(rows: list[dict], tempos: list, bars: list[tuple[Fraction, in
 
 BEATS = {"half": 2, "quarter": 4, "eighth": 8}
 
+# The words in italics, as printed and as expected.directions has them (contract 0.9, D11).
+BENDS = {"rit.": "rit", "accel.": "accel", "a tempo": "a-tempo"}
+
 
 def sounding_offset(direction) -> int:
     """How many divisions after its place in the file a direction stands. One that does not say
@@ -511,11 +515,18 @@ def sounding_offset(direction) -> int:
     return int(offset.text) if offset is not None and offset.get("sound") == "yes" else 0
 
 
-def tempos_of(xml: Path) -> list[tuple[Fraction, Fraction]]:
-    """Every tempo of the score (contract 0.9, D9, D10): where it starts, in whole notes, and its
-    quarter notes per minute, from `<sound tempo>`, whichever part it stands in; 120 without one. A
-    metronome mark that says another number than its sound is wrong, and is reported."""
+def tempos_of(xml: Path) -> list[tuple]:
+    """Every tempo of the score (contract 0.9, D9 to D11): where it starts, in whole notes, its quarter
+    notes per minute, and for a *rit.* or *accel.* where it ends and the tempo it arrives at (None,
+    None for the others). Read from `<sound tempo>`, whichever part it stands in; 120 without one.
+
+    A *rit.* lasts until the next `<sound tempo>`, or to the end of the piece. It arrives at two thirds
+    of its tempo, an *accel.* at four thirds, unless a metronome mark or a tempo word stands there and
+    lies that way. What the page says and what it sounds must agree, else this raises."""
     found: dict[Fraction, Fraction] = {}
+    kinds: dict[Fraction, str] = {}
+    bends: list[tuple[Fraction, str]] = []
+    end = Fraction(0)
     for part in ET.parse(xml).getroot().iter("part"):
         divisions, measure_start = 1, 0
         for measure in part.findall("measure"):
@@ -529,34 +540,79 @@ def tempos_of(xml: Path) -> list[tuple[Fraction, Fraction]]:
                     pos += int(child.findtext("duration") or 0)
                 sound = child if child.tag == "sound" else child.find("sound")
                 at = Fraction(pos + sounding_offset(child), 4 * divisions)
+                words = [BENDS.get(w.text) for w in child.findall("direction-type/words") if w.get("font-style") == "italic"]
                 if sound is not None and sound.get("tempo"):
                     found[at] = Fraction(sound.get("tempo"))
+                    kinds[at] = "back" if "a-tempo" in words else "unprinted" if child.tag == "sound" else "new"
+                bends += [(at, w) for w in words if w in ("rit", "accel")]
                 for mark in child.findall("direction-type/metronome"):
                     beat = Fraction(4, BEATS[mark.findtext("beat-unit")]) * (2 - Fraction(1, 2 ** len(mark.findall("beat-unit-dot"))))
                     if beat * int(mark.findtext("per-minute")) != found.get(at):
                         raise ValueError(f"the metronome mark at {at} does not say the tempo that sounds, {found.get(at)}")
                 longest = max(longest, pos)
             measure_start = longest
-    return sorted(({Fraction(0): Fraction(120)} | found).items())
+            end = max(end, Fraction(longest, 4 * divisions))
+    found = {Fraction(0): Fraction(120)} | found
+    kinds[Fraction(0)] = "new"
+    out = []
+    now = main = arrives = None
+    for at in sorted(found.keys() | {at for at, _ in bends}):
+        if at in found:
+            if kinds[at] == "new":
+                main = found[at]
+            should = main if kinds[at] == "back" else arrives if kinds[at] == "unprinted" else found[at]
+            if found[at] != should:
+                raise ValueError(f"the tempo that sounds at {at} is {found[at]}, but the page says {should}")
+            now = found[at]
+            out.append((at, now, None, None))
+        for kind in [w for place, w in bends if place == at]:
+            until = min([t for t in found if t > at], default=end)
+            usual = now * Fraction(2 if kind == "rit" else 4, 3)
+            arrives = min(max(Fraction(round(usual * 100), 100), Fraction(4)), Fraction(999))
+            if kinds.get(until) == "new" and (found[until] < now if kind == "rit" else found[until] > now):
+                arrives = found[until]
+            out.append((at, now, until, arrives))
+    return out
 
 
-def tempo_at(tempos: list[tuple[Fraction, Fraction]], at: Fraction, ends: bool = False) -> Fraction:
-    """The tempo of what starts at `at`; with `ends`, of what ends there, where a new one that starts
-    at `at` does not count yet."""
-    return [q for start, q in tempos if start < at or (start == at and not ends)][-1] if at > 0 else tempos[0][1]
+def curve(stretch: tuple, at: Fraction) -> tuple[float, float]:
+    """The tempo at `at` in a *rit.* or *accel.*, and the seconds from its start (contract 0.9, D11): with
+    x from 0 to 1 and w the last tempo as a part of the first, the tempo is (1 + (w³ - 1)x)^(1/3) of
+    the first one, and the time is the integral of its inverse."""
+    start, first, end, last = stretch
+    x = float((at - start) / (end - start))
+    a = float(last / first) ** 3 - 1
+    whole = float((end - start) * 4 * 60 / first)
+    if a == 0:
+        return float(first), whole * x
+    return float(first) * (1 + a * x) ** (1 / 3), whole * 3 / (2 * a) * ((1 + a * x) ** (2 / 3) - 1)
 
 
-def seconds_at(tempos: list[tuple[Fraction, Fraction]], at: Fraction) -> float:
+def tempo_at(tempos: list[tuple], at: Fraction, ends: bool = False) -> Fraction:
+    """The tempo of what starts at `at`, to a hundredth; with `ends`, of what ends there, where a new one
+    that starts at `at` does not count yet."""
+    if at <= 0:
+        return tempos[0][1]
+    stretch = [t for t in tempos if t[0] < at or (t[0] == at and not ends)][-1]
+    start, first, end, last = stretch
+    if end is None or at == start:
+        return first
+    return last if at >= end else Fraction(round(curve(stretch, at)[0] * 100), 100)
+
+
+def seconds_at(tempos: list[tuple], at: Fraction) -> float:
     """When `at` sounds, in seconds from the start."""
-    total = Fraction(0)
-    for i, (start, quarters) in enumerate(tempos):
-        end = min(at, tempos[i + 1][0]) if i + 1 < len(tempos) else at
-        total += max(Fraction(0), end - start) * 4 * 60 / quarters
-    return float(total)
+    total = 0.0
+    for i, stretch in enumerate(tempos):
+        until = min(at, tempos[i + 1][0]) if i + 1 < len(tempos) else at
+        if until <= stretch[0]:
+            continue
+        total += float((until - stretch[0]) * 4 * 60 / stretch[1]) if stretch[2] is None else curve(stretch, until)[1]
+    return total
 
 
-def tempos_of_midi(mid: Path) -> list[tuple[Fraction, Fraction]]:
-    """The same from the MIDI file's tempo track."""
+def tempos_of_midi(mid: Path) -> list[tuple]:
+    """The same from the MIDI file's tempo track, where every tempo is steady."""
     import mido
 
     found, now = {}, 0
@@ -564,7 +620,7 @@ def tempos_of_midi(mid: Path) -> list[tuple[Fraction, Fraction]]:
         now += msg.time
         if msg.type == "set_tempo":
             found[Fraction(now, TICKS_PER_WHOLE)] = Fraction(60_000_000, msg.tempo)
-    return sorted(({Fraction(0): Fraction(120)} | found).items())
+    return [(at, tempo, None, None) for at, tempo in sorted(({Fraction(0): Fraction(120)} | found).items())]
 
 
 def check_tempo(fixture: Path, out: Path) -> dict:

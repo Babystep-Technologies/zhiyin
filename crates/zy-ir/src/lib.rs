@@ -89,7 +89,7 @@ pub struct Piece {
     /// What the score prints for that tempo, when it prints anything (contract 0.9, D9).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tempo_mark: Option<TempoMark>,
-    /// Every new tempo after the start, in order, for all staves (contract 0.9, D10).
+    /// Every change of the tempo, in order, for all staves (contract 0.9, D10, D11).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tempo_changes: Vec<TempoChange>,
     /// When short grace notes sound (contract 0.7, D9); left out of the JSON when `baroque`.
@@ -130,7 +130,7 @@ pub struct TempoChange {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
+#[serde(rename_all = "kebab-case")]
 pub enum TempoKind {
     /// `tempo 60` in a bar: a new tempo from here on.
     Tempo {
@@ -139,6 +139,89 @@ pub enum TempoKind {
         tempo: Time,
         mark: TempoMark,
     },
+    /// `rit { }`: slower and slower until `to` (contract 0.9, D11).
+    Rit {
+        #[serde(with = "time_serde")]
+        to: Time,
+    },
+    /// `accel { }`: faster and faster until `to`.
+    Accel {
+        #[serde(with = "time_serde")]
+        to: Time,
+    },
+    /// `a-tempo`: back to the last tempo written with `tempo`.
+    ATempo,
+}
+
+/// How fast the music goes from one place on, worked out from what is written.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Stretch {
+    pub from: Time,
+    /// Quarter notes per minute at `from`.
+    pub tempo: Time,
+    /// Where a `rit` or `accel` ends, and the tempo it arrives at.
+    pub bend: Option<(Time, Time)>,
+}
+
+/// The slowest and fastest a piece can go, in quarter notes a minute. MIDI stores 60,000,000 / tempo
+/// in 24 bits, so 4 is the slowest it can hold.
+const SLOWEST: i64 = 4;
+const FASTEST: i64 = 999;
+
+/// To a hundredth of a quarter note a minute, as the score writes a tempo.
+fn hundredths(tempo: Time) -> Time {
+    (tempo * 100).round() / 100
+}
+
+fn to_f64(t: Time) -> f64 {
+    *t.numer() as f64 / *t.denom() as f64
+}
+
+/// The cube root of a positive number, by Newton's method. Only the four basic operations are used,
+/// so that every machine, and WebAssembly, gives the same bits.
+fn cube_root(v: f64) -> f64 {
+    let mut y = v.max(1.0);
+    for _ in 0..100 {
+        y -= (y - v / (y * y)) / 3.0;
+    }
+    y
+}
+
+impl Stretch {
+    /// How far `time` is through the bend, from 0 to 1, and the bend's `end³ - 1` where `end` is
+    /// the last tempo as a part of the first. The tempo there is the cube root of `1 + a·x`: the
+    /// curve that Friberg and Sundberg measured in final ritardandi, with q = 3 (contract 0.9, D11).
+    fn curve(&self, time: Time) -> Option<(f64, f64)> {
+        let (to, arrives) = self.bend.filter(|(_, arrives)| *arrives != self.tempo)?;
+        let end = to_f64(arrives / self.tempo);
+        let x = to_f64((time - self.from) / (to - self.from));
+        Some((end * end * end - 1.0, x))
+    }
+
+    /// The tempo at `time`, in quarter notes a minute, to a hundredth.
+    pub fn tempo_at(&self, time: Time) -> Time {
+        match (self.bend, self.curve(time)) {
+            (Some((to, arrives)), _) if time >= to => arrives,
+            (_, Some((a, x))) if time > self.from => {
+                let tempo = to_f64(self.tempo) * cube_root(1.0 + a * x);
+                Time::new((tempo * 100.0).round() as i64, 100)
+            }
+            _ => self.tempo,
+        }
+    }
+
+    /// Seconds from the start of the stretch to `time`.
+    pub fn seconds(&self, time: Time) -> f64 {
+        let quarter = 60.0 / to_f64(self.tempo);
+        match (self.bend, self.curve(time)) {
+            // The length of the bend times the integral of 1 / tempo.
+            (Some((to, _)), Some((a, x))) => {
+                let root = cube_root(1.0 + a * x);
+                to_f64((to - self.from) * 4) * quarter * 1.5 * (root * root - 1.0) / a
+            }
+            _ => to_f64((time - self.from) * 4) * quarter,
+        }
+    }
 }
 
 /// `ornaments baroque` or `ornaments modern`: where an acciaccatura's time comes from.
@@ -992,48 +1075,107 @@ impl Piece {
         serde_json::to_string_pretty(self).expect("Core IR always serialises")
     }
 
-    /// Checks the invariants listed in the grammar draft's Core IR section.
+    /// Where the last bar ends.
+    pub fn length(&self) -> Time {
+        let staves = self.parts.iter().flat_map(|p| &p.staves);
+        let ends = staves.flat_map(|s| &s.bars).map(|b| b.start + b.length);
+        ends.max().unwrap_or(Ratio::from_integer(0))
+    }
+
+    /// How fast the piece goes, from its start on. Two stretches may start in one place, `tempo 60
+    /// rit { … }`: the later one counts.
+    ///
+    /// A `rit` slows to two thirds of the tempo it starts at and an `accel` rises to four thirds,
+    /// unless a `tempo` stands where it ends and lies that way: then it arrives there.
+    pub fn stretches(&self) -> Vec<Stretch> {
+        let steady = |from, tempo| Stretch {
+            from,
+            tempo,
+            bend: None,
+        };
+        let mut out = vec![steady(Time::from_integer(0), self.tempo)];
+        let (mut main, mut now) = (self.tempo, self.tempo);
+        for (i, change) in self.tempo_changes.iter().enumerate() {
+            let (to, slower) = match change.kind {
+                TempoKind::Tempo { tempo, .. } => {
+                    (main, now) = (tempo, tempo);
+                    out.push(steady(change.at, now));
+                    continue;
+                }
+                TempoKind::ATempo => {
+                    now = main;
+                    out.push(steady(change.at, now));
+                    continue;
+                }
+                TempoKind::Rit { to } => (to, true),
+                TempoKind::Accel { to } => (to, false),
+            };
+            let written = self
+                .tempo_changes
+                .get(i + 1)
+                .and_then(|next| match next.kind {
+                    TempoKind::Tempo { tempo, .. } if next.at == to => Some(tempo),
+                    _ => None,
+                });
+            let usual = now * Time::new(if slower { 2 } else { 4 }, 3);
+            let arrives = written
+                .filter(|t| if slower { *t < now } else { *t > now })
+                .unwrap_or(hundredths(usual).clamp(SLOWEST.into(), FASTEST.into()));
+            out.push(Stretch {
+                from: change.at,
+                tempo: now,
+                bend: Some((to, arrives)),
+            });
+            now = arrives;
+            out.push(steady(to, now));
+        }
+        out
+    }
+
     /// The tempo of what starts at `time`, in quarter notes a minute.
     pub fn tempo_at(&self, time: Time) -> Time {
-        self.tempo_where(|at| at <= time)
+        self.tempo_where(time, |at| at <= time)
     }
 
     /// The tempo of what ends at `time`: a new one that starts there does not count yet.
     pub fn tempo_before(&self, time: Time) -> Time {
-        self.tempo_where(|at| at < time)
+        self.tempo_where(time, |at| at < time)
     }
 
-    fn tempo_where(&self, holds: impl Fn(Time) -> bool) -> Time {
-        let last = self.tempo_changes.iter().rfind(|c| holds(c.at));
-        last.map_or(self.tempo, |c| match c.kind {
-            TempoKind::Tempo { tempo, .. } => tempo,
-        })
+    fn tempo_where(&self, time: Time, holds: impl Fn(Time) -> bool) -> Time {
+        let stretches = self.stretches();
+        let last = stretches.iter().rfind(|s| holds(s.from));
+        last.map_or(self.tempo, |s| s.tempo_at(time))
     }
 
-    /// Invariant 19 (contract 0.9, D13): tempo changes are in order, one at a time, after the start
-    /// and before the end of the piece; and every tempo is 4 to 999 quarter notes a minute.
+    /// Invariant 19 (contract 0.9, D13): tempo changes are in order, do not overlap, and lie inside
+    /// the piece. A `rit` or `accel` is longer than nothing, and may start where the piece or
+    /// another change does; no other change is at the start. Every tempo is 4 to 999 quarter notes a
+    /// minute.
     fn validate_tempo(&self) -> Result<(), Invalid> {
-        let zero = Ratio::from_integer(0);
-        let bars = self
-            .parts
-            .iter()
-            .flat_map(|p| &p.staves)
-            .flat_map(|s| &s.bars);
-        let end = bars.map(|b| b.start + b.length).max().unwrap_or(zero);
-        let mut before = zero;
+        let (zero, end) = (Ratio::from_integer(0), self.length());
+        // Where the change before ends, and whether a tempo already stands there.
+        let (mut before, mut taken) = (zero, true);
         for change in &self.tempo_changes {
-            if change.at <= before || change.at >= end {
+            let (to, bends) = match change.kind {
+                TempoKind::Rit { to } | TempoKind::Accel { to } => (to, true),
+                TempoKind::Tempo { .. } | TempoKind::ATempo => (change.at, false),
+            };
+            let clear = change.at > before || (change.at == before && (bends || !taken));
+            let long = !bends || to > change.at;
+            if !(clear && long && change.at < end && to <= end) {
                 return Err(Invalid(format!(
                     "the tempo change at {} is out of order or outside the piece",
                     fmt_time(change.at)
                 )));
             }
-            before = change.at;
+            (before, taken) = (to, !bends);
         }
-        let later = self.tempo_changes.iter().map(|c| match c.kind {
-            TempoKind::Tempo { tempo, .. } => tempo,
+        let later = self.tempo_changes.iter().filter_map(|c| match c.kind {
+            TempoKind::Tempo { tempo, .. } => Some(tempo),
+            _ => None,
         });
-        let in_range = |t: &Time| (4.into()..=999.into()).contains(t);
+        let in_range = |t: &Time| (SLOWEST.into()..=FASTEST.into()).contains(t);
         match std::iter::once(self.tempo)
             .chain(later)
             .find(|t| !in_range(t))
@@ -2382,6 +2524,62 @@ mod tests {
         assert!(json.contains("\"tempo\": 120") && json.contains("\"tempo\": \"75/2\""));
         assert_eq!(Piece::from_json(&json).unwrap(), piece);
         assert!(!with(Vec::new()).to_json().contains("tempo_"));
+    }
+
+    #[test]
+    fn invariant_19_a_bend_is_not_empty_and_overlaps_nothing() {
+        let t = |n| Ratio::new(n, 8);
+        let at = |n, kind| TempoChange { at: t(n), kind };
+        let rit = |from, to| at(from, TempoKind::Rit { to: t(to) });
+        let tempo = |n, tempo| {
+            let mark = TempoMark {
+                word: None,
+                metronome: None,
+            };
+            let tempo = Ratio::from_integer(tempo);
+            at(n, TempoKind::Tempo { tempo, mark })
+        };
+        let back = |n| at(n, TempoKind::ATempo);
+        let with = |changes: Vec<TempoChange>| {
+            let mut piece = one_bar(vec![full_bar(Ratio::from_integer(1))]);
+            piece.tempo_changes = changes;
+            piece
+        };
+        let ok = |changes| with(changes).validate().is_ok();
+        assert!(ok(vec![rit(0, 4), back(4), rit(4, 6), rit(6, 8)]));
+        assert!(!ok(vec![back(0)]));
+        assert!(!ok(vec![rit(2, 2)]));
+        assert!(!ok(vec![rit(2, 9)]));
+        assert!(!ok(vec![rit(2, 4), back(3)]));
+        assert!(!ok(vec![rit(2, 4), rit(3, 5)]));
+        assert!(!ok(vec![rit(2, 4), back(4), tempo(4, 60)]));
+
+        // Two thirds, or four thirds, of the tempo it starts at; then what was written with `tempo`.
+        let end = |changes: Vec<TempoChange>, n| with(changes).tempo_before(t(n));
+        assert_eq!(end(vec![rit(0, 4)], 4), Ratio::from_integer(80));
+        assert_eq!(end(vec![rit(0, 4), back(4)], 6), Ratio::from_integer(120));
+        // A `tempo` where it ends is where it arrives, if it is slower.
+        assert_eq!(
+            end(vec![rit(0, 4), tempo(4, 60)], 4),
+            Ratio::from_integer(60)
+        );
+        assert_eq!(
+            end(vec![rit(0, 4), tempo(4, 180)], 4),
+            Ratio::from_integer(80)
+        );
+        // Half way, by the curve: 120 · ∛((1 + 8/27) / 2).
+        assert_eq!(end(vec![rit(0, 4)], 2), Ratio::new(10385, 100));
+        // However many follow each other, the tempo stays one that MIDI can hold.
+        let many = (0..64).map(|n| TempoChange {
+            at: Ratio::new(n, 64),
+            kind: TempoKind::Rit {
+                to: Ratio::new(n + 1, 64),
+            },
+        });
+        assert_eq!(end(many.collect(), 8), Ratio::from_integer(4));
+        let piece = with(vec![rit(0, 4), back(4)]);
+        assert!(piece.to_json().contains("\"kind\": \"a-tempo\""));
+        assert_eq!(Piece::from_json(&piece.to_json()).unwrap(), piece);
     }
 
     #[test]

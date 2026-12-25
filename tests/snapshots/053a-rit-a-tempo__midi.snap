@@ -1,0 +1,50 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: zy_midi_dump(ir)
+---
+ticks-per-quarter 960
+tempo-us-per-quarter 500000
+tempo-us-per-quarter 501851 from 3840
+tempo-us-per-quarter 505627 from 3960
+tempo-us-per-quarter 509519 from 4080
+tempo-us-per-quarter 513534 from 4200
+tempo-us-per-quarter 517678 from 4320
+tempo-us-per-quarter 521960 from 4440
+tempo-us-per-quarter 526387 from 4560
+tempo-us-per-quarter 530968 from 4680
+tempo-us-per-quarter 535712 from 4800
+tempo-us-per-quarter 540631 from 4920
+tempo-us-per-quarter 545736 from 5040
+tempo-us-per-quarter 551040 from 5160
+tempo-us-per-quarter 556555 from 5280
+tempo-us-per-quarter 562299 from 5400
+tempo-us-per-quarter 568287 from 5520
+tempo-us-per-quarter 574538 from 5640
+tempo-us-per-quarter 581074 from 5760
+tempo-us-per-quarter 587918 from 5880
+tempo-us-per-quarter 595097 from 6000
+tempo-us-per-quarter 602639 from 6120
+tempo-us-per-quarter 610579 from 6240
+tempo-us-per-quarter 618955 from 6360
+tempo-us-per-quarter 627810 from 6480
+tempo-us-per-quarter 637195 from 6600
+tempo-us-per-quarter 647168 from 6720
+tempo-us-per-quarter 657795 from 6840
+tempo-us-per-quarter 669158 from 6960
+tempo-us-per-quarter 681348 from 7080
+tempo-us-per-quarter 694479 from 7200
+tempo-us-per-quarter 708685 from 7320
+tempo-us-per-quarter 724130 from 7440
+tempo-us-per-quarter 741016 from 7560
+tempo-us-per-quarter 500000 from 7680
+track melody channel 1 program 1
+note melody key 72 start 0 length 960
+note melody key 74 start 960 length 960
+note melody key 76 start 1920 length 960
+note melody key 77 start 2880 length 960
+note melody key 76 start 3840 length 960
+note melody key 74 start 4800 length 960
+note melody key 72 start 5760 length 960
+note melody key 71 start 6720 length 960
+note melody key 72 start 7680 length 3840
+end 11520

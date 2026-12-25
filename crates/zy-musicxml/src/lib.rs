@@ -495,11 +495,29 @@ impl PrintedTempo {
     }
 }
 
-/// Every tempo the score prints, in order, by where it stands: above the top staff, whoever wrote it, because
-/// it is for everyone (contract 0.9, D10, D14).
+/// Every tempo the score prints, and where each `rit` and `accel` ends, in order: above the top staff,
+/// whoever wrote it, because it is for everyone (contract 0.9, D10, D11, D14).
 fn printed_tempos(piece: &Piece) -> VecDeque<PrintedTempo> {
     let multi = piece.parts.first().is_some_and(|p| p.staves.len() > 1);
     let staff = if multi { "<staff>1</staff>" } else { "" };
+    let direction = |at: Time, what: &str, sound: Option<Time>| {
+        let sound = sound.map_or(String::new(), |tempo| {
+            format!("<sound tempo=\"{}\"/>", decimal(tempo))
+        });
+        PrintedTempo {
+            at,
+            xml: [
+                format!("      <direction placement=\"above\">{what}"),
+                format!("{staff}{sound}</direction>\n"),
+            ],
+        }
+    };
+    let word = |at: Time, word: &str, sound: Option<Time>| {
+        let what = format!(
+            "<direction-type><words font-style=\"italic\" font-weight=\"normal\">{word}</words></direction-type>"
+        );
+        direction(at, &what, sound)
+    };
     let print = |at: Time, mark: &TempoMark, sound: Option<Time>| {
         let mut what = String::new();
         if let Some(word) = &mark.word {
@@ -520,26 +538,47 @@ fn printed_tempos(piece: &Piece) -> VecDeque<PrintedTempo> {
                 m.per_minute
             );
         }
-        let sound = sound.map_or(String::new(), |tempo| {
-            format!("<sound tempo=\"{}\"/>", decimal(tempo))
-        });
-        PrintedTempo {
-            at,
-            xml: [
-                format!("      <direction placement=\"above\">{what}"),
-                format!("{staff}{sound}</direction>\n"),
-            ],
-        }
+        direction(at, &what, sound)
     };
     // The first bar says how fast it sounds whether anything prints or not.
     let first = piece
         .tempo_mark
         .iter()
         .map(|mark| print(Time::from_integer(0), mark, None));
-    let later = piece.tempo_changes.iter().map(|change| match &change.kind {
-        TempoKind::Tempo { tempo, mark } => print(change.at, mark, Some(*tempo)),
-    });
-    first.chain(later).collect()
+    let mut out: VecDeque<PrintedTempo> = first.collect();
+    let changes = &piece.tempo_changes;
+    for (i, change) in changes.iter().enumerate() {
+        let (to, what) = match &change.kind {
+            TempoKind::Tempo { tempo, mark } => {
+                out.push_back(print(change.at, mark, Some(*tempo)));
+                continue;
+            }
+            TempoKind::ATempo => {
+                let tempo = piece.tempo_at(change.at);
+                out.push_back(word(change.at, "a tempo", Some(tempo)));
+                continue;
+            }
+            TempoKind::Rit { to } => (*to, "rit."),
+            TempoKind::Accel { to } => (*to, "accel."),
+        };
+        out.push_back(word(change.at, what, None));
+        // Where it ends, the score says how fast it goes on, which prints nothing; unless the
+        // piece ends there too, or a new tempo that says it.
+        let said = changes.get(i + 1).is_some_and(|next| {
+            next.at == to && matches!(next.kind, TempoKind::Tempo { .. } | TempoKind::ATempo)
+        });
+        if !said && to < piece.length() {
+            let tempo = decimal(piece.tempo_before(to));
+            out.push_back(PrintedTempo {
+                at: to,
+                xml: [
+                    format!("      <sound tempo=\"{tempo}\">"),
+                    "</sound>\n".into(),
+                ],
+            });
+        }
+    }
+    out
 }
 
 /// A tempo as MusicXML writes one: `60`, `37.5`. Halves and quarters are all a beat can give.
