@@ -1,0 +1,4 @@
+# Contract 0.10, section 6, 060d-two-instruments.
+# staff bar start length pitch loudness, in performance.mid
+vn 1 0 15/16 C5 86
+vc 1 0 15/16 C3 74

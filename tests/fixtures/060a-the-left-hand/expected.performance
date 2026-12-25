@@ -1,0 +1,6 @@
+# Contract 0.10, section 6, 060a-the-left-hand.
+# staff bar start length pitch loudness, in performance.mid
+pno.rh 1 0 7/16 C5 86
+pno.rh 1 1/2 7/16 C5 86
+pno.lh 1 0 15/16 C3 66
+pno.lh 2 1 15/16 C3 74

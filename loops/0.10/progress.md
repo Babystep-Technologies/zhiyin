@@ -49,3 +49,11 @@ In the performance a note is one step louder for every two semitones above C4 an
 - 552 random valid pieces, with high and low notes, give the same performance from the score and from `performance.mid`.
 - One browser test, "a tied note with a trill moves on in the source when it does in the score", failed once in a full `./verify` on a busy computer. It uses a fixed clock and not the performance. It then passed 15 times of 15 alone and in the next full run. The cause is not found.
 - Found on the way, older than 0.10 and not changed: when both hands hold the same key at once (`pno.rh: C4/1`, `pno.lh: C4/4 r r r`), the MIDI file has two notes of one key on one channel, and the end of the short one may cut the long one off.
+
+## F77 · 2026-12-25 · the left hand under the melody
+
+In the performance a piano's left hand plays 8 steps softer in every bar in which the right hand has a note, unless the writer gives the two hands different dynamics or hairpins there.
+
+- **Checks:** `060a` to `060d`, and the oracle's own calculation for every fixture, read from the printed page. 557 random valid pieces, with silent right-hand bars, notes tied over the barline and dynamics for one hand, give the same performance from the score and from `performance.mid`.
+- **Read closely, for Gate B:** a right-hand note tied over from the bar before counts as sounding. A left-hand note belongs to the bar it is printed in, with its grace notes and ornament. The hands are compared at each left-hand note, so after `p:lh` the rule stays away until both hands have the same dynamic again. The limits 30 and 127 hold for D7 and D8 together, not after each.
+- `Part::agree_at` in `zy-ir` is new; no Core IR type or invariant changes.

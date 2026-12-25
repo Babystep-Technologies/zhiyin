@@ -164,6 +164,7 @@ def notes_from_musicxml(xml: Path, modern: bool = False, performed: bool = False
         slurs = printed_slurs(xml).get(staff, [])
         plain = printed_plain(xml).get(staff, []) if performed else []
         dynamics = directions_from_musicxml(xml)
+        under = under_the_melody(xml).get(staff, set()) if performed else set()
         for i, (n, (bar, start, length)) in enumerate(notes):
             p = n.pitch
             alter = int(p.accidental.alter) if p.accidental is not None else 0
@@ -200,6 +201,8 @@ def notes_from_musicxml(xml: Path, modern: bool = False, performed: bool = False
                 "pitch": (p.step, alter, p.octave),
                 "sign": signs[i] if i < len(signs) else None,
             }
+            if performed:
+                row["under"] = (bar, n.editorial.written_at) in under
             if n.duration.isGrace and "taken_from_before" in n.editorial:
                 row["before_beat"] = True
             if i < len(ornaments) and ornaments[i] is not None:
@@ -208,15 +211,49 @@ def notes_from_musicxml(xml: Path, modern: bool = False, performed: bool = False
     rows = play_ornaments(rows, tempos, bar_starts(xml), modern)
     if performed:
         for row in rows:
-            row["loudness"] = as_performed(row["loudness"], row.get("key", midi_of(*row["pitch"])))
+            row["loudness"] = as_performed(row["loudness"], row.get("key", midi_of(*row["pitch"])), row.pop("under"))
     return rows
 
 
-def as_performed(written: int, key: int) -> int:
-    """How loud a player gives a note (contract 0.10, D7, D11): a step for every whole two semitones
-    from C4, up or down, within 30 to 127; a note written softer than 30 is left alone."""
+def under_the_melody(xml: Path) -> dict[str, set[tuple[int, Fraction]]]:
+    """Where a pianist's left hand plays under the melody (contract 0.10, D8): for each left-hand
+    staff, the bar and place of every note printed in a bar in which the right hand has a note too,
+    unless the page gives the two hands different dynamics or hairpins there."""
+    out: dict[str, set[tuple[int, Fraction]]] = {}
+    directions = directions_from_musicxml(xml)
+    starts = {number: start for start, number in bar_starts(xml)}
+    for part in ET.parse(xml).getroot().iter("part"):
+        if part.find(".//staves") is None:
+            continue
+        right, left = part.get("id") + ".rh", part.get("id") + ".lh"
+        divisions = 1
+        for measure in part.findall("measure"):
+            divisions = int(measure.findtext("attributes/divisions") or divisions)
+            number, at, places, melody = int(measure.get("number")), 0, set(), False
+            for el in measure:
+                length = int(el.findtext("duration") or 0)
+                if el.tag == "backup":
+                    at -= length
+                elif el.tag == "forward":
+                    at += length
+                elif el.tag == "note":
+                    if el.find("rest") is None and el.findtext("staff") == "2":
+                        places.add(starts[number] + Fraction(at, 4 * divisions))
+                    elif el.find("rest") is None:
+                        melody = True
+                    at += length if el.find("chord") is None else 0
+            if melody:
+                same = {p for p in places if balance_at(directions, right, p) == balance_at(directions, left, p)}
+                out.setdefault(left, set()).update((number, p) for p in same)
+    return out
+
+
+def as_performed(written: int, key: int, under: bool) -> int:
+    """How loud a player gives a note (contract 0.10, D7, D8, D11): a step for every whole two
+    semitones from C4, up or down, and 8 less for a left hand `under` the melody, within 30 to 127
+    together; a note written softer than 30 is left alone."""
     steps = abs(key - midi_of("C", 0, 4)) // 2
-    louder_by = steps if key > midi_of("C", 0, 4) else -steps
+    louder_by = (steps if key > midi_of("C", 0, 4) else -steps) - (8 if under else 0)
     return written if written < 30 else min(127, max(30, written + louder_by))
 
 
@@ -458,11 +495,18 @@ def closes_the_piece(part, measure, n: int) -> bool:
 
 
 def level_at(directions: list[tuple], staff: str, at: Fraction) -> int:
+    """How loud a plain note of `staff` at `at` is."""
+    return balance_at(directions, staff, at)[0]
+
+
+def balance_at(directions: list[tuple], staff: str, at: Fraction) -> tuple:
     """How loud a plain note of `staff` at `at` is, as a pianist reads the page (contract 0.9, D5 and
     D6): what is between the staves is for both hands, what is above the right hand's staff or below
     the left hand's for that hand alone. A part with one staff has its own. The last thing printed
     holds. A hairpin goes evenly, rounded down, to the dynamic it arrives at (contract 0.10, D3), or
-    else the one printed at its end, if that is the right way, and otherwise to the next word; a hand with a hairpin of its own follows that one."""
+    else the one printed at its end, if that is the right way, and otherwise to the next word; a hand with a hairpin of its own follows that one.
+
+    With the loudness, inside a hairpin: the two it goes between, and its two ends."""
     ours, theirs = [], []
     for where, _, start, word, place in directions:
         if where == staff and (place == "below" or where.endswith(".rh")):
@@ -499,9 +543,9 @@ def level_at(directions: list[tuple], staff: str, at: Fraction) -> int:
         left = any(start < s <= at for s, _ in words)
         if at < end and not left:
             a, b = LEVELS[level], LEVELS[target]
-            return int((a + (b - a) * (at - start) / (end - start)) // 1)
+            return int((a + (b - a) * (at - start) / (end - start)) // 1), a, b, start, end
         level = target
-    return LEVELS[level]
+    return (LEVELS[level],)
 
 
 def early(length: Fraction, touch: set[str], tempos: list, end: Fraction) -> Fraction:

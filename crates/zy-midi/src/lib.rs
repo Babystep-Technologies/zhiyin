@@ -7,8 +7,8 @@
 //! named after the part, on its own channel, with its General MIDI program.
 
 use zy_ir::{
-    Duration, Event, EventKind, Level, Loudness, Mark, Ornament, OrnamentStyle, Piece, Pitch, Sign,
-    Slur, Stretch, Time, is_struck, midi_channel,
+    Duration, Event, EventKind, Level, Loudness, Mark, Ornament, OrnamentStyle, Part, Piece, Pitch,
+    Sign, Slur, Stretch, Time, is_struck, midi_channel,
 };
 
 pub const TICKS_PER_QUARTER: i64 = 960;
@@ -307,22 +307,27 @@ pub fn notes(piece: &Piece) -> Vec<MidiNote> {
 
 /// The notes of one of the two sounds, in track order, then time order.
 pub fn notes_of(piece: &Piece, reading: Reading) -> Vec<MidiNote> {
-    let (struck, ornaments) = struck_notes(piece, reading);
+    let Struck {
+        notes,
+        ornaments,
+        under,
+    } = struck_notes(piece, reading);
     let clock = Clock::new(piece);
     // Ornaments are worked out last, on what each note really sounds: after its grace notes, with
     // everything tied to it, and less what it gives to grace notes after it (contract 0.8, D3).
     let mut ornaments = ornaments.into_iter().peekable();
     let mut out = Vec::new();
-    for (index, note) in struck.into_iter().enumerate() {
+    for (index, note) in notes.into_iter().enumerate() {
+        let first = out.len();
         match ornaments.next_if(|(at, _)| *at == index) {
             Some((_, ornament)) => out.extend(expand(&clock, &note, ornament)),
             None => out.push(note),
         }
-    }
-    // The notes of ornaments too, each by its own pitch (contract 0.10, D11).
-    if reading == Reading::Performed {
-        for note in &mut out {
-            note.velocity = performed_loudness(note.velocity, note.key);
+        // The notes of ornaments too, each by its own pitch (contract 0.10, D11).
+        if reading == Reading::Performed {
+            for note in &mut out[first..] {
+                note.velocity = performed_loudness(note.velocity, note.key, under[index]);
+            }
         }
     }
     out
@@ -330,14 +335,16 @@ pub fn notes_of(piece: &Piece, reading: Reading) -> Vec<MidiNote> {
 
 /// How loud a player gives a note that is written as loud as `written` (contract 0.10, D7, D11):
 /// one step more for every two semitones above C4 and one less for every two below, rounded toward
-/// C4; never below 30 or above 127. What is written softer than 30 stays as it is.
-fn performed_loudness(written: u8, key: u8) -> u8 {
+/// C4; and 8 steps less in a left hand `under` the melody (D8). Together they never take it below 30
+/// or above 127. What is written softer than 30 stays as it is.
+fn performed_loudness(written: u8, key: u8, under: bool) -> u8 {
     const SOFTEST: u8 = 30;
     if written < SOFTEST {
         return written;
     }
     let higher = (i16::from(key) - 60) / 2;
-    (i16::from(written) + higher).clamp(SOFTEST.into(), 127) as u8
+    let softer = if under { 8 } else { 0 };
+    (i16::from(written) + higher - softer).clamp(SOFTEST.into(), 127) as u8
 }
 
 /// The notes an ornament plays in place of `note`, which they fill exactly. They keep their usual
@@ -400,13 +407,43 @@ fn expand(clock: &Clock, note: &MidiNote, ornament: Ornament) -> Vec<MidiNote> {
 /// time; and which of them, by index, have an ornament to be played in their place. The playground
 /// times its marks by these, because an ornament is one note on the page (contract 0.8, D12).
 pub fn written_notes(piece: &Piece) -> (Vec<MidiNote>, Vec<(usize, Ornament)>) {
-    struck_notes(piece, Reading::Written)
+    let struck = struck_notes(piece, Reading::Written);
+    (struck.notes, struck.ornaments)
 }
 
-fn struck_notes(piece: &Piece, reading: Reading) -> (Vec<MidiNote>, Vec<(usize, Ornament)>) {
+/// One note for each printed note that is struck.
+struct Struck {
+    notes: Vec<MidiNote>,
+    /// The notes an ornament is played for, as indexes into `notes`.
+    ornaments: Vec<(usize, Ornament)>,
+    /// For each note, whether it is of a left hand that stays under the melody.
+    under: Vec<bool>,
+}
+
+/// Whether what a pianist's left hand has printed at `time` stays under the melody (contract 0.10,
+/// D8): the right hand has a note in the same bar, and the writer gives both the same dynamics.
+fn under_the_melody(part: &Part, staff: usize, time: Time) -> bool {
+    let [right, left] = part.staves.as_slice() else {
+        return false;
+    };
+    let bar = left.bars.iter().rfind(|b| b.start <= time);
+    let sounds_in = |from: Time, to: Time| {
+        let mut events = right.voices.iter().flat_map(|v| &v.events);
+        events.any(|e| {
+            let (start, end) = (e.at.time, e.at.time + e.kind.length());
+            e.kind.as_rest().is_none() && start < to && from < end
+        })
+    };
+    staff == 1
+        && bar.is_some_and(|b| sounds_in(b.start, b.start + b.length))
+        && part.agree_at([0, 1], time)
+}
+
+fn struck_notes(piece: &Piece, reading: Reading) -> Struck {
     let clock = Clock::new(piece);
     let mut out: Vec<MidiNote> = Vec::new();
     let mut ornaments = Vec::new();
+    let mut under = Vec::new();
     // Notes that end early (contract 0.9, D2, D8): the index into `out`, why, and how long the last
     // written piece sounds, which is the part that is shortened (D3).
     let mut early: Vec<(usize, Early, i64)> = Vec::new();
@@ -570,6 +607,10 @@ fn struck_notes(piece: &Piece, reading: Reading) -> (Vec<MidiNote>, Vec<(usize, 
                     {
                         ornaments.push((index, ornament));
                     }
+                    // Its grace notes too (contract 0.10, D11).
+                    let softer =
+                        reading == Reading::Performed && under_the_melody(part, si, event.at.time);
+                    under.resize(out.len(), softer);
                     open = next_open;
                     before = Some((sounding, length));
                 }
@@ -592,7 +633,11 @@ fn struck_notes(piece: &Piece, reading: Reading) -> (Vec<MidiNote>, Vec<(usize, 
         };
         out[index].length -= last - kept.max(1);
     }
-    (out, ornaments)
+    Struck {
+        notes: out,
+        ornaments,
+        under,
+    }
 }
 
 /// Why a note ends early.
@@ -831,13 +876,15 @@ mod tests {
     fn high_notes_are_louder() {
         // One semitone makes no difference, on either side of C4.
         let steps: Vec<u8> = [57, 58, 59, 60, 61, 62, 63]
-            .map(|key| performed_loudness(80, key))
+            .map(|key| performed_loudness(80, key, false))
             .into();
         assert_eq!(steps, vec![79, 79, 80, 80, 80, 81, 81]);
-        assert_eq!(performed_loudness(30, 21), 30);
-        assert_eq!(performed_loudness(127, 108), 127);
+        assert_eq!(performed_loudness(30, 21, true), 30);
+        assert_eq!(performed_loudness(127, 108, false), 127);
+        // The limits hold for the sum of the rules.
+        assert_eq!(performed_loudness(127, 108, true), 127);
         // The second of two slurred notes at `ppp` is written at 22.
-        assert_eq!(performed_loudness(22, 21), 22);
-        assert_eq!(performed_loudness(22, 108), 22);
+        assert_eq!(performed_loudness(22, 21, true), 22);
+        assert_eq!(performed_loudness(22, 108, false), 22);
     }
 }

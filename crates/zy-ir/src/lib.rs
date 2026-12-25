@@ -467,18 +467,9 @@ impl Part {
             done: Time::from_integer(0),
         };
         let staves = || self.staves.iter().enumerate();
-        let dynamic = staves()
-            .flat_map(|(i, s)| s.dynamics.iter().map(move |d| (i, d)))
-            .filter(|(i, d)| d.at <= time && (*i == staff || !self.is_one_hand(*i, d)))
-            .max_by_key(|(i, d)| (d.at, *i == staff));
-        let hairpin = staves()
-            .flat_map(|(i, s)| s.hairpins.iter().map(move |h| (i, h)))
-            .filter(|(i, h)| h.from <= time && (*i == staff || !self.is_one_hand_hairpin(*i, h)))
-            .map(|(_, h)| h)
-            .max_by_key(|h| h.from)
-            .filter(|h| dynamic.is_none_or(|(_, d)| d.at <= h.from));
+        let (dynamic, hairpin) = self.in_force_at(staff, time);
         let Some(h) = hairpin else {
-            return steady(dynamic.map_or(Level::Mf, |(_, d)| d.level));
+            return steady(dynamic.map_or(Level::Mf, |d| d.level));
         };
         let start = self.starts_at(staff, h);
         // The dynamic it arrives at, or the one right where it ends, says where it goes, when that
@@ -498,6 +489,35 @@ impl Part {
             to: end,
             done: (time - h.from) / (h.to - h.from),
         }
+    }
+
+    /// The last dynamic one staff has at `time`, and the hairpin that began after it, which may have
+    /// ended since.
+    fn in_force_at(&self, staff: usize, time: Time) -> (Option<&Dynamic>, Option<&Hairpin>) {
+        let staves = || self.staves.iter().enumerate();
+        let dynamic = staves()
+            .flat_map(|(i, s)| s.dynamics.iter().map(move |d| (i, d)))
+            .filter(|(i, d)| d.at <= time && (*i == staff || !self.is_one_hand(*i, d)))
+            .max_by_key(|(i, d)| (d.at, *i == staff))
+            .map(|(_, d)| d);
+        let hairpin = staves()
+            .flat_map(|(i, s)| s.hairpins.iter().map(move |h| (i, h)))
+            .filter(|(i, h)| h.from <= time && (*i == staff || !self.is_one_hand_hairpin(*i, h)))
+            .map(|(_, h)| h)
+            .max_by_key(|h| h.from)
+            .filter(|h| dynamic.is_none_or(|d| d.at <= h.from));
+        (dynamic, hairpin)
+    }
+
+    /// Whether two staves have the same dynamic at `time`, or are inside the same hairpin (contract
+    /// 0.10, D8).
+    pub fn agree_at(&self, staves: [usize; 2], time: Time) -> bool {
+        let [one, other] = staves.map(|staff| {
+            let (_, hairpin) = self.in_force_at(staff, time);
+            let inside = hairpin.filter(|h| time < h.to).map(|h| (h.from, h.to));
+            (self.loudness_at(staff, time), inside)
+        });
+        one == other
     }
 
     /// The dynamic a hairpin starts from on one staff: the one written where it starts, or the one
