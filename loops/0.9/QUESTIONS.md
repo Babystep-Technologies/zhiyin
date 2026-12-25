@@ -125,3 +125,5 @@ The test "in every tune and example, what lights up is what the sound file plays
 **Change:** the test reads the sound of the example without the signs that shorten a note (`( )`, `'`, `-`, `-'`), as it already does without the ornament signs since 0.8. Every printed note is still checked, at the same moments as before in all the older examples.
 
 **Recommendation:** yes. With it the test passes, and it still fails when Spotlight is made 0.3 of a quarter late on purpose. The rest of F72 is built: the local `./verify --no-render` gives PASS 4822/4822, the selftest 14/14, and the other 70 browser tests pass. It waits for this answer; nothing of it is committed.
+
+**Answer (Marshall, 2026-12-25):** "approve the Spotlight test change, finish F72".

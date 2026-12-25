@@ -99,3 +99,13 @@ On a note, chord or rest. `Mark::Fermata` and `Rest.marks` are new in the Core I
 - **More than the fixtures:** 550 random pieces with fermatas have the same notes from the score and the MIDI file, and the same seconds at every thirty-second note, to 9 millionths of a second.
 
 **Evidence (F71):** CI verify PASS 5356/5356 at d02ceed; selftest 14/14.
+
+## F72 · 2026-12-25 · All syntax for 0.9, and browser tests P47 to P53
+
+The 0.9 section with its six items, word for word from the contract, above 0.8. `expression.spec.mjs` has P47 to P53; P7 asks for the six topics; `tools/verify.py` requires P1 to P5 and P7 to P53.
+
+- **Only the playground's text changed:** P48 to P50, P52 and P53 passed at once, on what F65 to F71 built. P7 and P47 failed until the section was there.
+- **P51** checks the time in the MIDI file and in the rendered sound: the last note is heard starting at 4.368 seconds. The rendered sound is one second longer than the score, as in P4, so that the last note can die away.
+- **P52** holds the player's clock at 4.2 and 4.5 seconds, as the earlier Spotlight tests do.
+- **The version** shown on the page is still 0.8; it changes at Gate B.
+- **An older Spotlight test** expected a light to go out when a short note stops sounding; D16 keeps it lit until the next note. The test now reads the sound without the signs that shorten a note (Q16, approved by Marshall).

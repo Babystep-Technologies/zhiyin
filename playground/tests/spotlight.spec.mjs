@@ -141,7 +141,10 @@ test("in every tune and example, what lights up is what the sound file plays", a
       while (score.dataset.state === "pending") await new Promise((r) => setTimeout(r, 20));
       // An ornament plays notes that are not printed, while its one note stays lit (contract 0.8,
       // D12; P46). So the sound is read without the signs, and every printed note is still checked.
-      const notes = readMidi(compile(text.replace(/!(tr|mordent|prall|turn)\b/g, "")).midi);
+      // Nor does a note's light go out early when it sounds short (contract 0.9, D16), so the signs
+      // that shorten a note go too: slurs, staccato, tenuto and portato.
+      const plain = text.replace(/!(tr|mordent|prall|turn)\b/g, "").replace(/[()]/g, "").replace(/(?<=\S)(-'|'|-)(?=\s|$)/g, "");
+      const notes = readMidi(compile(plain).midi);
       const times = [...new Set(notes.flatMap((n) => [n.start, n.end]))].sort((a, b) => a - b);
       Object.defineProperty(player, "playing", { value: true, configurable: true });
       spotlight.follow(text, out.timeline);
