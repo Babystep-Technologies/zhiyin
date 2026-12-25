@@ -37,3 +37,13 @@ The eight words set the loudness of a part from the note they stand before; `p:r
 - **Seen in Verovio:** a plain dynamic written in the left hand while the right holds a note prints between the staves at the right moment.
 - **Listening check:** a note softer than `mf` may be quieter by the square of its loudness number; `ppp` measured 16 decibels below `mf`, and the rule gives 17.
 - **Q12** (new, not blocking): a dynamic before a tied note is an error. **Q13** (new, blocking the last fixture): P40 asks for a word the approved message no longer has.
+
+**F66 closed:** Marshall approved Q12 and Q13; `let f` has its new message and P40 its new word.
+
+## F67 · 2026-12-24 · hairpins
+
+`cresc { }` and `dim { }`, for both hands or one. `Staff.hairpins` in the Core IR (invariant 17) says what is written; `Part::loudness_at` says how loud a staff is at any place, and replaces `level_at`. The oracle works the same out from where the wedges and words are printed.
+
+- **Found by random pieces and fixed:** braces that closed between grace notes and their note gave an internal error (E0000); now E0220.
+- **Seen in Verovio:** one hairpin between the staves; two different ones above the right hand and below the left.
+- **Q14** (new, not blocking): a dynamic inside the braces, after the last `}`, and two hairpins at once.

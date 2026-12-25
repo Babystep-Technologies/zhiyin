@@ -86,8 +86,22 @@ D3 allows both: tenuto goes on the first note of a tie and staccato on the last,
 
 **Recommendation:** keep the error. A piano cannot change a note that is sounding, and if the other hand plays there, the dynamic can be written in its line.
 
+**Answer (Marshall, 2026-12-24):** "approve": the error stays.
+
 ## Q13 · 2026-12-24 · F66 · browser test P40 and the new message for `let f`
 
 Section 6 changes the message to "`f` is a dynamic, so it cannot name a chord". P40 in `playground/tests/grace.spec.mjs` asks for the word "dynamics" in that message, and is not among the approved changes. Until it is, `let f` keeps its old message and `042-E0118-dynamic` is unchanged, so F66 is not marked as passed.
 
 **Recommendation:** change the word in P40 from "dynamics" to "dynamic". The test still checks the same error at the same place.
+
+**Answer (Marshall, 2026-12-24):** "approve": P40 asks for "dynamic". The `one_hand` field in D13 is approved with it.
+
+## Q14 · 2026-12-24 · F67 · three places where the contract does not say what a hairpin does
+
+None blocks F67. It does this:
+
+1. **A dynamic inside the braces,** `cresc { C5/2 mf D }`, is an error (E0219): a hairpin goes from one dynamic to the next, so write two hairpins, `cresc { C5/2 } mf cresc { D }`.
+2. **A dynamic after the last `}` of a line,** `dim { C5/1 } pp` at the end of the piece, is an error (E0219), as D15 says: no note follows it. The hairpin then ends one word softer by itself. Scores do end like this, to say how soft the last notes get.
+3. **Both hands with different hairpins at once:** each follows its own, and they print above the right hand's staff and below the left's. A dynamic that one hand writes inside the other's hairpin is for the writing hand alone.
+
+**Recommendation:** keep 1 and 3. For 2, allow it: `dim { C5/4 D E F } pp` at the end of a line would fade to `pp` and print it under the end of the hairpin. It needs a change to D15 and to invariant 16.

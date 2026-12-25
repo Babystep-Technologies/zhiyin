@@ -1,0 +1,6 @@
+# Contract 0.9, section 6, 050c-word-after-brace.
+# staff bar start mark place
+melody 1 0 f below
+melody 1 0 dim below
+melody 1 1 dim-end below
+melody 2 1 pp below

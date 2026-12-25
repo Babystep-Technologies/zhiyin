@@ -16,9 +16,9 @@ use crate::syntax::{
 use crate::{Diagnostic, Severity, diagnostic, error};
 use std::collections::{HashMap, HashSet};
 use zy_ir::{
-    Bar, ChordNote, Clef, Duration, Dynamic, Event, EventKind, Instrument, Key, KeySpan, Letter,
-    Mark, Ornament, Part, Piece, Pitch, Position, RestStyle, Sign, Span, Staff, Time, TimeSig,
-    Voice, fmt_time,
+    Bar, ChordNote, Clef, Duration, Dynamic, Event, EventKind, Hairpin, HairpinKind, Instrument,
+    Key, KeySpan, Letter, Mark, Ornament, Part, Piece, Pitch, Position, RestStyle, Sign, Span,
+    Staff, Time, TimeSig, Voice, fmt_time,
 };
 
 const DEFAULT_TIME: TimeSig = TimeSig { beats: 4, unit: 4 };
@@ -94,6 +94,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
     let mut hints = Vec::new();
     let mut events: Vec<Vec<Event>> = parts.iter().map(|_| Vec::new()).collect();
     let mut dynamics: Vec<Vec<Dynamic>> = vec![Vec::new(); parts.len()];
+    let mut hairpins: Vec<Vec<Hairpin>> = vec![Vec::new(); parts.len()];
     let mut next_id = 1;
     // u64: a written range can end at u32::MAX, and one past it must not overflow (E01).
     let mut next_bar: u64 = 1;
@@ -243,6 +244,8 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
             let mut last_chord: Option<Vec<ChordNote>> = None;
             // T12: how much of a note split at the last barline runs on into this bar.
             let mut held = Time::from_integer(0);
+            // Where each item of the line starts and ends, for its hairpins.
+            let mut spans: Vec<((usize, usize), Time, Time)> = Vec::new();
             for (j, written) in full.iter().enumerate() {
                 // Fits u32: a block's bar count matches its lines, or it was reported above.
                 let number = (start + j as u64) as u32;
@@ -301,8 +304,19 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                 let mut on_page: HashMap<(Letter, i8), i8> = HashMap::new();
                 for (at, item) in written.iter().enumerate() {
                     let dynamic = line.dynamics.iter().find(|d| (d.bar, d.item) == (j, at));
+                    let lasts = match item {
+                        Item::BarRest(_) => time.bar_length(),
+                        _ => item.length().map_or(Time::from_integer(0), Duration::value),
+                    };
+                    spans.push(((j, at), now, now + lasts));
                     if let Some(d) = dynamic {
-                        diags.extend(wrong_hand(source, d, &parts[k]));
+                        diags.extend(wrong_hand(
+                            source,
+                            d.level.as_str(),
+                            d.hand,
+                            d.span,
+                            &parts[k],
+                        ));
                         dynamics[k].push(Dynamic {
                             at: now,
                             level: d.level,
@@ -809,6 +823,23 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                     now += dur.value();
                 }
             }
+            for h in &line.hairpins {
+                let word = match h.kind {
+                    HairpinKind::Cresc => "cresc",
+                    HairpinKind::Dim => "dim",
+                };
+                diags.extend(wrong_hand(source, word, h.hand, h.span, &parts[k]));
+                let inside = || spans.iter().filter(|s| h.from <= s.0 && s.0 < h.to);
+                // None after an error in the line's bars, which are then not all timed.
+                if let (Some(first), Some(last)) = (inside().next(), inside().next_back()) {
+                    hairpins[k].push(Hairpin {
+                        from: first.1,
+                        to: last.2,
+                        kind: h.kind,
+                        one_hand: h.hand.is_some(),
+                    });
+                }
+            }
             // A `~` on the line's last note or chord has nothing to join.
             diags.extend(no_note_to_join(source, std::mem::take(&mut pending)));
         }
@@ -883,13 +914,15 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
         parts: {
             // A piano's two staves are one part (R12).
             let mut out: Vec<Part> = Vec::new();
-            for ((p, events), dynamics) in parts.into_iter().zip(events).zip(dynamics) {
+            let marks = dynamics.into_iter().zip(hairpins);
+            for ((p, events), (dynamics, hairpins)) in parts.into_iter().zip(events).zip(marks) {
                 let staff = Staff {
                     id: p.id,
                     clef: p.clef,
                     bars: bars.clone(),
                     keys: keys.clone(),
                     dynamics,
+                    hairpins,
                     voices: vec![Voice { events }],
                 };
                 match out.last_mut() {
@@ -943,10 +976,15 @@ fn midi_range(source: &str, span: Span, pitch: Pitch) -> Option<Diagnostic> {
     })
 }
 
-/// E0219: `p:rh` on a part with one staff, or on the left hand's line (contract 0.9, D5).
-fn wrong_hand(source: &str, d: &DynamicSyntax, part: &PartInfo) -> Option<Diagnostic> {
-    let hand = d.hand?;
-    let word = d.level.as_str();
+/// E0219: `p:rh` or `cresc:rh` on a part with one staff, or on the left hand's line (contract 0.9, D5).
+fn wrong_hand(
+    source: &str,
+    word: &str,
+    hand: Option<Hand>,
+    at: Span,
+    part: &PartInfo,
+) -> Option<Diagnostic> {
+    let hand = hand?;
     let is_right = part.id.ends_with(".rh");
     let (message, help) = if !part.two_staff {
         (
@@ -969,7 +1007,7 @@ fn wrong_hand(source: &str, d: &DynamicSyntax, part: &PartInfo) -> Option<Diagno
     } else {
         return None;
     };
-    Some(error(source, "E0219", d.span, message, Some(help)))
+    Some(error(source, "E0219", at, message, Some(help)))
 }
 
 /// E0219: a dynamic on a note that a tie leads into. It is sounding already, so nothing starts

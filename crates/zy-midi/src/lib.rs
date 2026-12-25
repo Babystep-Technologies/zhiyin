@@ -5,7 +5,7 @@
 //! named after the part, on its own channel, with its General MIDI program.
 
 use zy_ir::{
-    Duration, EventKind, Level, Mark, Ornament, OrnamentStyle, Piece, Pitch, Sign, Time,
+    Duration, EventKind, Level, Loudness, Mark, Ornament, OrnamentStyle, Piece, Pitch, Sign, Time,
     midi_channel,
 };
 
@@ -155,7 +155,7 @@ pub fn written_notes(piece: &Piece) -> (Vec<MidiNote>, Vec<(usize, Ornament)>) {
                             .collect(),
                     };
                     // Grace notes take the dynamic of their main note, but not its marks.
-                    let level = velocity_of(part.level_at(si, event.at.time));
+                    let level = velocity_at(part.loudness_at(si, event.at.time));
                     let mut start = to_ticks(event.at.time);
                     let mut length = to_ticks(event.kind.length());
                     let modern = piece.ornaments == OrnamentStyle::Modern
@@ -283,6 +283,13 @@ fn shortened(mark: Mark, ticks: i64) -> i64 {
         _ => ticks,
     }
     .max(1)
+}
+
+/// The MIDI loudness on the way between two dynamics, rounded down (contract 0.9, D6).
+fn velocity_at(l: Loudness) -> u8 {
+    let [from, to] = [l.from, l.to].map(|level| i64::from(velocity_of(level)));
+    let now = Time::from_integer(from) + l.done * (to - from);
+    now.floor().to_integer() as u8
 }
 
 /// The loudness of a note with `marks` where a plain one has `level` (contract 0.9, D2).

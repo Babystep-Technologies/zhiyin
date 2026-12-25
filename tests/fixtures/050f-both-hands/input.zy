@@ -1,0 +1,3 @@
+part pno piano
+pno.rh: p cresc { C5/2 D } | f E5/1
+pno.lh: C3/4 D E F | C3/1

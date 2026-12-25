@@ -1,0 +1,7 @@
+# Contract 0.9, section 6, 050d-swell.
+# staff bar start mark place
+melody 1 0 p below
+melody 1 0 cresc below
+melody 2 2 cresc-end below
+melody 3 2 dim below
+melody 3 3 dim-end below

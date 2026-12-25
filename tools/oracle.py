@@ -7,7 +7,7 @@ None of these checks use zhiyin's own code to read the outputs:
                 an ornament in the score is worked out here, and expected.marks lists every
                 ornament sign, finger number and playing mark the score prints; expected.loudness
                 lists how loud each note is, which both outputs must show, and
-                expected.directions the dynamics the score prints
+                expected.directions the dynamics and hairpins the score prints
   6. diagnostics diagnostics.json must equal expected.diagnostics (error fixtures)
   7. render     Verovio renders the MusicXML to SVG without errors
 
@@ -288,12 +288,14 @@ LEVELS = {"ppp": 30, "pp": 40, "p": 52, "mp": 66, "mf": 80, "f": 96, "ff": 112, 
 
 
 def directions_from_musicxml(xml: Path) -> list[tuple]:
-    """Every dynamic of the score (contract 0.9, D14), read straight from the XML: the staff it
+    """Every dynamic and both ends of every hairpin of the score (contract 0.9, D14), read straight
+    from the XML: the staff it
     stands at, the bar, where it is in whole notes, the word and its side."""
     rows = []
     for part in ET.parse(xml).getroot().iter("part"):
         multi = part.find(".//staves") is not None
         divisions, measure_start = 1, 0
+        open_wedges: dict[tuple, str] = {}
         for measure in part.findall("measure"):
             pos = longest = measure_start
             for child in measure:
@@ -312,21 +314,62 @@ def directions_from_musicxml(xml: Path) -> list[tuple]:
                     for word in child.findall("direction-type/dynamics/*"):
                         if word.tag != "sfz":
                             rows.append((staff, int(measure.get("number")), Fraction(pos, 4 * divisions), word.tag, child.get("placement") or "unplaced"))
+                    for wedge in child.findall("direction-type/wedge"):
+                        side = (staff, child.get("placement") or "unplaced", wedge.get("number"))
+                        kind = {"crescendo": "cresc", "diminuendo": "dim"}.get(wedge.get("type"))
+                        word = open_wedges.pop(side, "unopened") + "-end" if kind is None else kind
+                        if kind is not None:
+                            open_wedges[side] = kind
+                        rows.append((staff, int(measure.get("number")), Fraction(pos, 4 * divisions), word, side[1]))
                 longest = max(longest, pos)
             measure_start = longest
     return rows
 
 
 def level_at(directions: list[tuple], staff: str, at: Fraction) -> int:
-    """How loud a plain note of `staff` at `at` is, as a pianist reads the page (contract 0.9, D5):
-    a dynamic between the staves is for both hands, one above the right hand's staff or below the
-    left hand's for that hand alone. A part with one staff has its own."""
-    level, since = PLAIN, None
+    """How loud a plain note of `staff` at `at` is, as a pianist reads the page (contract 0.9, D5 and
+    D6): what is between the staves is for both hands, what is above the right hand's staff or below
+    the left hand's for that hand alone. A part with one staff has its own. The last thing printed
+    holds. A hairpin goes evenly, rounded down, to the dynamic printed at its end if that is the
+    right way, and otherwise to the next word; a hand with a hairpin of its own follows that one."""
+    ours, theirs = [], []
     for where, _, start, word, place in directions:
-        between = where.endswith(".rh") and place == "below"
-        if part_of(where) == part_of(staff) and (where == staff or between) and start <= at and (since is None or start >= since):
-            level, since = LEVELS[word], start
-    return level
+        if where == staff and (place == "below" or where.endswith(".rh")):
+            own = place == "above" or where.endswith(".lh")
+        elif part_of(where) == part_of(staff) and where.endswith(".rh") and place == "below":
+            own = False
+        else:
+            continue
+        (ours if own else theirs).append((start, word))
+    # Each hairpin with its end: the next end of its kind on the same side.
+    spans = [
+        (start, min(s for s, w in side if w == f"{word}-end" and s > start), word)
+        for side in (ours, theirs)
+        for start, word in side
+        if word in ("cresc", "dim")
+    ]
+    own_spans = [(s, e) for s, e, _ in spans if (s, "cresc") in ours or (s, "dim") in ours]
+    # A dynamic for both does not stop a hairpin of this hand's own.
+    words = [(s, w) for s, w in ours if w in LEVELS] + [(s, w) for s, w in theirs if w in LEVELS and not any(a < s < b for a, b in own_spans)]
+    order = list(LEVELS)
+    level = "mf"
+    for start, what, word, end in sorted([(s, 0, w, s) for s, w in words] + [(s, 1, w, e) for s, e, w in spans]):
+        if start > at:
+            break
+        if what == 0:
+            level = word
+            continue
+        step = 1 if word == "cresc" else -1
+        target = order[max(0, min(len(order) - 1, order.index(level) + step))]
+        for s, w in words:
+            if s == end and (order.index(w) - order.index(level)) * step > 0:
+                target = w
+        left = any(start < s <= at for s, _ in words)
+        if at < end and not left:
+            a, b = LEVELS[level], LEVELS[target]
+            return int((a + (b - a) * (at - start) / (end - start)) // 1)
+        level = target
+    return LEVELS[level]
 
 
 def early(length: Fraction, touch: set[str]) -> Fraction:
@@ -754,7 +797,7 @@ def check_loudness(fixture: Path, out: Path) -> dict:
         return result("5-loudness", not path.exists(), "expected.loudness exists but there is no score" if path.exists() else "")
     midi = notes_from_midi(mid, loudness=True)
     marked = any(louder({t for t, _ in touch}) != PLAIN for notes in printed_touches(xml).values() for touch in notes)
-    marked = marked or any(LEVELS[word] != PLAIN for _, _, _, word, _ in directions_from_musicxml(xml))
+    marked = marked or any(LEVELS.get(word) != PLAIN for _, _, _, word, _ in directions_from_musicxml(xml))
     if not path.exists():
         if marked or any(n["loudness"] != PLAIN for n in midi):
             return result("5-loudness", False, "a note is not as loud as a plain one but expected.loudness is missing")
@@ -837,11 +880,11 @@ def check_marks(fixture: Path, out: Path) -> dict:
 
 
 def check_directions(fixture: Path, out: Path) -> dict:
-    """expected.directions: `staff bar start mark place` per printed dynamic."""
+    """expected.directions: `staff bar start mark place` per printed dynamic, and per end of a hairpin."""
     xml, path = out / "score.musicxml", fixture / "expected.directions"
     got = sorted(directions_from_musicxml(xml)) if xml.exists() else []
     if not path.exists():
-        return result("5-directions", not got, "the score prints dynamics but expected.directions is missing" if got else "")
+        return result("5-directions", not got, "the score prints dynamics or hairpins but expected.directions is missing" if got else "")
     expected = []
     for line in path.read_text().splitlines():
         if line.strip() and not line.startswith("#"):

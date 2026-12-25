@@ -1,0 +1,9 @@
+# Contract 0.9, section 6, 050d-swell.
+# staff bar start pitch loudness
+melody 1 0 C5 52
+melody 1 1/2 D5 55
+melody 2 1 E5 59
+melody 2 3/2 F5 62
+melody 3 2 G5 66
+melody 3 5/2 F5 59
+melody 4 3 E5 52

@@ -7,7 +7,9 @@
 
 use crate::Diagnostic;
 use std::collections::HashSet;
-use zy_ir::{Finger, Key, Letter, Level, Mark, Mode, OrnamentStyle, Place, Sign, Span, TimeSig};
+use zy_ir::{
+    Finger, HairpinKind, Key, Letter, Level, Mark, Mode, OrnamentStyle, Place, Sign, Span, TimeSig,
+};
 
 /// An ornament as written, `!prall`: which one, and where its `!` is.
 pub type OrnamentSyntax = (Sign, Span);
@@ -250,6 +252,18 @@ pub struct DynamicSyntax {
     pub span: Span,
 }
 
+/// A hairpin as written, `cresc { … }` (contract 0.9, D6).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HairpinSyntax {
+    pub kind: HairpinKind,
+    pub hand: Option<Hand>,
+    /// The bar and the item of `StaffLine::bars` it starts before, and those its `}` stands before.
+    pub from: (usize, usize),
+    pub to: (usize, usize),
+    /// The word, with its hand.
+    pub span: Span,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Hand {
     Right,
@@ -275,6 +289,8 @@ pub struct StaffLine {
     pub pipes: Vec<Span>,
     /// The dynamics among the notes, in order.
     pub dynamics: Vec<DynamicSyntax>,
+    /// The hairpins, in order.
+    pub hairpins: Vec<HairpinSyntax>,
 }
 
 /// `block [range] { staff lines }`.
@@ -1111,7 +1127,7 @@ fn let_line(
             source,
             "E0118",
             *name_span,
-            &kept_for_dynamics(name),
+            &format!("`{name}` is a dynamic, so it cannot name a chord"),
             Some("choose another name, such as `tri`"),
         ));
         return;
@@ -1658,17 +1674,41 @@ fn staff_line(
         bars: vec![Vec::new()],
         pipes: Vec::new(),
         dynamics: Vec::new(),
+        hairpins: Vec::new(),
     };
     // Where each token would go, with the number of errors before it was read: a place whose
     // token gave an error holds a note that could not be read (see `grace_places`), unless the
     // token was not meant as one.
     let mut places: Vec<(usize, usize, usize, bool)> = Vec::new();
+    // The hairpin whose `}` is still to come, and that of a wrong one inside it.
+    let mut open: Option<OpenHairpin> = None;
+    let mut wrong_inside = false;
+    // True when the rest of the line was not read, after an error that says so.
+    let mut skipped = false;
     *i += 2;
     while let Some((tok, span)) = toks.get(*i) {
         let bar = line.bars.len() - 1;
         let text = &source[span.start as usize..span.end as usize];
         places.push((bar, line.bars[bar].len(), diags.len(), may_be_note(text)));
         match tok {
+            Tok::RBrace if wrong_inside => wrong_inside = false,
+            Tok::RBrace if open.is_some() => {
+                let h = open.take().expect("just looked");
+                let to = (bar, line.bars[bar].len());
+                let empty =
+                    line.bars[h.syntax.from.0..].iter().all(Vec::is_empty) || h.syntax.from == to;
+                if matches!(line.bars[bar].last(), Some(BarItem::Grace(_))) {
+                    let message = "a hairpin cannot end between grace notes and their note";
+                    let help = "write the `}` after the note";
+                    diags.push(err(source, "E0220", *span, message, Some(help)));
+                } else if !empty {
+                    line.hairpins.push(HairpinSyntax { to, ..h.syntax });
+                } else if diags.len() == h.errors {
+                    let word = &source[h.syntax.span.start as usize..h.syntax.span.end as usize];
+                    let message = format!("`{word} {{ }}` has no notes in it");
+                    diags.push(err(source, "E0220", h.syntax.span, &message, None));
+                }
+            }
             Tok::Newline | Tok::RBrace => break,
             Tok::Note(n) => line
                 .bars
@@ -1928,6 +1968,62 @@ fn staff_line(
                 .last_mut()
                 .expect("one bar")
                 .push(BarItem::Use(u.clone())),
+            // A hairpin. `dim` and `cresc` may still name a chord, when no `{` follows.
+            Tok::Name(word)
+                if hairpin_word(word).is_some()
+                    && (!known.contains(word) || opens_brace(toks, *i)) =>
+            {
+                let (kind, right) = hairpin_word(word).expect("just looked");
+                let hand = hand_after(source, toks, i, *span);
+                let braced = matches!(toks.get(*i + 1), Some((Tok::LBrace, _)));
+                let after_grace = matches!(line.bars[bar].last(), Some(BarItem::Grace(_)));
+                let whole = hand.as_ref().map_or(*span, |(_, at)| *at);
+                let shown = kind_word(kind);
+                let mut wrong = |message: &str, help: Option<String>| {
+                    diags.push(err(source, "E0220", whole, message, help.as_deref()));
+                };
+                if let Err(d) = &hand {
+                    diags.push(d.clone());
+                } else if !right {
+                    wrong(
+                        &format!("`{word}` is written `{shown}`"),
+                        Some(format!("such as `{shown} {{ C5/4 D E F }}`")),
+                    );
+                } else if open.is_some() && braced {
+                    wrong("a hairpin cannot start inside another", None);
+                } else if !braced {
+                    wrong(
+                        &format!("`{shown}` needs braces around its notes"),
+                        Some(format!("such as `{shown} {{ C5/4 D E F }}`")),
+                    );
+                } else if after_grace {
+                    wrong(
+                        "a hairpin goes before the grace notes",
+                        Some(format!(
+                            "such as `{shown} {{ acciaccatura {{ D5 }} C5/4 }}`"
+                        )),
+                    );
+                }
+                if braced {
+                    *i += 1;
+                    if open.is_some() {
+                        wrong_inside = true;
+                    } else {
+                        let place = (bar, line.bars[bar].len());
+                        open = Some(OpenHairpin {
+                            syntax: HairpinSyntax {
+                                kind,
+                                hand: hand.ok().and_then(|(hand, _)| hand),
+                                from: place,
+                                to: place,
+                                span: whole,
+                            },
+                            brace: toks[*i].1,
+                            errors: diags.len(),
+                        });
+                    }
+                }
+            }
             // A name from a `let`. The grace-note words are special only before `{`, so a chord
             // may have one as its name, as it could before 0.7.
             Tok::Name(word)
@@ -1959,6 +2055,7 @@ fn staff_line(
                     Grace::Skip(d) => {
                         diags.push(d);
                         *i = line_end(toks, *i);
+                        skipped = true;
                         break;
                     }
                 }
@@ -1969,11 +2066,25 @@ fn staff_line(
                 let (message, help) = not_a_grace_word(word);
                 diags.push(err(source, "E0212", *span, &message, Some(&help)));
                 *i = line_end(toks, *i);
+                skipped = true;
                 break;
             }
             Tok::Name(word) if is_dynamic(word) => {
                 let level = level(word).expect("a dynamic word");
                 match hand_after(source, toks, i, *span) {
+                    Ok((_, span)) if open.is_some() => {
+                        let h = open.as_ref().expect("just looked");
+                        let hairpin = kind_word(h.syntax.kind);
+                        diags.push(err(
+                            source,
+                            "E0219",
+                            span,
+                            "a dynamic cannot stand inside a hairpin",
+                            Some(&format!(
+                                "write it before the `{hairpin}` or after its `}}`: a hairpin goes from one dynamic to the next"
+                            )),
+                        ));
+                    }
                     Ok((hand, span)) => line.dynamics.push(DynamicSyntax {
                         level,
                         hand,
@@ -2009,6 +2120,30 @@ fn staff_line(
                 let (message, help) = not_a_grace_word(text);
                 diags.push(err(source, "E0212", *span, &message, Some(&help)));
                 *i = line_end(toks, *i);
+                skipped = true;
+                break;
+            }
+            // `Cresc { C5/1 }`.
+            Tok::Other(_) if capital_hairpin(source, *span).is_some() => {
+                let word = &source[span.start as usize..span.end as usize];
+                let shown = capital_hairpin(source, *span).expect("just looked");
+                let message = format!("`{word}` is written `{shown}`");
+                let help = format!("such as `{shown} {{ C5/4 D E F }}`");
+                diags.push(err(source, "E0220", *span, &message, Some(&help)));
+                *i = line_end(toks, *i);
+                skipped = true;
+                break;
+            }
+            Tok::LBrace => {
+                diags.push(err(
+                    source,
+                    "E0206",
+                    *span,
+                    "`{` is not a note",
+                    Some("in a bar, braces follow a word, such as `cresc { C5/4 D }`"),
+                ));
+                *i = line_end(toks, *i);
+                skipped = true;
                 break;
             }
             Tok::Other(d) => {
@@ -2025,6 +2160,10 @@ fn staff_line(
         }
         *i += 1;
     }
+    if let Some(h) = open.filter(|_| !skipped) {
+        let message = "this `{` is not closed on its line";
+        diags.push(err(source, "E0220", h.brace, message, None));
+    }
     let mut unread = HashSet::new();
     for (k, &(bar, at, errors, note)) in places.iter().enumerate() {
         if note && places.get(k + 1).map_or(diags.len(), |next| next.2) > errors {
@@ -2036,11 +2175,60 @@ fn staff_line(
         line.bars.pop();
     }
     grace_places(source, &mut line, &unread, diags);
+    // `dim { … } pp |`: right after the `}`, a barline may still stand before the note (D6).
+    for d in &mut line.dynamics {
+        let bar_is_done = line.bars.get(d.bar).is_none_or(|b| b.len() == d.item);
+        let after_brace = line.hairpins.iter().any(|h| h.to == (d.bar, d.item));
+        if after_brace && bar_is_done && line.bars.get(d.bar + 1).is_some_and(|b| !b.is_empty()) {
+            (d.bar, d.item) = (d.bar + 1, 0);
+        }
+    }
     dynamic_places(source, &line, &unread, diags);
     line
 }
 
-/// Reads the `:rh` or `:lh` that may follow the dynamic at `toks[*i]`, leaving `*i` on its last
+/// A hairpin being read, up to its `}`.
+struct OpenHairpin {
+    syntax: HairpinSyntax,
+    brace: Span,
+    /// How many errors there were when it opened.
+    errors: usize,
+}
+
+fn kind_word(kind: HairpinKind) -> &'static str {
+    match kind {
+        HairpinKind::Cresc => "cresc",
+        HairpinKind::Dim => "dim",
+    }
+}
+
+/// The hairpin a word means, and whether that is how zhiyin spells it.
+fn hairpin_word(word: &str) -> Option<(HairpinKind, bool)> {
+    match word {
+        "cresc" => Some((HairpinKind::Cresc, true)),
+        "dim" => Some((HairpinKind::Dim, true)),
+        "crescendo" | "cres" => Some((HairpinKind::Cresc, false)),
+        "diminuendo" | "decrescendo" | "decresc" | "decres" => Some((HairpinKind::Dim, false)),
+        _ => None,
+    }
+}
+
+/// The hairpin word that the one at `at` is with a capital letter: `Cresc`.
+fn capital_hairpin(source: &str, at: Span) -> Option<&'static str> {
+    let word = &source[at.start as usize..at.end as usize];
+    hairpin_word(&word.to_lowercase()).map(|(kind, _)| kind_word(kind))
+}
+
+/// True when a `{` follows the word at `toks[i]`, with or without a hand between them.
+fn opens_brace(toks: &[(Tok, Span)], i: usize) -> bool {
+    match toks.get(i + 1) {
+        Some((Tok::LBrace, _)) => true,
+        Some((Tok::Colon, _)) => matches!(toks.get(i + 3), Some((Tok::LBrace, _))),
+        _ => false,
+    }
+}
+
+/// Reads the `:rh` or `:lh` that may follow the dynamic or hairpin at `toks[*i]`, leaving `*i` on its last
 /// token: the hand, and the span of the whole. E0219 for anything else after the `:`.
 fn hand_after(
     source: &str,
@@ -2078,7 +2266,7 @@ fn hand_after(
         "E0219",
         span,
         &format!(
-            "`{}` is not a dynamic",
+            "`{}` is not for a hand",
             &source[span.start as usize..span.end as usize]
         ),
         Some(&format!(
@@ -2133,8 +2321,14 @@ fn dynamic_places(
                 } else {
                     ""
                 };
+                let message = format!("`{word}` has no note after it in this bar");
+                if line.hairpins.iter().any(|h| h.to == place) {
+                    let help = "a dynamic goes before the note it starts on; with none, the hairpin ends one word further by itself";
+                    wrong(&message, Some(help));
+                    continue;
+                }
                 wrong(
-                    &format!("`{word}` has no note after it in this bar"),
+                    &message,
                     Some(&format!(
                         "a dynamic goes before the note it starts on: `{word} {on}`{note_f}"
                     )),
@@ -2644,7 +2838,6 @@ const ARRIVES: &[(&str, &str)] = &[
     ("hidden rests", "1.1"),
     ("tuplets", "1.1"),
     ("ornaments", "0.8"),
-    ("dynamics", "0.9"),
     ("marks and slurs", "0.9"),
     ("tempo changes", "0.9"),
 ];
@@ -2662,7 +2855,7 @@ fn arrives(what: &str) -> String {
     format!("{what} arrive in {}", version_of(what))
 }
 
-/// The eight dynamic words, kept for 0.9 so that no piece breaks then (contract 0.7, D12).
+/// The eight dynamic words (contract 0.7, D12; 0.9, D4).
 fn is_dynamic(word: &str) -> bool {
     level(word).is_some()
 }
@@ -2680,14 +2873,6 @@ fn moved_out(source: &str, from: u32, to: u32, at: Span) -> String {
         text(at.start, at.end),
         before,
         after.trim_start()
-    )
-}
-
-/// Why a dynamic word cannot name a chord (E0118).
-fn kept_for_dynamics(word: &str) -> String {
-    format!(
-        "`{word}` is kept for dynamics, which arrive in {}",
-        version_of("dynamics")
     )
 }
 

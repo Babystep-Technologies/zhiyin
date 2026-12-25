@@ -8,7 +8,7 @@ expression: out.diagnostics_json()
     "severity": "error",
     "line": 1,
     "column": 5,
-    "message": "`f` is kept for dynamics, which arrive in 0.9",
+    "message": "`f` is a dynamic, so it cannot name a chord",
     "help": "choose another name, such as `tri`"
   }
 ]

@@ -1,0 +1,5 @@
+# Contract 0.9, section 6, 050e-sudden-p.
+# staff bar start mark place
+melody 1 0 cresc below
+melody 1 1 cresc-end below
+melody 2 1 p below

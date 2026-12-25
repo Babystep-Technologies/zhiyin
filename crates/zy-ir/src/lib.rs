@@ -116,6 +116,9 @@ pub struct Staff {
     /// The dynamics written on this staff, in order (contract 0.9, D13).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub dynamics: Vec<Dynamic>,
+    /// The hairpins written on this staff, in order (contract 0.9, D13).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub hairpins: Vec<Hairpin>,
     /// Exactly one voice per staff until 1.1.
     pub voices: Vec<Voice>,
 }
@@ -174,22 +177,140 @@ impl Level {
     }
 }
 
-impl Part {
-    /// The dynamic in force on one staff at `time`: `mf` before the first one (contract 0.9, D4,
-    /// D5). A staff's own dynamic goes before one of the other staff at the same moment.
-    pub fn level_at(&self, staff: usize, time: Time) -> Level {
-        let mut found: Option<(Time, bool, Level)> = None;
-        for (i, s) in self.staves.iter().enumerate() {
-            let here = s.dynamics.iter().rev();
-            let last = here
-                .filter(|d| d.at <= time && (i == staff || !d.one_hand))
-                .map(|d| (d.at, i == staff, d.level))
-                .next();
-            if last.map(|(at, own, _)| (at, own)) > found.map(|(at, own, _)| (at, own)) {
-                found = last;
-            }
+/// `cresc { }` or `dim { }` (contract 0.9, D6): the music grows or fades from one place to another.
+/// On a part with two staves it is for both, unless the other staff has a hairpin that overlaps it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Hairpin {
+    #[serde(with = "time_serde")]
+    pub from: Time,
+    #[serde(with = "time_serde")]
+    pub to: Time,
+    pub kind: HairpinKind,
+    /// `cresc:rh { }`: for its own staff alone, on a part with two (Q10).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub one_hand: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum HairpinKind {
+    Cresc,
+    Dim,
+}
+
+impl Hairpin {
+    /// True when the two share some time; one may start where the other ends.
+    pub fn overlaps(&self, other: &Hairpin) -> bool {
+        self.from < other.to && other.from < self.to
+    }
+
+    /// The dynamic it arrives at from `start` when none says where: one word further.
+    fn next_level(&self, start: Level) -> Level {
+        let at = start as usize;
+        match self.kind {
+            HairpinKind::Cresc => Level::ALL[(at + 1).min(Level::ALL.len() - 1)],
+            HairpinKind::Dim => Level::ALL[at.saturating_sub(1)],
         }
-        found.map_or(Level::Mf, |(_, _, level)| level)
+    }
+}
+
+/// How loud the music is at one place: on a dynamic, or on its way from one to another.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Loudness {
+    pub from: Level,
+    pub to: Level,
+    /// How much of the way is done: 0 at `from`, 1 at `to`.
+    pub done: Time,
+}
+
+impl Part {
+    /// Whether the dynamic `d` of staff `i` is for its own staff alone: written so (`p:rh`), or
+    /// inside a hairpin of the other staff, which goes on by itself (contract 0.9, D6).
+    pub fn is_one_hand(&self, i: usize, d: &Dynamic) -> bool {
+        d.one_hand
+            || self.others(i).any(|s| {
+                let mut hairpins = s.hairpins.iter();
+                hairpins.any(|h| h.from < d.at && d.at < h.to)
+            })
+    }
+
+    /// Whether the hairpin `h` of staff `i` is for its own staff alone: written so, or because the
+    /// other staff has one at the same moment.
+    pub fn is_one_hand_hairpin(&self, i: usize, h: &Hairpin) -> bool {
+        h.one_hand
+            || self
+                .others(i)
+                .any(|s| s.hairpins.iter().any(|o| o.overlaps(h)))
+    }
+
+    fn others(&self, staff: usize) -> impl Iterator<Item = &Staff> {
+        let staves = self.staves.iter().enumerate();
+        staves.filter(move |(i, _)| *i != staff).map(|(_, s)| s)
+    }
+
+    /// How loud one staff is at `time` (contract 0.9, D4 to D6): `mf` before the first dynamic. What
+    /// was written last holds; at one moment, a staff's own dynamic goes before the other staff's.
+    pub fn loudness_at(&self, staff: usize, time: Time) -> Loudness {
+        let steady = |level| Loudness {
+            from: level,
+            to: level,
+            done: Time::from_integer(0),
+        };
+        let staves = || self.staves.iter().enumerate();
+        let dynamic = staves()
+            .flat_map(|(i, s)| s.dynamics.iter().map(move |d| (i, d)))
+            .filter(|(i, d)| d.at <= time && (*i == staff || !self.is_one_hand(*i, d)))
+            .max_by_key(|(i, d)| (d.at, *i == staff));
+        let hairpin = staves()
+            .flat_map(|(i, s)| s.hairpins.iter().map(move |h| (i, h)))
+            .filter(|(i, h)| h.from <= time && (*i == staff || !self.is_one_hand_hairpin(*i, h)))
+            .map(|(_, h)| h)
+            .max_by_key(|h| h.from)
+            .filter(|h| dynamic.is_none_or(|(_, d)| d.at <= h.from));
+        let Some(h) = hairpin else {
+            return steady(dynamic.map_or(Level::Mf, |(_, d)| d.level));
+        };
+        // The level it starts from: as if the hairpin were not there.
+        let before = dynamic.filter(|(_, d)| d.at == h.from);
+        let start = match before {
+            Some((_, d)) => d.level,
+            None => self.level_before(staff, h.from),
+        };
+        // The dynamic right where it ends says where it goes, when that is the right way.
+        let written = staves()
+            .flat_map(|(i, s)| s.dynamics.iter().map(move |d| (i, d)))
+            .filter(|(i, d)| d.at == h.to && (*i == staff || !self.is_one_hand(*i, d)))
+            .max_by_key(|(i, _)| *i == staff)
+            .map(|(_, d)| d.level)
+            .filter(|&level| match h.kind {
+                HairpinKind::Cresc => level > start,
+                HairpinKind::Dim => level < start,
+            });
+        let end = written.unwrap_or_else(|| h.next_level(start));
+        if time >= h.to {
+            return steady(end);
+        }
+        Loudness {
+            from: start,
+            to: end,
+            done: (time - h.from) / (h.to - h.from),
+        }
+    }
+
+    /// The dynamic a staff has reached just before `time`.
+    fn level_before(&self, staff: usize, time: Time) -> Level {
+        let dynamics = self.staves.iter().flat_map(|s| &s.dynamics).map(|d| d.at);
+        let hairpins = self.staves.iter().flat_map(|s| &s.hairpins);
+        // Nothing changes between the last place something was written and `time`.
+        let last = dynamics
+            .chain(hairpins.flat_map(|h| [h.from, h.to]))
+            .filter(|at| *at < time)
+            .max();
+        match last {
+            // A hairpin that ends at `time` has reached its end.
+            Some(last) => self.loudness_at(staff, last.max(Time::from_integer(0))).to,
+            None => Level::Mf,
+        }
     }
 }
 
@@ -769,9 +890,11 @@ impl Piece {
             }
             for staff in &part.staves {
                 validate_staff(staff, &mut ids)?;
-                if part.staves.len() == 1 && staff.dynamics.iter().any(|d| d.one_hand) {
+                let one_hand = staff.dynamics.iter().any(|d| d.one_hand)
+                    || staff.hairpins.iter().any(|h| h.one_hand);
+                if part.staves.len() == 1 && one_hand {
                     return Err(Invalid(format!(
-                        "staff {}: a dynamic for one hand is on a part with one staff",
+                        "staff {}: a dynamic or hairpin for one hand is on a part with one staff",
                         staff.id
                     )));
                 }
@@ -854,6 +977,17 @@ fn validate_staff(staff: &Staff, ids: &mut std::collections::HashSet<u32>) -> Re
                 fmt_time(d.at)
             ));
         }
+    }
+    // Invariant 17 (contract 0.9, D13): hairpins are not empty, inside the staff, in order, and do
+    // not overlap.
+    let zero = Ratio::from_integer(0);
+    let ends = staff.hairpins.iter().map(|h| h.to);
+    let mut before = std::iter::once(zero).chain(ends);
+    if staff.hairpins.iter().any(|h| {
+        let free_from = before.next().unwrap_or(zero);
+        h.from < free_from || h.to <= h.from || h.to > expected_start
+    }) {
+        return err("a hairpin is empty, outside the staff, or overlaps the one before it".into());
     }
     if staff.voices.len() != 1 {
         return err(format!(
@@ -1346,6 +1480,7 @@ mod tests {
                     }],
                     keys: Vec::new(),
                     dynamics: Vec::new(),
+                    hairpins: Vec::new(),
                     voices: vec![Voice { events }],
                 }],
             }],
@@ -1964,9 +2099,70 @@ mod tests {
         };
         part.staves[0].dynamics = vec![d(0, Level::P, true), d(2, Level::F, false)];
         part.staves[1].dynamics = vec![d(1, Level::Pp, false), d(2, Level::Mp, false)];
-        let at = |staff, n| part.level_at(staff, Ratio::new(n, 4));
+        let at = |staff, n| part.loudness_at(staff, Ratio::new(n, 4)).to;
         assert_eq!([at(0, 0), at(1, 0)], [Level::P, Level::Mf]);
         assert_eq!([at(0, 1), at(1, 1)], [Level::Pp, Level::Pp]);
         assert_eq!([at(0, 2), at(1, 3)], [Level::F, Level::Mp]);
+    }
+
+    #[test]
+    fn invariant_17_hairpins_are_not_empty_and_do_not_overlap() {
+        let ok = |places: &[(i64, i64)], one_hand| {
+            let mut piece = one_bar(vec![EventKind::Rest {
+                length: Ratio::from_integer(1),
+                written: Some(Duration { base: 1, dots: 0 }),
+                style: RestStyle::Normal,
+            }]);
+            piece.parts[0].staves[0].hairpins = places
+                .iter()
+                .map(|&(from, to)| Hairpin {
+                    from: Ratio::new(from, 4),
+                    to: Ratio::new(to, 4),
+                    kind: HairpinKind::Dim,
+                    one_hand,
+                })
+                .collect();
+            piece.validate().is_ok()
+        };
+        assert!(ok(&[(0, 2), (2, 4)], false));
+        // Empty, backwards, overlapping, past the end, for one hand of an instrument with one staff.
+        assert!(!ok(&[(1, 1)], false));
+        assert!(!ok(&[(2, 1)], false));
+        assert!(!ok(&[(0, 2), (1, 3)], false));
+        assert!(!ok(&[(2, 5)], false));
+        assert!(!ok(&[(0, 2)], true));
+    }
+
+    #[test]
+    fn a_hairpin_is_for_both_staves_unless_the_other_has_its_own() {
+        let mut part = one_bar(Vec::new()).parts.remove(0);
+        part.staves.push(part.staves[0].clone());
+        let h = |from, to, kind| Hairpin {
+            from: Ratio::new(from, 4),
+            to: Ratio::new(to, 4),
+            kind,
+            one_hand: false,
+        };
+        let d = |at, level| Dynamic {
+            at: Ratio::new(at, 4),
+            level,
+            one_hand: false,
+        };
+        part.staves[0].hairpins = vec![h(0, 4, HairpinKind::Cresc), h(4, 8, HairpinKind::Dim)];
+        part.staves[1].hairpins = vec![h(5, 6, HairpinKind::Cresc)];
+        part.staves[1].dynamics = vec![d(2, Level::P)];
+        let at = |staff, n| {
+            let l = part.loudness_at(staff, Ratio::new(n, 4));
+            (l.from, l.to, l.done)
+        };
+        let part_way = |n, d| Ratio::new(n, d);
+        // Both grow; then the left hand leaves with a dynamic of its own, and the right goes on.
+        assert_eq!(at(1, 1), (Level::Mf, Level::F, part_way(1, 4)));
+        assert_eq!(at(1, 3).1, Level::P);
+        assert_eq!(at(0, 3), (Level::Mf, Level::F, part_way(3, 4)));
+        // Two at once: each hand has its own, from its own level.
+        assert_eq!(at(0, 6), (Level::F, Level::Mf, part_way(1, 2)));
+        assert_eq!(at(1, 5), (Level::P, Level::Mp, part_way(0, 1)));
+        assert_eq!((at(0, 8).1, at(1, 8).1), (Level::Mf, Level::Mp));
     }
 }

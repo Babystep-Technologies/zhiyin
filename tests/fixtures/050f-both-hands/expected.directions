@@ -1,0 +1,6 @@
+# Contract 0.9, section 6, 050f-both-hands.
+# staff bar start mark place
+pno.rh 1 0 p below
+pno.rh 1 0 cresc below
+pno.rh 1 1 cresc-end below
+pno.rh 2 1 f below

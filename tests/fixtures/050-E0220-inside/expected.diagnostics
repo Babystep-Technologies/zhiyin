@@ -1,0 +1,9 @@
+[
+  {
+    "code": "E0220",
+    "severity": "error",
+    "line": 1,
+    "column": 22,
+    "message": "a hairpin cannot start inside another"
+  }
+]

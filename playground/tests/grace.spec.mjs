@@ -91,5 +91,5 @@ test("P39: empty grace braces are one E0213, and the last good score stays", asy
 test("P40: a chord cannot be named f, and the last good score stays", async ({ page }) => {
   await open(page);
   const item = await oneError(page, "let f = [C4 E4]\nmelody: f/1", "E0118", 5);
-  await expect(item).toContainText("dynamics");
+  await expect(item).toContainText("dynamic");
 });
