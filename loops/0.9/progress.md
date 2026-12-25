@@ -128,3 +128,7 @@ The 0.9 section with its six items, word for word from the contract, above 0.8. 
 - **More than the fixtures:** 463 random pieces have the same notes, loudness and seconds from the score and the MIDI file. No approved fixture, snapshot or existing test changed.
 
 **Evidence (evaluation fixes):** CI verify PASS 5414/5414 at 1e341e0; selftest 14/14. `VERIFY.md` is written for Gate B.
+
+## Gate B · 2026-12-25 · Marshall approved 0.9
+
+Marshall approved 0.9 in the conversation ("approve 0.9, set the version to 0.9.0"), after `VERIFY.md` was given to them and a local playground was started for the check. The limits in `VERIFY.md` section 4 stay. Version set to 0.9.0 (Cargo.toml, playground heading; the playground builds to `/v0.9/`). No tag: `v0.9.0` publishes the playground and is made only when Marshall asks.
