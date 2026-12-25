@@ -107,8 +107,8 @@
       "depends_on": [
         "F67"
       ],
-      "passes": false,
-      "evidence": ""
+      "passes": true,
+      "evidence": "local verify PASS 4659/4659 at 9b30467 (CI did not run); selftest 13/13"
     },
     {
       "id": "F69",

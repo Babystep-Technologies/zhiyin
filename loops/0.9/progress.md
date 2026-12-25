@@ -59,3 +59,5 @@ The eight words set the loudness of a part from the note they stand before; `p:r
 - **`C5/4( D E F)`,** the way LilyPond writes a slur, is an error and not a slur from D. Slurs that start or end on grace notes are errors too: a slur from a grace note is in the list of later things.
 - **A tenuto on the first of several tied notes** counts for the end of the slur: no lift.
 - **More than the fixtures:** 467 random pieces with slurs, marks, ties, graces, dynamics and hairpins sound the same from the score and from the MIDI file.
+
+**Evidence:** full local `./verify` (rendering and browser tests included) PASS 4659/4659 at 9b30467; selftest 13/13. CI did not run: the account reached its GitHub Actions limit. Marshall, 2026-12-24: skip the CI run and run the full verify locally. Commits say `[skip ci]` until that changes. The local run needs port 4173 free.
