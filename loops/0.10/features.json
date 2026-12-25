@@ -15,8 +15,8 @@
         "031e-E0305-piano"
       ],
       "depends_on": [],
-      "passes": false,
-      "evidence": ""
+      "passes": true,
+      "evidence": "CI verify PASS 5926/5926 at 2f8deee; selftest 14/14"
     },
     {
       "id": "F74",
