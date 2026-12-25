@@ -107,3 +107,13 @@ None blocks F67. It does this:
 **Recommendation:** keep 1 and 3. For 2, allow it: `dim { C5/4 D E F } pp` at the end of a line would fade to `pp` and print it under the end of the hairpin. It needs a change to D15 and to invariant 16.
 
 **Answer (Marshall, 2026-12-24):** "approve, continue with F68": 1 and 3 stay, and 2 is allowed. D6, D13 (invariant 16) and D15 say so, with the fixture 050h. The `one_hand` field of a hairpin is approved with it.
+
+## Q15 · 2026-12-24 · F69 · may the listening check follow tempo changes?
+
+`tools/verify.py` listens to the rendered WAV at the moment each note should sound. It works out that moment from one tempo for the whole piece, so in a piece that changes its tempo it listens at the wrong moments. Section 6 of the contract approves the tempo work in `tools/oracle.py`, but does not list this change in `tools/verify.py`.
+
+**Change:** the moments come from all the tempos printed in the score (`oracle.tempos_of`) instead of the one number in the Core IR. The loudness limits stay as they are, and a piece with one tempo is checked at the same moments as before.
+
+**Recommendation:** yes. With it, the local `./verify --no-render` gives PASS 4671/4671, the selftest 14/14 and the 62 browser tests pass. F69 is built and waits for this answer; nothing of it is committed.
+
+**Answer:**
