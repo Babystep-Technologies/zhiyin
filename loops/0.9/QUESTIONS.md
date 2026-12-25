@@ -117,3 +117,11 @@ None blocks F67. It does this:
 **Recommendation:** yes. With it, the local `./verify --no-render` gives PASS 4671/4671, the selftest 14/14 and the 62 browser tests pass. F69 is built and waits for this answer; nothing of it is committed.
 
 **Answer (Marshall, 2026-12-24):** "approve the listening check change, continue with F69".
+
+## Q16 · 2026-12-25 · F72 · may the older Spotlight test allow for short notes?
+
+The test "in every tune and example, what lights up is what the sound file plays" (`playground/tests/spotlight.spec.mjs`) plays every example of All syntax and expects a printed note's light to go out when its sound stops. D16 says the opposite for this version: "a printed note stays lit until the next one starts, even when it sounds short". Spotlight does what D16 says. The new examples for slurs and for staccato and portato are the first ones with short notes, so the test now fails on them. Section 6 does not list this test among the changed expectations.
+
+**Change:** the test reads the sound of the example without the signs that shorten a note (`( )`, `'`, `-`, `-'`), as it already does without the ornament signs since 0.8. Every printed note is still checked, at the same moments as before in all the older examples.
+
+**Recommendation:** yes. With it the test passes, and it still fails when Spotlight is made 0.3 of a quarter late on purpose. The rest of F72 is built: the local `./verify --no-render` gives PASS 4822/4822, the selftest 14/14, and the other 70 browser tests pass. It waits for this answer; nothing of it is committed.
