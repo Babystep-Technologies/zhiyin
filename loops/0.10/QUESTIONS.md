@@ -63,3 +63,12 @@ A throwaway prototype of the five rules, played with our own SoundFont. The file
 **Recommendation:** approve it. Everything else in F74 is done and waits for this.
 
 **Answer (Marshall, 2026-12-25):** "approve the oracle change, finish F74".
+
+## Q11 · 2026-12-25 · F75 · two more check scripts must know the performance
+
+Section 6 lists `tools/oracle.py` and `tools/verify.py` as the tools that change. Two small scripts they run need a change too:
+
+- `tools/wasm_check.mjs` compares the playground's compiler with `zy`, byte for byte. It would also compare `performance.mid`. Nothing is removed.
+- `tools/synth_check.mjs` compares the sound `zy play` makes with the sound the playground makes. `zy play` now plays the performance (D4), so the script must read `performance.mid` instead of `score.mid`. The comparison is as strict as before.
+
+**Recommendation:** approve both. Everything else in F75 is done and waits for this.
