@@ -193,8 +193,8 @@
         "F70",
         "F71"
       ],
-      "passes": false,
-      "evidence": ""
+      "passes": true,
+      "evidence": "CI verify PASS 5363/5363 at 8c4afcc; selftest 14/14"
     }
   ]
 }

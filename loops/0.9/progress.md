@@ -109,3 +109,5 @@ The 0.9 section with its six items, word for word from the contract, above 0.8. 
 - **P52** holds the player's clock at 4.2 and 4.5 seconds, as the earlier Spotlight tests do.
 - **The version** shown on the page is still 0.8; it changes at Gate B.
 - **An older Spotlight test** expected a light to go out when a short note stops sounding; D16 keeps it lit until the next note. The test now reads the sound without the signs that shorten a note (Q16, approved by Marshall).
+
+**Evidence (F72):** CI verify PASS 5363/5363 at 8c4afcc; selftest 14/14.
