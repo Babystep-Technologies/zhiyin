@@ -12,8 +12,8 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::fmt::Write;
 use zy_ir::{
     ChordName, Clef, Duration, Event, EventKind, Finger, Hairpin, HairpinKind, Letter, Mark, Mode,
-    Part, Piece, Pitch, PitchClass, Place, RestStyle, Sign, Slur, TempoKind, TempoMark, Time,
-    midi_channel,
+    Part, Piece, Pitch, PitchClass, Place, RestStyle, Sign, Slur, Staff, TempoKind, TempoMark,
+    Time, midi_channel,
 };
 
 /// Lowers a piece to a MusicXML 4.0 document.
@@ -335,11 +335,11 @@ pub fn write(piece: &Piece) -> String {
                         out.push_str("      </note>\n");
                     }
                 }
-                // A hairpin that ends with the bar stops before the barline, and in the last bar
-                // so does the dynamic it goes to.
+                // A hairpin that ends with the bar stops before the barline, with the dynamic it
+                // arrives at if another follows, and in the last bar so does the only one.
                 let is_last_bar = staff.bars.last().is_some_and(|b| b.number == bar.number);
                 while let Some((_, _, direction)) = directions[si].pop_if(|(at, order, _)| {
-                    *at <= end && (*order == Order::HairpinEnd || is_last_bar)
+                    *at <= end && (*order <= Order::Arrival || is_last_bar)
                 }) {
                     out.push_str(&direction);
                 }
@@ -482,6 +482,8 @@ type Direction = (Time, Order, String);
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Order {
     HairpinEnd,
+    /// The dynamic it arrives at, when another starts there.
+    Arrival,
     Dynamic,
     /// A dynamic and the `sfz` of the same note, side by side.
     WithSfz,
@@ -618,6 +620,20 @@ fn closing_offset(part: &Part) -> Option<Time> {
     })
 }
 
+/// How much earlier a hairpin's end and the dynamic it arrives at are drawn, when another dynamic
+/// starts there: otherwise the two print on top of each other (contract 0.10, D3). Three quarters of
+/// the last written note, at most a dotted eighth.
+fn arrival_offset(staff: &Staff, h: &Hairpin) -> Option<Time> {
+    h.arrives?;
+    let mut events = staff.voices.iter().flat_map(|v| &v.events);
+    let last = events.rfind(|e| e.at.time < h.to && e.kind.as_grace().is_none())?;
+    let length = match last.kind.as_note_pieces() {
+        Some((_, pieces)) => pieces[pieces.len() - 1].value(),
+        None => last.kind.length(),
+    };
+    Some((length * 3 / 4).min(Time::new(3, 16)))
+}
+
 /// Every dynamic and hairpin of a part, for the staff it is written on, latest first (contract 0.9,
 /// D14). One for both hands prints between the staves, once if both hands have the same; one
 /// hand's own prints above the right hand's staff or below the left's. A dynamic that stands where a
@@ -634,7 +650,7 @@ fn printed_directions(part: &Part, divisions: i64) -> (Vec<Vec<Direction>>, Vec<
     };
     for (si, staff) in part.staves.iter().enumerate() {
         // `twin`: the other hand has the very same. `own`: it is for this hand alone.
-        let direction = |at: Time, twin: bool, own: bool, what: &str| {
+        let direction = |back: Option<Time>, twin: bool, own: bool, what: &str| {
             let (place, on) = match (twin, own) {
                 (true, _) if si > 0 => return None,
                 (true, _) | (_, false) => ("below", 1),
@@ -646,7 +662,8 @@ fn printed_directions(part: &Part, divisions: i64) -> (Vec<Vec<Direction>>, Vec<
             } else {
                 String::new()
             };
-            let offset = match earlier.filter(|_| Some(at) == end) {
+            // It only moves the drawing: the sound changes where the hairpin ends.
+            let offset = match back {
                 Some(by) => format!("<offset>-{}</offset>", ticks(by, divisions)),
                 None => String::new(),
             };
@@ -654,6 +671,7 @@ fn printed_directions(part: &Part, divisions: i64) -> (Vec<Vec<Direction>>, Vec<
                 "      <direction placement=\"{place}\"><direction-type>{what}</direction-type>{offset}{tag}</direction>\n"
             ))
         };
+        let closing = |at: Time| earlier.filter(|_| Some(at) == end);
         let others = || part.staves.iter().enumerate().filter(|(i, _)| *i != si);
         let mut printed: Vec<Direction> = Vec::new();
         for d in &staff.dynamics {
@@ -669,7 +687,7 @@ fn printed_directions(part: &Part, divisions: i64) -> (Vec<Vec<Direction>>, Vec<
             } else {
                 format!("<dynamics><{}/></dynamics>", d.level.as_str())
             };
-            let Some(xml) = direction(d.at, twin, own, &word) else {
+            let Some(xml) = direction(closing(d.at), twin, own, &word) else {
                 continue;
             };
             if word.contains("sfz") {
@@ -680,7 +698,9 @@ fn printed_directions(part: &Part, divisions: i64) -> (Vec<Vec<Direction>>, Vec<
             }
         }
         for h in &staff.hairpins {
-            let same = |o: &Hairpin| (o.from, o.to, o.kind) == (h.from, h.to, h.kind);
+            let same = |o: &Hairpin| {
+                (o.from, o.to, o.kind, o.arrives) == (h.from, h.to, h.kind, h.arrives)
+            };
             let twin = others().any(|(_, s)| s.hairpins.iter().any(same));
             let own = part.is_one_hand_hairpin(si, h);
             let kind = match h.kind {
@@ -692,9 +712,16 @@ fn printed_directions(part: &Part, divisions: i64) -> (Vec<Vec<Direction>>, Vec<
                 (h.from, Order::HairpinStart, kind),
                 (h.to, Order::HairpinEnd, "stop"),
             ];
+            let back = arrival_offset(staff, h);
             for (at, order, kind) in ends {
+                let back = back.filter(|_| at == h.to).or(closing(at));
                 let wedge = format!("<wedge type=\"{kind}\" number=\"{}\"/>", si + 1);
-                printed.extend(direction(at, twin, own, &wedge).map(|xml| (at, order, xml)));
+                printed.extend(direction(back, twin, own, &wedge).map(|xml| (at, order, xml)));
+            }
+            if let Some(level) = h.arrives {
+                let word = format!("<dynamics><{}/></dynamics>", level.as_str());
+                let xml = direction(back, twin, own, &word);
+                printed.extend(xml.map(|xml| (h.to, Order::Arrival, xml)));
             }
         }
         out[si].extend(printed);
@@ -992,6 +1019,13 @@ fn divisions(piece: &Piece) -> i64 {
             d = d.lcm((offset * 4).denom());
         }
         for staff in &part.staves {
+            for offset in staff
+                .hairpins
+                .iter()
+                .filter_map(|h| arrival_offset(staff, h))
+            {
+                d = d.lcm((offset * 4).denom());
+            }
             for voice in &staff.voices {
                 for event in &voice.events {
                     // Each written piece must be a whole number of divisions, not only the sum.

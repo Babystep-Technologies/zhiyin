@@ -61,3 +61,5 @@ A throwaway prototype of the five rules, played with our own SoundFont. The file
 **The change:** the oracle reads both places: the drawn one for `expected.directions`, the sounding one to work out how loud each note is. It also reads the first of two dynamics as the place where the hairpin arrives. No check is removed or made looser, and no older fixture or snapshot changes.
 
 **Recommendation:** approve it. Everything else in F74 is done and waits for this.
+
+**Answer (Marshall, 2026-12-25):** "approve the oracle change, finish F74".

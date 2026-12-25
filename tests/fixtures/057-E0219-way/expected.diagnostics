@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0219",
+    "severity": "error",
+    "line": 1,
+    "column": 24,
+    "message": "a `cresc` that starts at `mf` cannot arrive at `p`",
+    "help": "leave out one of the two dynamics"
+  }
+]

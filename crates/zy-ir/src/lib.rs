@@ -358,6 +358,10 @@ pub struct Hairpin {
     /// `cresc:rh { }`: for its own staff alone, on a part with two (Q10).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub one_hand: bool,
+    /// `cresc { … } ff | p`: the dynamic it arrives at, when another one starts right where it ends
+    /// (contract 0.10, D3). Otherwise that dynamic of the staff says it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub arrives: Option<Level>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -371,6 +375,14 @@ impl Hairpin {
     /// True when the two share some time; one may start where the other ends.
     pub fn overlaps(&self, other: &Hairpin) -> bool {
         self.from < other.to && other.from < self.to
+    }
+
+    /// Whether it can go from `start` to `end`: up for a `cresc`, down for a `dim`.
+    pub fn goes(&self, start: Level, end: Level) -> bool {
+        match self.kind {
+            HairpinKind::Cresc => end > start,
+            HairpinKind::Dim => end < start,
+        }
     }
 
     /// The dynamic it arrives at from `start` when none says where: one word further.
@@ -468,22 +480,15 @@ impl Part {
         let Some(h) = hairpin else {
             return steady(dynamic.map_or(Level::Mf, |(_, d)| d.level));
         };
-        // The level it starts from: as if the hairpin were not there.
-        let before = dynamic.filter(|(_, d)| d.at == h.from);
-        let start = match before {
-            Some((_, d)) => d.level,
-            None => self.level_before(staff, h.from),
-        };
-        // The dynamic right where it ends says where it goes, when that is the right way.
+        let start = self.starts_at(staff, h);
+        // The dynamic it arrives at, or the one right where it ends, says where it goes, when that
+        // is the right way.
         let written = staves()
             .flat_map(|(i, s)| s.dynamics.iter().map(move |d| (i, d)))
             .filter(|(i, d)| d.at == h.to && (*i == staff || !self.is_one_hand(*i, d)))
             .max_by_key(|(i, _)| *i == staff)
-            .map(|(_, d)| d.level)
-            .filter(|&level| match h.kind {
-                HairpinKind::Cresc => level > start,
-                HairpinKind::Dim => level < start,
-            });
+            .map(|(_, d)| d.level);
+        let written = h.arrives.or(written).filter(|&end| h.goes(start, end));
         let end = written.unwrap_or_else(|| h.next_level(start));
         if time >= h.to {
             return steady(end);
@@ -493,6 +498,17 @@ impl Part {
             to: end,
             done: (time - h.from) / (h.to - h.from),
         }
+    }
+
+    /// The dynamic a hairpin starts from on one staff: the one written where it starts, or the one
+    /// reached by then.
+    pub fn starts_at(&self, staff: usize, h: &Hairpin) -> Level {
+        let staves = self.staves.iter().enumerate();
+        staves
+            .flat_map(|(i, s)| s.dynamics.iter().map(move |d| (i, d)))
+            .filter(|(i, d)| d.at == h.from && (*i == staff || !self.is_one_hand(*i, d)))
+            .max_by_key(|(i, _)| *i == staff)
+            .map_or_else(|| self.level_before(staff, h.from), |(_, d)| d.level)
     }
 
     /// The dynamic a staff has reached just before `time`.
@@ -1214,6 +1230,22 @@ impl Piece {
                 if part.staves.len() == 1 && one_hand {
                     return Err(Invalid(format!(
                         "staff {}: a dynamic or hairpin for one hand is on a part with one staff",
+                        staff.id
+                    )));
+                }
+            }
+            // Invariant 17 (contract 0.10, D13): where a hairpin `arrives` is the way it goes, and
+            // another dynamic of the staff starts there.
+            for (i, staff) in part.staves.iter().enumerate() {
+                let wrong = staff.hairpins.iter().any(|h| {
+                    h.arrives.is_some_and(|end| {
+                        !h.goes(part.starts_at(i, h), end)
+                            || !staff.dynamics.iter().any(|d| d.at == h.to)
+                    })
+                });
+                if wrong {
+                    return Err(Invalid(format!(
+                        "staff {}: a hairpin arrives the wrong way, or with no other dynamic after it",
                         staff.id
                     )));
                 }
@@ -2479,6 +2511,7 @@ mod tests {
                     to: Ratio::new(to, 4),
                     kind: HairpinKind::Dim,
                     one_hand,
+                    arrives: None,
                 })
                 .collect();
             piece.validate().is_ok()
@@ -2507,8 +2540,39 @@ mod tests {
             to: Ratio::from_integer(1),
             kind: HairpinKind::Dim,
             one_hand: false,
+            arrives: None,
         }];
         assert!(piece.validate().is_ok());
+    }
+
+    #[test]
+    fn invariant_17_a_hairpin_arrives_the_way_it_goes_and_before_another_dynamic() {
+        let ok = |kind, arrives, after: Option<Level>| {
+            let mut piece = one_bar(vec![full_bar(Ratio::from_integer(1))]);
+            let staff = &mut piece.parts[0].staves[0];
+            staff.hairpins = vec![Hairpin {
+                from: Ratio::from_integer(0),
+                to: Ratio::from_integer(1),
+                kind,
+                one_hand: false,
+                arrives: Some(arrives),
+            }];
+            staff.dynamics = after
+                .map(|level| Dynamic {
+                    at: Ratio::from_integer(1),
+                    level,
+                    one_hand: false,
+                })
+                .into_iter()
+                .collect();
+            piece.validate().is_ok()
+        };
+        // It starts at `mf`.
+        assert!(ok(HairpinKind::Cresc, Level::Ff, Some(Level::P)));
+        assert!(ok(HairpinKind::Dim, Level::P, Some(Level::Ff)));
+        assert!(!ok(HairpinKind::Cresc, Level::Ff, None));
+        assert!(!ok(HairpinKind::Cresc, Level::Mf, Some(Level::P)));
+        assert!(!ok(HairpinKind::Dim, Level::F, Some(Level::P)));
     }
 
     #[test]
@@ -2660,6 +2724,7 @@ mod tests {
             to: Ratio::new(to, 4),
             kind,
             one_hand: false,
+            arrives: None,
         };
         let d = |at, level| Dynamic {
             at: Ratio::new(at, 4),

@@ -263,6 +263,8 @@ pub struct HairpinSyntax {
     /// The bar and the item of `StaffLine::bars` it starts before, and those its `}` stands before.
     pub from: (usize, usize),
     pub to: (usize, usize),
+    /// The first of two dynamics after it, `} ff | p`: where it arrives (contract 0.10, D3).
+    pub arrives: Option<DynamicSyntax>,
     /// The word, with its hand.
     pub span: Span,
 }
@@ -1849,6 +1851,7 @@ fn staff_line(
                         hand,
                         from,
                         to,
+                        arrives: None,
                         span,
                     }),
                     Braced::Bend(kind) => line.bends.push(BendSyntax {
@@ -2514,11 +2517,26 @@ fn staff_line(
     }
     grace_places(source, &mut line, &unread, diags);
     // `dim { … } pp |`: right after the `}`, a barline may still stand before the note (D6).
-    for d in &mut line.dynamics {
+    let mut arrivals: Vec<(usize, usize)> = Vec::new();
+    for (k, d) in line.dynamics.iter_mut().enumerate() {
         let bar_is_done = line.bars.get(d.bar).is_none_or(|b| b.len() == d.item);
         let after_brace = line.hairpins.iter().any(|h| h.to == (d.bar, d.item));
         if after_brace && bar_is_done && line.bars.get(d.bar + 1).is_some_and(|b| !b.is_empty()) {
+            let hairpin = line.hairpins.iter().position(|h| h.to == (d.bar, d.item));
             (d.bar, d.item) = (d.bar + 1, 0);
+            arrivals.push((k, hairpin.expect("just looked")));
+        }
+    }
+    // `cresc { … } ff | p`: a dynamic after that barline too, so the first is where the hairpin
+    // arrives (contract 0.10, D3). Of two before the barline the second is an error, below.
+    for &(k, hairpin) in arrivals.iter().rev() {
+        let place = |d: &DynamicSyntax| (d.bar, d.item);
+        let here = place(&line.dynamics[k]);
+        let first = line.dynamics[..k].iter().all(|d| place(d) != here);
+        let is_moved = |j: usize| arrivals.iter().any(|a| a.0 == j);
+        let mut later = line.dynamics.iter().enumerate().skip(k + 1);
+        if first && later.any(|(j, d)| place(d) == here && !is_moved(j)) {
+            line.hairpins[hairpin].arrives = Some(line.dynamics.remove(k));
         }
     }
     // The same for `rit { … } a-tempo |` (0.9, Q18).

@@ -341,10 +341,14 @@ def printed_slurs(xml: Path) -> dict[str, list[set[str]]]:
 LEVELS = {"ppp": 30, "pp": 40, "p": 52, "mp": 66, "mf": 80, "f": 96, "ff": 112, "fff": 127}
 
 
-def directions_from_musicxml(xml: Path) -> list[tuple]:
+def directions_from_musicxml(xml: Path, drawn: bool = False) -> list[tuple]:
     """Every dynamic, tempo word (its spaces as `_`), metronome mark and both ends of every hairpin of the score (contract 0.9, D14), read straight
     from the XML: the staff it
-    stands at, the bar, where it is in whole notes, the word and its side."""
+    stands at, the bar, where it is in whole notes, the word and its side.
+
+    A hairpin with two dynamics after it ends at a barline, and the first of the two, `arrive:ff`
+    here, is only where it goes. With `drawn`, both are where they are drawn, a little earlier
+    (contract 0.10, D3). At the end of the piece the place is always the barline (0.9, Q14)."""
     rows = []
     for part in ET.parse(xml).getroot().iter("part"):
         multi = part.find(".//staves") is not None
@@ -352,7 +356,7 @@ def directions_from_musicxml(xml: Path) -> list[tuple]:
         open_wedges: dict[tuple, str] = {}
         for measure in part.findall("measure"):
             pos = longest = measure_start
-            for child in measure:
+            for n, child in enumerate(measure):
                 if child.tag == "attributes":
                     divisions = int(child.findtext("divisions") or divisions)
                 elif child.tag == "backup":
@@ -362,6 +366,8 @@ def directions_from_musicxml(xml: Path) -> list[tuple]:
                 elif child.tag == "note" and child.find("chord") is None:
                     pos += int(child.findtext("duration") or 0)
                 elif child.tag == "direction":
+                    earlier = int(child.findtext("offset") or 0) if not closes_the_piece(part, measure, n) else 0
+                    place = Fraction(pos + (earlier if drawn else 0), 4 * divisions)
                     staff = part.get("id")
                     if multi:
                         staff += ".rh" if (child.findtext("staff") or "1") == "1" else ".lh"
@@ -376,25 +382,38 @@ def directions_from_musicxml(xml: Path) -> list[tuple]:
                         rows.append((staff, int(measure.get("number")), Fraction(pos + sounding_offset(child), 4 * divisions), name, child.get("placement") or "unplaced"))
                     for word in child.findall("direction-type/dynamics/*"):
                         if word.tag != "sfz":
-                            rows.append((staff, int(measure.get("number")), Fraction(pos, 4 * divisions), word.tag, child.get("placement") or "unplaced"))
+                            name = word.tag if drawn or earlier == 0 else f"arrive:{word.tag}"
+                            rows.append((staff, int(measure.get("number")), place, name, child.get("placement") or "unplaced"))
                     for wedge in child.findall("direction-type/wedge"):
                         side = (staff, child.get("placement") or "unplaced", wedge.get("number"))
                         kind = {"crescendo": "cresc", "diminuendo": "dim"}.get(wedge.get("type"))
                         word = open_wedges.pop(side, "unopened") + "-end" if kind is None else kind
                         if kind is not None:
                             open_wedges[side] = kind
-                        rows.append((staff, int(measure.get("number")), Fraction(pos, 4 * divisions), word, side[1]))
+                        rows.append((staff, int(measure.get("number")), place, word, side[1]))
                 longest = max(longest, pos)
             measure_start = longest
     return rows
+
+
+def closes_the_piece(part, measure, n: int) -> bool:
+    """Whether child `n` of a measure stands after the last note of its staff in the whole piece."""
+    if measure is not part.findall("measure")[-1]:
+        return False
+    for child in list(measure)[n:]:
+        if child.tag == "backup":
+            return True
+        if child.tag == "note":
+            return False
+    return True
 
 
 def level_at(directions: list[tuple], staff: str, at: Fraction) -> int:
     """How loud a plain note of `staff` at `at` is, as a pianist reads the page (contract 0.9, D5 and
     D6): what is between the staves is for both hands, what is above the right hand's staff or below
     the left hand's for that hand alone. A part with one staff has its own. The last thing printed
-    holds. A hairpin goes evenly, rounded down, to the dynamic printed at its end if that is the
-    right way, and otherwise to the next word; a hand with a hairpin of its own follows that one."""
+    holds. A hairpin goes evenly, rounded down, to the dynamic it arrives at (contract 0.10, D3), or
+    else the one printed at its end, if that is the right way, and otherwise to the next word; a hand with a hairpin of its own follows that one."""
     ours, theirs = [], []
     for where, _, start, word, place in directions:
         if where == staff and (place == "below" or where.endswith(".rh")):
@@ -406,17 +425,18 @@ def level_at(directions: list[tuple], staff: str, at: Fraction) -> int:
         (ours if own else theirs).append((start, word))
     # Each hairpin with its end: the next end of its kind on the same side.
     spans = [
-        (start, min(s for s, w in side if w == f"{word}-end" and s > start), word)
+        (start, end, word, next((w.partition(":")[2] for s, w in side if s == end and w.startswith("arrive:")), None))
         for side in (ours, theirs)
         for start, word in side
         if word in ("cresc", "dim")
+        for end in [min(s for s, w in side if w == f"{word}-end" and s > start)]
     ]
-    own_spans = [(s, e) for s, e, _ in spans if (s, "cresc") in ours or (s, "dim") in ours]
+    own_spans = [(s, e) for s, e, _, _ in spans if (s, "cresc") in ours or (s, "dim") in ours]
     # A dynamic for both does not stop a hairpin of this hand's own.
     words = [(s, w) for s, w in ours if w in LEVELS] + [(s, w) for s, w in theirs if w in LEVELS and not any(a < s < b for a, b in own_spans)]
     order = list(LEVELS)
     level = "mf"
-    for start, what, word, end in sorted([(s, 0, w, s) for s, w in words] + [(s, 1, w, e) for s, e, w in spans]):
+    for start, what, word, end, arrives in sorted([(s, 0, w, s, "") for s, w in words] + [(s, 1, w, e, a or "") for s, e, w, a in spans]):
         if start > at:
             break
         if what == 0:
@@ -424,7 +444,7 @@ def level_at(directions: list[tuple], staff: str, at: Fraction) -> int:
             continue
         step = 1 if word == "cresc" else -1
         target = order[max(0, min(len(order) - 1, order.index(level) + step))]
-        for s, w in words:
+        for s, w in [(end, arrives)] if arrives else words:
             if s == end and (order.index(w) - order.index(level)) * step > 0:
                 target = w
         left = any(start < s <= at for s, _ in words)
@@ -1228,7 +1248,7 @@ def check_marks(fixture: Path, out: Path) -> dict:
 def check_directions(fixture: Path, out: Path) -> dict:
     """expected.directions: `staff bar start mark place` per printed dynamic, and per end of a hairpin."""
     xml, path = out / "score.musicxml", fixture / "expected.directions"
-    got = sorted(directions_from_musicxml(xml)) if xml.exists() else []
+    got = sorted(directions_from_musicxml(xml, drawn=True)) if xml.exists() else []
     if not path.exists():
         return result("5-directions", not got, "the score prints dynamics, hairpins or tempos but expected.directions is missing" if got else "")
     expected = []

@@ -1,0 +1,6 @@
+block 1 {
+melody: cresc { C5/2 D/4 E/8 F } ff
+}
+block 2 {
+melody: p G5/1
+}

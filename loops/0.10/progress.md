@@ -20,3 +20,12 @@
 - **New layer `5-clef`** in `tools/oracle.py`, on every fixture: a guitar, and nothing else, has the clef with the 8. music21 reads the same pitch with and without it, so no other check would see it missing. Tried on a guitar without the 8 and a violin with one; it catches both.
 - `056a` also has an `expected.rests` for the two rests of its first bar, which the harness always asks for; section 6 does not list the file.
 - The full local `./verify` cannot run its browser layer while a preview server holds port 4173. Every other check passed, and the 74 browser tests passed on another port.
+
+## F74 · 2026-12-25 · two dynamics after a hairpin
+
+`cresc { … } ff | p`: the hairpin arrives at `ff`, and `p` starts suddenly. The Core IR keeps the first on the hairpin (`arrives`) and the second as a plain dynamic, so there is still one dynamic at a time (invariant 16), and invariant 17 says when `arrives` may stand.
+
+- **Score:** the hairpin and its `ff` are drawn a little before the barline with a visual `<offset>`; for a reader that plays the file the hairpin still ends at the barline. `tools/oracle.py` reads both: the drawn places for `expected.directions`, the sounding ones for the loudness.
+- **Checks:** `057a` to `057c`, `057-E0219-two`, `057-E0219-way`, the invariant's unit test, and `crates/zhiyin/tests/arrival.rs` for the piano. 1354 random valid pieces, half of them for piano, give the same loudness read from the score and from the MIDI file.
+- **Choices the contract leaves open**, for Gate B: after `cresc:rh { … }` the first dynamic may be `ff` or `ff:rh`, both for the right hand; after a hairpin for both hands `ff:rh` before the barline is E0219, "this hairpin is for both hands, so it cannot arrive at `ff:rh`".
+- The message "this note already has a dynamic, …, at the end of the line before" (0.9) is gone: what it refused is now `057c`.

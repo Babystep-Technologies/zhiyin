@@ -104,6 +104,10 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
     // True after a line that was not read, whose `(` or `)` another line may need.
     let mut slurs_unread = false;
     let mut hairpins: Vec<Vec<Hairpin>> = vec![Vec::new(); parts.len()];
+    // The dynamic after the last `}` of each staff's line before, and those that turned out to be
+    // where a hairpin arrives: the staff, which of its hairpins, and the place (0.10, D3).
+    let mut line_ends: Vec<Option<&DynamicSyntax>> = vec![None; parts.len()];
+    let mut arrivals: Vec<(usize, usize, Span)> = Vec::new();
     let mut next_id = 1;
     // u64: a written range can end at u32::MAX, and one past it must not overflow (E01).
     let mut next_bar: u64 = 1;
@@ -334,24 +338,25 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                             d.span,
                             &parts[k],
                         ));
-                        // `dim { … } pp` at the end of the block before (Q14).
-                        match dynamics[k].last().filter(|before| before.at == now) {
-                            Some(before) => diags.push(error(
-                                source,
-                                "E0219",
-                                d.span,
-                                format!(
-                                    "this note already has a dynamic, `{}`, at the end of the line before",
-                                    before.level.as_str()
-                                ),
-                                Some("keep one of the two".into()),
-                            )),
-                            None => dynamics[k].push(Dynamic {
-                                at: now,
-                                level: d.level,
-                                one_hand: d.hand.is_some(),
-                            }),
+                        // `cresc { … } ff` at the end of the block before: with this one after it,
+                        // that is where the hairpin arrives (0.10, D3).
+                        if let Some(end) = line_ends[k]
+                            .filter(|_| dynamics[k].last().is_some_and(|before| before.at == now))
+                        {
+                            let hairpin = hairpins[k].iter().rposition(|h| h.to == now);
+                            if let Some(n) = hairpin {
+                                dynamics[k].pop();
+                                let h = &mut hairpins[k][n];
+                                h.arrives = Some(end.level);
+                                diags.extend(other_hands(source, end, h));
+                                arrivals.push((k, n, end.span));
+                            }
                         }
+                        dynamics[k].push(Dynamic {
+                            at: now,
+                            level: d.level,
+                            one_hand: d.hand.is_some(),
+                        });
                     }
                     let (n, octave, (base, dots)) = match item {
                         Item::Grace(g, notes) => {
@@ -865,15 +870,24 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                 let inside = || spans.iter().filter(|s| h.from <= s.0 && s.0 < h.to);
                 // None after an error in the line's bars, which are then not all timed.
                 if let (Some(first), Some(last)) = (inside().next(), inside().next_back()) {
-                    hairpins[k].push(Hairpin {
+                    let hairpin = Hairpin {
                         from: first.1,
                         to: last.2,
                         kind: h.kind,
                         one_hand: h.hand.is_some(),
-                    });
+                        arrives: h.arrives.as_ref().map(|d| d.level),
+                    };
+                    if let Some(d) = &h.arrives {
+                        let word = d.level.as_str();
+                        let wrong = wrong_hand(source, word, d.hand, d.span, &parts[k]);
+                        diags.extend(wrong.or_else(|| other_hands(source, d, &hairpin)));
+                        arrivals.push((k, hairpins[k].len(), d.span));
+                    }
+                    hairpins[k].push(hairpin);
                 }
             }
             // A dynamic after the last `}` of the line stands where that hairpin ends (Q14).
+            line_ends[k] = None;
             for d in &line.dynamics {
                 let at_end = full.get(d.bar).is_some_and(|bar| bar.len() == d.item);
                 if let Some(last) = spans.iter().rfind(|s| s.0.0 == d.bar).filter(|_| at_end) {
@@ -884,6 +898,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                         level: d.level,
                         one_hand: d.hand.is_some(),
                     });
+                    line_ends[k] = Some(d);
                 }
             }
             // A `~` on the line's last note or chord has nothing to join.
@@ -1165,6 +1180,10 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
         .collect();
 
     // With no errors, every bar was written out, so the numbers fit u32.
+    let places: Vec<(String, usize, Span)> = arrivals
+        .into_iter()
+        .map(|(k, n, at)| (parts[k].id.clone(), n, at))
+        .collect();
     let bars: Vec<Bar> = (1..next_bar as u32)
         .map(|n| Bar {
             number: n,
@@ -1208,6 +1227,14 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
             out
         },
     };
+    // Only now is it known how loud each hairpin starts, which the other hand may have said.
+    let wrong_ways: Vec<Diagnostic> = places
+        .into_iter()
+        .filter_map(|(staff, n, at)| arrives_wrong_way(source, &piece, &staff, n, at))
+        .collect();
+    if !wrong_ways.is_empty() {
+        return Err(wrong_ways);
+    }
     match piece.validate() {
         Ok(()) => Ok((piece, hints)),
         // The checks above should make this unreachable; if not, it is a compiler bug.
@@ -1374,6 +1401,53 @@ fn wrong_hand(
         return None;
     };
     Some(error(source, "E0219", at, message, Some(help)))
+}
+
+/// E0219: `cresc { … } ff:rh | p`. The hairpin arrives there with every hand it is for; after
+/// `cresc:rh { … }` the hand may be said again or not (0.10, D3).
+fn other_hands(source: &str, d: &DynamicSyntax, hairpin: &Hairpin) -> Option<Diagnostic> {
+    let hand = d.hand.filter(|_| !hairpin.one_hand)?;
+    let word = d.level.as_str();
+    Some(error(
+        source,
+        "E0219",
+        d.span,
+        format!("this hairpin is for both hands, so it cannot arrive at `{word}:{hand}`"),
+        Some(format!("write `{word}`")),
+    ))
+}
+
+/// E0219: the first of two dynamics after hairpin `n` of a staff is not the way it goes (0.10, D3).
+fn arrives_wrong_way(
+    source: &str,
+    piece: &Piece,
+    staff: &str,
+    n: usize,
+    at: Span,
+) -> Option<Diagnostic> {
+    let (part, i) = piece.parts.iter().find_map(|p| {
+        let i = p.staves.iter().position(|s| s.id == staff)?;
+        Some((p, i))
+    })?;
+    let h = &part.staves[i].hairpins[n];
+    let (start, end) = (part.starts_at(i, h), h.arrives?);
+    let word = match h.kind {
+        HairpinKind::Cresc => "cresc",
+        HairpinKind::Dim => "dim",
+    };
+    (!h.goes(start, end)).then(|| {
+        error(
+            source,
+            "E0219",
+            at,
+            format!(
+                "a `{word}` that starts at `{}` cannot arrive at `{}`",
+                start.as_str(),
+                end.as_str()
+            ),
+            Some("leave out one of the two dynamics".into()),
+        )
+    })
 }
 
 /// E0219: a dynamic on a note that a tie leads into. It is sounding already, so nothing starts

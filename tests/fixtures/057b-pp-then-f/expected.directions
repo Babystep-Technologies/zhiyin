@@ -1,0 +1,7 @@
+# Contract 0.10, section 6, 057b-pp-then-f.
+# staff bar start mark place
+melody 1 0 f below
+melody 1 0 dim below
+melody 1 13/16 dim-end below
+melody 1 13/16 pp below
+melody 2 1 f below
