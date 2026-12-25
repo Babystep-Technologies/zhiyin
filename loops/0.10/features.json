@@ -30,8 +30,8 @@
         "zy-ir invariant 17 test"
       ],
       "depends_on": [],
-      "passes": false,
-      "evidence": ""
+      "passes": true,
+      "evidence": "CI verify PASS 5989/5989 at b44a327; selftest 14/14"
     },
     {
       "id": "F75",
