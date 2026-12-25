@@ -1,0 +1,5 @@
+# Evaluation of 0.9, 055b-a-lift-over-a-fermata (EVALUATION.md, QUESTIONS.md Q17 to Q19).
+# staff bar start pitch mark place
+pno.lh 1 7/8 E3 fermata -
+pno.rh 1 0 C5 slur-start -
+pno.rh 1 1/2 D5 slur-end -

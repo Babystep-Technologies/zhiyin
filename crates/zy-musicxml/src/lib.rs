@@ -69,7 +69,7 @@ pub fn write(piece: &Piece) -> String {
             .map(|(s, number)| slots(&s.voices[0].events, &s.slurs, number))
             .collect();
         // Each staff's dynamics and hairpins still to print, first ones last.
-        let mut directions = printed_directions(part, divisions);
+        let (mut directions, joined) = printed_directions(part, divisions);
         let mut prev_time_sig = None;
         // Letters and octaves that ended the previous bar altered away from their
         // key, which earns a courtesy sign in the next bar (C1), for each staff.
@@ -177,9 +177,11 @@ pub fn write(piece: &Piece) -> String {
                     while let Some(tempo) = tempos.pop_front_if(|t| t.at < next.unwrap_or(end)) {
                         out.push_str(&tempo.direction(ticks(tempo.at - slot.at, divisions)));
                     }
-                    while let Some((_, _, direction)) =
-                        directions[si].pop_if(|(at, _, _)| *at <= slot.at)
-                    {
+                    // A dynamic that shares its sign with an `sfz` waits for the note itself.
+                    let is_grace = matches!(slot.what, Slot::Grace { .. });
+                    while let Some((_, _, direction)) = directions[si].pop_if(|(at, order, _)| {
+                        *at < slot.at || *at == slot.at && !(is_grace && *order >= Order::WithSfz)
+                    }) {
                         out.push_str(&direction);
                     }
                     if let Some(harmony) = &slot.harmony {
@@ -196,7 +198,7 @@ pub fn write(piece: &Piece) -> String {
                         marks,
                     } = slot.what
                     {
-                        if marks.sfz {
+                        if marks.sfz && !joined[si].contains(&slot.at) {
                             let staff = if multi {
                                 format!("<staff>{}</staff>", si + 1)
                             } else {
@@ -478,6 +480,8 @@ type Direction = (Time, Order, String);
 enum Order {
     HairpinEnd,
     Dynamic,
+    /// A dynamic and the `sfz` of the same note, side by side.
+    WithSfz,
     HairpinStart,
 }
 
@@ -613,12 +617,18 @@ fn closing_offset(part: &Part) -> Option<Time> {
 
 /// Every dynamic and hairpin of a part, for the staff it is written on, latest first (contract 0.9,
 /// D14). One for both hands prints between the staves, once if both hands have the same; one
-/// hand's own prints above the right hand's staff or below the left's.
-fn printed_directions(part: &Part, divisions: i64) -> Vec<Vec<Direction>> {
+/// hand's own prints above the right hand's staff or below the left's. A dynamic that stands where a
+/// note's `sfz` goes is written with it, side by side (Q17); the places of those come second.
+fn printed_directions(part: &Part, divisions: i64) -> (Vec<Vec<Direction>>, Vec<HashSet<Time>>) {
     let multi = part.staves.len() > 1;
     let end = part.staves[0].bars.last().map(|b| b.start + b.length);
     let earlier = closing_offset(part);
-    let mut out = Vec::new();
+    let mut out: Vec<Vec<Direction>> = vec![Vec::new(); part.staves.len()];
+    let mut joined = vec![HashSet::new(); part.staves.len()];
+    let has_sfz = |si: usize, at: Time| {
+        let mut events = part.staves[si].voices.iter().flat_map(|v| &v.events);
+        events.any(|e| e.at.time == at && e.kind.marks().contains(&Mark::Sforzando))
+    };
     for (si, staff) in part.staves.iter().enumerate() {
         // `twin`: the other hand has the very same. `own`: it is for this hand alone.
         let direction = |at: Time, twin: bool, own: bool, what: &str| {
@@ -647,9 +657,24 @@ fn printed_directions(part: &Part, divisions: i64) -> Vec<Vec<Direction>> {
             let other = others().find_map(|(_, s)| s.dynamics.iter().find(|o| o.at == d.at));
             let twin = other.is_some_and(|o| o.level == d.level);
             let own = other.is_some() || part.is_one_hand(si, d);
-            let word = format!("<dynamics><{}/></dynamics>", d.level.as_str());
-            printed
-                .extend(direction(d.at, twin, own, &word).map(|xml| (d.at, Order::Dynamic, xml)));
+            // `sfz` goes below its own staff: where one for both hands stands, if that is the first,
+            // or one for the left hand alone.
+            let below = if own && !twin { si } else { 0 };
+            let is_above = own && !twin && si == 0 && multi;
+            let word = if !is_above && has_sfz(below, d.at) {
+                format!("<dynamics><{}/><sfz/></dynamics>", d.level.as_str())
+            } else {
+                format!("<dynamics><{}/></dynamics>", d.level.as_str())
+            };
+            let Some(xml) = direction(d.at, twin, own, &word) else {
+                continue;
+            };
+            if word.contains("sfz") {
+                joined[below].insert(d.at);
+                out[below].push((d.at, Order::WithSfz, xml));
+            } else {
+                printed.push((d.at, Order::Dynamic, xml));
+            }
         }
         for h in &staff.hairpins {
             let same = |o: &Hairpin| (o.from, o.to, o.kind) == (h.from, h.to, h.kind);
@@ -669,10 +694,12 @@ fn printed_directions(part: &Part, divisions: i64) -> Vec<Vec<Direction>> {
                 printed.extend(direction(at, twin, own, &wedge).map(|xml| (at, order, xml)));
             }
         }
-        printed.sort_by_key(|(at, order, _)| std::cmp::Reverse((*at, *order)));
-        out.push(printed);
+        out[si].extend(printed);
     }
-    out
+    for printed in &mut out {
+        printed.sort_by_key(|(at, order, _)| std::cmp::Reverse((*at, *order)));
+    }
+    (out, joined)
 }
 
 /// The marks printed at one written note (contract 0.9, D14).

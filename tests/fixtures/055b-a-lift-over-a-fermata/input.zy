@@ -1,0 +1,4 @@
+tempo 240
+part pno piano
+pno.rh: (C5/2 D) | E5/1
+pno.lh: C3/2. D/8 E/16!fermata F | G3/1

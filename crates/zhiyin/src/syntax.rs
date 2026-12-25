@@ -593,7 +593,7 @@ pub fn parse(source: &str) -> (File, Vec<Diagnostic>) {
                     diags.push(mixed(source, *span));
                     mixed_reported = true;
                 }
-                let line = staff_line(source, &toks, &mut i, &mut diags, &known);
+                let line = staff_line(source, &toks, &mut i, &mut diags, &known, false);
                 file.lines.push(line);
             }
             Tok::Other(d) => {
@@ -1103,7 +1103,7 @@ fn block(
                 break;
             }
             Some((Tok::Name(_), _)) if matches!(toks.get(*i + 1), Some((Tok::Colon, _))) => {
-                let line = staff_line(source, toks, i, diags, known);
+                let line = staff_line(source, toks, i, diags, known, true);
                 block.lines.push(line);
             }
             Some((Tok::Other(d), _)) => {
@@ -1344,6 +1344,8 @@ fn parse_chord(
     let mut stray_finger: Option<Span> = None;
     let mut j = *i + 1;
     let mut closed = None;
+    // The `{` of a `cresc` or `rit` inside the brackets, whose `}` belongs to the same mistake.
+    let mut braces = 0;
     while let Some((t, sp)) = toks.get(j) {
         // E0216: `[C4 E4!tr]`. The note is read without it, so nothing else is reported.
         let undecorated = match t {
@@ -1439,6 +1441,20 @@ fn parse_chord(
                 let help = "such as `a-tempo [C4 E4]/1`";
                 diags.push(err(source, "E0219", *sp, message, Some(help)));
             }
+            // E0220: `[C4 rit { E4 }]/1`.
+            Tok::Name(_) | Tok::Other(_)
+                if opens_brace(toks, j) && braced_word(text_of(source, *sp)).is_some() =>
+            {
+                let word = braced_word(text_of(source, *sp)).expect("just looked");
+                let message = format!("`{word}` goes around the chord");
+                let help = format!("such as `{word} {{ [C4 E4]/1 }}`");
+                diags.push(err(source, "E0220", *sp, &message, Some(&help)));
+                while toks[j].0 != Tok::LBrace {
+                    j += 1;
+                }
+                braces += 1;
+            }
+            Tok::RBrace if braces > 0 => braces -= 1,
             // E0221: `[C4 tempo 60 E4]/1`.
             Tok::Name(word) if word == "tempo" => {
                 let message = "a new tempo goes before the chord";
@@ -1766,6 +1782,7 @@ fn staff_line(
     i: &mut usize,
     diags: &mut Vec<Diagnostic>,
     known: &HashSet<String>,
+    in_block: bool,
 ) -> StaffLine {
     let (Tok::Name(name), span) = &toks[*i] else {
         unreachable!("called on a staff name")
@@ -1787,6 +1804,8 @@ fn staff_line(
     let mut places: Vec<(usize, usize, usize, bool)> = Vec::new();
     // The braces whose `}` is still to come, the innermost last.
     let mut open: Vec<OpenBraces> = Vec::new();
+    // How many words had no `{`, whose `}` may still come.
+    let mut unopened = 0;
     // True when the rest of the line was not read, after an error that says so.
     let mut skipped = false;
     *i += 2;
@@ -1797,6 +1816,11 @@ fn staff_line(
         match tok {
             Tok::RBrace if open.last().is_some_and(|b| b.what == Braced::Wrong) => {
                 open.pop();
+            }
+            Tok::RBrace if open.last().is_some_and(|b| b.what == Braced::Unclosed) => {}
+            // `cresc C5/4 D }`: the `{` is missing, which is reported already.
+            Tok::RBrace if unopened > 0 && open.is_empty() && !closes_block(toks, *i, in_block) => {
+                unopened -= 1;
             }
             Tok::RBrace if !open.is_empty() => {
                 let b = open.pop().expect("just looked");
@@ -1833,7 +1857,7 @@ fn staff_line(
                         to,
                         span,
                     }),
-                    Braced::Wrong => unreachable!("taken above"),
+                    Braced::Wrong | Braced::Unclosed => unreachable!("taken above"),
                 }
             }
             Tok::Newline | Tok::RBrace => break,
@@ -2134,11 +2158,11 @@ fn staff_line(
                 .expect("one bar")
                 .push(BarItem::Use(u.clone())),
             // A hairpin. `dim` and `cresc` may still name a chord, when no `{` follows.
-            Tok::Name(word)
-                if hairpin_word(word).is_some()
-                    && (!known.contains(word) || opens_brace(toks, *i)) =>
+            Tok::Name(_) | Tok::Other(_)
+                if hairpin_word(text).is_some()
+                    && (!known.contains(text) || opens_brace(toks, *i)) =>
             {
-                let (kind, right) = hairpin_word(word).expect("just looked");
+                let (kind, right) = hairpin_word(text).expect("just looked");
                 let hand = hand_after(source, toks, i, *span);
                 let braced = matches!(toks.get(*i + 1), Some((Tok::LBrace, _)));
                 let after_grace = matches!(line.bars[bar].last(), Some(BarItem::Grace(_)));
@@ -2152,9 +2176,10 @@ fn staff_line(
                     diags.push(d.clone());
                 } else if !right {
                     wrong(
-                        &format!("`{word}` is written `{shown}`"),
+                        &format!("`{text}` is written `{shown}`"),
                         Some(format!("such as `{shown} {{ C5/4 D E F }}`")),
                     );
+                    unopened += usize::from(!braced);
                 } else if inside && braced {
                     wrong("a hairpin cannot start inside another", None);
                 } else if !braced {
@@ -2162,6 +2187,7 @@ fn staff_line(
                         &format!("`{shown}` needs braces around its notes"),
                         Some(format!("such as `{shown} {{ C5/4 D E F }}`")),
                     );
+                    unopened += 1;
                 } else if after_grace {
                     wrong(
                         "a hairpin goes before the grace notes",
@@ -2174,7 +2200,9 @@ fn staff_line(
                     *i += 1;
                     let hand = hand.ok().and_then(|(hand, _)| hand);
                     open.push(OpenBraces {
-                        what: if inside {
+                        what: if closing_brace(toks, *i).is_none() {
+                            Braced::Unclosed
+                        } else if inside {
                             Braced::Wrong
                         } else {
                             Braced::Hairpin(kind, hand)
@@ -2229,10 +2257,14 @@ fn staff_line(
                 if let Some((message, help)) = wrong {
                     diags.push(err(source, "E0220", whole, &message, help.as_deref()));
                 }
+                if !braced {
+                    unopened += 1;
+                }
                 if braced {
                     *i += 1;
                     open.push(OpenBraces {
                         what: match outer {
+                            _ if closing_brace(toks, *i).is_none() => Braced::Unclosed,
                             Some(_) => Braced::Wrong,
                             None => Braced::Bend(kind),
                         },
@@ -2408,6 +2440,12 @@ fn staff_line(
                     .unwrap_or_else(|| not_a_note(source, word, *span));
                 if d.code == "E0206" && word == "rest" {
                     d.help = Some("write `r` for a rest, or `r/4` for a quarter rest".into());
+                } else if d.code == "E0206" && mark_name(source, word, *span).is_ok() {
+                    d.help = Some(format!(
+                        "a mark goes right after its note, such as `C5/1!{word}`"
+                    ));
+                } else if d.code == "E0206" && matches!(word.as_str(), "pppp" | "ffff") {
+                    d.help = Some("the dynamics go from `ppp` to `fff`".into());
                 } else if after_bar_rest && d.code == "E0206" {
                     d.help =
                         Some("write `R` once for each bar of silence, separated by `|`".into());
@@ -2433,17 +2471,6 @@ fn staff_line(
                 let help = "such as `tempo 60` or `tempo 4=60`";
                 diags.push(err(source, "E0221", *span, &message, Some(help)));
                 *i += tempo_args(source, &toks[*i + 1..]).len();
-            }
-            // `Cresc { C5/1 }`.
-            Tok::Other(_) if capital_hairpin(source, *span).is_some() => {
-                let word = &source[span.start as usize..span.end as usize];
-                let shown = capital_hairpin(source, *span).expect("just looked");
-                let message = format!("`{word}` is written `{shown}`");
-                let help = format!("such as `{shown} {{ C5/4 D E F }}`");
-                diags.push(err(source, "E0220", *span, &message, Some(&help)));
-                *i = line_end(toks, *i);
-                skipped = true;
-                break;
             }
             Tok::LBrace => {
                 diags.push(err(
@@ -2494,6 +2521,14 @@ fn staff_line(
             (d.bar, d.item) = (d.bar + 1, 0);
         }
     }
+    // The same for `rit { … } a-tempo |` (0.9, Q18).
+    for t in &mut line.tempos {
+        let bar_is_done = line.bars.get(t.bar).is_none_or(|b| b.len() == t.item);
+        let after_brace = line.bends.iter().any(|b| b.to == (t.bar, t.item));
+        if after_brace && bar_is_done && line.bars.get(t.bar + 1).is_some_and(|b| !b.is_empty()) {
+            (t.bar, t.item) = (t.bar + 1, 0);
+        }
+    }
     dynamic_places(source, &line, &unread, diags);
     tempo_places(source, &line, &unread, diags);
     if !skipped {
@@ -2505,21 +2540,32 @@ fn staff_line(
 /// What belongs to a `tempo` in a bar: every token after it that can be part of a number, a beat or
 /// a word, right or wrong, so that a mistake there is one error.
 fn tempo_args<'a>(source: &str, after: &'a [(Tok, Span)]) -> &'a [(Tok, Span)] {
-    let belongs = |(tok, at): &(Tok, Span)| match tok {
+    let belongs = |first: bool, (tok, at): &(Tok, Span)| match tok {
         Tok::Str(_) | Tok::BadStr | Tok::Int(_) | Tok::Fraction(..) | Tok::Range(..) => true,
         Tok::Equals => true,
         _ => {
             let text = text_of(source, *at);
             text.starts_with(|c: char| c.is_ascii_digit() || matches!(c, '=' | '-'))
+                || is_tempo_word(text) && (first || matches!(tok, Tok::Other(_)))
         }
     };
-    // `tempo:rh 60`: the hand belongs to it too, and is the mistake.
+    // `tempo:rh 60`, `tempo: 60`: the hand, or the `:`, belongs to it too, and is the mistake.
     let hand = match after {
         [(Tok::Colon, _), (Tok::Name(_), _), ..] => 2,
+        [(Tok::Colon, _), ..] => 1,
         _ => 0,
     };
-    let end = after[hand..].iter().position(|t| !belongs(t));
+    let words = after[hand..].iter().enumerate();
+    let end = words
+        .map(|(n, t)| !belongs(n == 0, t))
+        .position(|ends| ends);
     &after[..end.map_or(after.len(), |n| hand + n)]
+}
+
+/// True for the usual tempo words, which a person may write without quotes.
+fn is_tempo_word(text: &str) -> bool {
+    let mut words = crate::resolve::TEMPO_WORDS.iter();
+    words.any(|(word, _)| text.eq_ignore_ascii_case(word))
 }
 
 fn text_of(source: &str, at: Span) -> &str {
@@ -2542,6 +2588,24 @@ fn read_tempo(source: &str, word: Span, args: &[(Tok, Span)]) -> Result<TempoSyn
         end: args.last().map_or(word.end, |(_, at)| at.end),
     };
     let (number, text) = match args {
+        [(Tok::Colon, _)]
+        | [
+            (Tok::Colon, _),
+            (Tok::Int(_) | Tok::Str(_) | Tok::Other(_), _),
+            ..,
+        ] => {
+            return Err(TempoError::Shape(
+                "in a bar, `tempo` takes no `:`".into(),
+                Some("such as `tempo 60`"),
+            ));
+        }
+        // `tempo Andante`, `tempo 4=60 Andante`.
+        [.., (Tok::Name(_) | Tok::Other(_), at)] if is_tempo_word(text_of(source, *at)) => {
+            return Err(TempoError::Shape(
+                "a tempo word goes in quotes".into(),
+                Some("such as `tempo \"Andante\"` or `tempo 4=92 \"Andante\"`"),
+            ));
+        }
         [(Tok::Colon, _), ..] => {
             return Err(TempoError::Shape(
                 "a tempo is for everyone, so it takes no hand".into(),
@@ -2656,7 +2720,11 @@ fn tempo_places(
             (format!("{what} goes before the grace notes"), help)
         } else if t.item >= bar.len() {
             let on = before.map_or("C4/1", |b| text_of(source, b.span()));
-            let help = format!("it goes before the note it starts on: `{written} {on}`");
+            let help = if line.bends.iter().any(|b| b.to == (t.bar, t.item)) {
+                "write it before the note after the `}`, on the line where that note is".into()
+            } else {
+                format!("it goes before the note it starts on: `{written} {on}`")
+            };
             (
                 format!("`{written}` has no note after it in this bar"),
                 help,
@@ -2683,7 +2751,11 @@ fn misplaced_paren(source: &str, line: &StaffLine, open: bool, at: Span) -> Opti
     }
     let here = (line.bars.len() - 1, line.bars.last().map_or(0, Vec::len));
     let last = line.slurs.last().filter(|_| !open)?;
-    (last.open && (last.bar, last.item) == here).then(|| {
+    // `(pC5/1)`: its note could not be read, and that is reported already.
+    let is_empty = source[last.span.end as usize..at.start as usize]
+        .trim()
+        .is_empty();
+    (last.open && (last.bar, last.item) == here && is_empty).then(|| {
         let message = "a slur needs two notes or more";
         err(source, "E0218", last.span, message, None)
     })
@@ -2727,6 +2799,8 @@ enum Braced {
     Bend(Bend),
     /// One inside another of its kind, which already has its error.
     Wrong,
+    /// One whose `}` is missing: nothing after it counts as inside, so that this is the one error.
+    Unclosed,
 }
 
 /// A hairpin, `rit` or `accel` being read, up to its `}`.
@@ -2750,19 +2824,45 @@ fn kind_word(kind: HairpinKind) -> &'static str {
 
 /// The hairpin a word means, and whether that is how zhiyin spells it.
 fn hairpin_word(word: &str) -> Option<(HairpinKind, bool)> {
-    match word {
-        "cresc" => Some((HairpinKind::Cresc, true)),
-        "dim" => Some((HairpinKind::Dim, true)),
-        "crescendo" | "cres" => Some((HairpinKind::Cresc, false)),
-        "diminuendo" | "decrescendo" | "decresc" | "decres" => Some((HairpinKind::Dim, false)),
-        _ => None,
-    }
+    let kind = match word.to_lowercase().trim_end_matches('.') {
+        "cresc" | "crescendo" | "cres" => HairpinKind::Cresc,
+        "dim" | "diminuendo" | "decrescendo" | "decresc" | "decres" => HairpinKind::Dim,
+        _ => return None,
+    };
+    Some((kind, word == kind_word(kind)))
 }
 
-/// The hairpin word that the one at `at` is with a capital letter: `Cresc`.
-fn capital_hairpin(source: &str, at: Span) -> Option<&'static str> {
-    let word = &source[at.start as usize..at.end as usize];
-    hairpin_word(&word.to_lowercase()).map(|(kind, _)| kind_word(kind))
+/// The word that takes braces that `word` means: `cresc`, `dim`, `rit` or `accel`.
+fn braced_word(word: &str) -> Option<&'static str> {
+    let bend = || bend_word(word).map(|(kind, _)| kind.word());
+    hairpin_word(word)
+        .map(|(kind, _)| kind_word(kind))
+        .or_else(bend)
+}
+
+/// The `}` that closes the `{` at `toks[open]`, on the same line.
+fn closing_brace(toks: &[(Tok, Span)], open: usize) -> Option<usize> {
+    let mut depth = 0;
+    let line = &toks[open..line_end(toks, open)];
+    let at = line.iter().position(|(t, _)| {
+        depth += i32::from(*t == Tok::LBrace) - i32::from(*t == Tok::RBrace);
+        depth == 0
+    });
+    at.map(|n| open + n)
+}
+
+/// True when the `}` at `toks[i]`, which closes nothing on its line, ends the block instead: it is
+/// the last thing there, and no other line or `}` of the block follows.
+fn closes_block(toks: &[(Tok, Span)], i: usize, in_block: bool) -> bool {
+    let ends_line = matches!(toks.get(i + 1), None | Some((Tok::Newline, _)));
+    let next = toks[i + 1..].iter().position(|(t, _)| *t != Tok::Newline);
+    let goes_on = next.map(|n| &toks[i + 1 + n..]).is_some_and(|rest| {
+        matches!(
+            rest,
+            [(Tok::RBrace, _), ..] | [(Tok::Name(_), _), (Tok::Colon, _), ..]
+        )
+    });
+    in_block && ends_line && !goes_on
 }
 
 /// True when a `{` follows the word at `toks[i]`, with or without a hand between them.
@@ -2925,12 +3025,7 @@ fn grace(source: &str, toks: &[(Tok, Span)], i: &mut usize, long: bool) -> Grace
             Some(&format!("`{word} {{ {example} }}`")),
         ));
     };
-    let Some(close) = toks[*i + 2..]
-        .iter()
-        .take_while(|(t, _)| *t != Tok::Newline)
-        .position(|(t, _)| *t == Tok::RBrace)
-        .map(|k| *i + 2 + k)
-    else {
+    let Some(close) = closing_brace(toks, *i + 1) else {
         return Grace::Skip(err(
             source,
             "E0212",
@@ -2970,6 +3065,11 @@ fn grace(source: &str, toks: &[(Tok, Span)], i: &mut usize, long: bool) -> Grace
                     &format!("{what} goes before the grace notes"),
                     Some(&moved_out(source, keyword.start, end, *span)),
                 ));
+            }
+            if let Some(shown) = braced_word(text) {
+                let message = format!("`{shown}` goes around the grace notes and their note");
+                let help = format!("such as `{shown} {{ acciaccatura {{ D5 }} C5/4 }}`");
+                return Grace::Inside(err(source, "E0220", *span, &message, Some(&help)));
             }
             return Grace::Inside(err(
                 source,
@@ -3492,6 +3592,9 @@ fn chord_end(suffix: &str) -> (Option<(u8, u8)>, bool, Option<NoteError>) {
 /// True where the next mark starts at byte `at`, in a word of marks that starts at `start`: such a
 /// word is read one mark at a time.
 fn mark_starts(source: &str, start: usize, at: usize) -> bool {
+    if !source.is_char_boundary(at) {
+        return false;
+    }
     let word = &source[start..];
     let end = word
         .bytes()
@@ -3500,7 +3603,6 @@ fn mark_starts(source: &str, start: usize, at: usize) -> bool {
     let is_portato = at == start + 1 && read_sign(&word[..end]).1 == 2;
     word[at - start..].starts_with(['!', '^'])
         || (!is_portato && sign_at(&word[..end]).is_some())
-            && word.is_char_boundary(at - start)
             && at - start < end
             && sign_at(&word[at - start..end]) == Some(0)
 }
@@ -3767,7 +3869,12 @@ impl Marks {
                     .unwrap_or_else(|| not_a_note(source, name, word));
                 return Ok(Tok::Other(Box::new(d)));
             }
-            Tok::Other(d) => shift_error(d),
+            Tok::Other(d) => {
+                shift_error(d);
+                // Quote it as it was written, with its marks.
+                let written = format!("`{}` is", text_of(source, word));
+                d.message = d.message.replace(&format!("`{}` is", self.word), &written);
+            }
             _ => {}
         }
         Ok(tok)
@@ -3942,6 +4049,22 @@ fn take_marks(
                 Some(&format!("`{shown}{held}{tail}{marks}~`")),
             ));
             fixed = format!("{held}{tail}~");
+        } else if reads_on(stem, tail) && !in_brackets(source, start) {
+            // E0216: `C4/4'.`, `C'4/4`; E0217: `C^34`.
+            let code = if marks.starts_with('^') {
+                "E0217"
+            } else {
+                "E0216"
+            };
+            let rest = tail.trim_end_matches('~');
+            let tie = &tail[rest.len()..];
+            let message = if stem.contains('/') {
+                format!("the whole length comes before `{marks}`")
+            } else {
+                format!("the octave comes before `{marks}`")
+            };
+            let help = format!("`{shown}{stem}{rest}{marks}{tie}`");
+            diags.push(err(source, code, place(at, end), &message, Some(&help)));
         } else if tail.starts_with('/')
             // `r!tr/1`: a rest takes only a fermata, wherever another mark stands.
             && (stem != "r" || only_fermata)
@@ -3981,6 +4104,21 @@ fn take_marks(
         at,
         removed: end - at,
     }
+}
+
+/// True when what stands after the marks, `tail`, is the rest of the note, chord or rest whose
+/// start is `stem`: `C4/4'.` or `C'4/4`, but not `C4'/4`, whose whole length comes after.
+fn reads_on(stem: &str, tail: &str) -> bool {
+    let rest = tail.trim_end_matches('~');
+    if rest.is_empty() || rest.starts_with('/') {
+        return false;
+    }
+    // Its length reads as a note's does, whatever it is the length of.
+    let word = match stem.find('/') {
+        Some(at) => format!("C{}{rest}", &stem[at..]),
+        None => format!("{stem}{rest}"),
+    };
+    note(&word, Span { start: 0, end: 0 }).is_ok()
 }
 
 /// The chord a word starting at `start` belongs to, when that is the end of one: `[C4 E4]`.
@@ -4091,6 +4229,14 @@ fn read_finger(source: &str, text: &str, at: Span) -> Result<Finger, Diagnostic>
         None => finger(fingers).map(|a| (a, None)),
     };
     let Some((first, change)) = read else {
+        // `^4- 5` is a finger change with a space in it, not a tenuto.
+        let goes_on = source[at.end as usize..]
+            .trim_start_matches([' ', '\t'])
+            .starts_with(|c: char| c.is_ascii_digit());
+        if fingers.strip_suffix('-').and_then(finger).is_some() && !goes_on {
+            let help = format!("a tenuto goes before the finger, `-^{}`", &fingers[..1]);
+            return wrong(at, "a `-` after a finger is a finger change", Some(&help));
+        }
         return wrong(
             at,
             &format!("`^{fingers}` is not a finger"),

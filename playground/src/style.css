@@ -239,6 +239,8 @@ textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
 /* Verovio's inner <svg> sets color="black"; a CSS rule outranks that attribute. */
 #score svg { color: var(--score-ink); }
 #score svg * { fill: currentColor; stroke: currentColor; }
+/* A hairpin is an open shape: two lines, not a wedge. */
+#score svg [fill="none"] { fill: none; }
 #score svg g.sounding { color: var(--accent); }
 #score svg .halo { fill: var(--accent); fill-opacity: 0.18; stroke: none; }
 #score .empty { color: var(--muted); margin: 2rem 0; text-align: center; }

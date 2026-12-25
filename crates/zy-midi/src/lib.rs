@@ -182,6 +182,7 @@ fn seconds(stretches: &[Stretch], from: i64, to: i64) -> (f64, Time) {
 /// waits: grace notes, ornaments, and the lift at the end of a slur (contract 0.9, D12).
 struct Clock<'a> {
     piece: &'a Piece,
+    stretches: Vec<Stretch>,
     holds: Vec<Hold>,
 }
 
@@ -189,6 +190,7 @@ impl Clock<'_> {
     fn new(piece: &Piece) -> Clock<'_> {
         Clock {
             piece,
+            stretches: piece.stretches(),
             holds: holds(piece),
         }
     }
@@ -206,6 +208,40 @@ impl Clock<'_> {
         } else {
             self.piece.tempo_at(time) / self.slower(|h| h.from <= tick && tick < h.to)
         }
+    }
+
+    /// The seconds between two ticks, with every hold.
+    fn seconds(&self, from: i64, to: i64) -> f64 {
+        let waits = self.holds.iter().map(|h| {
+            let (from, to) = (from.max(h.from), to.min(h.to));
+            if from < to {
+                let more = h.slower - 1;
+                let more = *more.numer() as f64 / *more.denom() as f64;
+                more * seconds(&self.stretches, from, to).0
+            } else {
+                0.0
+            }
+        });
+        waits.fold(seconds(&self.stretches, from, to).0, |sum, s| sum + s)
+    }
+
+    /// How many ticks 1/8 of a second takes when it ends at `end`, whatever the tempo does there,
+    /// rounded up: the most the hand lifts at the end of a slur (contract 0.9, D8, Q19).
+    fn eighth_of_a_second(&self, end: i64) -> i64 {
+        // The last tick that is far enough from the end, whatever the last bits are.
+        let (mut far, mut near) = (0, end);
+        if self.seconds(far, end) < 0.125 - 1e-9 {
+            return end;
+        }
+        while near - far > 1 {
+            let middle = far + (near - far) / 2;
+            if self.seconds(middle, end) < 0.125 - 1e-9 {
+                near = middle;
+            } else {
+                far = middle;
+            }
+        }
+        end - far
     }
 
     /// The tick as it would be if the holds were written out: every tick of a hold counts for
@@ -472,10 +508,7 @@ pub fn written_notes(piece: &Piece) -> (Vec<MidiNote>, Vec<(usize, Ornament)>) {
                         Some(Mark::Staccato) if slurred.inside => Some(Early::Mark(Mark::Portato)),
                         Some(&mark) => Some(Early::Mark(mark)),
                         // The hand lifts at the end of a slur, unless the last note is held long.
-                        None if slurred.last && !held_tenuto => {
-                            let end = event.at.time + event.kind.length();
-                            Some(Early::Lift(clock.tempo(end, true)))
-                        }
+                        None if slurred.last && !held_tenuto => Some(Early::Lift),
                         None => None,
                     };
                     if let Some(why) = why {
@@ -498,9 +531,21 @@ pub fn written_notes(piece: &Piece) -> (Vec<MidiNote>, Vec<(usize, Ornament)>) {
             }
         }
     }
-    // Grace notes of the next note may have taken the whole of a short last piece already.
+    // What is left is rounded down to a whole tick but never to nothing: half for staccato, three
+    // quarters for portato (contract 0.9, D2). At the end of a slur a quarter goes, but at most 1/8
+    // of a second (D8). Grace notes of the next note may have taken the whole of a short last piece
+    // already.
     for (index, why, last) in early.into_iter().filter(|&(_, _, last)| last > 0) {
-        out[index].length -= last - shortened(why, last);
+        let kept = match why {
+            Early::Mark(Mark::Staccato) => last / 2,
+            Early::Mark(Mark::Portato) => last * 3 / 4,
+            Early::Mark(_) => last,
+            Early::Lift => {
+                let end = out[index].start + out[index].length;
+                (last * 3 / 4).max(last - clock.eighth_of_a_second(end))
+            }
+        };
+        out[index].length -= last - kept.max(1);
     }
     (out, ornaments)
 }
@@ -510,21 +555,8 @@ pub fn written_notes(piece: &Piece) -> (Vec<MidiNote>, Vec<(usize, Ornament)>) {
 enum Early {
     /// Staccato or portato.
     Mark(Mark),
-    /// The end of a slur, at this many quarter notes a minute.
-    Lift(Time),
-}
-
-/// What is left of `ticks`, rounded down to a whole tick but never to nothing: half for staccato,
-/// three quarters for portato (contract 0.9, D2). At the end of a slur a quarter goes, but at most
-/// 1/8 of a second (D8), which at `tempo` quarter notes a minute is `2 * tempo` ticks.
-fn shortened(why: Early, ticks: i64) -> i64 {
-    match why {
-        Early::Mark(Mark::Staccato) => ticks / 2,
-        Early::Mark(Mark::Portato) => ticks * 3 / 4,
-        Early::Mark(_) => ticks,
-        Early::Lift(tempo) => (ticks * 3 / 4).max(floor(Time::from_integer(ticks) - tempo * 2)),
-    }
-    .max(1)
+    /// The end of a slur.
+    Lift,
 }
 
 /// What a slur does to one event (contract 0.9, D8).

@@ -111,3 +111,18 @@ The 0.9 section with its six items, word for word from the contract, above 0.8. 
 - **An older Spotlight test** expected a light to go out when a short note stops sounding; D16 keeps it lit until the next note. The test now reads the sound without the signs that shorten a note (Q16, approved by Marshall).
 
 **Evidence (F72):** CI verify PASS 5363/5363 at 8c4afcc; selftest 14/14.
+
+## 2026-12-25 · the evaluation's findings, fixed
+
+`EVALUATION.md` has 1 blocker, 2 major, 5 minor findings and 3 notes. Marshall approved Q17 to Q20 and asked for all the fixes.
+
+- **E01:** the mark reader looked at a place inside a character. A test now puts characters outside ASCII at every place of a piece that uses everything in 0.9.
+- **E02 (Q17):** a dynamic and the `sfz` of the same note are one `<dynamics>`, side by side (055d). It prints *fsfz*: any space between them pushes the `sfz` under the next note.
+- **E03, E04:** one error for a forgotten brace, `cresc.`, a second tenuto on a tie, a hairpin inside grace braces, `tempo Andante`, `tempo: 60`, `(pC5/1)`, and a slur whose other end is in a block with the wrong number of bars. Also `rit { }` inside a chord's brackets, which gave five.
+- **E05 (Q19):** the lift of a slur is at most 1/8 of a second in real time, over tempo changes and holds (055a, 055b), in the compiler and in the oracle, each by its own way. With the old compiler, the new oracle reports the old lifts.
+- **E06:** `C5/4'.` is E0216, and so is `C'5/4`, which the evaluation did not list.
+- **E07 (Q18):** `tempo` and `a-tempo` may stand between the `}` of a `rit` or `accel` and the barline (055c).
+- **E08:** the spec has `Fermata`, a rest's `marks`, and E0205 for a tempo out of range.
+- **E11:** `sfz C5/1`, `C5/1 fermata`, `pppp` and `C5/1^3-` say what to write.
+- **Found while looking at the page:** in the playground every hairpin was a filled wedge, because the colour rule of the page filled it. The score file was right. Fixed, with a browser test.
+- **More than the fixtures:** 463 random pieces have the same notes, loudness and seconds from the score and the MIDI file. No approved fixture, snapshot or existing test changed.

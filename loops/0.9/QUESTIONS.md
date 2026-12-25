@@ -153,3 +153,7 @@ D8 says the lift is at most 1/8 of a second. The compiler works that out with th
 3. The fixtures `051i`, `054f` and `054g`, and the choices listed in `EVALUATION.md`, "For Marshall at Gate B", item 5. One of them: `cresc { … } ff | p G5/1`, "grow to `ff`, then suddenly `p`", cannot be written. `cresc { … } | p G5/1` can, and grows by one word.
 
 **Recommendation:** keep all of them, and put "grow to `ff`, then suddenly `p`" on the list for 0.10.
+
+**Answer to Q17, Q18, Q19 and Q20 (Marshall, 2026-12-25):** "approve Q17 to Q20, make all the fixes".
+
+**Q17, after trying it:** the engraver widens any space between the two signs until the `sfz` stands under the next note, so they are written without one: *fsfz*.

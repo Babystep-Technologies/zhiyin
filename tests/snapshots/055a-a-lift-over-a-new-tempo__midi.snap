@@ -1,0 +1,17 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: zy_midi_dump(ir)
+---
+ticks-per-quarter 960
+tempo-us-per-quarter 2000000
+tempo-us-per-quarter 125000 from 3600
+track vn channel 1 program 41
+track vc channel 2 program 43
+note vn key 72 start 0 length 1920
+note vn key 74 start 1920 length 1635 velocity 72
+note vn key 76 start 3840 length 3840
+note vc key 48 start 0 length 2880
+note vc key 50 start 2880 length 720
+note vc key 52 start 3600 length 240
+note vc key 53 start 3840 length 3840
+end 7680

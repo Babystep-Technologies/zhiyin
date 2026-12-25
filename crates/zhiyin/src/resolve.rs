@@ -101,6 +101,8 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
     let mut tempos: Vec<Pace> = Vec::new();
     // The slur still open on each staff: it may close on a later line (0.9, D7).
     let mut open_slurs: Vec<Option<OpenSlur>> = vec![None; parts.len()];
+    // True after a line that was not read, whose `(` or `)` another line may need.
+    let mut slurs_unread = false;
     let mut hairpins: Vec<Vec<Hairpin>> = vec![Vec::new(); parts.len()];
     let mut next_id = 1;
     // u64: a written range can end at u32::MAX, and one past it must not overflow (E01).
@@ -176,9 +178,11 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                     None
                 }
             };
+            let unread = !line.slurs.is_empty();
             if let Some(k) = target
                 && !seen.insert(k)
             {
+                slurs_unread |= unread;
                 diags.push(error(
                     source,
                     "E0310",
@@ -233,9 +237,13 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                     None => "give every line of the block the same number of bars".to_string(),
                 };
                 diags.push(error(source, "E0303", at, message, Some(help)));
+                slurs_unread |= unread;
                 continue;
             }
-            let Some(k) = target else { continue };
+            let Some(k) = target else {
+                slurs_unread |= unread;
+                continue;
+            };
 
             diags.extend(no_fingering(source, line, &parts[k]));
             let (full, mut found) = carry(source, line, &names, block.scope);
@@ -792,7 +800,8 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                         && let EventKind::Note { marks: before, .. } = &mut events[k][t.event].kind
                     {
                         // The tied note is one event with one touch: `C4/2-~ C4/2'` is Q11 of 0.9.
-                        match n.marks.iter().find(|(m, _)| m.is_touch()) {
+                        let touch = |m: &Mark| m.is_touch() && marks.contains(m);
+                        match n.marks.iter().find(|(m, _)| touch(m)) {
                             Some((_, at)) if before.contains(&Mark::Tenuto) => {
                                 diags.push(error(
                                     source,
@@ -949,6 +958,9 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                     Some((full[paren.bar].get(item)?, spans[at].3, to))
                 };
                 let open = &mut open_slurs[k];
+                if paren.open && slurs_unread {
+                    *open = None;
+                }
                 if paren.open {
                     if let Some(open) = open {
                         open.inside += 1;
@@ -987,6 +999,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                     continue;
                 }
                 match open {
+                    None if slurs_unread => {}
                     None => {
                         let message = "there is no slur to close here";
                         diags.push(slur_error(source, paren.span, message, None));
@@ -1240,7 +1253,7 @@ fn tempo_twice(source: &str, tempos: &[Pace], new: &Pace, word: Span) -> Option<
 }
 
 /// The tempo words zhiyin knows, with the usual number of quarter notes a minute (0.9, D9).
-const TEMPO_WORDS: [(&str, u32); 9] = [
+pub(crate) const TEMPO_WORDS: [(&str, u32); 9] = [
     ("largo", 50),
     ("larghetto", 63),
     ("adagio", 70),

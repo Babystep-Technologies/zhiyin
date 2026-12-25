@@ -164,7 +164,7 @@ def notes_from_musicxml(xml: Path, modern: bool = False) -> list[dict]:
             # D3), which an ornament then fills.
             touch = {t for t, _ in touches[i]} if i < len(touches) else set()
             touch |= slurs[i] if i < len(slurs) else set()
-            cut = early(length, touch, tempo_at(tempos, n.editorial.written_at + Fraction(n.quarterLength) / 4, ends=True))
+            cut = early(length, touch, tempos, start + length)
             # A note that continues a tie is the same sound as the note before it (contract 0.4,
             # T6): one row, from the first piece's start, as long as all the pieces together.
             if n.tie is not None and n.tie.type in ("stop", "continue") and rows:
@@ -434,10 +434,11 @@ def level_at(directions: list[tuple], staff: str, at: Fraction) -> int:
     return LEVELS[level]
 
 
-def early(length: Fraction, touch: set[str], tempo: Fraction) -> Fraction:
+def early(length: Fraction, touch: set[str], tempos: list, end: Fraction) -> Fraction:
     """How much earlier a note ends (contract 0.9, D2, D8): a staccato keeps half, a portato, which a
     staccato under a slur is too, three quarters; the end of a slur gives up a quarter, but at most
-    1/8 of a second. In whole MIDI ticks, and at least one of them is kept."""
+    1/8 of a second before `end`, with every tempo and hold on the way. In whole MIDI ticks, and at
+    least one of them is kept."""
     ticks = int(length * TICKS_PER_WHOLE)
     if ticks <= 0:
         return Fraction(0)
@@ -446,8 +447,11 @@ def early(length: Fraction, touch: set[str], tempo: Fraction) -> Fraction:
     elif touch & {"staccato", "portato"}:
         kept = 3 * ticks // 4
     elif "lift" in touch:
-        eighth_of_a_second = tempo * TICKS_PER_WHOLE / (4 * 60 * 8)
-        kept = int(ticks - min(Fraction(ticks, 4), eighth_of_a_second))
+        kept = 3 * ticks // 4
+        # The latest tick that is 1/8 of a second before the end (to a billionth), if that is later.
+        when = seconds_at(tempos, end)
+        while kept < ticks and when - seconds_at(tempos, end - Fraction(ticks - kept - 1, TICKS_PER_WHOLE)) >= 0.125 - 1e-9:
+            kept += 1
     else:
         return Fraction(0)
     return Fraction(ticks - max(1, kept), TICKS_PER_WHOLE)
