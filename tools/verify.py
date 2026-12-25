@@ -26,16 +26,22 @@ Writes target/verify/report.md and target/verify/report.json. Exit code 0 means 
 
 from __future__ import annotations
 
+import contextlib
 import datetime as dt
 import filecmp
+import io
 import json
+import multiprocessing
 import os
 import shutil
 import subprocess
 import sys
-from concurrent.futures import ThreadPoolExecutor
+import traceback
+from concurrent.futures import ProcessPoolExecutor
 from fractions import Fraction
 from pathlib import Path
+
+import oracle
 
 ROOT = Path(__file__).resolve().parent.parent
 FIXTURES = ROOT / "tests" / "fixtures"
@@ -67,6 +73,10 @@ def ensure_environment() -> None:
     current = subprocess.run(["git", "config", "core.hooksPath"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
     if current != "tools/hooks":
         subprocess.run(["git", "config", "core.hooksPath", "tools/hooks"], cwd=ROOT, check=True)
+    # The rest runs in the environment the checks need, so that the processes that check fixtures
+    # load music21 once each and not once for every fixture.
+    if Path(sys.prefix).resolve() != (ROOT / ".venv").resolve():
+        os.execv(PY, [str(PY), *sys.argv])
 
 
 def fixture_dirs(selftest: bool, only: str | None) -> list[Path]:
@@ -82,6 +92,21 @@ def input_of(d: Path) -> Path | None:
         if (d / name).exists():
             return d / name
     return None
+
+
+def ask_oracle(d: Path, out: Path, render: bool) -> list[dict]:
+    """What `python tools/oracle.py <fixture> <out> [--render]` prints, without a new process: loading
+    music21 takes longer than most checks."""
+    printed, args = io.StringIO(), sys.argv
+    sys.argv = ["oracle.py", str(d), str(out)] + (["--render"] if render else [])
+    try:
+        with contextlib.redirect_stdout(printed):
+            oracle.main()
+        return json.loads(printed.getvalue())
+    except Exception:  # a check that stops halfway has not passed
+        return [{"layer": "oracle", "ok": False, "detail": tail(printed.getvalue() + traceback.format_exc())}]
+    finally:
+        sys.argv = args
 
 
 def check_fixture(d: Path, render: bool) -> list[dict]:
@@ -102,12 +127,7 @@ def check_fixture(d: Path, render: bool) -> list[dict]:
     same = names == sorted(p.name for p in out_b.iterdir()) and all(filecmp.cmp(out_a / n, out_b / n, shallow=False) for n in names)
     results.append({"layer": "9-determinism", "ok": same, "detail": "" if same else "two builds of the same input differ"})
     # Layers 4-7.
-    cmd = [str(PY), str(ROOT / "tools" / "oracle.py"), str(d), str(out_a)] + (["--render"] if render else [])
-    proc = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
-    try:
-        results.extend(json.loads(proc.stdout))
-    except json.JSONDecodeError:
-        results.append({"layer": "oracle", "ok": False, "detail": tail(proc.stdout + proc.stderr)})
+    results.extend(ask_oracle(d, out_a, render))
     # Layer 5b (contract 0.5, Revision 1, D19): listen to the notes and the rests.
     if not (d / ".selftest").exists() and (d / "expected.notes").exists():
         wav = OUT / "sound" / f"{d.name}.wav"
@@ -402,10 +422,11 @@ def main() -> int:
         ok, out = run(["cargo", "build", "-p", "zy-wasm", "--target", "wasm32-unknown-unknown", "--release"])
         record("workspace", "10-wasm-build", ok, "" if ok else tail(out))
         wasm_built = ok
-    # Each fixture writes only to its own folders, so several are checked at once. `map` gives the
-    # results back in the fixtures' order, and an exception in a check still stops the run.
-    with ThreadPoolExecutor(FIXTURES_AT_ONCE) as pool:
-        for d, results in zip(dirs, pool.map(lambda d: check_fixture(d, render), dirs)):
+    # Each fixture writes only to its own folders, so several are checked at once, each in a
+    # process of its own: threads would take turns. `map` gives the results back in the fixtures'
+    # order, and a process that stops still stops the run.
+    with ProcessPoolExecutor(FIXTURES_AT_ONCE, multiprocessing.get_context("spawn")) as pool:
+        for d, results in zip(dirs, pool.map(check_fixture, dirs, [render] * len(dirs))):
             record_fixture(d, results)
     if selftest and not only:
         for what, ok, detail in tampered_tie_checks():
