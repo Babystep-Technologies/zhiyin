@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0325",
+    "severity": "error",
+    "line": 2,
+    "column": 9,
+    "message": "fingering for the guitar comes after 1.0",
+    "help": "`^` works for the piano"
+  }
+]

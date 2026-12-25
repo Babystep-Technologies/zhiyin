@@ -1,0 +1,45 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: zy_midi_dump(ir)
+---
+ticks-per-quarter 960
+tempo-us-per-quarter 666666
+track gt channel 1 program 25
+note gt key 64 start 2400 length 480
+note gt key 67 start 2880 length 960
+note gt key 69 start 3840 length 480
+note gt key 71 start 4320 length 720
+note gt key 72 start 5040 length 240
+note gt key 71 start 5280 length 480
+note gt key 69 start 5760 length 960
+note gt key 66 start 6720 length 480
+note gt key 62 start 7200 length 720
+note gt key 64 start 7920 length 240
+note gt key 66 start 8160 length 480
+note gt key 67 start 8640 length 960
+note gt key 64 start 9600 length 480
+note gt key 64 start 10080 length 720
+note gt key 63 start 10800 length 240
+note gt key 64 start 11040 length 480
+note gt key 66 start 11520 length 1440
+note gt key 59 start 12960 length 960
+note gt key 64 start 13920 length 480
+note gt key 67 start 14400 length 960
+note gt key 69 start 15360 length 480
+note gt key 71 start 15840 length 720
+note gt key 72 start 16560 length 240
+note gt key 71 start 16800 length 480
+note gt key 69 start 17280 length 960
+note gt key 66 start 18240 length 480
+note gt key 62 start 18720 length 720
+note gt key 64 start 19440 length 240
+note gt key 66 start 19680 length 480
+note gt key 67 start 20160 length 720
+note gt key 66 start 20880 length 240
+note gt key 64 start 21120 length 480
+note gt key 63 start 21600 length 720
+note gt key 61 start 22320 length 240
+note gt key 63 start 22560 length 480
+note gt key 64 start 23040 length 1440
+note gt key 64 start 24480 length 1440
+end 25920

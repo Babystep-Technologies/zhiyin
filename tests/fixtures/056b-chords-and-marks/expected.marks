@@ -1,0 +1,5 @@
+# Contract 0.10, section 6, 056b-chords-and-marks.
+# staff bar start pitch mark place
+gt 2 1 A3 slur-start -
+gt 2 3/2 E4 slur-end -
+gt 2 7/4 A3 staccato -

@@ -1650,12 +1650,13 @@ fn bar_label(start: u64, count: u64) -> String {
     }
 }
 
-/// R1: the one-staff instruments of 0.1, as display name, General MIDI program and clef.
+/// R1: the one-staff instruments (contracts 0.1 and 0.10), as display name, General MIDI program and clef.
 fn instrument(name: &str) -> Option<(&'static str, u8, Clef)> {
     match name {
         "violin" => Some(("Violin", 41, Clef::Treble)),
         "flute" => Some(("Flute", 74, Clef::Treble)),
         "cello" => Some(("Cello", 43, Clef::Bass)),
+        "guitar" => Some(("Guitar", 25, Clef::TrebleOctaveDown)),
         _ => None,
     }
 }
@@ -1726,7 +1727,7 @@ fn declare_parts(source: &str, file: &File) -> (Vec<PartInfo>, HashSet<String>, 
                 "E0305",
                 p.instrument_span,
                 format!("`{}` is not an instrument zhiyin knows", p.instrument),
-                Some("use violin, flute, cello or piano".into()),
+                Some("use violin, flute, cello, guitar or piano".into()),
             ));
         }
     }

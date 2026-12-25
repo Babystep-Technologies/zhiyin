@@ -3316,6 +3316,7 @@ fn header(source: &str, file: &mut File, line: &[(Tok, Span)]) -> Option<Diagnos
                         "violin" => "vn",
                         "cello" => "vc",
                         "piano" => "pno",
+                        "guitar" => "gt",
                         _ => "fl",
                     };
                     err(

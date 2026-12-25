@@ -11,3 +11,12 @@
 ## Gate A · 2026-12-25 · Marshall approved the 0.10 contract
 
 "approve all recommendations, start with the guitar". Implementation starts with F73.
+
+## F73 · 2026-12-25 · guitar
+
+`part gt guitar`: "Guitar", General MIDI program 25, and a third clef in the Core IR (`treble_octave_down`), printed as a treble clef with an 8 below. Pitches are the ones heard, in the text, the Core IR, the MusicXML and the MIDI file.
+
+- **Checks:** `056a` to `056c`, `056-E0325`, and the changed help of `011-E0305` and `031e-E0305-piano`. `crates/zhiyin/tests/guitar.rs` covers the `gt` suggestion of E0323.
+- **New layer `5-clef`** in `tools/oracle.py`, on every fixture: a guitar, and nothing else, has the clef with the 8. music21 reads the same pitch with and without it, so no other check would see it missing. Tried on a guitar without the 8 and a violin with one; it catches both.
+- `056a` also has an `expected.rests` for the two rests of its first bar, which the harness always asks for; section 6 does not list the file.
+- The full local `./verify` cannot run its browser layer while a preview server holds port 4173. Every other check passed, and the 74 browser tests passed on another port.

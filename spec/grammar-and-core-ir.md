@@ -191,7 +191,7 @@ The resolver and checker walk the tree and enforce the rules that a context-free
 
 | # | Rule | Error when broken |
 | --- | --- | --- |
-| R1 | Each part is declared once, with a known instrument. With no `part` line at all, the piece has one default part, `melody`, with one treble staff, so a first piece can be one line: `melody: C4/4 D E F`. The instrument table is small: `piano` (from 0.5) has two staves, `rh` (treble clef) and `lh` (bass clef), written `pno.rh:` and `pno.lh:` for a part named `pno`; `violin`, `flute` and `cello` have one staff | Unknown instrument; duplicate part |
+| R1 | Each part is declared once, with a known instrument. With no `part` line at all, the piece has one default part, `melody`, with one treble staff, so a first piece can be one line: `melody: C4/4 D E F`. The instrument table is small: `piano` (from 0.5) has two staves, `rh` (treble clef) and `lh` (bass clef), written `pno.rh:` and `pno.lh:` for a part named `pno`; `violin`, `flute` and `cello` have one staff, and so does `guitar` (0.10), a nylon-string guitar. Its `E4` is the note you hear, as for every instrument; its clef, a treble clef with a small 8 below, prints it an octave higher, where guitarists read it | Unknown instrument; duplicate part |
 | R2 | A staff reference names a declared staff: `pno.rh` for a piano, the bare part name for a one-staff part | Unknown staff, with the nearest correct name suggested |
 | R3 | Header defaults: `time 4/4` and `tempo 120` when omitted | None; the defaults are shown as hints in the editor |
 | R4 | Blocks cover bars 1, 2, 3… in order with no gap or overlap; a written range must match, and each staff line has as many bars as its block | "Block 2 starts at bar 4; the previous block ended at bar 2" |

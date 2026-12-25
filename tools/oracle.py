@@ -7,7 +7,8 @@ None of these checks use zhiyin's own code to read the outputs:
                 an ornament in the score is worked out here, and expected.marks lists every
                 ornament sign, finger number and playing mark the score prints; expected.loudness
                 lists how loud each note is, which both outputs must show, and
-                expected.directions the dynamics and hairpins the score prints
+                expected.directions the dynamics and hairpins the score prints;
+                a guitar, and nothing else, has a treble clef with an 8 below
   6. diagnostics diagnostics.json must equal expected.diagnostics (error fixtures)
   7. render     Verovio renders the MusicXML to SVG without errors
 
@@ -1101,6 +1102,25 @@ def check_names(fixture: Path, out: Path) -> dict:
     return result("5-names", not problems, "\n".join(problems[:6]))
 
 
+def check_clefs(out: Path) -> dict:
+    """The guitar's clef, and only the guitar's, is a treble clef with an 8 below (contract 0.10, D2).
+    music21 reads the pitch that sounds with or without the 8, so check_reader cannot see it missing."""
+    xml = out / "score.musicxml"
+    if not xml.exists():
+        return result("5-clef", True)
+    root = ET.parse(xml).getroot()
+    programs = {p.get("id"): p.findtext("midi-instrument/midi-program") for p in root.iter("score-part")}
+    problems = []
+    for part in root.iter("part"):
+        guitar = programs[part.get("id")] == "25"
+        clefs = [(c.findtext("sign"), c.findtext("line"), c.findtext("clef-octave-change")) for c in part.iter("clef")]
+        if guitar and clefs != [("G", "2", "-1")]:
+            problems.append(f"{part.get('id')}: a guitar has one clef, a G clef on line 2 with an 8 below, got {clefs}")
+        if not guitar and any(octave is not None for _, _, octave in clefs):
+            problems.append(f"{part.get('id')}: only the guitar's clef has an 8, got {clefs}")
+    return result("5-clef", not problems, "\n".join(problems))
+
+
 def check_loudness(fixture: Path, out: Path) -> dict:
     """expected.loudness: `staff bar start pitch loudness` for every note, needed when one is not
     as loud as a plain note (contract 0.9, section 6). The score's marks, read by D2, and the MIDI
@@ -1263,6 +1283,7 @@ def main() -> int:
     results.append(check_schema(xml) if xml.exists() else result("4-schema", True, "skipped: no score"))
     results.append(check_reader(fixture, out))
     results.append(check_names(fixture, out))
+    results.append(check_clefs(out))
     results.append(check_marks(fixture, out))
     results.append(check_loudness(fixture, out))
     results.append(check_directions(fixture, out))

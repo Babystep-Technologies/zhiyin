@@ -1,0 +1,21 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: zy_midi_dump(ir)
+---
+ticks-per-quarter 960
+tempo-us-per-quarter 500000
+track gt channel 1 program 25
+note gt key 40 start 0 length 2880
+note gt key 47 start 0 length 2880
+note gt key 52 start 0 length 2880
+note gt key 55 start 0 length 2880
+note gt key 59 start 0 length 2880
+note gt key 64 start 0 length 2880
+note gt key 57 start 2880 length 960
+note gt key 60 start 2880 length 960
+note gt key 64 start 2880 length 960
+note gt key 57 start 3840 length 960 velocity 52
+note gt key 60 start 4800 length 960 velocity 52
+note gt key 64 start 5760 length 720 velocity 52
+note gt key 57 start 6720 length 480 velocity 52
+end 7680

@@ -1,0 +1,4 @@
+# Contract 0.10, section 6, 056c-beside-a-violin.
+# staff   bar  start  length  pitch   (start counts from the beginning of the piece, in whole notes)
+vn 1 0 1 E5
+gt 1 0 1 E4

@@ -1,0 +1,328 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: ir.to_json()
+---
+{
+  "title": null,
+  "tempo": 120,
+  "parts": [
+    {
+      "id": "gt",
+      "instrument": {
+        "name": "Guitar",
+        "midi_program": 25
+      },
+      "staves": [
+        {
+          "id": "gt",
+          "clef": "treble_octave_down",
+          "bars": [
+            {
+              "number": 1,
+              "start": "0",
+              "length": "1",
+              "time": {
+                "beats": 4,
+                "unit": 4
+              }
+            },
+            {
+              "number": 2,
+              "start": "1",
+              "length": "1",
+              "time": {
+                "beats": 4,
+                "unit": 4
+              }
+            }
+          ],
+          "keys": [],
+          "dynamics": [
+            {
+              "at": "1",
+              "level": "p"
+            }
+          ],
+          "slurs": [
+            {
+              "first": 4,
+              "last": 6
+            }
+          ],
+          "voices": [
+            {
+              "events": [
+                {
+                  "id": 1,
+                  "at": {
+                    "time": "0",
+                    "order": 0
+                  },
+                  "kind": {
+                    "type": "chord",
+                    "notes": [
+                      {
+                        "pitch": {
+                          "letter": "E",
+                          "alter": 0,
+                          "octave": 2
+                        },
+                        "tie_next": true
+                      },
+                      {
+                        "pitch": {
+                          "letter": "B",
+                          "alter": 0,
+                          "octave": 2
+                        },
+                        "tie_next": true
+                      },
+                      {
+                        "pitch": {
+                          "letter": "E",
+                          "alter": 0,
+                          "octave": 3
+                        },
+                        "tie_next": true
+                      },
+                      {
+                        "pitch": {
+                          "letter": "G",
+                          "alter": 0,
+                          "octave": 3
+                        },
+                        "tie_next": true
+                      },
+                      {
+                        "pitch": {
+                          "letter": "B",
+                          "alter": 0,
+                          "octave": 3
+                        },
+                        "tie_next": true
+                      },
+                      {
+                        "pitch": {
+                          "letter": "E",
+                          "alter": 0,
+                          "octave": 4
+                        },
+                        "tie_next": true
+                      }
+                    ],
+                    "written": {
+                      "base": 2,
+                      "dots": 0
+                    }
+                  },
+                  "src": {
+                    "start": 19,
+                    "end": 41
+                  }
+                },
+                {
+                  "id": 2,
+                  "at": {
+                    "time": "1/2",
+                    "order": 0
+                  },
+                  "kind": {
+                    "type": "chord",
+                    "notes": [
+                      {
+                        "pitch": {
+                          "letter": "E",
+                          "alter": 0,
+                          "octave": 2
+                        }
+                      },
+                      {
+                        "pitch": {
+                          "letter": "B",
+                          "alter": 0,
+                          "octave": 2
+                        }
+                      },
+                      {
+                        "pitch": {
+                          "letter": "E",
+                          "alter": 0,
+                          "octave": 3
+                        }
+                      },
+                      {
+                        "pitch": {
+                          "letter": "G",
+                          "alter": 0,
+                          "octave": 3
+                        }
+                      },
+                      {
+                        "pitch": {
+                          "letter": "B",
+                          "alter": 0,
+                          "octave": 3
+                        }
+                      },
+                      {
+                        "pitch": {
+                          "letter": "E",
+                          "alter": 0,
+                          "octave": 4
+                        }
+                      }
+                    ],
+                    "written": {
+                      "base": 4,
+                      "dots": 0
+                    }
+                  },
+                  "src": {
+                    "start": 42,
+                    "end": 63
+                  }
+                },
+                {
+                  "id": 3,
+                  "at": {
+                    "time": "3/4",
+                    "order": 0
+                  },
+                  "kind": {
+                    "type": "chord",
+                    "notes": [
+                      {
+                        "pitch": {
+                          "letter": "A",
+                          "alter": 0,
+                          "octave": 3
+                        }
+                      },
+                      {
+                        "pitch": {
+                          "letter": "C",
+                          "alter": 0,
+                          "octave": 4
+                        }
+                      },
+                      {
+                        "pitch": {
+                          "letter": "E",
+                          "alter": 0,
+                          "octave": 4
+                        }
+                      }
+                    ],
+                    "written": {
+                      "base": 4,
+                      "dots": 0
+                    }
+                  },
+                  "src": {
+                    "start": 64,
+                    "end": 72
+                  }
+                },
+                {
+                  "id": 4,
+                  "at": {
+                    "time": "1",
+                    "order": 0
+                  },
+                  "kind": {
+                    "type": "note",
+                    "pitch": {
+                      "letter": "A",
+                      "alter": 0,
+                      "octave": 3
+                    },
+                    "written": {
+                      "base": 4,
+                      "dots": 0
+                    }
+                  },
+                  "src": {
+                    "start": 78,
+                    "end": 82
+                  }
+                },
+                {
+                  "id": 5,
+                  "at": {
+                    "time": "5/4",
+                    "order": 0
+                  },
+                  "kind": {
+                    "type": "note",
+                    "pitch": {
+                      "letter": "C",
+                      "alter": 0,
+                      "octave": 4
+                    },
+                    "written": {
+                      "base": 4,
+                      "dots": 0
+                    }
+                  },
+                  "src": {
+                    "start": 83,
+                    "end": 85
+                  }
+                },
+                {
+                  "id": 6,
+                  "at": {
+                    "time": "3/2",
+                    "order": 0
+                  },
+                  "kind": {
+                    "type": "note",
+                    "pitch": {
+                      "letter": "E",
+                      "alter": 0,
+                      "octave": 4
+                    },
+                    "written": {
+                      "base": 4,
+                      "dots": 0
+                    }
+                  },
+                  "src": {
+                    "start": 86,
+                    "end": 88
+                  }
+                },
+                {
+                  "id": 7,
+                  "at": {
+                    "time": "7/4",
+                    "order": 0
+                  },
+                  "kind": {
+                    "type": "note",
+                    "pitch": {
+                      "letter": "A",
+                      "alter": 0,
+                      "octave": 3
+                    },
+                    "written": {
+                      "base": 4,
+                      "dots": 0
+                    },
+                    "marks": [
+                      "staccato"
+                    ]
+                  },
+                  "src": {
+                    "start": 90,
+                    "end": 93
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

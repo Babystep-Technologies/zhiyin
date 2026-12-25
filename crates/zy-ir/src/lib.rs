@@ -263,6 +263,10 @@ pub struct Instrument {
 pub enum Clef {
     Treble,
     Bass,
+    /// The guitar's: a treble clef with a small 8 below. Pitches are the ones heard, which it prints
+    /// an octave higher (contract 0.10, D1, D13).
+    #[serde(rename = "treble_octave_down")]
+    TrebleOctaveDown,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

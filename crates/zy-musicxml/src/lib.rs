@@ -117,9 +117,12 @@ pub fn write(piece: &Piece) -> String {
                 }
                 if bar.number == 1 {
                     for (si, st) in part.staves.iter().enumerate() {
-                        let (sign, line) = match st.clef {
-                            Clef::Treble => ("G", 2),
-                            Clef::Bass => ("F", 4),
+                        let (sign, line, octave) = match st.clef {
+                            Clef::Treble => ("G", 2, ""),
+                            Clef::Bass => ("F", 4, ""),
+                            Clef::TrebleOctaveDown => {
+                                ("G", 2, "<clef-octave-change>-1</clef-octave-change>")
+                            }
                         };
                         let number = if multi {
                             format!(" number=\"{}\"", si + 1)
@@ -128,7 +131,7 @@ pub fn write(piece: &Piece) -> String {
                         };
                         let _ = writeln!(
                             out,
-                            "        <clef{number}><sign>{sign}</sign><line>{line}</line></clef>"
+                            "        <clef{number}><sign>{sign}</sign><line>{line}</line>{octave}</clef>"
                         );
                     }
                 }
