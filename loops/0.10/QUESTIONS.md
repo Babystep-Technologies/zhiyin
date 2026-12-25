@@ -53,3 +53,11 @@ The plan puts a private dry run of the release pipeline (`dist`: programs and in
 ## Listening
 
 A throwaway prototype of the five rules, played with our own SoundFont. The files are only on Marshall's computer, in `/tmp/spike10/wav`, not in the repository: `minuet-plain` and `minuet-all` (all rules), one file for each rule alone (`gap`, `high`, `balance`, `contrast`, `ritard`), `minuet-contrast2`, and `plain` and `all` for `greensleeves` and `invention`.
+
+## Q10 · 2026-12-25 · F74 · the oracle must read a sign that is drawn earlier than it sounds
+
+`057a` to `057c` expect the end of the hairpin and its `ff` a little before the barline (13/16), where they are drawn. In the sound the hairpin still ends at the barline. Until now `tools/oracle.py` knew one place for each sign. Section 6 lists what changes in the oracle, and this is not on the list, though the approved fixtures cannot pass without it.
+
+**The change:** the oracle reads both places: the drawn one for `expected.directions`, the sounding one to work out how loud each note is. It also reads the first of two dynamics as the place where the hairpin arrives. No check is removed or made looser, and no older fixture or snapshot changes.
+
+**Recommendation:** approve it. Everything else in F74 is done and waits for this.
