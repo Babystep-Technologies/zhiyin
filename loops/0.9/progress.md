@@ -23,3 +23,7 @@
 - **Q11** (new, not blocking): `-` on the first note of a tie and `'` on its last; D3 and invariant 15 disagree. The invariant is kept: E0216.
 
 **Evidence:** CI `verify` PASS 3818/3818 at 5601e23; selftest 13/13; the 61 browser tests pass.
+
+## Q10 and Q11 answered · 2026-12-24
+
+Q10: `p:rh` and `p:lh` (D5); 049i, 050g and two E0219 rows are proposed in the contract for F66 and F67. Q11: the error stays; new fixture 048-E0216-tie, which passed as it was built.

@@ -70,8 +70,12 @@ This is the largest version so far: eight features, and the plan gives it 25 to 
 
 The alternative is `p:above` and `p:below`, like `^3:above` for fingers: it follows the page, where the place shows whose dynamic it is, but a reader of the text has to know that.
 
+**Answer (Marshall, 2026-12-24):** "take your recommendation, because `rh` and `lh` are already reserved words". The recommendation is taken; `rh` and `lh` are in fact the names of the piano's staves and not reserved (`let rh = [C4 E4]` works), which does not matter here, since `:rh` stands right after a dynamic.
+
 ## Q11 · 2026-12-24 · F65 · a line at the start of a tie and a dot at its end
 
 D3 allows both: tenuto goes on the first note of a tie and staccato on the last, `C5/2-~ C5/8'`. Invariant 15 (D13) forbids it: a tied note is one event, with never two of staccato, tenuto and portato. F65 follows the invariant, so the second mark is E0216, "this tied note already has `-` on its first note". Everything else works, for example an accent on the first note and a dot on the last (048e).
 
 **Recommendation:** keep the error. The two marks ask for opposite things from one sound, and the text can be written without the line. Allowing it later breaks no piece.
+
+**Answer (Marshall, 2026-12-24):** "let's keep it as an error (not allowed) and also update the contract to reflect the decision". D3, D15 and the fixture 048-E0216-tie say so now.

@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0216",
+    "severity": "error",
+    "line": 1,
+    "column": 20,
+    "message": "this tied note already has `-` on its first note",
+    "help": "keep one of the two"
+  }
+]
