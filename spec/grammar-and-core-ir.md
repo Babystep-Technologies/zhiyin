@@ -580,6 +580,14 @@ So at `mf` (80), C5 is played at 86 and C3 at 74. The written loudness has its d
 
 **The left hand under the melody (0.10).** In the performance a piano's left hand plays 8 steps softer, half a dynamic word, in every bar in which the right hand has a note of its own or one tied over. A left-hand note belongs to the bar it is printed in, with its grace notes and its ornament. Where the two hands have different dynamics or are in different hairpins (`p:lh`, or `f` in one hand and `p` in the other), the writer has set the balance and the rule steps aside, until both have the same again. Other instruments are left alone.
 
+**Duration contrast (0.10).** In the performance long notes get a little longer and short ones a little shorter, and every bar keeps its length. All staves are read together: a bar is cut wherever a note starts, on any staff, and at its two ends. By how long a piece of the bar lasts, it changes by
+
+| Lasts (ms) | 30 | 200 | 400 | 600 |
+| --- | --- | --- | --- | --- |
+| Changes by (ms) | 0 | -16.5 | -10.5 | 0 |
+
+with straight lines between and no change outside. Then all pieces are stretched evenly, so that the bar lasts as long as before. The numbers are rule DDC 1 of Friberg, "Generative Rules for Music Performance" (1991). It is the tempo that bends, so the hands stay together and every note keeps its place in the bar. A bar of even notes does not change. A bar with a `rit`, an `accel`, a fermata or a new tempo after its start is left alone. The playground's Spotlight follows these tempos.
+
 **The agreement property.** Both readings must agree on which notes exist, when they start, how long they last and what pitch they sound. Drawn as a diagram, the two paths from a Core IR value to "a list of sounding notes" must give the same answer: directly through the sound reading, or through the score and a MusicXML reader. In CS terms this is a *commuting diagram*. It is also check 3 of the implementation plan: music21 reads zhiyin's MusicXML, and its notes are compared with the MIDI dump and the hand-written expected list. Every fixture runs it.
 
 ## How it extends

@@ -2,10 +2,11 @@
 //!
 //! 960 ticks per quarter note, so every planned length lands on a whole tick.
 //! There are two of them (contract 0.10, D4): the piece as written, and the performance, which the
-//! rules of a player make from it. No rule moves a note in its bar.
+//! rules of a player make from it. No rule moves a note in its bar: what bends is the tempo.
 //! Track 0 holds the tempo and time signature; each part gets its own track,
 //! named after the part, on its own channel, with its General MIDI program.
 
+use std::collections::BTreeMap;
 use zy_ir::{
     Duration, Event, EventKind, Level, Loudness, Mark, Ornament, OrnamentStyle, Part, Piece, Pitch,
     Sign, Slur, Stretch, Time, is_struck, midi_channel,
@@ -60,8 +61,18 @@ fn floor(t: Time) -> i64 {
 /// the first one at 0. What starts before the next tempo keeps its own (contract 0.9, D10, D14).
 /// A `rit` or `accel` has a tempo for every thirty-second note, each the average of the curve there.
 /// During a hold the tempo is that much slower (D12).
-pub fn tempo_track(piece: &Piece) -> Vec<(i64, u32)> {
+/// In the performance the tempo bends in each steady bar too (contract 0.10, D9).
+pub fn tempo_track(piece: &Piece, reading: Reading) -> Vec<(i64, u32)> {
     let clock = Clock::new(piece);
+    let written = written_tempos(&clock);
+    match reading {
+        Reading::Written => written,
+        Reading::Performed => with_contrast(&clock, written),
+    }
+}
+
+fn written_tempos(clock: &Clock) -> Vec<(i64, u32)> {
+    let piece = clock.piece;
     let stretches = piece.stretches();
     let end = to_ticks(piece.length());
     let mut out: Vec<(i64, u32)> = Vec::new();
@@ -91,6 +102,89 @@ pub fn tempo_track(piece: &Piece) -> Vec<(i64, u32)> {
         }
     }
     out
+}
+
+/// How much longer a player makes a piece of a bar that lasts `seconds` (contract 0.10, D9). From rule
+/// DDC 1 in Friberg, "Generative Rules for Music Performance" (1991).
+fn contrast(seconds: f64) -> f64 {
+    const CHANGES: [(f64, f64); 4] = [(0.03, 0.0), (0.2, -0.0165), (0.4, -0.0105), (0.6, 0.0)];
+    let mut lines = CHANGES.windows(2);
+    let line = lines.find(|line| (line[0].0..=line[1].0).contains(&seconds));
+    line.map_or(0.0, |line| {
+        let ((from, less), (to, more)) = (line[0], line[1]);
+        less + (more - less) * (seconds - from) / (to - from)
+    })
+}
+
+/// `written` with a tempo for each piece of a bar between two places where a note starts, on any staff.
+/// Long pieces go slower and short ones faster, so that the bar lasts as long as before. A bar whose
+/// tempo is not steady, or with a fermata, is left alone (contract 0.10, D9).
+fn with_contrast(clock: &Clock, written: Vec<(i64, u32)>) -> Vec<(i64, u32)> {
+    let piece = clock.piece;
+    let mut struck = Vec::new();
+    for voice in piece
+        .parts
+        .iter()
+        .flat_map(|p| &p.staves)
+        .flat_map(|s| &s.voices)
+    {
+        let starts = (0..voice.events.len()).filter(|&i| is_struck(&voice.events, i));
+        struck.extend(starts.map(|i| to_ticks(voice.events[i].at.time)));
+    }
+    let bars = piece.parts.first().and_then(|p| p.staves.first());
+    let end = end_tick(piece);
+    let mut out: BTreeMap<i64, u32> = written.into_iter().collect();
+    for bar in bars.map_or(&[][..], |s| &s.bars) {
+        let (from, to) = (
+            to_ticks(bar.start),
+            to_ticks(bar.start + bar.length).min(end),
+        );
+        let steady = clock.stretches.iter().all(|s| {
+            let at = to_ticks(s.from);
+            let bends = s.bend.is_some_and(|(until, _)| to_ticks(until) > from);
+            at >= to || at <= from && !bends
+        });
+        if !steady || clock.holds.iter().any(|h| h.from < to && from < h.to) {
+            continue;
+        }
+        let mut cuts: Vec<i64> = struck
+            .iter()
+            .copied()
+            .filter(|tick| (from..to).contains(tick))
+            .chain([from, to])
+            .collect();
+        cuts.sort_unstable();
+        cuts.dedup();
+        let tempo = clock.tempo(bar.start, false);
+        let quarter = 60.0 / to_f64(tempo);
+        let lasts = |a: i64, b: i64| (b - a) as f64 / TICKS_PER_QUARTER as f64 * quarter;
+        let pieces: Vec<(i64, f64, f64)> = cuts
+            .windows(2)
+            .map(|cut| (cut[0], lasts(cut[0], cut[1])))
+            .map(|(at, seconds)| (at, seconds, seconds + contrast(seconds)))
+            .collect();
+        let played: f64 = pieces.iter().map(|(_, _, played)| played).sum();
+        let evenly = lasts(from, to) / played;
+        let slower = |seconds: f64, played: f64| played * evenly / seconds;
+        // Even notes stay as they are, to the last microsecond.
+        if pieces
+            .iter()
+            .all(|&(_, s, p)| (slower(s, p) - 1.0).abs() < 1e-9)
+        {
+            continue;
+        }
+        for (at, seconds, played) in pieces {
+            let us = quarter * 1e6 * slower(seconds, played);
+            out.insert(at, us.round() as u32);
+        }
+        if to < end {
+            out.entry(to).or_insert((quarter * 1e6).floor() as u32);
+        }
+    }
+    let mut now = None;
+    out.into_iter()
+        .filter(|&(_, us)| now.replace(us) != Some(us))
+        .collect()
 }
 
 fn to_f64(t: Time) -> f64 {
@@ -733,7 +827,7 @@ pub fn end_tick(piece: &Piece) -> i64 {
 /// A readable dump of the file's musical content, for snapshots.
 pub fn dump(piece: &Piece) -> String {
     let mut s = format!("ticks-per-quarter {TICKS_PER_QUARTER}\n");
-    for (tick, us) in tempo_track(piece) {
+    for (tick, us) in tempo_track(piece, Reading::Written) {
         // The first one reads as it did when a piece had only one.
         s.push_str(&match tick {
             0 => format!("tempo-us-per-quarter {us}\n"),
@@ -773,7 +867,7 @@ pub fn write(piece: &Piece, reading: Reading) -> Vec<u8> {
         let bytes = [(us >> 16) as u8, (us >> 8) as u8, us as u8];
         push_meta(track, delta as u32, 0x51, &bytes);
     };
-    let mut tempos = tempo_track(piece).into_iter();
+    let mut tempos = tempo_track(piece, reading).into_iter();
     if let Some((_, us)) = tempos.next() {
         push_tempo(&mut conductor, 0, us);
     }

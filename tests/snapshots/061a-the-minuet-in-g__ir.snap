@@ -1,0 +1,156 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: ir.to_json()
+---
+{
+  "title": null,
+  "tempo": 112,
+  "parts": [
+    {
+      "id": "melody",
+      "instrument": {
+        "name": "Melody",
+        "midi_program": 1
+      },
+      "staves": [
+        {
+          "id": "melody",
+          "clef": "treble",
+          "bars": [
+            {
+              "number": 1,
+              "start": "0",
+              "length": "3/4",
+              "time": {
+                "beats": 3,
+                "unit": 4
+              }
+            }
+          ],
+          "keys": [],
+          "voices": [
+            {
+              "events": [
+                {
+                  "id": 1,
+                  "at": {
+                    "time": "0",
+                    "order": 0
+                  },
+                  "kind": {
+                    "type": "note",
+                    "pitch": {
+                      "letter": "D",
+                      "alter": 0,
+                      "octave": 5
+                    },
+                    "written": {
+                      "base": 4,
+                      "dots": 0
+                    }
+                  },
+                  "src": {
+                    "start": 27,
+                    "end": 31
+                  }
+                },
+                {
+                  "id": 2,
+                  "at": {
+                    "time": "1/4",
+                    "order": 0
+                  },
+                  "kind": {
+                    "type": "note",
+                    "pitch": {
+                      "letter": "G",
+                      "alter": 0,
+                      "octave": 4
+                    },
+                    "written": {
+                      "base": 8,
+                      "dots": 0
+                    }
+                  },
+                  "src": {
+                    "start": 32,
+                    "end": 36
+                  }
+                },
+                {
+                  "id": 3,
+                  "at": {
+                    "time": "3/8",
+                    "order": 0
+                  },
+                  "kind": {
+                    "type": "note",
+                    "pitch": {
+                      "letter": "A",
+                      "alter": 0,
+                      "octave": 4
+                    },
+                    "written": {
+                      "base": 8,
+                      "dots": 0
+                    }
+                  },
+                  "src": {
+                    "start": 37,
+                    "end": 38
+                  }
+                },
+                {
+                  "id": 4,
+                  "at": {
+                    "time": "1/2",
+                    "order": 0
+                  },
+                  "kind": {
+                    "type": "note",
+                    "pitch": {
+                      "letter": "B",
+                      "alter": 0,
+                      "octave": 4
+                    },
+                    "written": {
+                      "base": 8,
+                      "dots": 0
+                    }
+                  },
+                  "src": {
+                    "start": 39,
+                    "end": 40
+                  }
+                },
+                {
+                  "id": 5,
+                  "at": {
+                    "time": "5/8",
+                    "order": 0
+                  },
+                  "kind": {
+                    "type": "note",
+                    "pitch": {
+                      "letter": "C",
+                      "alter": 0,
+                      "octave": 5
+                    },
+                    "written": {
+                      "base": 8,
+                      "dots": 0
+                    }
+                  },
+                  "src": {
+                    "start": 41,
+                    "end": 43
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

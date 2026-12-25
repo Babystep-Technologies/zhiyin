@@ -224,7 +224,7 @@ def check_sound_wav(d: Path, out: Path, wav: bytes) -> dict:
     layer = "5b-sound"
     try:
         left = read_wav(wav)[3]
-        tempos = oracle.tempos_of(out / "score.musicxml")
+        tempos = oracle.performed_tempos(out / "score.musicxml")
     except Exception as e:  # noqa: BLE001
         return {"layer": layer, "ok": False, "detail": f"cannot read the sound: {e}"}
     seconds = lambda whole: oracle.seconds_at(tempos, whole)

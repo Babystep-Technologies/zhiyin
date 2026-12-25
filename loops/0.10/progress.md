@@ -57,3 +57,12 @@ In the performance a piano's left hand plays 8 steps softer in every bar in whic
 - **Checks:** `060a` to `060d`, and the oracle's own calculation for every fixture, read from the printed page. 557 random valid pieces, with silent right-hand bars, notes tied over the barline and dynamics for one hand, give the same performance from the score and from `performance.mid`.
 - **Read closely, for Gate B:** a right-hand note tied over from the bar before counts as sounding. A left-hand note belongs to the bar it is printed in, with its grace notes and ornament. The hands are compared at each left-hand note, so after `p:lh` the rule stays away until both hands have the same dynamic again. The limits 30 and 127 hold for D7 and D8 together, not after each.
 - `Part::agree_at` in `zy-ir` is new; no Core IR type or invariant changes.
+
+## F78 · 2026-12-25 · duration contrast
+
+Inside a bar the performance's tempo bends: long pieces a little slower, short ones a little faster, and the bar lasts as long as before. `tempo_track` takes a `Reading`; the playground's timeline has the tempos of the performance, so Spotlight follows what plays.
+
+- **The numbers are checked, as the contract asks.** Friberg 1991, page 60, "Rule DDC 1. Durational Contrast": 30, 200, 400, 600 ms change by 0, -16.5, -10.5, 0 ms ([the paper](https://www.diva-portal.org/smash/get/diva2:1246590/FULLTEXT01.pdf)). Friberg's program has the same: 0, -11, -7, 0, times 1.5 ([`frules2.lsp`](https://github.com/docfry/Director-Musices/blob/master/dm-source/rules/frules2.lsp)). The paper also makes short notes up to 0.8 dB softer, and the program skips the rule for a long note, a short one half as long and then a longer one; the contract has neither.
+- **Checks:** `061a` to `061d`, a `zy-wasm` test for the timeline, and for every fixture the oracle's own seconds at each note and barline (`5-performance`). The listening check follows the performance's tempos. 166 random valid pieces agree to 0.02 ms, 136 of them with a bent bar.
+- No existing browser test had to change.
+- `tools/verify.py` now checks fixtures in processes, not threads (its own commit, approved): the same 6615 checks. In a trial on the same computer the fixtures took 59 s instead of 208; in CI the whole run is not faster (248 s, before 226).

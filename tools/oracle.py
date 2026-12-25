@@ -10,7 +10,7 @@ None of these checks use zhiyin's own code to read the outputs:
                 expected.directions the dynamics and hairpins the score prints;
                 the performance (performance.mid) is worked out here from the printed score by the
                 rules of contract 0.10, for every fixture that sounds, and expected.performance
-                lists its notes;
+                lists its notes and expected.performance-tempo when they start, in seconds;
                 a guitar, and nothing else, has a treble clef with an 8 below
   6. diagnostics diagnostics.json must equal expected.diagnostics (error fixtures)
   7. render     Verovio renders the MusicXML to SVG without errors
@@ -709,6 +709,76 @@ def tempos_of(xml: Path) -> Tempos:
     return out
 
 
+# How much a player changes a piece of a bar by how long it lasts (contract 0.10, D9), in thousandths of
+# a second: rule DDC 1 of Friberg's "Generative Rules for Music Performance" (1991), page 60.
+CONTRAST = [(30, 0.0), (200, -16.5), (400, -10.5), (600, 0.0)]
+
+
+def contrast(ms: float) -> float:
+    """That change, on straight lines between the numbers above and nothing outside them."""
+    for (a, x), (b, y) in zip(CONTRAST, CONTRAST[1:]):
+        if a <= ms <= b:
+            return x + (y - x) * (ms - a) / (b - a)
+    return 0.0
+
+
+def performed_tempos(xml: Path) -> Tempos:
+    """The tempos of the performance (contract 0.10, D9): the printed ones, but in a bar where these are
+    steady, each piece between two places where a note starts goes a little slower or faster by how
+    long it lasts, so that the bar lasts as long as before."""
+    written = tempos_of(xml)
+    starts = note_starts(xml)
+    bars = [at for at, _ in bar_starts(xml)] + [score_end(xml)]
+    pieces: dict[Fraction, tuple] = {}
+    back: dict[Fraction, tuple] = {}
+    for begin, end in zip(bars, bars[1:]):
+        bent = any(until is not None and at < end and until > begin for at, _, until, _ in written)
+        new = any(begin < at < end for at, _, _, _ in written)
+        waits = any(a < end and b > begin for a, b, _ in written.holds)
+        if bent or new or waits:
+            continue
+        tempo = tempo_at(written, begin)
+        places = sorted({begin, end} | {s for s in starts if begin < s < end})
+        lasts = [float((b - a) * 240 / tempo) for a, b in zip(places, places[1:])]
+        played = [s + contrast(s * 1000) / 1000 for s in lasts]
+        evenly = sum(lasts) / sum(played)
+        for at, before, after in zip(places, lasts, played):
+            pieces[at] = (at, float(tempo) * before / (after * evenly), None, None)
+        back[end] = (end, tempo, None, None)
+    # A bar that is left alone goes on at the written tempo.
+    printed = {t[0] for t in written}
+    kept = [t for t in written if t[0] not in pieces] + [t for at, t in back.items() if at not in pieces and at not in printed]
+    out = Tempos(sorted(kept + list(pieces.values()), key=lambda t: t[0]))
+    out.holds = written.holds
+    return out
+
+
+def note_starts(xml: Path) -> set[Fraction]:
+    """Where a printed note is struck, on any staff: not a rest, a grace note or a tied-on note."""
+    starts = set()
+    for part in ET.parse(xml).getroot().iter("part"):
+        divisions, measure_start = 1, 0
+        for measure in part.findall("measure"):
+            pos = longest = onset = measure_start
+            for child in measure:
+                if child.tag == "attributes":
+                    divisions = int(child.findtext("divisions") or divisions)
+                length = int(child.findtext("duration") or 0)
+                if child.tag == "backup":
+                    pos -= length
+                elif child.tag == "forward":
+                    pos += length
+                elif child.tag == "note" and child.find("grace") is None:
+                    if child.find("chord") is None:
+                        onset = pos
+                        pos += length
+                    if child.find("rest") is None and "stop" not in {t.get("type") for t in child.findall("tie")}:
+                        starts.add(Fraction(onset, 4 * divisions))
+                longest = max(longest, pos)
+            measure_start = longest
+    return starts
+
+
 def holds_of(xml: Path, tempos: Tempos) -> list[tuple[Fraction, Fraction, Fraction]]:
     """Where everyone waits (contract 0.9, D12). A fermata makes the written note or rest under it
     twice as long, but at most 2 seconds longer. The extra time falls between the start of the last
@@ -1145,7 +1215,8 @@ def check_reader(fixture: Path, out: Path) -> dict:
 
 def check_performance(fixture: Path, out: Path) -> dict:
     """performance.mid against the performance worked out here from the printed score (contract 0.10,
-    D6 to D11), and against expected.performance: `staff bar start length pitch loudness`."""
+    D6 to D11), and against expected.performance: `staff bar start length pitch loudness`, and
+    expected.performance-tempo: `start seconds`."""
     layer = "5-performance"
     xml, mid, path = out / "score.musicxml", out / "performance.mid", fixture / "expected.performance"
     if not xml.exists():
@@ -1177,10 +1248,21 @@ def check_performance(fixture: Path, out: Path) -> dict:
             if e != g:
                 problems.append(f"performance.mid, note {i + 1}: {what} has {show(e)}, got {show(g)}")
                 break
-    # The tempo is the written one.
-    played, printed = tempos_of_midi(mid), tempos_of_midi(out / "score.mid")
-    if played != printed:
-        problems.append("the tempo of performance.mid is not the one of score.mid")
+    # The seconds, wherever a note starts and at every barline, to a thousandth (D9).
+    played, wanted = tempos_of_midi(mid), performed_tempos(xml)
+    for at in sorted(note_starts(xml) | {start for start, _ in bar_starts(xml)} | {score_end(xml)}):
+        want, got = seconds_at(wanted, at), seconds_at(played, at)
+        if abs(want - got) > 0.001:
+            problems.append(f"performance.mid: {at} is at {got:.4f} s, by the rules at {want:.4f} s")
+            break
+    listed = fixture / "expected.performance-tempo"
+    for line in listed.read_text().splitlines() if listed.exists() else []:
+        if line.strip() and not line.startswith("#"):
+            start, want = line.split()
+            for what, tempos in (("the score, played by the rules", wanted), ("performance.mid", played)):
+                got = seconds_at(tempos, Fraction(start))
+                if abs(got - float(want)) > 0.001:
+                    problems.append(f"{what}: {start} is at {got:.3f} s, expected {want}")
     if midi_end(mid) != score_end(xml):
         problems.append(f"performance.mid ends at {midi_end(mid)} but the score ends at {score_end(xml)}")
     return result(layer, not problems, "\n".join(problems))

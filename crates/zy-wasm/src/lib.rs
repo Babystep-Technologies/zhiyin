@@ -49,10 +49,10 @@ struct TempoPoint {
     quarter: f64,
 }
 
-/// The tempo track of the MIDI file, with the seconds worked out.
+/// The tempo track of the performance, which is what plays (contract 0.10, D15), with the seconds worked out.
 fn tempo_points(piece: &zy_ir::Piece) -> Vec<TempoPoint> {
     let mut points: Vec<TempoPoint> = Vec::new();
-    for (tick, us) in zy_midi::tempo_track(piece) {
+    for (tick, us) in zy_midi::tempo_track(piece, zy_midi::Reading::Performed) {
         let start = tick as f64 / zy_midi::TICKS_PER_QUARTER as f64;
         let seconds = points
             .last()
@@ -391,6 +391,26 @@ mod tests {
             points("part pno piano\npno.rh: C5/1!fermata | D5/1\npno.lh: C3/4 D E F | G3/1\n"),
             [(0.0, 0.0, 0.5), (3.0, 1.5, 2.5), (4.0, 4.0, 0.5)]
         );
+    }
+
+    #[test]
+    fn the_timeline_has_the_seconds_of_the_performance() {
+        // Contract 0.10, D9, 061b: two eighths go a little faster than the three quarters after them,
+        // and the bar lasts 2 seconds as before.
+        let source = "melody: C4/8 C C/4 C C | C/1\n";
+        let v: serde_json::Value = serde_json::from_slice(&compile_to_parts(source).json).unwrap();
+        let tempos = v["timeline"]["tempos"].as_array().unwrap();
+        let seconds = |start: f64| {
+            let point = tempos.iter().find(|t| t["start"] == start).unwrap();
+            point["seconds"].as_f64().unwrap()
+        };
+        for (start, wanted) in [(1.0, 0.481), (4.0, 2.0)] {
+            assert!((seconds(start) - wanted).abs() < 0.0006, "{start}");
+        }
+        // What the page shows is what it plays: the tempos of `performance`.
+        let piece = zhiyin::compile(source).ir.unwrap();
+        let track = zy_midi::tempo_track(&piece, zy_midi::Reading::Performed);
+        assert_eq!(tempos.len(), track.len());
     }
 
     #[test]
