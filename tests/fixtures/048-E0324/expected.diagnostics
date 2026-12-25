@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0324",
+    "severity": "error",
+    "line": 1,
+    "column": 19,
+    "message": "this note is held by a tie, so it cannot be accented",
+    "help": "write it on the first note of the tie"
+  }
+]

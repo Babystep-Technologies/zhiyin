@@ -10,3 +10,14 @@
 ## Gate A · 2026-12-24 · Marshall approved the 0.9 contract
 
 "approve". Q10 (a dynamic for one hand only) is open and must be answered before F66. Implementation starts with F65.
+
+## F65 · 2026-12-24 · marks on one note
+
+`'`, `-`, `-'`, `!accent` and `!sfz` on notes, chords, named chords, `q` and `let` names: read in `syntax.rs`, checked against ties in `resolve.rs`, kept as `marks` on the Core IR event (invariant 15), printed as articulations, heard as length and loudness. `tools/oracle.py` works out both from the printed score on its own; `expected.loudness` is a new check (`5-loudness`).
+
+- **A `-` is a mark only where the end of the word, another mark, `~`, `/` or `)` follows**, so `a-tempo`, `min7-5` and `^4-5` read as before.
+- **Fixtures written to the contract** all pass, and three approved expectations changed as section 6 lists: `031c-E0208-mark`, `042-E0208-caret`, and the same help in `evaluation_0_8.rs`.
+- **More than the fixtures:** 76 further valid pieces (58 of them random: ties, graces in both styles, ornaments, chords, three tempos) give the same notes, lengths and loudness when read from the score and from the MIDI file.
+- **Found on the way and fixed:** a mark on a grace note compiled silently (now E0213); a very short last note of a tie whose time grace notes had taken could have been lengthened by its dot.
+- **`000-harness-broken-loudness`** uses `p` and `f`, which arrive with F66, so until then it is caught because the text does not compile. The loudness check itself was tried by hand with a wrong number in a copy of 048c: `5-loudness` failed for the score and for the MIDI file. F66 must confirm that the selftest is caught by `5-loudness`.
+- **Q11** (new, not blocking): `-` on the first note of a tie and `'` on its last; D3 and invariant 15 disagree. The invariant is kept: E0216.

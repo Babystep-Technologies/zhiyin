@@ -1,9 +1,10 @@
 [
   {
-    "code": "E0208",
+    "code": "E0120",
     "severity": "error",
     "line": 1,
     "column": 14,
-    "message": "marks and slurs arrive in 0.9"
+    "message": "`!accent` goes right after its note, with no space",
+    "help": "`C4/1!accent`"
   }
 ]

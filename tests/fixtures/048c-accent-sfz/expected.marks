@@ -1,0 +1,4 @@
+# Contract 0.9, section 6, 048c-accent-sfz.
+# staff bar start pitch mark place
+melody 1 0 C5 accent -
+melody 1 1/2 E5 sfz below

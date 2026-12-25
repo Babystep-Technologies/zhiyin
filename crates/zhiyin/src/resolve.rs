@@ -10,14 +10,15 @@
 //! and every bar must fill its time signature (R6). Header defaults are 4/4 and 120 (R3).
 
 use crate::syntax::{
-    BarItem, BarRange, ChordSyntax, File, GraceSyntax, NoteSyntax, OrnamentSyntax, RepeatSyntax,
-    RestSyntax, ScopeInfo, StaffLine,
+    BarItem, BarRange, ChordSyntax, File, GraceSyntax, MarkSyntax, NoteSyntax, OrnamentSyntax,
+    RepeatSyntax, RestSyntax, ScopeInfo, StaffLine,
 };
 use crate::{Diagnostic, Severity, diagnostic, error};
 use std::collections::{HashMap, HashSet};
 use zy_ir::{
-    Bar, ChordNote, Clef, Duration, Event, EventKind, Instrument, Key, KeySpan, Letter, Ornament,
-    Part, Piece, Pitch, Position, RestStyle, Sign, Span, Staff, Time, TimeSig, Voice, fmt_time,
+    Bar, ChordNote, Clef, Duration, Event, EventKind, Instrument, Key, KeySpan, Letter, Mark,
+    Ornament, Part, Piece, Pitch, Position, RestStyle, Sign, Span, Staff, Time, TimeSig, Voice,
+    fmt_time,
 };
 
 const DEFAULT_TIME: TimeSig = TimeSig { beats: 4, unit: 4 };
@@ -489,6 +490,13 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                                 };
                                 here.ornament(source, written, &mut diags)
                             });
+                            let marks = played(
+                                source,
+                                &c.marks,
+                                chord.iter().all(|p| pending.iter().any(|t| t.pitch == *p)),
+                                notes.iter().any(|n| n.tie_next),
+                                &mut diags,
+                            );
                             let dur = Duration {
                                 base: *base,
                                 dots: *dots,
@@ -546,6 +554,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                                     written: dur,
                                     name: chord_name(c, file.chord_symbols),
                                     ornament,
+                                    marks,
                                 },
                                 src: Some(c.span),
                             });
@@ -592,6 +601,13 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                             trill = TiedTrill::next(
                                 source, trill, ornament, r.ornament, &chord, &pending, &mut diags,
                             );
+                            let marks = played(
+                                source,
+                                &r.marks,
+                                chord.iter().all(|p| pending.iter().any(|t| t.pitch == *p)),
+                                r.tie.is_some(),
+                                &mut diags,
+                            );
                             set_note_ties(&pending, &names, &mut events[k]);
                             pending.clear();
                             if let Some(tie) = r.tie {
@@ -624,6 +640,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                                     written: dur,
                                     name: None,
                                     ornament,
+                                    marks,
                                 },
                                 src: Some(r.span),
                             });
@@ -689,7 +706,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                     if let Some(s) = split.as_ref().filter(|_| at + 1 == written.len()) {
                         let text = source[n.span.start as usize..n.span.end as usize]
                             .trim_end_matches('~');
-                        hints.push(split_hint(source, n.span, text, number, n.tie.is_some(), s));
+                        hints.push(split_hint(source, n, text, number, s));
                         dur = s.inside[0];
                         more = s.inside[1..].iter().chain(&s.outside).copied().collect();
                     }
@@ -720,6 +737,24 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                     };
                     let held = joined || pending.iter().any(|t| t.pitch == pitch);
                     diags.extend(held_finger(source, n, held));
+                    let marks = played(source, &n.marks, held, n.tie.is_some(), &mut diags);
+                    if let Some(t) = pending.first().filter(|_| joined)
+                        && let EventKind::Note { marks: before, .. } = &mut events[k][t.event].kind
+                    {
+                        // The tied note is one event with one touch: `C4/2-~ C4/2'` is Q11 of 0.9.
+                        match n.marks.iter().find(|(m, _)| m.is_touch()) {
+                            Some((_, at)) if before.contains(&Mark::Tenuto) => {
+                                diags.push(error(
+                                    source,
+                                    "E0216",
+                                    *at,
+                                    "this tied note already has `-` on its first note".into(),
+                                    Some("keep one of the two".into()),
+                                ));
+                            }
+                            _ => before.extend(&marks),
+                        }
+                    }
                     if !joined {
                         events[k].push(Event {
                             id: next_id,
@@ -734,6 +769,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                                 tie_next: false,
                                 ornament,
                                 finger: n.finger.map(|(finger, _)| finger),
+                                marks,
                             },
                             src: Some(n.span),
                         });
@@ -892,6 +928,43 @@ fn midi_range(source: &str, span: Span, pitch: Pitch) -> Option<Diagnostic> {
             )),
         )
     })
+}
+
+/// The marks of a note or chord, without those a tie leaves no place for (contract 0.9, D3): one
+/// that belongs to the start of a sound on a note that is `held` (E0324), and one that belongs to
+/// its end on a note that is `tied_on` (E0326).
+fn played(
+    source: &str,
+    marks: &[MarkSyntax],
+    held: bool,
+    tied_on: bool,
+    diags: &mut Vec<Diagnostic>,
+) -> Vec<Mark> {
+    let mut kept = Vec::new();
+    for &(mark, at) in marks {
+        let cannot = crate::syntax::to_be(mark);
+        if held && !mark.at_end() {
+            diags.push(error(
+                source,
+                "E0324",
+                at,
+                format!("this note is held by a tie, so it cannot {cannot}"),
+                Some("write it on the first note of the tie".into()),
+            ));
+        } else if tied_on && mark.at_end() {
+            let sign = if mark == Mark::Portato { "-'" } else { "'" };
+            diags.push(error(
+                source,
+                "E0326",
+                at,
+                format!("this note is tied on, so it cannot {cannot}"),
+                Some(format!("write `{sign}` on the last note of the tie")),
+            ));
+        } else {
+            kept.push(mark);
+        }
+    }
+    kept
 }
 
 /// E0217: a finger on a note that a tie leads into: it is not struck, so no finger plays it.
@@ -1520,6 +1593,7 @@ fn carry<'a>(
                             length: u.length,
                             tie: u.tie,
                             ornament: u.ornament,
+                            marks: u.marks.clone(),
                             open: u.span,
                             close: u.span,
                             span: u.span,
@@ -1723,6 +1797,7 @@ fn define_lets<'a>(source: &str, file: &'a File, diags: &mut Vec<Diagnostic>) ->
                         length: None,
                         tie: None,
                         ornament: None,
+                        marks: Vec::new(),
                         finger: None,
                         span: n.span,
                     });
@@ -1822,6 +1897,7 @@ fn spell_named<'a>(
                     length: None,
                     tie: None,
                     ornament: None,
+                    marks: Vec::new(),
                     finger: None,
                     span: root.span,
                 })
@@ -1841,6 +1917,7 @@ fn spell_named<'a>(
                 length: c.length,
                 tie: c.tie,
                 ornament: c.ornament,
+                marks: c.marks.clone(),
                 open: c.open,
                 close: c.close,
                 span: c.span,
@@ -2204,26 +2281,28 @@ fn split_last_note(
 }
 
 /// H0401: a note was cut at the barline. Says how to write the tie by hand.
-fn split_hint(
-    source: &str,
-    span: Span,
-    text: &str,
-    number: u32,
-    tied_on: bool,
-    split: &Split,
-) -> Diagnostic {
-    let name = text.split(['/', '!', '^']).next().unwrap_or(text);
-    // An ornament or a finger stays on the first note of the tie.
-    let mark = text.find(['!', '^']).map_or("", |at| &text[at..]);
-    let write = |ds: &[Duration], mark: &str, last_tied: bool| -> String {
+fn split_hint(source: &str, n: &NoteSyntax, text: &str, number: u32, split: &Split) -> Diagnostic {
+    let (span, tied_on) = (n.span, n.tie.is_some());
+    let name = crate::syntax::pitch_text(source, n);
+    // Staccato and portato go on the last note of the tie, every other mark on the first (0.9, D3).
+    let written = |at: Span| &source[at.start as usize..at.end as usize];
+    let (ends, starts): (Vec<&MarkSyntax>, _) = n.marks.iter().partition(|(m, _)| m.at_end());
+    let mut first: Vec<Span> = starts.iter().map(|(_, at)| *at).collect();
+    first.extend(n.ornament.map(|(_, at)| at));
+    first.extend(n.finger.map(|(_, at)| at));
+    first.sort_by_key(|at| at.start);
+    let first: String = first.into_iter().map(written).collect();
+    let end: String = ends.iter().map(|(_, at)| written(*at)).collect();
+    let write = |ds: &[Duration], first: &str, end: &str, last_tied: bool| -> String {
         let n = ds.len();
         ds.iter()
             .enumerate()
             .map(|(i, d)| {
                 let tie = if i + 1 < n || last_tied { "~" } else { "" };
-                let mark = if i == 0 { mark } else { "" };
+                let first = if i == 0 { first } else { "" };
+                let end = if i + 1 == n { end } else { "" };
                 let dots = ".".repeat(usize::from(d.dots));
-                format!("{name}/{}{dots}{mark}{tie}", d.base)
+                format!("{name}/{}{dots}{first}{end}{tie}", d.base)
             })
             .collect::<Vec<_>>()
             .join(" ")
@@ -2239,8 +2318,8 @@ fn split_hint(
         ),
         Some(format!(
             "write the tie yourself, such as `{} | {}`",
-            write(&split.inside, mark, true),
-            write(&split.outside, "", tied_on)
+            write(&split.inside, &first, "", true),
+            write(&split.outside, "", &end, tied_on)
         )),
     )
 }

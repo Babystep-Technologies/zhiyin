@@ -9,6 +9,6 @@ expression: out.diagnostics_json()
     "line": 1,
     "column": 13,
     "message": "`^` needs a finger, `^1` to `^5`",
-    "help": "an accent will be `!accent` (0.9)"
+    "help": "an accent is `!accent`"
   }
 ]

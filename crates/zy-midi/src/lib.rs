@@ -4,10 +4,13 @@
 //! Track 0 holds the tempo and time signature; each part gets its own track,
 //! named after the part, on its own channel, with its General MIDI program.
 
-use zy_ir::{Duration, EventKind, Ornament, OrnamentStyle, Piece, Pitch, Sign, Time, midi_channel};
+use zy_ir::{
+    Duration, EventKind, Mark, Ornament, OrnamentStyle, Piece, Pitch, Sign, Time, midi_channel,
+};
 
 pub const TICKS_PER_QUARTER: i64 = 960;
-const VELOCITY: u8 = 80;
+/// How loud a note is with no mark: `mf` (contract 0.9, D4).
+const PLAIN: u8 = 80;
 
 /// One sounding note, as the MIDI file will contain it. Used for snapshots and checks.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -17,6 +20,8 @@ pub struct MidiNote {
     pub key: u8,
     pub start: i64,
     pub length: i64,
+    /// The MIDI loudness of the note, 1 to 127.
+    pub velocity: u8,
 }
 
 fn to_ticks(t: Time) -> i64 {
@@ -100,6 +105,9 @@ fn expand(tempo: u32, style: OrnamentStyle, note: &MidiNote, ornament: Ornament)
 pub fn written_notes(piece: &Piece) -> (Vec<MidiNote>, Vec<(usize, Ornament)>) {
     let mut out: Vec<MidiNote> = Vec::new();
     let mut ornaments = Vec::new();
+    // Notes that end early (contract 0.9, D2): the index into `out`, the mark, and how long the
+    // last written piece sounds, which is the part the mark shortens (D3).
+    let mut early: Vec<(usize, Mark, i64)> = Vec::new();
     for (i, part) in piece.parts.iter().enumerate() {
         for staff in &part.staves {
             for voice in &staff.voices {
@@ -149,6 +157,9 @@ pub fn written_notes(piece: &Piece) -> (Vec<MidiNote>, Vec<(usize, Ornament)>) {
                         // event before them makes room. A rest gives up its silence.
                         for index in notes {
                             out[index].length -= count * each;
+                            for (_, _, last) in early.iter_mut().filter(|(at, _, _)| *at == index) {
+                                *last -= count * each;
+                            }
                         }
                         for (j, (pitch, _)) in graces.drain(..).enumerate() {
                             out.push(MidiNote {
@@ -157,6 +168,7 @@ pub fn written_notes(piece: &Piece) -> (Vec<MidiNote>, Vec<(usize, Ornament)>) {
                                 key: pitch.midi() as u8,
                                 start: start - (count - j as i64) * each,
                                 length: each,
+                                velocity: PLAIN,
                             });
                         }
                     } else if !graces.is_empty() {
@@ -184,11 +196,14 @@ pub fn written_notes(piece: &Piece) -> (Vec<MidiNote>, Vec<(usize, Ornament)>) {
                                 key: pitch.midi() as u8,
                                 start: start + j as i64 * each,
                                 length: each,
+                                velocity: PLAIN,
                             });
                         }
                         start += count * each;
                         length -= count * each;
                     }
+                    let marks = event.kind.marks();
+                    let velocity = loudness(PLAIN, marks);
                     let mut next_open = Vec::new();
                     let mut sounding = Vec::new();
                     for (pitch, tie_next) in pitches {
@@ -206,6 +221,7 @@ pub fn written_notes(piece: &Piece) -> (Vec<MidiNote>, Vec<(usize, Ornament)>) {
                                     key,
                                     start,
                                     length,
+                                    velocity,
                                 });
                                 out.len() - 1
                             }
@@ -214,6 +230,12 @@ pub fn written_notes(piece: &Piece) -> (Vec<MidiNote>, Vec<(usize, Ornament)>) {
                         if tie_next {
                             next_open.push((key, index));
                         }
+                    }
+                    if let Some(&mark) = marks.iter().find(|m| m.at_end()) {
+                        let last = event.kind.as_note_pieces().map_or(length, |(_, pieces)| {
+                            to_ticks(pieces[pieces.len() - 1].value()).min(length)
+                        });
+                        early.extend(sounding.iter().map(|&index| (index, mark, last)));
                     }
                     // A chord's notes are stored low to high, and its highest is decorated (D3).
                     if let (Some((ornament, _)), Some(&index)) =
@@ -227,7 +249,36 @@ pub fn written_notes(piece: &Piece) -> (Vec<MidiNote>, Vec<(usize, Ornament)>) {
             }
         }
     }
+    // Grace notes of the next note may have taken the whole of a short last piece already.
+    for (index, mark, last) in early.into_iter().filter(|&(_, _, last)| last > 0) {
+        out[index].length -= last - shortened(mark, last);
+    }
     (out, ornaments)
+}
+
+/// What is left of `ticks` under a mark (contract 0.9, D2): half for staccato, three quarters for
+/// portato, rounded down to a whole tick but never to nothing.
+fn shortened(mark: Mark, ticks: i64) -> i64 {
+    match mark {
+        Mark::Staccato => ticks / 2,
+        Mark::Portato => ticks * 3 / 4,
+        _ => ticks,
+    }
+    .max(1)
+}
+
+/// The loudness of a note with `marks` where a plain one has `level` (contract 0.9, D2).
+fn loudness(level: u8, marks: &[Mark]) -> u8 {
+    let more: u8 = marks
+        .iter()
+        .map(|m| match m {
+            Mark::Tenuto => 8,
+            Mark::Accent => 16,
+            Mark::Sforzando => 32,
+            _ => 0,
+        })
+        .sum();
+    level.saturating_add(more).min(127)
 }
 
 /// How long each of `count` acciaccaturas sounds, in ticks (contract 0.7, D6): 1/16 of a second,
@@ -271,8 +322,13 @@ pub fn dump(piece: &Piece) -> String {
         ));
     }
     for n in notes(piece) {
+        // Only a loudness of its own is shown, so what is plain reads as it always did.
+        let velocity = match n.velocity {
+            PLAIN => String::new(),
+            v => format!(" velocity {v}"),
+        };
         s.push_str(&format!(
-            "note {} key {} start {} length {}\n",
+            "note {} key {} start {} length {}{velocity}\n",
             n.track, n.key, n.start, n.length
         ));
     }
@@ -310,10 +366,10 @@ pub fn write(piece: &Piece) -> Vec<u8> {
     let all = notes(piece);
     for (i, part) in piece.parts.iter().enumerate() {
         let channel = midi_channel(i);
-        let mut events: Vec<(i64, u8, u8, u8)> = Vec::new(); // (tick, order, status, key): note-offs sort before note-ons
+        let mut events: Vec<(i64, u8, u8, u8, u8)> = Vec::new(); // (tick, order, status, key, velocity): note-offs sort before note-ons
         for n in all.iter().filter(|n| n.track == part.id) {
-            events.push((n.start, 1, 0x90 | channel, n.key));
-            events.push((n.start + n.length, 0, 0x80 | channel, n.key));
+            events.push((n.start, 1, 0x90 | channel, n.key, n.velocity));
+            events.push((n.start + n.length, 0, 0x80 | channel, n.key, 0));
         }
         events.sort();
         let mut track = Vec::new();
@@ -324,9 +380,8 @@ pub fn write(piece: &Piece) -> Vec<u8> {
             part.instrument.midi_program.saturating_sub(1),
         ]);
         let mut last = 0i64;
-        for (tick, _, status, key) in events {
+        for (tick, _, status, key, velocity) in events {
             push_vlq(&mut track, (tick - last) as u32);
-            let velocity = if status & 0xF0 == 0x90 { VELOCITY } else { 0 };
             track.extend_from_slice(&[status, key, velocity]);
             last = tick;
         }

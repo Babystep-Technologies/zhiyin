@@ -51,12 +51,7 @@ const ONE_ERROR: &[(&str, &str, u32, Option<&str>)] = &[
         16,
         Some("`^3:above` or `^3:below`"),
     ),
-    (
-        "C4/1^ 3",
-        "E0217",
-        13,
-        Some("an accent will be `!accent` (0.9)"),
-    ),
+    ("C4/1^ 3", "E0217", 13, Some("an accent is `!accent`")),
     (
         "C5/2^4- 5 r/2",
         "E0217",

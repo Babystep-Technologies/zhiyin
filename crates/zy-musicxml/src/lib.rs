@@ -11,8 +11,8 @@ use num_integer::Integer;
 use std::collections::{HashMap, HashSet};
 use std::fmt::Write;
 use zy_ir::{
-    ChordName, Clef, Duration, Event, EventKind, Finger, Letter, Mode, Piece, Pitch, PitchClass,
-    Place, RestStyle, Sign, Time, midi_channel,
+    ChordName, Clef, Duration, Event, EventKind, Finger, Letter, Mark, Mode, Piece, Pitch,
+    PitchClass, Place, RestStyle, Sign, Time, midi_channel,
 };
 
 /// Lowers a piece to a MusicXML 4.0 document.
@@ -175,8 +175,20 @@ pub fn write(piece: &Piece) -> String {
                         chord,
                         ornament,
                         finger,
+                        marks,
                     } = slot.what
                     {
+                        if marks.sfz {
+                            let staff = if multi {
+                                format!("<staff>{}</staff>", si + 1)
+                            } else {
+                                String::new()
+                            };
+                            let _ = writeln!(
+                                out,
+                                "      <direction placement=\"below\"><direction-type><dynamics><sfz/></dynamics></direction-type>{staff}</direction>"
+                            );
+                        }
                         out.push_str("      <note>\n");
                         if chord {
                             out.push_str("        <chord/>\n");
@@ -212,13 +224,17 @@ pub fn write(piece: &Piece) -> String {
                                 carried.insert(at);
                             }
                             out.push_str(&staff_tag);
-                            write_notations(&mut out, tie_start, tie_stop, ornament, finger, side);
+                            write_notations(
+                                &mut out, tie_start, tie_stop, ornament, finger, side, marks,
+                            );
                             out.push_str("      </note>\n");
                             continue;
                         }
                         out.push_str(&accidental(pitch, from_key, &mut in_force, ended_altered));
                         out.push_str(&staff_tag);
-                        write_notations(&mut out, tie_start, tie_stop, ornament, finger, side);
+                        write_notations(
+                            &mut out, tie_start, tie_stop, ornament, finger, side, marks,
+                        );
                         out.push_str("      </note>\n");
                     } else if let Slot::Grace {
                         pitch,
@@ -254,7 +270,15 @@ pub fn write(piece: &Piece) -> String {
                             let _ =
                                 writeln!(out, "        <beam number=\"{level}\">{state}</beam>");
                         }
-                        write_notations(&mut out, false, false, None, finger, side);
+                        write_notations(
+                            &mut out,
+                            false,
+                            false,
+                            None,
+                            finger,
+                            side,
+                            Printed::default(),
+                        );
                         out.push_str("      </note>\n");
                     } else if let Slot::Rest {
                         length,
@@ -397,6 +421,7 @@ enum Slot {
         chord: bool,
         ornament: Option<Sign>,
         finger: Option<Finger>,
+        marks: Printed,
     },
     Rest {
         length: Time,
@@ -412,6 +437,57 @@ enum Slot {
         beams: [Option<&'static str>; 4],
         finger: Option<Finger>,
     },
+}
+
+/// The marks printed at one written note (contract 0.9, D14).
+#[derive(Clone, Copy, Default)]
+struct Printed {
+    staccato: bool,
+    tenuto: bool,
+    accent: bool,
+    sfz: bool,
+}
+
+impl Printed {
+    /// The marks that print on a written piece: those of the start of a sound on its first piece,
+    /// those of its end on its last (D3).
+    fn on(marks: &[Mark], first: bool, last: bool) -> Printed {
+        let mut printed = Printed::default();
+        for mark in marks {
+            if !(if mark.at_end() { last } else { first }) {
+                continue;
+            }
+            match mark {
+                Mark::Staccato => printed.staccato = true,
+                Mark::Tenuto => printed.tenuto = true,
+                Mark::Portato => {
+                    printed.staccato = true;
+                    printed.tenuto = true;
+                }
+                Mark::Accent => printed.accent = true,
+                Mark::Sforzando => printed.sfz = true,
+                _ => {}
+            }
+        }
+        printed
+    }
+
+    /// `<articulations>`, with no side: the engraver puts them at the note head.
+    fn articulations(self) -> String {
+        let signs: String = [
+            (self.accent, "<accent/>"),
+            (self.staccato, "<staccato/>"),
+            (self.tenuto, "<tenuto/>"),
+        ]
+        .into_iter()
+        .filter_map(|(on, sign)| on.then_some(sign))
+        .collect();
+        if signs.is_empty() {
+            signs
+        } else {
+            format!("<articulations>{signs}</articulations>")
+        }
+    }
 }
 
 fn slots(events: &[Event]) -> Vec<Placed> {
@@ -438,6 +514,7 @@ fn slots(events: &[Event]) -> Vec<Placed> {
                         // The sign is on the first written piece (contract 0.8, D10).
                         ornament: ornament.filter(|_| i == 0),
                         finger: finger.filter(|_| i == 0),
+                        marks: Printed::on(event.kind.marks(), i == 0, i == last),
                     },
                     harmony: None,
                 });
@@ -464,6 +541,8 @@ fn slots(events: &[Event]) -> Vec<Placed> {
                         chord: i > 0,
                         ornament: ornament.filter(|_| i + 1 == notes.len()),
                         finger: n.finger,
+                        // Once for the chord, at its first note.
+                        marks: Printed::on(event.kind.marks(), i == 0, i == 0),
                     },
                     harmony: if i == 0 { harmony.clone() } else { None },
                 });
@@ -572,8 +651,11 @@ fn write_notations(
     ornament: Option<Sign>,
     finger: Option<Finger>,
     side: Place,
+    marks: Printed,
 ) {
-    if tie_start || tie_stop || ornament.is_some() || finger.is_some() {
+    let articulations = marks.articulations();
+    if tie_start || tie_stop || ornament.is_some() || finger.is_some() || !articulations.is_empty()
+    {
         out.push_str("        <notations>");
         if tie_stop {
             out.push_str("<tied type=\"stop\"/>");
@@ -606,6 +688,7 @@ fn write_notations(
                 f.first
             );
         }
+        out.push_str(&articulations);
         out.push_str("</notations>\n");
     }
 }

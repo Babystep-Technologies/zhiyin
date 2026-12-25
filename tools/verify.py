@@ -5,7 +5,8 @@ Layers (see zhiyin-studio/loops/LOOP-DESIGN.md, section 6):
   2 unit tests      cargo test (unit tests in each crate)
   3 snapshots       cargo test (tests/snapshots, via insta; never updated here)
   4 schema          MusicXML validates against the official XSD
-  5 reader          music21 and mido read the outputs; they must equal expected.notes
+  5 reader          music21 and mido read the outputs; they must equal expected.notes, and
+                    expected.rests, .names, .marks and .loudness where those exist
   6 diagnostics     diagnostics.json equals expected.diagnostics
   7 render          Verovio renders every score (skipped with --no-render)
   8 playground      browser tests P1-P7 in headless Chromium via Playwright

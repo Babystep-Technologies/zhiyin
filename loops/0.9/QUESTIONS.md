@@ -69,3 +69,9 @@ This is the largest version so far: eight features, and the plan gives it 25 to 
 **Recommendation:** `p:rh` on the right hand's line and `p:lh` on the left hand's, and the same for hairpins, `cresc:rh { }`. It says what it does, and uses the names of the lines, `pno.rh` and `pno.lh`. It sets that hand and leaves the other as it was; the next plain dynamic, in either line, sets both again. It prints above the right hand's staff or below the left hand's. A plain `p` in both lines at the same moment keeps working as D5 says. On a part with one staff, or with the other hand's name, it is an error.
 
 The alternative is `p:above` and `p:below`, like `^3:above` for fingers: it follows the page, where the place shows whose dynamic it is, but a reader of the text has to know that.
+
+## Q11 · 2026-12-24 · F65 · a line at the start of a tie and a dot at its end
+
+D3 allows both: tenuto goes on the first note of a tie and staccato on the last, `C5/2-~ C5/8'`. Invariant 15 (D13) forbids it: a tied note is one event, with never two of staccato, tenuto and portato. F65 follows the invariant, so the second mark is E0216, "this tied note already has `-` on its first note". Everything else works, for example an accent on the first note and a dot on the last (048e).
+
+**Recommendation:** keep the error. The two marks ask for opposite things from one sound, and the text can be written without the line. Allowing it later breaks no piece.

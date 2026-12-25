@@ -1,0 +1,5 @@
+# Contract 0.9, section 6, 048f-trill-and-finger.
+# staff bar start pitch mark place
+melody 1 0 C5 tr above
+melody 1 0 C5 staccato -
+melody 1 0 C5 finger=3 above

@@ -7,10 +7,13 @@
 
 use crate::Diagnostic;
 use std::collections::HashSet;
-use zy_ir::{Finger, Key, Letter, Mode, OrnamentStyle, Place, Sign, Span, TimeSig};
+use zy_ir::{Finger, Key, Letter, Mark, Mode, OrnamentStyle, Place, Sign, Span, TimeSig};
 
 /// An ornament as written, `!prall`: which one, and where its `!` is.
 pub type OrnamentSyntax = (Sign, Span);
+
+/// A mark that says how a note is played, `'` or `!accent`, and where it is (contract 0.9, D1).
+pub type MarkSyntax = (Mark, Span);
 
 /// A finger as written, `^4-5:below`, and where it is.
 pub type FingerSyntax = (Finger, Span);
@@ -27,6 +30,7 @@ pub struct NoteSyntax {
     /// The `~` right after the note, which ties it to the next note.
     pub tie: Option<Span>,
     pub ornament: Option<OrnamentSyntax>,
+    pub marks: Vec<MarkSyntax>,
     pub finger: Option<FingerSyntax>,
     pub span: Span,
 }
@@ -52,6 +56,7 @@ pub struct ChordSyntax {
     pub tie: Option<Span>,
     /// The ornament after the `]`, for the chord's highest note.
     pub ornament: Option<OrnamentSyntax>,
+    pub marks: Vec<MarkSyntax>,
     /// `!sym` (true) or `!nosym` (false) right after the chord, and where it is.
     pub sym: Option<(bool, Span)>,
     /// The name a chord spelled out from a name carries on, for the score to print.
@@ -143,6 +148,7 @@ pub struct RepeatSyntax {
     pub tie: Option<Span>,
     /// An ornament for the chord's highest note.
     pub ornament: Option<OrnamentSyntax>,
+    pub marks: Vec<MarkSyntax>,
     pub span: Span,
 }
 
@@ -167,6 +173,7 @@ pub struct UseSyntax {
     pub tie: Option<Span>,
     /// An ornament for the chord's highest note.
     pub ornament: Option<OrnamentSyntax>,
+    pub marks: Vec<MarkSyntax>,
     /// `!sym` (true) or `!nosym` (false) right after the use, and where it is.
     pub sym: Option<(bool, Span)>,
     pub span: Span,
@@ -310,9 +317,9 @@ enum Tok {
     Use(UseSyntax),
     /// `!sym` (true) or `!nosym` (false).
     Mark(bool),
-    /// An ornament standing on its own, `!tr`: false when a space separates it from what is
-    /// before it.
-    Ornament(Sign, bool),
+    /// An ornament or another mark standing on its own, `!tr` or `'`: false when a space separates
+    /// it from what is before it.
+    Loose(Sort, bool),
     /// `=` on its own.
     Equals,
     /// `[`: a chord opens.
@@ -322,6 +329,7 @@ enum Tok {
         length: Option<(u8, u8)>,
         tie: Option<Span>,
         ornament: Option<OrnamentSyntax>,
+        marks: Vec<MarkSyntax>,
         /// Where a finger was written after the `]`, which is a mistake (0.8, D8).
         finger: Option<Span>,
     },
@@ -1141,6 +1149,18 @@ fn let_line(
             )),
         ));
     }
+    if let Some((_, at)) = std::mem::take(&mut chord.marks).into_iter().next() {
+        let mark = &source[at.start as usize..at.end as usize];
+        diags.push(err(
+            source,
+            "E0118",
+            at,
+            "a `let` names the notes, not a mark",
+            Some(&format!(
+                "write the mark where you use it, such as `{name}{mark}`"
+            )),
+        ));
+    }
     if let Some((_, extra)) = toks.get(k + 1).filter(|_| k + 1 < end) {
         diags.push(err(
             source,
@@ -1191,18 +1211,24 @@ fn parse_chord(
     while let Some((t, sp)) = toks.get(j) {
         // E0216: `[C4 E4!tr]`. The note is read without it, so nothing else is reported.
         let undecorated = match t {
-            Tok::Note(n) => n.ornament.map(|(_, at)| {
-                diags.push(ornament_in_chord(source, at));
-                Tok::Note(NoteSyntax {
+            Tok::Note(n) if n.ornament.is_some() || !n.marks.is_empty() => {
+                diags.push(match (n.ornament, n.marks.first()) {
+                    (None, Some((_, at))) => mark_in_chord(source, *at),
+                    (Some((_, at)), _) => ornament_in_chord(source, at),
+                    (None, None) => unreachable!("one of them is there"),
+                });
+                Some(Tok::Note(NoteSyntax {
                     ornament: None,
+                    marks: Vec::new(),
                     ..n.clone()
-                })
-            }),
+                }))
+            }
             _ => None,
         };
         match undecorated.as_ref().unwrap_or(t) {
             // E0216 again, after a chord's name or on its own: `[C4 maj7!tr]`, `[C4 E4 !tr]`.
-            Tok::Ornament(..) => diags.push(ornament_in_chord(source, *sp)),
+            Tok::Loose(Sort::Ornament(_), _) => diags.push(ornament_in_chord(source, *sp)),
+            Tok::Loose(Sort::Played(_), _) => diags.push(mark_in_chord(source, *sp)),
             // E0114: a named chord lists no notes, except the one after `bass`.
             Tok::Note(n) if named.is_some() => {
                 if want_bass {
@@ -1342,10 +1368,11 @@ fn parse_chord(
                 length,
                 tie,
                 ornament,
+                marks,
                 finger,
             } => {
                 stray_finger = stray_finger.or(*finger);
-                closed = Some((*length, *tie, *ornament, *sp));
+                closed = Some((*length, *tie, *ornament, marks.clone(), *sp));
                 break;
             }
             Tok::Newline | Tok::RBrace | Tok::Pipe => break,
@@ -1353,7 +1380,7 @@ fn parse_chord(
             // with no length so nothing else is reported.
             Tok::Other(d) if source[sp.start as usize..].starts_with(']') => {
                 diags.push((**d).clone());
-                closed = Some((None, None, None, *sp));
+                closed = Some((None, None, None, Vec::new(), *sp));
                 break;
             }
             // E0109: `[C4 ~E4]` or `[C4 ~ E4]`: the `~` belongs to the pitch before it.
@@ -1412,7 +1439,16 @@ fn parse_chord(
                     .filter(|at| mark_name(source, &text[at + 1..], *sp).is_ok())
                 {
                     // E0216: `[C4 maj7!tr]`.
-                    diags.push(ornament_in_chord(source, sub_span(*sp, at, text.len())));
+                    let at = sub_span(*sp, at, text.len());
+                    diags.push(match mark_name(source, text_at(source, at), at) {
+                        Ok(Sort::Played(_)) => mark_in_chord(source, at),
+                        _ => ornament_in_chord(source, at),
+                    });
+                } else if let Some(at) = sign_at(text)
+                    .filter(|&at| at > 0 && text[..at].bytes().all(|b| b.is_ascii_alphanumeric()))
+                {
+                    // E0216: `[C4 maj7']`.
+                    diags.push(mark_in_chord(source, sub_span(*sp, at, text.len())));
                 } else {
                     diags.push(not_a_note(source, text, *sp));
                 }
@@ -1441,7 +1477,7 @@ fn parse_chord(
             *i = j;
             None
         }
-        Some((length, tie, ornament, end)) => {
+        Some((length, tie, ornament, marks, end)) => {
             // E0217: only the written-out notes of a chord in a bar have fingers. Said once, and
             // the chord is read without them, so nothing else is reported.
             let on_a_note = notes.iter().find_map(|n| n.finger).map(|(_, at)| at);
@@ -1500,6 +1536,7 @@ fn parse_chord(
                 length,
                 tie,
                 ornament,
+                marks,
                 sym: None,
                 label: None,
                 open,
@@ -1667,6 +1704,7 @@ fn staff_line(
                         length: None,
                         tie: None,
                         ornament: None,
+                        marks: Vec::new(),
                         span: *span,
                     }))
             }
@@ -1713,29 +1751,42 @@ fn staff_line(
             }
             // An ornament with a space before it (E0120), or right after `!sym`. It is read as
             // meant for what is before it.
-            Tok::Ornament(sign, touching) => {
+            Tok::Loose(mark, touching) => {
                 let after_rest = matches!(
                     line.bars.last().and_then(|bar| bar.last()),
                     Some(BarItem::Rest(_) | BarItem::BarRest(_))
                 );
                 let place = match line.bars.last_mut().and_then(|bar| bar.last_mut()) {
-                    Some(BarItem::Note(n)) => Some((&mut n.ornament, n.span)),
-                    Some(BarItem::Chord(c)) => Some((&mut c.ornament, c.span)),
-                    Some(BarItem::Repeat(r)) => Some((&mut r.ornament, r.span)),
-                    Some(BarItem::Use(u)) => Some((&mut u.ornament, u.span)),
+                    Some(BarItem::Note(n)) => Some((&mut n.ornament, &mut n.marks, n.span)),
+                    Some(BarItem::Chord(c)) => Some((&mut c.ornament, &mut c.marks, c.span)),
+                    Some(BarItem::Repeat(r)) => Some((&mut r.ornament, &mut r.marks, r.span)),
+                    Some(BarItem::Use(u)) => Some((&mut u.ornament, &mut u.marks, u.span)),
+                    _ => None,
+                };
+                let twice = match (&place, mark) {
+                    (Some((Some(_), _, _)), Sort::Ornament(_)) => {
+                        Some(second_ornament(source, *span))
+                    }
+                    (Some((_, marks, _)), Sort::Played(m)) => second_mark(source, marks, *m, *span),
                     _ => None,
                 };
                 match place {
-                    _ if after_rest && !touching => {
-                        let message = "a rest cannot have an ornament";
-                        diags.push(err(source, "E0216", *span, message, None));
-                    }
-                    Some((Some(_), _)) => diags.push(second_ornament(source, *span)),
+                    _ if after_rest && !touching => diags.push(match mark {
+                        Sort::Ornament(_) => {
+                            let message = "a rest cannot have an ornament";
+                            err(source, "E0216", *span, message, None)
+                        }
+                        Sort::Played(m) => rest_mark(source, *m, *span),
+                    }),
+                    _ if twice.is_some() => diags.extend(twice),
                     _ if !touching => {
-                        let on = place.map_or("C4/1", |(_, at)| {
+                        let on = place.map_or("C4/1", |(_, _, at)| {
                             &source[at.start as usize..at.end as usize]
                         });
-                        let mark = text.trim_end_matches('~');
+                        let mark = match text.trim_end_matches('~') {
+                            "'-" => "-'",
+                            mark => mark,
+                        };
                         let tie = if on.ends_with('~') || text.ends_with('~') {
                             "~"
                         } else {
@@ -1750,11 +1801,15 @@ fn staff_line(
                             Some(&format!("`{on}{mark}{tie}`")),
                         ));
                     }
-                    Some((ornament @ None, _)) => *ornament = Some((*sign, *span)),
-                    _ => diags.push(second_ornament(source, *span)),
+                    Some((ornament, marks, _)) => match mark {
+                        Sort::Ornament(sign) => *ornament = Some((*sign, *span)),
+                        Sort::Played(m) => marks.push((*m, *span)),
+                    },
+                    // Right after something that was reported already.
+                    None => {}
                 }
             }
-            // `C4/1!tr:above`, `C4/1^3 :below`: a side that is not right after a finger.
+            // `C4/1!tr:above`, `C4/1':above`, `C4/1^3 :below`: a side that is not right after a finger.
             Tok::Colon if side_after(toks, *i).is_some() => {
                 let (side, end) = side_after(toks, *i).expect("just looked");
                 let at = Span {
@@ -1765,23 +1820,39 @@ fn staff_line(
                     .rsplit(char::is_whitespace)
                     .next()
                     .unwrap_or("");
-                diags.push(if before.rfind('!') > before.rfind('^') {
-                    err(
-                        source,
-                        "E0120",
-                        at,
-                        "an ornament always prints above its note",
-                        Some(&format!("remove `:{side}`")),
-                    )
-                } else {
-                    err(
-                        source,
-                        "E0217",
-                        at,
-                        &format!("`:{side}` goes right after a finger, with no space"),
-                        Some(&format!("such as `^3:{side}`")),
-                    )
-                });
+                let sign = sign_at(before);
+                let bang = before.rfind('!');
+                let name = bang.map_or("", |n| &before[n + 1..]);
+                let is_played = matches!(mark_name(source, name, at), Ok(Sort::Played(_)));
+                diags.push(
+                    if sign.max(bang.filter(|_| is_played)) > before.rfind('^') {
+                        err(
+                            source,
+                            "E0120",
+                            at,
+                            "only a finger takes a side",
+                            Some(&format!(
+                                "remove `:{side}`; the mark prints on the correct side by itself"
+                            )),
+                        )
+                    } else if bang > before.rfind('^') {
+                        err(
+                            source,
+                            "E0120",
+                            at,
+                            "an ornament always prints above its note",
+                            Some(&format!("remove `:{side}`")),
+                        )
+                    } else {
+                        err(
+                            source,
+                            "E0217",
+                            at,
+                            &format!("`:{side}` goes right after a finger, with no space"),
+                            Some(&format!("such as `^3:{side}`")),
+                        )
+                    },
+                );
                 *i += 1;
             }
             Tok::Use(u) => line
@@ -1802,6 +1873,7 @@ fn staff_line(
                         length: None,
                         tie: None,
                         ornament: None,
+                        marks: Vec::new(),
                         sym: None,
                         span: *span,
                     }));
@@ -1955,7 +2027,10 @@ fn grace(source: &str, toks: &[(Tok, Span)], i: &mut usize, long: bool) -> Grace
     }
     let mut notes = Vec::new();
     for (tok, span) in inside {
-        let Tok::Note(n @ NoteSyntax { ornament: None, .. }) = tok else {
+        let Some(n) = (match tok {
+            Tok::Note(n) if n.ornament.is_none() && n.marks.is_empty() => Some(n),
+            _ => None,
+        }) else {
             let text = &source[span.start as usize..span.end as usize];
             return Grace::Inside(err(
                 source,
@@ -2444,7 +2519,9 @@ fn sub_span(span: Span, from: usize, to: usize) -> Span {
 /// A pitch as written, without its length or tie: `C4` for `C4/4~`.
 pub(crate) fn pitch_text<'a>(source: &'a str, n: &NoteSyntax) -> &'a str {
     let text = source[n.span.start as usize..n.span.end as usize].trim_end_matches('~');
-    text.split(['/', '!', '^']).next().unwrap_or(text)
+    text.split(['/', '!', '^', '\'', '-'])
+        .next()
+        .unwrap_or(text)
 }
 
 /// The part of a chord after `]`: an optional length, then an optional `~`. The error is
@@ -2462,6 +2539,22 @@ fn chord_end(suffix: &str) -> (Option<(u8, u8)>, bool, Option<NoteError>) {
         Ok(_) => (None, tie, Some(NoteError::Malformed)),
         Err(e) => (None, tie, Some(e)),
     }
+}
+
+/// True where the next mark starts at byte `at`, in a word of marks that starts at `start`: such a
+/// word is read one mark at a time.
+fn mark_starts(source: &str, start: usize, at: usize) -> bool {
+    let word = &source[start..];
+    let end = word
+        .bytes()
+        .position(|b| !in_word(b) || matches!(b, b'[' | b']'))
+        .unwrap_or(word.len());
+    let is_portato = at == start + 1 && read_sign(&word[..end]).1 == 2;
+    word[at - start..].starts_with(['!', '^'])
+        || (!is_portato && sign_at(&word[..end]).is_some())
+            && word.is_char_boundary(at - start)
+            && at - start < end
+            && sign_at(&word[at - start..end]) == Some(0)
 }
 
 /// The mark `!sym` or `!nosym` that starts at byte `at` and ends its word, if there is one.
@@ -2561,6 +2654,7 @@ fn use_word(word: &str, lets: &HashSet<String>, span: Span) -> Option<UseSyntax>
             end: span.end,
         }),
         ornament: None,
+        marks: Vec::new(),
         sym: None,
         span,
     })
@@ -2571,6 +2665,7 @@ fn use_word(word: &str, lets: &HashSet<String>, span: Span) -> Option<UseSyntax>
 struct Marks {
     word: String,
     ornament: Option<OrnamentSyntax>,
+    marks: Vec<MarkSyntax>,
     finger: Option<FingerSyntax>,
     /// Where the marks were, as a byte offset into the word, and how long they were: what was
     /// written after them is that much further along in the source than it is in `word`.
@@ -2583,6 +2678,7 @@ impl Marks {
         Marks {
             word: word.to_string(),
             ornament: None,
+            marks: Vec::new(),
             finger: None,
             at: word.len(),
             removed: 0,
@@ -2633,6 +2729,14 @@ impl Marks {
             return Ok(Tok::Other(Box::new(chord_finger(source, at, on))));
         }
         let on_a_rest = || match (self.ornament, self.finger) {
+            _ if self.marks.first().is_some_and(|(_, m)| {
+                self.ornament.is_none_or(|(_, o)| m.start < o.start)
+                    && self.finger.is_none_or(|(_, f)| m.start < f.start)
+            }) =>
+            {
+                let (mark, at) = self.marks[0];
+                Some(Box::new(rest_mark(source, mark, at)))
+            }
             (Some((_, at)), _) => {
                 let message = "a rest cannot have an ornament";
                 Some(Box::new(err(source, "E0216", at, message, None)))
@@ -2643,6 +2747,7 @@ impl Marks {
         match &mut tok {
             Tok::Note(n) => {
                 n.ornament = self.ornament;
+                n.marks.clone_from(&self.marks);
                 n.finger = self.finger;
                 shift(&mut n.tie);
                 // The note was read without its marks: with a `~`, its place stopped short of the end.
@@ -2653,10 +2758,12 @@ impl Marks {
             }
             Tok::Repeat(r) => {
                 r.ornament = self.ornament;
+                r.marks.clone_from(&self.marks);
                 shift(&mut r.tie);
             }
             Tok::Use(u) => {
                 u.ornament = self.ornament;
+                u.marks.clone_from(&self.marks);
                 shift(&mut u.tie);
             }
             // `q!tr` and `tri!tr`: with the running length.
@@ -2665,6 +2772,7 @@ impl Marks {
                     length: None,
                     tie: None,
                     ornament: self.ornament,
+                    marks: self.marks.clone(),
                     span: word,
                 }));
             }
@@ -2674,6 +2782,7 @@ impl Marks {
                     length: None,
                     tie: None,
                     ornament: self.ornament,
+                    marks: self.marks.clone(),
                     sym: None,
                     span: word,
                 }));
@@ -2695,11 +2804,26 @@ impl Marks {
     }
 }
 
-/// Takes the ornament and the finger out of `word`, which starts at byte `start` (contract 0.8, D1,
-/// D2, D8). They go after the length, in either order, and before the `~`; each mistake is
+/// Takes the marks and the finger out of `word`, which starts at byte `start` (contract 0.8, D1,
+/// D2, D8; 0.9, D1). They go after the length, in either order, and before the `~`; each mistake is
 /// reported, and the word is read as meant.
-fn take_marks(source: &str, word: &str, start: usize, diags: &mut Vec<Diagnostic>) -> Marks {
-    let Some(at) = word.find(['!', '^']) else {
+fn take_marks(
+    source: &str,
+    word: &str,
+    start: usize,
+    lets: &HashSet<String>,
+    diags: &mut Vec<Diagnostic>,
+) -> Marks {
+    // A `'` or a `-` after a word that is no note, chord or rest is part of that word.
+    let sign = sign_at(word).filter(|&at| {
+        let stem = word[..at].split(['/', '~']).next().unwrap_or("");
+        !stem.starts_with(|c: char| c.is_ascii_lowercase())
+            || matches!(stem, "q" | "r")
+            || lets.contains(stem)
+            || rest_octave_suffix(stem).is_some()
+            || lowercase_note(source, stem, Span { start: 0, end: 0 }).is_some()
+    });
+    let Some(at) = word.find(['!', '^']).into_iter().chain(sign).min() else {
         return Marks::none(word);
     };
     let place = |from: usize, to: usize| Span {
@@ -2707,6 +2831,7 @@ fn take_marks(source: &str, word: &str, start: usize, diags: &mut Vec<Diagnostic
         end: (start + to) as u32,
     };
     let mut ornament = None;
+    let mut marks_read: Vec<MarkSyntax> = Vec::new();
     let mut finger = None;
     let mut end = at;
     // A `~` between two marks: where it is, and the marks without it.
@@ -2729,6 +2854,7 @@ fn take_marks(source: &str, word: &str, start: usize, diags: &mut Vec<Diagnostic
         return Marks {
             word: word[..at].to_string(),
             ornament,
+            marks: marks_read,
             finger,
             at,
             removed: word.len() - at,
@@ -2736,7 +2862,7 @@ fn take_marks(source: &str, word: &str, start: usize, diags: &mut Vec<Diagnostic
     }
     loop {
         let after = word[end..].trim_start_matches('~');
-        if !after.starts_with(['!', '^']) {
+        if !after.starts_with(['!', '^']) && sign_at(after) != Some(0) {
             break;
         }
         if after.len() < word[end..].len() {
@@ -2744,10 +2870,42 @@ fn take_marks(source: &str, word: &str, start: usize, diags: &mut Vec<Diagnostic
             end = word.len() - after.len();
             early_tie = early_tie.or(Some(place(tie, end)));
         }
+        let shown = shown_before(source, start);
+        // `'`, `-` and `-'`. The two signs the other way round are read as `-'` too.
+        if sign_at(&word[end..]) == Some(0) {
+            let (mark, len) = read_sign(&word[end..]);
+            let here = place(end, end + len);
+            if word[end..].starts_with("'-") {
+                diags.push(err(
+                    source,
+                    "E0216",
+                    place(end + 1, end + 2),
+                    "dot and line together are written `-'`",
+                    Some(&format!(
+                        "`{shown}{}{written}-'{}`",
+                        &word[..at],
+                        &word[end + 2..]
+                    )),
+                ));
+                marks_read.push((mark, here));
+            } else {
+                match second_mark(source, &marks_read, mark, here) {
+                    Some(d) => diags.push(d),
+                    None => marks_read.push((mark, here)),
+                }
+            }
+            written.push_str(&word[end..end + len]);
+            end += len;
+            continue;
+        }
         let is_finger = word[end..].starts_with('^');
         let name_at = end + 1;
         let name_end = word[name_at..]
-            .find(['!', '~', '/', '^', '(', ')'])
+            .find(['!', '~', '/', '^', '(', ')', '\''])
+            .into_iter()
+            // In a finger's text a `-` is a finger change.
+            .chain(sign_at(&word[name_at..]).filter(|_| !is_finger))
+            .min()
             .map_or(word.len(), |n| name_at + n);
         let here = place(end, name_end);
         written.push_str(&word[end..name_end]);
@@ -2762,20 +2920,21 @@ fn take_marks(source: &str, word: &str, start: usize, diags: &mut Vec<Diagnostic
         }
         match mark_name(source, &word[name_at..name_end], here) {
             Err(d) => diags.push(d),
-            Ok(_) if ornament.is_some() => diags.push(second_ornament(source, here)),
-            Ok(sign) => ornament = Some((sign, here)),
+            Ok(Sort::Ornament(_)) if ornament.is_some() => {
+                diags.push(second_ornament(source, here));
+            }
+            Ok(Sort::Ornament(sign)) => ornament = Some((sign, here)),
+            Ok(Sort::Played(mark)) => match second_mark(source, &marks_read, mark, here) {
+                Some(d) => diags.push(d),
+                None => marks_read.push((mark, here)),
+            },
         }
         end = name_end;
     }
     let (stem, marks, tail) = (&word[..at], written.as_str(), &word[end..]);
     let mut fixed = format!("{stem}{tail}");
     let is_bracket = start > 0 && source.as_bytes()[start - 1] == b']';
-    let shown = if is_bracket {
-        let open = source[..start].rfind('[').unwrap_or(start);
-        &source[open..start]
-    } else {
-        ""
-    };
+    let shown = shown_before(source, start);
     if diags.len() == before {
         if let Some(at) = early_tie.filter(|_| !stem.ends_with('~')) {
             // E0109: `C5/2!tr~^3`.
@@ -2816,6 +2975,7 @@ fn take_marks(source: &str, word: &str, start: usize, diags: &mut Vec<Diagnostic
             // `tri^3/1`, `[C4 E4]^3/1`: what takes no finger is told so, wherever it stands.
             && !(finger.is_some()
                 && ornament.is_none()
+                && marks_read.is_empty()
                 && (is_bracket || stem.starts_with(|c: char| c.is_ascii_lowercase())))
             // `[C4^1/2 E4]`: there the length itself is the mistake (E0111).
             && !in_brackets(source, start)
@@ -2842,9 +3002,51 @@ fn take_marks(source: &str, word: &str, start: usize, diags: &mut Vec<Diagnostic
     Marks {
         word: fixed,
         ornament,
+        marks: marks_read,
         finger,
         at,
         removed: end - at,
+    }
+}
+
+/// The chord a word starting at `start` belongs to, when that is the end of one: `[C4 E4]`.
+fn shown_before(source: &str, start: usize) -> &str {
+    if start > 0 && source.as_bytes()[start - 1] == b']' {
+        &source[source[..start].rfind('[').unwrap_or(start)..start]
+    } else {
+        ""
+    }
+}
+
+/// The name in the mark at `at`, without its `!`.
+fn text_at(source: &str, at: Span) -> &str {
+    source[at.start as usize..at.end as usize].trim_start_matches('!')
+}
+
+/// Where the first `'` or `-` in `text` that is a mark stands (contract 0.9, D1). A `-` is one only
+/// where nothing it could join follows: not in `a-tempo`, `E4-F4` or `^4-5`.
+fn sign_at(text: &str) -> Option<usize> {
+    text.char_indices().find_map(|(at, c)| {
+        let is_mark = match c {
+            '\'' => true,
+            '-' => {
+                let rest = text[at..].trim_start_matches('-');
+                rest.is_empty() || rest.starts_with(['\'', '!', '^', '~', '/', ')'])
+            }
+            _ => false,
+        };
+        is_mark.then_some(at)
+    })
+}
+
+/// The mark `'`, `-` or `-'` at the start of `text`, and how long it is. `'-` is read as `-'`.
+fn read_sign(text: &str) -> (Mark, usize) {
+    if text.starts_with("-'") || (text.starts_with("'-") && sign_at(&text[1..]) == Some(0)) {
+        (Mark::Portato, 2)
+    } else if text.starts_with('-') {
+        (Mark::Tenuto, 1)
+    } else {
+        (Mark::Staccato, 1)
     }
 }
 
@@ -2899,7 +3101,7 @@ fn read_finger(source: &str, text: &str, at: Span) -> Result<Finger, Diagnostic>
         return wrong(
             at,
             "`^` needs a finger, `^1` to `^5`",
-            Some("an accent will be `!accent` (0.9)"),
+            Some("an accent is `!accent`"),
         );
     }
     let (fingers, side) = match text.split_once(':') {
@@ -3120,24 +3322,88 @@ fn ornament_in_chord(source: &str, at: Span) -> Diagnostic {
     )
 }
 
-/// The ornament with this name, without its `!`; or why there is none: a misspelling (E0120), or a
+/// E0216: `[C4 E4']/1`.
+fn mark_in_chord(source: &str, at: Span) -> Diagnostic {
+    err(
+        source,
+        "E0216",
+        at,
+        "a chord's marks go after the `]`",
+        Some("such as `[C4 E4]/1!accent`; they are for the whole chord"),
+    )
+}
+
+/// What a note with this mark is: "be staccato", "have `!sfz`".
+pub(crate) fn to_be(mark: Mark) -> &'static str {
+    match mark {
+        Mark::Staccato => "be staccato",
+        Mark::Tenuto => "be tenuto",
+        Mark::Portato => "be portato",
+        Mark::Accent => "be accented",
+        _ => "have `!sfz`",
+    }
+}
+
+/// E0216: `r/1'`.
+fn rest_mark(source: &str, mark: Mark, at: Span) -> Diagnostic {
+    let message = format!("a rest cannot {}", to_be(mark));
+    err(source, "E0216", at, &message, None)
+}
+
+/// E0216 when a note with `marks` cannot take `mark` as well: it has it already, or one of
+/// staccato, tenuto and portato, of which there is one at a time.
+fn second_mark(source: &str, marks: &[MarkSyntax], mark: Mark, at: Span) -> Option<Diagnostic> {
+    let (has, _) = marks
+        .iter()
+        .find(|(m, _)| *m == mark || (m.is_touch() && mark.is_touch()))?;
+    if matches!(
+        (has, mark),
+        (Mark::Staccato, Mark::Tenuto) | (Mark::Tenuto, Mark::Staccato)
+    ) {
+        return Some(err(
+            source,
+            "E0216",
+            at,
+            "dot and line together are written `-'`",
+            Some("such as `C4/4-'`"),
+        ));
+    }
+    let message = match to_be(*has).strip_prefix("be ") {
+        Some(what) => format!("this note is already {what}"),
+        None => "this note already has `!sfz`".to_string(),
+    };
+    Some(err(source, "E0216", at, &message, None))
+}
+
+/// What a mark written with `!` is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Sort {
+    Ornament(Sign),
+    Played(Mark),
+}
+
+/// The mark with this name, without its `!`; or why there is none: a misspelling (E0120), or a
 /// mark that comes in a later version (E0208).
-fn mark_name(source: &str, name: &str, at: Span) -> Result<Sign, Diagnostic> {
+fn mark_name(source: &str, name: &str, at: Span) -> Result<Sort, Diagnostic> {
     match name {
-        "tr" => return Ok(Sign::Trill),
-        "mordent" => return Ok(Sign::Mordent),
-        "prall" => return Ok(Sign::Prall),
-        "turn" => return Ok(Sign::Turn),
+        "tr" => return Ok(Sort::Ornament(Sign::Trill)),
+        "mordent" => return Ok(Sort::Ornament(Sign::Mordent)),
+        "prall" => return Ok(Sort::Ornament(Sign::Prall)),
+        "turn" => return Ok(Sort::Ornament(Sign::Turn)),
+        "accent" => return Ok(Sort::Played(Mark::Accent)),
+        "sfz" => return Ok(Sort::Played(Mark::Sforzando)),
         _ => {}
     }
-    if let Some(meant) = ornament_near_miss(name) {
-        return Err(err(
-            source,
-            "E0120",
-            at,
-            &format!("`!{name}` is not a mark of zhiyin"),
-            Some(&format!("did you mean `!{meant}`?")),
-        ));
+    if name != "fermata" && !is_dynamic(name) {
+        let help = match mark_near_miss(name) {
+            Some(("", help)) => help.to_string(),
+            Some((meant, _)) => format!("did you mean `!{meant}`?"),
+            None => "the marks are `'`, `-`, `-'`, `!accent`, `!sfz`, `!tr`, `!mordent`, `!prall` \
+                     and `!turn`"
+                .to_string(),
+        };
+        let message = format!("`!{name}` is not a mark of zhiyin");
+        return Err(err(source, "E0120", at, &message, Some(&help)));
     }
     let (_, message) = later_in_word(&format!("!{name}")).expect("a word that starts with `!`");
     Err(later(
@@ -3149,6 +3415,23 @@ fn mark_name(source: &str, name: &str, at: Span) -> Result<Sign, Diagnostic> {
         &message,
         None,
     ))
+}
+
+/// The mark that `name` is a misspelling or another word of, if any; or, with no name, what to
+/// write for a mark that has a sign instead of a word.
+fn mark_near_miss(name: &str) -> Option<(&'static str, &'static str)> {
+    let sign = |help| Some(("", help));
+    match name.to_lowercase().as_str() {
+        "sf" | "fz" | "sffz" | "sforz" | "sforzando" | "sforzato" => return Some(("sfz", "")),
+        "staccato" | "stacc" | "dot" => return sign("staccato is `'`, such as `C4/4'`"),
+        "tenuto" | "ten" | "line" => return sign("tenuto is `-`, such as `C4/4-`"),
+        "portato" => return sign("portato is `-'`, such as `C4/4-'`"),
+        lower if lower.starts_with('a') && crate::resolve::edit_distance(lower, "accent") <= 2 => {
+            return Some(("accent", ""));
+        }
+        _ => {}
+    }
+    ornament_near_miss(name).map(|meant| (meant, ""))
 }
 
 /// The ornament that `name` is a misspelling or another word of, if any (contract 0.8, D11).
@@ -3227,7 +3510,7 @@ fn lex(source: &str, lets: &HashSet<String>) -> (Vec<(Tok, Span)>, Vec<Diagnosti
                 }
                 let marked = &source[start + 1..i];
                 let found = diags.len();
-                let marks = take_marks(source, marked, start + 1, &mut diags);
+                let marks = take_marks(source, marked, start + 1, lets, &mut diags);
                 let suffix = marks.word.as_str();
                 let (length, tie, bad) = chord_end(suffix);
                 let tok = match bad {
@@ -3238,6 +3521,7 @@ fn lex(source: &str, lets: &HashSet<String>) -> (Vec<(Tok, Span)>, Vec<Diagnosti
                             end: i as u32,
                         }),
                         ornament: marks.ornament,
+                        marks: marks.marks,
                         finger: marks.finger.map(|(_, at)| at),
                     },
                     // The marks were wrong, and that is reported already.
@@ -3245,6 +3529,7 @@ fn lex(source: &str, lets: &HashSet<String>) -> (Vec<(Tok, Span)>, Vec<Diagnosti
                         length: None,
                         tie: None,
                         ornament: None,
+                        marks: Vec::new(),
                         finger: None,
                     },
                     Some(e) => Tok::Other(Box::new(word_error(
@@ -3300,6 +3585,7 @@ fn lex(source: &str, lets: &HashSet<String>) -> (Vec<(Tok, Span)>, Vec<Diagnosti
                 }
             }
             _ => {
+                let loose = matches!(c, b'!' | b'\'' | b'-');
                 // `//` starts a comment anywhere outside a string, even inside a word.
                 while i < bytes.len()
                     && (in_word(bytes[i]) || side_follows(source, start, i))
@@ -3307,17 +3593,26 @@ fn lex(source: &str, lets: &HashSet<String>) -> (Vec<(Tok, Span)>, Vec<Diagnosti
                     && !(bytes[i] == b'/' && bytes.get(i + 1) == Some(&b'/'))
                     && (i == start || mark_at(source, i).is_none())
                     // A word of marks is one mark at a time: `!sym!tr`.
-                    && (i == start || c != b'!' || bytes[i] != b'!')
+                    && (i == start || !loose || !mark_starts(source, start, i))
                 {
                     i += 1;
                 }
                 let written = &source[start..i];
                 i = split_finger_end(source, written, i);
+                // `C4/1 !tr^3`: the finger belongs to the mark, whose space is the one mistake.
+                if c == b'^'
+                    && start > 0
+                    && in_word(bytes[start - 1])
+                    && matches!(toks.last(), Some((Tok::Loose(..), _)))
+                    && read_finger(source, &written[1..], span(i)).is_ok()
+                {
+                    continue;
+                }
                 let found = diags.len();
-                let marks = if matches!(c, b'!' | b'^') || c.is_ascii_digit() {
+                let marks = if loose || c == b'^' || c.is_ascii_digit() {
                     Marks::none(written)
                 } else {
-                    take_marks(source, written, start, &mut diags)
+                    take_marks(source, written, start, lets, &mut diags)
                 };
                 let marks_wrong = diags.len() > found;
                 let found = diags.len();
@@ -3340,12 +3635,17 @@ fn lex(source: &str, lets: &HashSet<String>) -> (Vec<(Tok, Span)>, Vec<Diagnosti
                     // `C4/2 !tr~`: with its tie, it still belongs right after the note.
                     let bare = name.trim_end_matches('~');
                     match mark_name(source, bare, span(i)) {
-                        Ok(sign) => {
+                        Ok(mark) => {
                             let touching = bare == name && start > 0 && in_word(bytes[start - 1]);
-                            Tok::Ornament(sign, touching)
+                            Tok::Loose(mark, touching)
                         }
                         Err(d) => Tok::Other(Box::new(d)),
                     }
+                } else if matches!(word.trim_end_matches('~'), "'" | "-" | "-'" | "'-") {
+                    // `C4/1 '`.
+                    let (mark, _) = read_sign(word);
+                    let touching = !word.ends_with('~') && start > 0 && in_word(bytes[start - 1]);
+                    Tok::Loose(Sort::Played(mark), touching)
                 } else if word == "=" {
                     Tok::Equals
                 } else if let Some(mut many) = tilde_word(source, word, start, &mut diags) {
@@ -3384,6 +3684,7 @@ fn lex(source: &str, lets: &HashSet<String>) -> (Vec<(Tok, Span)>, Vec<Diagnosti
                             length: n.length,
                             tie,
                             ornament: None,
+                            marks: Vec::new(),
                             span: span(i),
                         }),
                         Err(e) => Tok::Other(Box::new(word_error(
@@ -3790,6 +4091,7 @@ fn note(word: &str, span: Span) -> Result<NoteSyntax, NoteError> {
         length,
         tie: None,
         ornament: None,
+        marks: Vec::new(),
         finger: None,
         span,
     })

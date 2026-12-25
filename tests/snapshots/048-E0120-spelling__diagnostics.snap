@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0120",
+    "severity": "error",
+    "line": 1,
+    "column": 13,
+    "message": "`!acent` is not a mark of zhiyin",
+    "help": "did you mean `!accent`?"
+  }
+]

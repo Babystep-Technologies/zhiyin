@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0216",
+    "severity": "error",
+    "line": 1,
+    "column": 14,
+    "message": "dot and line together are written `-'`",
+    "help": "`C4/1-'`"
+  }
+]

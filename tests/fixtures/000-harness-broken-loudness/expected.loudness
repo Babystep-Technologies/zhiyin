@@ -1,0 +1,6 @@
+# Deliberately wrong: the last two notes are `f`, 96, not 52.
+# staff bar start pitch loudness
+melody 1 0 C5 52
+melody 1 1/4 D5 52
+melody 1 1/2 E5 52
+melody 1 3/4 F5 52

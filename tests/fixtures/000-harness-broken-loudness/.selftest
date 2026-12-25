@@ -1,0 +1,1 @@
+# Deliberately wrong: 52 where `f` gives 96. The harness must catch it.

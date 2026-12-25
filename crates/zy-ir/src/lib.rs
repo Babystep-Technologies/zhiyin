@@ -256,6 +256,9 @@ pub enum EventKind {
         /// The finger number printed on its first written piece (contract 0.8, D9).
         #[serde(default, skip_serializing_if = "Option::is_none")]
         finger: Option<Finger>,
+        /// How it is played (contract 0.9, D13): see [`Mark`].
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        marks: Vec<Mark>,
     },
     /// Notes struck together, with one written length (contract 0.5, D9). The notes are in
     /// strictly rising pitch (invariant 9). A chord lies in one bar, so it has one written piece.
@@ -270,6 +273,9 @@ pub enum EventKind {
         /// An ornament on the chord's highest note (contract 0.8, D3).
         #[serde(default, skip_serializing_if = "Option::is_none")]
         ornament: Option<Ornament>,
+        /// How it is played (contract 0.9, D13): see [`Mark`].
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        marks: Vec<Mark>,
     },
     /// A grace note (contract 0.7, D7): a small note with no time of its own in the bar. It sits
     /// at its main note's time with `order` below zero, one event per grace note in written order.
@@ -292,6 +298,36 @@ pub enum EventKind {
         written: Option<Duration>,
         style: RestStyle,
     },
+}
+
+/// A mark on one note or chord that says how it is played (contract 0.9, D1). On tied notes the
+/// marks that belong to the start of the sound print on the first written piece, and those that
+/// belong to its end on the last (D3).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+#[non_exhaustive]
+pub enum Mark {
+    /// Short: a dot.
+    Staccato,
+    /// Held and a little louder: a line.
+    Tenuto,
+    /// Dot and line together.
+    Portato,
+    Accent,
+    /// `sfz`.
+    Sforzando,
+}
+
+impl Mark {
+    /// True for a mark that shortens the end of the sound; the others are about its start.
+    pub fn at_end(self) -> bool {
+        matches!(self, Mark::Staccato | Mark::Portato)
+    }
+
+    /// True for staccato, tenuto and portato, of which a note has at most one.
+    pub fn is_touch(self) -> bool {
+        matches!(self, Mark::Staccato | Mark::Tenuto | Mark::Portato)
+    }
 }
 
 /// The four ornament signs (contract 0.8, D1).
@@ -481,6 +517,14 @@ impl EventKind {
             .iter()
             .filter_map(|n| n.finger)
             .chain(self.as_finger())
+    }
+
+    /// The marks on a note or chord that say how it is played.
+    pub fn marks(&self) -> &[Mark] {
+        match self {
+            EventKind::Note { marks, .. } | EventKind::Chord { marks, .. } => marks,
+            _ => &[],
+        }
     }
 
     /// The ornament on the event, and the note it decorates: a chord's highest.
@@ -917,6 +961,8 @@ fn validate_staff(staff: &Staff, ids: &mut std::collections::HashSet<u32>) -> Re
             }
             validate_ornament(&event.kind, &wanted)
                 .map_err(|msg| Invalid(format!("staff {}: event {} {msg}", staff.id, event.id)))?;
+            validate_marks(&event.kind, &wanted)
+                .map_err(|msg| Invalid(format!("staff {}: event {} {msg}", staff.id, event.id)))?;
             let here: Vec<Pitch> = match &event.kind {
                 EventKind::Note { pitch, .. } => vec![*pitch],
                 EventKind::Chord { notes, .. } => notes.iter().map(|n| n.pitch).collect(),
@@ -976,6 +1022,40 @@ fn validate_staff(staff: &Staff, ids: &mut std::collections::HashSet<u32>) -> Re
                 fmt_time(expected_start)
             ));
         }
+    }
+    Ok(())
+}
+
+/// Invariant 15 (contract 0.9, D13): each mark is at most once on an event, with at most one of
+/// staccato, tenuto and portato; a mark of the start is on a note that is struck, not one held by
+/// a tie from before (`tied_in`), and a mark of the end on one that no tie goes on from.
+fn validate_marks(kind: &EventKind, tied_in: &[Pitch]) -> Result<(), String> {
+    let marks = kind.marks();
+    if marks
+        .iter()
+        .enumerate()
+        .any(|(i, m)| marks[..i].contains(m))
+    {
+        return Err("has the same mark twice".into());
+    }
+    if marks.iter().filter(|m| m.is_touch()).count() > 1 {
+        return Err("has two of staccato, tenuto and portato".into());
+    }
+    let (held, tied_on) = match kind {
+        EventKind::Note {
+            pitch, tie_next, ..
+        } => (tied_in.contains(pitch), *tie_next),
+        EventKind::Chord { notes, .. } => (
+            notes.iter().all(|n| tied_in.contains(&n.pitch)),
+            notes.iter().any(|n| n.tie_next),
+        ),
+        _ => return Ok(()),
+    };
+    if held && marks.iter().any(|m| !m.at_end()) {
+        return Err("has a mark of the start on a note held by a tie".into());
+    }
+    if tied_on && marks.iter().any(|m| m.at_end()) {
+        return Err("has a mark of the end on a note that is tied on".into());
     }
     Ok(())
 }
@@ -1204,6 +1284,7 @@ mod tests {
             tie_next: false,
             ornament: None,
             finger: None,
+            marks: Vec::new(),
         };
         let notes = vec![note.clone(), quarter_rest(), note.clone(), note.clone()];
         assert!(one_bar(notes).validate().is_ok());
@@ -1272,6 +1353,7 @@ mod tests {
             tie_next: false,
             ornament: None,
             finger: None,
+            marks: Vec::new(),
         };
         assert_eq!(tied.length(), Ratio::new(3, 4));
         let single = EventKind::Note {
@@ -1281,6 +1363,7 @@ mod tests {
             tie_next: false,
             ornament: None,
             finger: None,
+            marks: Vec::new(),
         };
         assert!(one_bar(vec![tied, single]).validate().is_ok());
     }
@@ -1313,6 +1396,7 @@ mod tests {
             tie_next: false,
             ornament: None,
             finger: None,
+            marks: Vec::new(),
         };
         assert!(two(ok).validate().is_ok());
         // A piece of a whole starting half-way through a bar crosses the barline: invalid.
@@ -1323,6 +1407,7 @@ mod tests {
             tie_next: false,
             ornament: None,
             finger: None,
+            marks: Vec::new(),
         };
         assert!(two(bad).validate().is_err());
     }
@@ -1347,6 +1432,7 @@ mod tests {
                 print,
             }),
             ornament: None,
+            marks: Vec::new(),
         }
     }
 
@@ -1412,6 +1498,7 @@ mod tests {
             tie_next: false,
             ornament: None,
             finger: None,
+            marks: Vec::new(),
         })
         .unwrap();
         assert!(!json.contains("tied"), "{json}");
@@ -1434,6 +1521,7 @@ mod tests {
             written: Duration { base: 1, dots: 0 },
             name: None,
             ornament: None,
+            marks: Vec::new(),
         }
     }
 
@@ -1478,6 +1566,7 @@ mod tests {
             tie_next,
             ornament: None,
             finger: None,
+            marks: Vec::new(),
         };
         let chord = |pitches: &[(Pitch, bool)]| EventKind::Chord {
             notes: pitches
@@ -1491,6 +1580,7 @@ mod tests {
             written: half,
             name: None,
             ornament: None,
+            marks: Vec::new(),
         };
         // A note tied to a chord that has its pitch, and a chord pitch tied to a note.
         assert!(
@@ -1535,6 +1625,7 @@ mod tests {
             tie_next: false,
             ornament: Some(Ornament { sign, above, below }),
             finger: None,
+            marks: Vec::new(),
         };
         let ok = |kind| one_bar(vec![kind]).validate().is_ok();
         let c5 = Some(p(Letter::C, 0, 5));
@@ -1564,6 +1655,7 @@ mod tests {
                     above: None,
                     below,
                 }),
+                marks: Vec::new(),
             }
         };
         assert!(ok(decorated(&[(Letter::E, 0, 4), (Letter::B, 0, 4)], a4)));
@@ -1585,6 +1677,7 @@ mod tests {
             written: Duration { base: 2, dots: 0 },
             name: None,
             ornament,
+            marks: Vec::new(),
         };
         let prall = Some(Ornament {
             sign: Sign::Prall,
@@ -1626,6 +1719,7 @@ mod tests {
                 tie_next: false,
                 ornament: None,
                 finger,
+                marks: Vec::new(),
             };
             one_bar(vec![note]).validate().is_ok()
         };
@@ -1653,6 +1747,7 @@ mod tests {
                 written: Duration { base: 1, dots: 0 },
                 name: None,
                 ornament: None,
+                marks: Vec::new(),
             };
             one_bar(vec![chord]).validate().is_ok()
         };
@@ -1678,6 +1773,7 @@ mod tests {
             written: Duration { base: 2, dots: 0 },
             name: None,
             ornament,
+            marks: Vec::new(),
         };
         let tied_into = |sign: Sign, second: &[Letter]| {
             let (above, below) = sign.neighbours();
@@ -1694,5 +1790,40 @@ mod tests {
         assert!(tied_into(Sign::Trill, &[Letter::G, Letter::B]));
         assert!(!tied_into(Sign::Trill, &[Letter::G, Letter::A]));
         assert!(tied_into(Sign::Prall, &[Letter::G, Letter::A]));
+    }
+
+    #[test]
+    fn invariant_15_marks_agree_with_each_other_and_with_ties() {
+        let c4 = Pitch {
+            letter: Letter::C,
+            alter: 0,
+            octave: 4,
+        };
+        let half = |tie_next, marks: &[Mark]| EventKind::Chord {
+            notes: vec![ChordNote {
+                pitch: c4,
+                tie_next,
+                finger: None,
+            }],
+            written: Duration { base: 2, dots: 0 },
+            name: None,
+            ornament: None,
+            marks: marks.to_vec(),
+        };
+        let ok = |a, b| one_bar(vec![a, b]).validate().is_ok();
+        let alone = |marks: &[Mark]| ok(half(false, marks), half(false, &[]));
+        assert!(alone(&[Mark::Staccato, Mark::Accent, Mark::Sforzando]));
+        assert!(!alone(&[Mark::Accent, Mark::Accent]));
+        assert!(!alone(&[Mark::Staccato, Mark::Tenuto]));
+        assert!(!alone(&[Mark::Portato, Mark::Tenuto]));
+        // The start of a tied sound takes the marks of the start, its end those of the end.
+        for mark in [Mark::Accent, Mark::Sforzando, Mark::Tenuto] {
+            assert!(ok(half(true, &[mark]), half(false, &[])));
+            assert!(!ok(half(true, &[]), half(false, &[mark])));
+        }
+        for mark in [Mark::Staccato, Mark::Portato] {
+            assert!(!ok(half(true, &[mark]), half(false, &[])));
+            assert!(ok(half(true, &[]), half(false, &[mark])));
+        }
     }
 }

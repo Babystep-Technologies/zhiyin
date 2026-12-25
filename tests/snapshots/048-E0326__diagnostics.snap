@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0326",
+    "severity": "error",
+    "line": 1,
+    "column": 13,
+    "message": "this note is tied on, so it cannot be staccato",
+    "help": "write `'` on the last note of the tie"
+  }
+]

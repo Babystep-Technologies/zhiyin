@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0120",
+    "severity": "error",
+    "line": 1,
+    "column": 14,
+    "message": "`'` goes right after its note, with no space",
+    "help": "`C4/1'`"
+  }
+]

@@ -5,7 +5,8 @@ None of these checks use zhiyin's own code to read the outputs:
   5. reader     music21 reads the MusicXML and mido reads the MIDI file; both must equal expected.notes;
                 the rests must equal expected.rests, and no MIDI note may sound inside one;
                 an ornament in the score is worked out here, and expected.marks lists every
-                ornament sign and finger number the score prints
+                ornament sign, finger number and playing mark the score prints; expected.loudness
+                lists how loud each note is, which both outputs must show
   6. diagnostics diagnostics.json must equal expected.diagnostics (error fixtures)
   7. render     Verovio renders the MusicXML to SVG without errors
 
@@ -149,9 +150,14 @@ def notes_from_musicxml(xml: Path, modern: bool = False) -> list[dict]:
         notes = time_graces(notes, tempo_of(xml), printed_graces(xml).get(staff, []), modern, [r for r in all_rests if r["staff"] == staff])
         signs = printed.get(staff, [])
         ornaments = printed_ornaments(xml).get(staff, [])
+        touches = printed_touches(xml).get(staff, [])
         for i, (n, (bar, start, length)) in enumerate(notes):
             p = n.pitch
             alter = int(p.accidental.alter) if p.accidental is not None else 0
+            # Staccato and portato shorten the written piece they are printed on (contract 0.9, D2,
+            # D3), which an ornament then fills.
+            touch = {t for t, _ in touches[i]} if i < len(touches) else set()
+            cut = early(length, touch)
             # A note that continues a tie is the same sound as the note before it (contract 0.4,
             # T6): one row, from the first piece's start, as long as all the pieces together.
             if n.tie is not None and n.tie.type in ("stop", "continue") and rows:
@@ -162,7 +168,7 @@ def notes_from_musicxml(xml: Path, modern: bool = False) -> list[dict]:
                     (r for r in reversed(rows) if r["staff"] == staff and r["pitch"] == (p.step, alter, p.octave) and r["start"] + r["length"] == start),
                     rows[-1],
                 )
-                target["length"] += length
+                target["length"] += length - cut
                 # A joined piece must be the same pitch and print no sign (T4); a score that
                 # draws a tie between different notes is wrong even if the sound is right.
                 if (p.step, alter, p.octave) != target["pitch"]:
@@ -174,7 +180,8 @@ def notes_from_musicxml(xml: Path, modern: bool = False) -> list[dict]:
                 "staff": staff,
                 "bar": bar,
                 "start": start,
-                "length": length,
+                "length": length - cut,
+                "loudness": louder(touch),
                 "pitch": (p.step, alter, p.octave),
                 "sign": signs[i] if i < len(signs) else None,
             }
@@ -240,6 +247,53 @@ def printed_ornaments(xml: Path) -> dict[str, list[dict | None]]:
                 found = {"kind": kinds[0], "above": next_note(1), "below": next_note(-1)} if kinds else None
                 out.setdefault(name, []).append(found)
     return out
+
+
+# The articulations of contract 0.9 (D14); dot and line together are a portato.
+ARTICULATIONS = {"staccato": "staccato", "tenuto": "tenuto", "accent": "accent"}
+PLAIN = 80  # how loud a note is with no mark and no dynamic (contract 0.9, D4)
+
+
+def printed_touches(xml: Path) -> dict[str, list[list[tuple[str, str]]]]:
+    """For each printed note, per staff in document order, its marks of contract 0.9 (D1) and the side
+    of each, `-` where the file leaves it to the engraver. A chord's marks stand on its first note
+    and hold for all of them; `sfz` is a direction before the note it is for."""
+    out: dict[str, list[list[tuple[str, str]]]] = {}
+    for part in ET.parse(xml).getroot().iter("part"):
+        multi = part.find(".//staves") is not None
+        hand = lambda el: part.get("id") + ((".rh" if (el.findtext("staff") or "1") == "1" else ".lh") if multi else "")
+        waiting: dict[str, list[tuple[str, str]]] = {}
+        for el in part.iter():
+            if el.tag == "direction" and el.find("direction-type/dynamics/sfz") is not None:
+                waiting.setdefault(hand(el), []).append(("sfz", el.get("placement") or "unplaced"))
+            if el.tag != "note" or el.find("rest") is not None:
+                continue
+            name = hand(el)
+            here = out.setdefault(name, [])
+            if el.find("chord") is not None:
+                here.append(here[-1])
+                continue
+            marks = [(ARTICULATIONS.get(a.tag, a.tag), a.get("placement") or "-") for a in el.findall("notations/articulations/*")]
+            if {("staccato", "-"), ("tenuto", "-")} <= set(marks):
+                marks = [m for m in marks if m[0] not in ("staccato", "tenuto")] + [("portato", "-")]
+            here.append(marks + waiting.pop(name, []))
+    return out
+
+
+def early(length: Fraction, touch: set[str]) -> Fraction:
+    """How much earlier a note ends (contract 0.9, D2): a staccato keeps half, a portato three
+    quarters, in whole MIDI ticks, and at least one of them."""
+    ticks = int(length * TICKS_PER_WHOLE)
+    if ticks <= 0 or not touch & {"staccato", "portato"}:
+        return Fraction(0)
+    kept = max(1, ticks // 2 if "staccato" in touch else 3 * ticks // 4)
+    return Fraction(ticks - kept, TICKS_PER_WHOLE)
+
+
+def louder(touch: set[str]) -> int:
+    """How loud a note with these marks is (contract 0.9, D2)."""
+    more = {"tenuto": 8, "accent": 16, "sfz": 32}
+    return min(127, PLAIN + sum(more.get(t, 0) for t in touch))
 
 
 def play_ornaments(rows: list[dict], tempo: int, bars: list[tuple[Fraction, int]], modern: bool) -> list[dict]:
@@ -445,7 +499,7 @@ def printed_accidentals(xml: Path) -> dict[str, list[str | None]]:
     return out
 
 
-def notes_from_midi(mid: Path) -> list[dict]:
+def notes_from_midi(mid: Path, loudness: bool = False) -> list[dict]:
     import mido
 
     f = mido.MidiFile(str(mid))
@@ -458,10 +512,10 @@ def notes_from_midi(mid: Path) -> list[dict]:
             if msg.type == "track_name":
                 name = msg.name
             elif msg.type == "note_on" and msg.velocity > 0:
-                open_notes[msg.note] = now
+                open_notes[msg.note] = (now, msg.velocity)
             elif msg.type in ("note_off", "note_on"):
-                start = open_notes.pop(msg.note)
-                rows.append({"staff": name, "start": Fraction(start, TICKS_PER_WHOLE), "length": Fraction(now - start, TICKS_PER_WHOLE), "key": msg.note})
+                start, velocity = open_notes.pop(msg.note)
+                rows.append(({"loudness": velocity} if loudness else {}) | {"staff": name, "start": Fraction(start, TICKS_PER_WHOLE), "length": Fraction(now - start, TICKS_PER_WHOLE), "key": msg.note})
     rows.sort(key=lambda r: (r["staff"], r["start"], r["key"]))
     return rows
 
@@ -642,11 +696,44 @@ def check_names(fixture: Path, out: Path) -> dict:
     return result("5-names", not problems, "\n".join(problems[:6]))
 
 
+def check_loudness(fixture: Path, out: Path) -> dict:
+    """expected.loudness: `staff bar start pitch loudness` for every note, needed when one is not
+    as loud as a plain note (contract 0.9, section 6). The score's marks, read by D2, and the MIDI
+    file must both agree with it."""
+    xml, mid, path = out / "score.musicxml", out / "score.mid", fixture / "expected.loudness"
+    if not (xml.exists() and mid.exists()):
+        return result("5-loudness", not path.exists(), "expected.loudness exists but there is no score" if path.exists() else "")
+    midi = notes_from_midi(mid, loudness=True)
+    marked = any(louder({t for t, _ in touch}) != PLAIN for notes in printed_touches(xml).values() for touch in notes)
+    if not path.exists():
+        if marked or any(n["loudness"] != PLAIN for n in midi):
+            return result("5-loudness", False, "a note is not as loud as a plain one but expected.loudness is missing")
+        return result("5-loudness", True)
+    expected = []
+    for line in path.read_text().splitlines():
+        if line.strip() and not line.startswith("#"):
+            staff, bar, start, pitch, loudness = line.split()
+            expected.append((staff, int(bar), Fraction(start), midi_of(*parse_pitch(pitch)), int(loudness)))
+    problems = []
+    score = [(g["staff"], g["bar"], g["start"], g.get("key", midi_of(*g["pitch"])), g["loudness"]) for g in notes_from_musicxml(xml, modern_ornaments(fixture))]
+    sound = sorted((n["staff"], n["start"], n["key"], n["loudness"]) for n in midi)
+    both = [("score", sorted(expected), sorted(score)), ("MIDI file", sorted((part_of(s), start, key, v) for s, _, start, key, v in expected), sound)]
+    for what, want, got in both:
+        for i in range(max(len(want), len(got))):
+            e, g = (rows[i] if i < len(rows) else None for rows in (want, got))
+            if e != g:
+                show = lambda r: " ".join(map(str, r)) if r else "nothing"
+                problems.append(f"{what}, note {i + 1}: expected {show(e)}, got {show(g)}")
+                break
+    return result("5-loudness", not problems, "\n".join(problems))
+
+
 def marks_from_musicxml(xml: Path) -> list[tuple]:
-    """Every ornament and finger number of the score (contract 0.8, D10), read straight from the
-    XML: the staff, the bar, the written start in whole notes, the pitch, the mark and its side."""
+    """Every ornament and finger number of the score (contract 0.8, D10), and every mark of
+    contract 0.9 (D14; a chord's once, at its lowest note), read straight from the XML: the staff, the bar, the written start in whole notes, the pitch, the mark and its side."""
     sign = {-2: "bb", -1: "b", 0: "", 1: "#", 2: "##"}
     rows = []
+    touches = {staff: iter(notes) for staff, notes in printed_touches(xml).items()}
     for part_el in ET.parse(xml).getroot().iter("part"):
         multi = part_el.find(".//staves") is not None
         divisions, measure_start = 1, 0
@@ -669,6 +756,9 @@ def marks_from_musicxml(xml: Path) -> list[tuple]:
                         staff += ".rh" if (child.findtext("staff") or "1") == "1" else ".lh"
                     marks = [(ORNAMENTS.get(o.tag, o.tag), o.get("placement") or "unplaced") for o in child.findall("notations/ornaments/*")]
                     marks += [(f"finger={f.text}", f.get("placement") or "unplaced") for f in child.findall("notations/technical/fingering")]
+                    if child.find("rest") is None:
+                        touch = next(touches[staff])
+                        marks += touch if child.find("chord") is None else []
                     for mark, place in marks:
                         pitch = child.findtext("pitch/step") + sign[int(child.findtext("pitch/alter") or 0)] + child.findtext("pitch/octave")
                         rows.append((staff, int(measure.get("number")), Fraction(onset, 4 * divisions), pitch, mark, place))
@@ -677,13 +767,13 @@ def marks_from_musicxml(xml: Path) -> list[tuple]:
 
 
 def check_marks(fixture: Path, out: Path) -> dict:
-    """expected.marks: `staff bar start pitch mark place` per printed ornament or finger number."""
+    """expected.marks: `staff bar start pitch mark place` per printed ornament, finger number or mark."""
     xml = out / "score.musicxml"
     path = fixture / "expected.marks"
     got = sorted(marks_from_musicxml(xml)) if xml.exists() else []
     if not path.exists():
         if got:
-            return result("5-marks", False, "the score prints ornaments or fingers but expected.marks is missing")
+            return result("5-marks", False, "the score prints ornaments, fingers or marks but expected.marks is missing")
         return result("5-marks", True)
     expected = []
     for line in path.read_text().splitlines():
@@ -739,6 +829,7 @@ def main() -> int:
     results.append(check_reader(fixture, out))
     results.append(check_names(fixture, out))
     results.append(check_marks(fixture, out))
+    results.append(check_loudness(fixture, out))
     results.append(check_diagnostics(fixture, out))
     if render:
         results.append(check_render(out))
