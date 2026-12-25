@@ -1,0 +1,155 @@
+{
+  "version": "0.10",
+  "status": "draft",
+  "rules": "Agents may change only `passes` and `evidence`. Everything else changes only in a commit marked approved-by: Marshall.",
+  "features": [
+    {
+      "id": "F73",
+      "title": "Guitar (D1, D2): the third clef, MusicXML, sound, messages",
+      "fixtures": [
+        "056a",
+        "056b",
+        "056c",
+        "056-E0325",
+        "011-E0305",
+        "031e-E0305-piano"
+      ],
+      "depends_on": [],
+      "passes": false,
+      "evidence": ""
+    },
+    {
+      "id": "F74",
+      "title": "Two dynamics after a hairpin (D3): invariant 17",
+      "fixtures": [
+        "057a",
+        "057b",
+        "057c",
+        "057-E0219-two",
+        "057-E0219-way",
+        "zy-ir invariant 17 test"
+      ],
+      "depends_on": [],
+      "passes": false,
+      "evidence": ""
+    },
+    {
+      "id": "F75",
+      "title": "The performance file, perform plain, and the gap (D4 to D6, D11, D12): the oracle works out the performance of every fixture; one selftest case",
+      "fixtures": [
+        "058a",
+        "058b",
+        "058c",
+        "058d",
+        "058e",
+        "058-E0222-word",
+        "058-E0222-none",
+        "058-E0203",
+        "000-harness-broken-performance"
+      ],
+      "depends_on": [],
+      "passes": false,
+      "evidence": ""
+    },
+    {
+      "id": "F76",
+      "title": "High loud (D7)",
+      "fixtures": [
+        "059a",
+        "059b",
+        "059c"
+      ],
+      "depends_on": [
+        "F75"
+      ],
+      "passes": false,
+      "evidence": ""
+    },
+    {
+      "id": "F77",
+      "title": "The left hand under the melody (D8)",
+      "fixtures": [
+        "060a",
+        "060b",
+        "060c",
+        "060d"
+      ],
+      "depends_on": [
+        "F76"
+      ],
+      "passes": false,
+      "evidence": ""
+    },
+    {
+      "id": "F78",
+      "title": "Duration contrast (D9), Spotlight's seconds",
+      "fixtures": [
+        "061a",
+        "061b",
+        "061c",
+        "061d",
+        "zy-wasm timeline test"
+      ],
+      "depends_on": [
+        "F75"
+      ],
+      "passes": false,
+      "evidence": ""
+    },
+    {
+      "id": "F79",
+      "title": "Final ritard (D10); one selftest case",
+      "fixtures": [
+        "062a",
+        "062b",
+        "062c",
+        "062d",
+        "zy-wasm timeline test",
+        "000-harness-broken-ritard"
+      ],
+      "depends_on": [
+        "F78"
+      ],
+      "passes": false,
+      "evidence": ""
+    },
+    {
+      "id": "F80",
+      "title": "All rules together on real music",
+      "fixtures": [
+        "063a"
+      ],
+      "depends_on": [
+        "F73",
+        "F77",
+        "F79"
+      ],
+      "passes": false,
+      "evidence": ""
+    },
+    {
+      "id": "F81",
+      "title": "Playground: All syntax for 0.10, browser tests P54 to P59; tools/verify.py requires P1 to P5 and P7 to P59",
+      "fixtures": [
+        "P54",
+        "P55",
+        "P56",
+        "P57",
+        "P58",
+        "P59"
+      ],
+      "depends_on": [
+        "F73",
+        "F74",
+        "F75",
+        "F76",
+        "F77",
+        "F78",
+        "F79",
+        "F80"
+      ],
+      "passes": false,
+      "evidence": ""
+    }
+  ]
+}
