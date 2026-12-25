@@ -57,8 +57,8 @@
       "depends_on": [
         "F65"
       ],
-      "passes": false,
-      "evidence": ""
+      "passes": true,
+      "evidence": "CI verify PASS 4488/4488 at cf76d71; selftest 13/13"
     },
     {
       "id": "F67",
@@ -80,8 +80,8 @@
       "depends_on": [
         "F66"
       ],
-      "passes": false,
-      "evidence": ""
+      "passes": true,
+      "evidence": "CI verify PASS 4488/4488 at cf76d71; selftest 13/13"
     },
     {
       "id": "F68",

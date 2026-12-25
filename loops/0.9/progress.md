@@ -47,3 +47,5 @@ The eight words set the loudness of a part from the note they stand before; `p:r
 - **Found by random pieces and fixed:** braces that closed between grace notes and their note gave an internal error (E0000); now E0220.
 - **Seen in Verovio:** one hairpin between the staves; two different ones above the right hand and below the left.
 - **Q14** (new, not blocking): a dynamic inside the braces, after the last `}`, and two hairpins at once.
+
+**Evidence (F66 and F67):** CI `verify` PASS 4488/4488 at cf76d71; selftest 13/13; the 61 browser tests pass.
