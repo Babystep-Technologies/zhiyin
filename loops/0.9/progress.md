@@ -61,3 +61,15 @@ The eight words set the loudness of a part from the note they stand before; `p:r
 - **More than the fixtures:** 467 random pieces with slurs, marks, ties, graces, dynamics and hairpins sound the same from the score and from the MIDI file.
 
 **Evidence:** full local `./verify` (rendering and browser tests included) PASS 4659/4659 at 9b30467; selftest 13/13. CI did not run: the account reached its GitHub Actions limit. Marshall, 2026-12-24: skip the CI run and run the full verify locally. Commits say `[skip ci]` until that changes. The local run needs port 4173 free.
+
+**Later the same day:** Marshall made the repository public, so CI runs again. Run again for 9b30467, it gave PASS 4659/4659 and selftest 13/13. No more `[skip ci]`.
+
+## F69 · 2026-12-24 · tempo marks, and a new tempo inside the piece
+
+`tempo 4=112 "Allegretto"`, `tempo "Andante"` and `C5/2 tempo 60 D`. `Piece.tempo` is an exact number; `tempo_mark` and `tempo_changes` are new (invariant 19). The MIDI file has one tempo event for each change, the timeline of `zy-wasm` lists the tempos with their seconds, and Spotlight follows them (new browser test). A new file, `expected.tempo`, says when each note starts in seconds; the oracle works the seconds out from the page and from the MIDI file separately (layer `5-tempo`).
+
+- **Decided here, because the contract does not say:** `tempo 112 "Allegretto"` is an error (write `tempo 4=112 "Allegretto"`); a tempo written before the first note is the piece's tempo, and an error if the header has one too; a new tempo may stand before a note a tie holds; every tempo is 4 to 999 quarters a minute, as before; grace notes played before the beat keep the old tempo.
+- **Found with random pieces:** a tempo in the middle of a note the top staff holds. Moving there with `<backup>` made the engraver draw the mark above the wrong instrument and music21 misplace grace notes. It is now written before the held note with an `<offset>`.
+- **More than the fixtures:** 413 random pieces with tempo changes have the same notes and seconds from the score and from the MIDI file.
+- **For F70:** `000-harness-broken-tempo` uses `rit` and `a-tempo`, which are still errors, so other layers catch it too. Once `rit` works, confirm that `5-tempo` alone catches it. Until then the proof is by hand: 052d with the seconds of a constant tempo is caught by `5-tempo` alone.
+- **The listening check** in `tools/verify.py` takes its moments from all the tempos of the score (Q15, approved by Marshall).

@@ -120,9 +120,12 @@ piece       = { NL } { header_item NL { NL } } ( { top_item { NL } } | { staff_l
 
 header_item = "title" STRING
             | "time"  FRACTION                 (* time 3/4 *)
-            | "tempo" INT                      (* tempo 100, quarter notes per minute *)
+            | TEMPO
             | "ornaments" ( "baroque" | "modern" )   (* 0.7; R21 *)
             | "part"  NAME NAME ;              (* part pno piano: a part name and an instrument *)
+
+TEMPO       = "tempo" ( INT | BEAT "=" INT [ STRING ] | STRING ) ;   (* tempo 100, quarter notes per minute; from 0.9 also tempo 4.=60, tempo 4=112 "Allegretto" and tempo "Andante"; R29 *)
+BEAT        = "2" | "2." | "4" | "4." | "8" | "8." ;                 (* no space around the "=" *)
 
 top_item    = key_scope | block ;
 key_scope   = "key" NOTE MODE "{" { NL } { block { NL } } "}" ;   (* the NOTE is a tonic: no octave or length *)
@@ -132,7 +135,7 @@ block       = "block" [ range ] "{" { NL } { staff_line } "}" ;
 range       = INT [ ".." INT ] ;                  (* block 1..8, or block 9 *)
 staff_line  = staff_ref ":" bar { "|" bar } [ "|" ] NL { NL } ;
 staff_ref   = NAME [ "." NAME ] ;                 (* pno.rh, or vln for a one-staff part *)
-bar         = { HAIRPIN "{" bar { "|" bar } "}" | [ DYNAMIC ] ( [ grace ] ( NOTE | chord | NAME [ LENGTH ] { ORNAMENT | MARK } [ "~" ] ) | REST ) } ;                   (* REST: r, r/4, or R (a whole bar, alone in its bar); an empty bar is still a checker error (E0403). A "(" may stand before a NOTE, chord or NAME and a ")" after one: a slur may cross any of these, so it is not a rule of its own (0.9, R28) *)
+bar         = { HAIRPIN "{" bar { "|" bar } "}" | [ TEMPO ] [ DYNAMIC ] ( [ grace ] ( NOTE | chord | NAME [ LENGTH ] { ORNAMENT | MARK } [ "~" ] ) | REST ) } ;                   (* REST: r, r/4, or R (a whole bar, alone in its bar); an empty bar is still a checker error (E0403). A "(" may stand before a NOTE, chord or NAME and a ")" after one: a slur may cross any of these, so it is not a rule of its own (0.9, R28). TEMPO and DYNAMIC may come in either order, and TEMPO may also stand before a REST (0.9, R29) *)
 chord       = "[" NOTE { NOTE } "]" [ LENGTH ] { ORNAMENT | MARK } [ "~" ] ;   (* [G3 B D4]/2. ; each NOTE has no length, no ORNAMENT and no MARK, but may have its own FINGERING (0.8); 0.5 *)
 grace       = "acciaccatura" "{" NOTE { NOTE } "}"        (* one to eight notes, with no ORNAMENT; 0.7, R19 *)
             | "appoggiatura" "{" NOTE "}" ;               (* 0.7, R20; no NOTE in the braces has a "~" *)
@@ -213,6 +216,7 @@ The resolver and checker walk the tree and enforce the rules that a context-free
 | R26 | Dynamics (0.9). `ppp pp p mp mf f ff fff`, a word of its own in the bar, before the note, chord, rest or grace notes it starts on. It lasts until the next one, through barlines, blocks and key changes. The MIDI loudness is 30, 40, 52, 66, 80, 96, 112, 127, to which the marks of R25 add; before the first dynamic a part plays at `mf`. **Whose it is:** the part's. In a piano, one written in either hand sets both from that moment; when both hands have one at the same moment, each takes its own. `p:rh` on the right hand's line or `p:lh` on the left hand's sets that hand alone, until the next plain dynamic in either line (Q10 of 0.9). `rh` and `lh` are not reserved words. **Score:** below the staff, which in a piano is between the two; the same dynamic in both hands prints once; two different ones at one moment, and one for one hand, print above the right hand's staff or below the left hand's. Errors: E0219 (nothing after it in its bar, unless it is where a hairpin ends; a second one in the same place; inside a chord or grace braces, or between grace notes and their note; `:rh` or `:lh` on a part with one staff or on the other hand's line; a length or tie on it; before a note that a tie holds, which does not start there), E0120 (`!p`) | `p C5/4 D f E F`; `pno.rh: p:rh C5/1` |
 | R27 | Hairpins (0.9). `cresc { … }` and `dim { … }` around the notes, barlines too, closed on the same line of text. Each note's loudness goes evenly with its place, rounded down, from the dynamic in force to the one that starts where the hairpin ends; that may stand right after the `}`, before a barline (`} pp \|`) or at the end of the line (`dim { C5/4 D E F } pp`), where no note need follow (Q14 of 0.9); at the end of the piece both are drawn inside the last bar. If there is none, or it goes the other way, the hairpin ends one word further (`f` after `mf`), stays there, and a written dynamic then starts suddenly. **Whose it is:** as R26: a hairpin in either hand is for both, and `cresc:rh { }` for one. When the hands have different hairpins that overlap, each follows its own, from its own dynamic. A dynamic that one hand writes inside the other hand's hairpin is for the writing hand alone; the other goes on. **Score:** placed like the dynamics; it ends before a barline it reaches. A tied note may stand at either end; notes held through it do not change. `cresc` and `dim` are special only here, so a chord may still have the name. Errors: E0220 (no braces, not closed on its line, empty, inside another, between grace notes and their note, or misspelled such as `decresc`), E0219 (a dynamic inside the braces; a wrong hand) | `p cresc { C5/4 D E F } \| f G5/1` is 52, 63, 74, 85, 96 |
 | R28 | Slurs (0.9). `(` before the first note and `)` after the last, over barlines and blocks: it may close on a later line of the same staff. Two notes or more; it starts and ends on a note or chord, on tied notes the first of the tie and the last, and may hold rests, grace notes, dynamics and hairpins, which it may overlap in any way. One slur at a time on a staff. `)` comes after all the marks of its note. **Sound:** the notes inside last until the next, as they do without a slur; the last one ends early by a quarter of its last written length, at most 1/8 of a second, unless it has a staccato, portato or tenuto, which then decides. In a slur of exactly two notes the second is 8 softer; tied notes count as one. A staccato under a slur sounds as portato. **Score:** no side is written; each hand of a piano numbers its own slurs. Errors: E0218, E0120 (a mark after the `)`), E0109 (a `~` after it) | `(E5/4 D)`: the D sounds 3/16, at 72; `(C5/2 D \| E5/1)` |
+| R29 | Tempo (0.9). **In the header:** `tempo 112` counts quarter notes a minute and prints nothing. `tempo 4=112` prints the beat and the number, `tempo 4=112 "Allegretto"` the word too; the beat is `2`, `4` or `8`, dotted or not, so `tempo 4.=60` is 90 quarters. `tempo "Andante"` prints the word and plays at its usual number, which the hint H0203 says: Largo 50, Larghetto 63, Adagio 70, Andante 92, Moderato 108, Allegretto 116, Allegro 138, Vivace 160, Presto 184; the first word decides, in capitals or not, and an unknown one plays at 120. A word beside a plain number (`tempo 112 "Allegretto"`) is an error, because the beat would be unsaid. Every tempo is 4 to 999 quarters a minute. **Inside the piece:** the same words in a bar, before the note, rest or grace notes they start on; there `tempo 60` prints too. A new tempo is for everyone and is written once, on any staff; it lasts until the next one. It may stand before a note that a tie holds. At the very start of the piece it is the piece's own tempo, so it cannot stand beside a header `tempo`. **Sound:** grace notes played before the beat keep the tempo before it; those on the beat, and ornaments, take the new one. **Score:** above the top staff, whichever staff it is written on. Errors: E0202 and E0205 (the header line's shape and range), E0203 (a second header line), E0221 (in a bar: no number, a wrong shape or range, nothing after it in the bar, a second one in one place, inside a chord, after the grace notes, with `:rh`), E0327 (two staves at one moment) | `tempo 4=112 "Allegretto"`; `C5/2 tempo 60 D` |
 | R12 | A part whose instrument has two staves (the piano) is written with one line per staff, `pno.rh:` and `pno.lh:`; a bare `pno:` or an unknown staff is an error. A staff left out of a block rests, as in R5. In the score the two staves are one part (a grand staff); in the sound they are one track | `pno:` alone; `pno.ll:` |
 | R11 | A note that is the last in its bar and runs past the barline, but not past the whole of the next bar, is split at the barline and tied, each side written with the fewest notes that add up exactly; the held part counts first in the next bar, and the hint H0401 says how to write the tie. A note in the last bar of a line, one that would pass two barlines, a rest, or a note that starts at or after the barline is a bar-length error as before (0.4) | `time 3/4` ⏎ `C4/4 D/2. \| E/2` (H0401); `C4/1. \| D/2` in 2/4 (E0402) |
 
@@ -298,6 +302,7 @@ In MusicXML a printed sign is an explicit `<accidental>` element; the pitch itse
 | E0218 | error | a slur never closed, closed twice, inside another, or on one note; one that starts or ends on a rest, on grace notes or on the wrong note of a tie, inside a chord's brackets or grace braces; a `(` after its first note (`C5/4( D)`), or a `(` or `)` with no note beside it in its bar | 0.9 |
 | E0219 | error | a dynamic with no note after it in the bar and no hairpin that ends there, or before a note held by a tie; two in one place; one inside a chord or grace braces, or after the grace notes; a `:rh` or `:lh` that is not its line's hand; one inside a hairpin | 0.9 |
 | E0220 | error | `cresc` or `dim` without braces, not closed on its line, empty, inside another hairpin, between grace notes and their note, or misspelled | 0.9 |
+| E0221 | error | a `tempo` in a bar that is written wrongly: no number, a beat that is not one, out of range, a capital, a hand; with no note or rest after it in the bar; two in one place; inside a chord or after the grace notes; or at the start of a piece whose header has a tempo | 0.9 |
 | E0320 | error | grace notes with no note, chord, `q` or name after them in their bar | 0.7 |
 | E0321 | error | a tie that would pass over grace notes | 0.7 |
 | E0322 | error | an appoggiatura without a length before a note too short to lean on (a 64th) | 0.7 |
@@ -305,6 +310,7 @@ In MusicXML a printed sign is an explicit `<accidental>` element; the pitch itse
 | E0324 | error | an ornament, or (0.9) an accent, `!sfz` or tenuto, on a note held by a tie | 0.8 |
 | E0325 | error | a finger for an instrument other than the piano | 0.8 |
 | E0326 | error | staccato or portato on a note that is tied on | 0.9 |
+| E0327 | error | two staves that change the tempo at the same moment | 0.9 |
 | E0314 | error | a line names a two-staff part without a staff (`pno:` for a piano) | 0.5 |
 | E0315 | error | a line names a staff the part does not have (`pno.ll:`) | 0.5 |
 | E0313 | error | a tie with no note to join: the line or block ends, or a rest or `R` follows | 0.4 |
@@ -312,6 +318,7 @@ In MusicXML a printed sign is an explicit `<accidental>` element; the pitch itse
 | E0505 | error | a chord name's `bass` would put a note below C0 | 0.7 |
 | E0506 | error | an ornament whose neighbour note the chord already holds, or that a chord a trill is tied into holds | 0.8 |
 | H0401 | hint | the last note of a bar ran past the barline and was split and tied into the next bar | 0.4 |
+| H0203 | hint | a tempo word without a number, and the number it plays at | 0.9 |
 
 ## Core IR
 
@@ -322,10 +329,17 @@ The Core IR is the piece with every shorthand resolved: no carried octaves, no k
 ```rust
 pub struct Piece {
     pub title: Option<String>,
-    pub tempo: Tempo,                    // quarter notes per minute; a time map from 0.9
+    pub tempo: Ratio,                    // quarter notes per minute, exact: `tempo 8=75` is 75/2; a whole one is a plain number in the JSON
+    pub tempo_mark: Option<TempoMark>,   // 0.9, R29; what the score prints for it
+    pub tempo_changes: Vec<TempoChange>, // 0.9, R29; left out of the JSON when empty (invariant 19)
     pub ornaments: OrnamentStyle,        // Baroque (the default, left out of the JSON) or Modern; 0.7
     pub parts: Vec<Part>,
 }
+
+pub struct TempoMark { pub word: Option<String>, pub metronome: Option<Metronome> }   // 0.9
+pub struct Metronome { pub beat: Duration, pub per_minute: u32 }
+pub struct TempoChange { pub at: Ratio, pub kind: TempoKind }
+pub enum TempoKind { Tempo { tempo: Ratio, mark: TempoMark } }                        // F70 adds the gradual ones
 
 pub struct Part { pub id: PartId, pub instrument: Instrument, pub staves: Vec<Staff> }
 
@@ -428,6 +442,7 @@ pub struct Duration { pub base: Base, pub dots: u8 }       // Base: 1, 2, 4 … 
 16. A staff's `dynamics` are in order, one at a time, each at a time where an event of that staff starts or a hairpin of it ends; `one_hand` only on a part with two staves (0.9).
 17. A staff's `hairpins` are in order, each longer than nothing, inside the staff, and do not overlap; `one_hand` only on a part with two staves (0.9).
 18. A slur's `first` and `last` are two different notes or chords of its staff, in order, and a staff's slurs are in order and do not overlap (0.9).
+19. `tempo_changes` are in order, one at a time, after the start of the piece and before its end; every tempo is 4 to 999 quarter notes a minute (0.9).
 
 **CS concept: immutability and pure functions.** Once built, a Core IR value is never changed; every transformation returns a new value. This is the coding rule taken from the study of Overtone and Leipzig, and it makes the two output steps independent and safe to test.
 
@@ -518,7 +533,15 @@ A valid Core IR has two meanings, a score and a sound, defined as two functions 
 \text{key}(\text{letter}, \text{alter}, \text{octave}) = 12 \cdot (\text{octave} + 1) + \text{step}(\text{letter}) + \text{alter}
 ```
 
-where step is C 0, D 2, E 4, F 5, G 7, A 9, B 11. So F-sharp 4 is 12 × 5 + 5 + 1 = 66, and G9 is 127, the highest MIDI note.
+From 0.9 the tempo may change (R29). With changes at times t₁ < t₂ < … to tempos T₁, T₂, …, and T₀ from t₀ = 0, the seconds at t in the stretch that begins at tₖ add up the stretches before it:
+
+```latex
+\text{seconds}(t) = \sum_{i<k} (t_{i+1} - t_i) \cdot \frac{240}{T_i} + (t - t_k) \cdot \frac{240}{T_k}
+```
+
+Places in ticks do not change; the MIDI file has one tempo event for each change.
+
+In the key number, step is C 0, D 2, E 4, F 5, G 7, A 9, B 11. So F-sharp 4 is 12 × 5 + 5 + 1 = 66, and G9 is 127, the highest MIDI note.
 
 **MIDI ticks.** A MIDI file counts time in ticks per quarter note (PPQ). Exact fractions only survive if every event lands on a whole tick. With lengths down to a double-dotted 64th note, the smallest step is 1/256 of a whole note, which 480 ticks per quarter cannot hold exactly. The proposed default is **960** ticks per quarter (3,840 per whole note): every 0.x length lands on a whole tick, and so will triplets and quintuplets later. The worked example above uses 480 only for readability.
 

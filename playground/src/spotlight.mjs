@@ -5,6 +5,12 @@ const SVG = "http://www.w3.org/2000/svg";
 const EPS = 1e-4; // quarter notes; Verovio rounds its times
 const USER_MOVES = ["wheel", "touchmove", "pointerdown", "keydown"];
 
+/** Where the music is after `seconds`, in quarter notes, through every tempo of the piece. */
+function quartersAt(tempos, seconds) {
+  const { start, seconds: from, quarter } = tempos.findLast((t) => t.seconds <= seconds) ?? tempos[0];
+  return start + (seconds - from) / quarter;
+}
+
 /** The notes sounding at `now`. A grace note takes its time from the notes beside it. */
 function soundingAt(notes, now) {
   const active = notes.filter((n) => n.start <= now && now < n.end);
@@ -88,7 +94,7 @@ export class Spotlight {
       this.#clear();
       return;
     }
-    const now = this.#player.position / this.#timeline.quarter + EPS;
+    const now = quartersAt(this.#timeline.tempos, this.#player.position) + EPS;
     this.#printed ??= this.#readScore();
     const words = soundingAt(this.#timeline.notes, now);
     const ids = soundingAt(this.#printed, now).map((n) => n.id);

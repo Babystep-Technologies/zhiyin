@@ -137,6 +137,7 @@ def notes_from_musicxml(xml: Path, modern: bool = False) -> list[dict]:
     # music21 renames parts after their part-name, so take the ids from the file itself, in order.
     part_ids = staff_names(ET.parse(xml).getroot())
     all_rests = rests_from_musicxml(xml) if modern else []
+    tempos = tempos_of(xml)
     rows = []
     for part, staff in zip(score.parts, part_ids):
         # A chord is read as one note per pitch, low to high as written (contract 0.5, D10); each
@@ -149,7 +150,7 @@ def notes_from_musicxml(xml: Path, modern: bool = False) -> list[dict]:
             for single in (n.notes if n.isChord else [n]):
                 single.editorial.written_at = where[1]
                 notes.append((single, where))
-        notes = time_graces(notes, tempo_of(xml), printed_graces(xml).get(staff, []), modern, [r for r in all_rests if r["staff"] == staff])
+        notes = time_graces(notes, tempos, printed_graces(xml).get(staff, []), modern, [r for r in all_rests if r["staff"] == staff])
         signs = printed.get(staff, [])
         ornaments = printed_ornaments(xml).get(staff, [])
         touches = printed_touches(xml).get(staff, [])
@@ -162,7 +163,7 @@ def notes_from_musicxml(xml: Path, modern: bool = False) -> list[dict]:
             # D3), which an ornament then fills.
             touch = {t for t, _ in touches[i]} if i < len(touches) else set()
             touch |= slurs[i] if i < len(slurs) else set()
-            cut = early(length, touch, tempo_of(xml))
+            cut = early(length, touch, tempo_at(tempos, n.editorial.written_at + Fraction(n.quarterLength) / 4, ends=True))
             # A note that continues a tie is the same sound as the note before it (contract 0.4,
             # T6): one row, from the first piece's start, as long as all the pieces together.
             if n.tie is not None and n.tie.type in ("stop", "continue") and rows:
@@ -195,7 +196,7 @@ def notes_from_musicxml(xml: Path, modern: bool = False) -> list[dict]:
             if i < len(ornaments) and ornaments[i] is not None:
                 row["ornament"] = ornaments[i]
             rows.append(row)
-    return play_ornaments(rows, tempo_of(xml), bar_starts(xml), modern)
+    return play_ornaments(rows, tempos, bar_starts(xml), modern)
 
 
 def bar_starts(xml: Path) -> list[tuple[Fraction, int]]:
@@ -338,7 +339,7 @@ LEVELS = {"ppp": 30, "pp": 40, "p": 52, "mp": 66, "mf": 80, "f": 96, "ff": 112, 
 
 
 def directions_from_musicxml(xml: Path) -> list[tuple]:
-    """Every dynamic and both ends of every hairpin of the score (contract 0.9, D14), read straight
+    """Every dynamic, tempo word (its spaces as `_`), metronome mark and both ends of every hairpin of the score (contract 0.9, D14), read straight
     from the XML: the staff it
     stands at, the bar, where it is in whole notes, the word and its side."""
     rows = []
@@ -361,6 +362,14 @@ def directions_from_musicxml(xml: Path) -> list[tuple]:
                     staff = part.get("id")
                     if multi:
                         staff += ".rh" if (child.findtext("staff") or "1") == "1" else ".lh"
+                    for mark in child.findall("direction-type/*"):
+                        if mark.tag == "words":
+                            name = "_".join(mark.text.split())
+                        elif mark.tag == "metronome":
+                            name = f"{BEATS[mark.findtext('beat-unit')]}{'.' * len(mark.findall('beat-unit-dot'))}={mark.findtext('per-minute')}"
+                        else:
+                            continue
+                        rows.append((staff, int(measure.get("number")), Fraction(pos + sounding_offset(child), 4 * divisions), name, child.get("placement") or "unplaced"))
                     for word in child.findall("direction-type/dynamics/*"):
                         if word.tag != "sfz":
                             rows.append((staff, int(measure.get("number")), Fraction(pos, 4 * divisions), word.tag, child.get("placement") or "unplaced"))
@@ -422,7 +431,7 @@ def level_at(directions: list[tuple], staff: str, at: Fraction) -> int:
     return LEVELS[level]
 
 
-def early(length: Fraction, touch: set[str], tempo: int) -> Fraction:
+def early(length: Fraction, touch: set[str], tempo: Fraction) -> Fraction:
     """How much earlier a note ends (contract 0.9, D2, D8): a staccato keeps half, a portato, which a
     staccato under a slur is too, three quarters; the end of a slur gives up a quarter, but at most
     1/8 of a second. In whole MIDI ticks, and at least one of them is kept."""
@@ -434,7 +443,7 @@ def early(length: Fraction, touch: set[str], tempo: int) -> Fraction:
     elif touch & {"staccato", "portato"}:
         kept = 3 * ticks // 4
     elif "lift" in touch:
-        eighth_of_a_second = Fraction(tempo * TICKS_PER_WHOLE, 4 * 60 * 8)
+        eighth_of_a_second = tempo * TICKS_PER_WHOLE / (4 * 60 * 8)
         kept = int(ticks - min(Fraction(ticks, 4), eighth_of_a_second))
     else:
         return Fraction(0)
@@ -447,7 +456,7 @@ def louder(touch: set[str], level: int = PLAIN) -> int:
     return min(127, level + sum(more.get(t, 0) for t in touch))
 
 
-def play_ornaments(rows: list[dict], tempo: int, bars: list[tuple[Fraction, int]], modern: bool) -> list[dict]:
+def play_ornaments(rows: list[dict], tempos: list, bars: list[tuple[Fraction, int]], modern: bool) -> list[dict]:
     """The notes each ornament stands for, in place of the note it is printed on (contract 0.8, D4, D6, D7).
 
     A mordent is the note, the one below, the note; a prall the same with the one above. The first
@@ -465,13 +474,14 @@ def play_ornaments(rows: list[dict], tempo: int, bars: list[tuple[Fraction, int]
             out.append(row)
             continue
         ticks = int(row["length"] * TICKS_PER_WHOLE)
+        tempo = tempo_at(tempos, row["start"])
         main = midi_of(*row["pitch"])
         if ornament["kind"] in ("mordent", "prall"):
-            each = min(tempo * (TICKS_PER_WHOLE // 4) // 960, ticks // 2 // 2)
+            each = min(int(tempo * (TICKS_PER_WHOLE // 4) / 960), ticks // 2 // 2)
             other = ornament["below"] if ornament["kind"] == "mordent" else ornament["above"]
             played = [(main, each), (other, each), (main, ticks - 2 * each)]
         elif ornament["kind"] == "turn":
-            each = min(tempo * (TICKS_PER_WHOLE // 4) // 720, ticks // 4)
+            each = min(int(tempo * (TICKS_PER_WHOLE // 4) / 720), ticks // 4)
             played = [(ornament["above"], each), (main, each), (ornament["below"], each), (main, ticks - 3 * each)]
         else:
             seconds = Fraction(ticks, TICKS_PER_WHOLE // 4) * 60 / tempo
@@ -491,10 +501,95 @@ def play_ornaments(rows: list[dict], tempo: int, bars: list[tuple[Fraction, int]
     return out
 
 
-def tempo_of(xml: Path) -> int:
-    """Quarter notes per minute, from the score's first `<sound tempo>` (120 when absent)."""
-    sound = ET.parse(xml).getroot().find(".//sound[@tempo]")
-    return int(float(sound.get("tempo"))) if sound is not None else 120
+BEATS = {"half": 2, "quarter": 4, "eighth": 8}
+
+
+def sounding_offset(direction) -> int:
+    """How many divisions after its place in the file a direction stands. One that does not say
+    `sound` only moves the drawing."""
+    offset = direction.find("offset")
+    return int(offset.text) if offset is not None and offset.get("sound") == "yes" else 0
+
+
+def tempos_of(xml: Path) -> list[tuple[Fraction, Fraction]]:
+    """Every tempo of the score (contract 0.9, D9, D10): where it starts, in whole notes, and its
+    quarter notes per minute, from `<sound tempo>`, whichever part it stands in; 120 without one. A
+    metronome mark that says another number than its sound is wrong, and is reported."""
+    found: dict[Fraction, Fraction] = {}
+    for part in ET.parse(xml).getroot().iter("part"):
+        divisions, measure_start = 1, 0
+        for measure in part.findall("measure"):
+            pos = longest = measure_start
+            for child in measure:
+                if child.tag == "attributes":
+                    divisions = int(child.findtext("divisions") or divisions)
+                elif child.tag == "backup":
+                    pos -= int(child.findtext("duration"))
+                elif child.tag == "forward" or (child.tag == "note" and child.find("chord") is None):
+                    pos += int(child.findtext("duration") or 0)
+                sound = child if child.tag == "sound" else child.find("sound")
+                at = Fraction(pos + sounding_offset(child), 4 * divisions)
+                if sound is not None and sound.get("tempo"):
+                    found[at] = Fraction(sound.get("tempo"))
+                for mark in child.findall("direction-type/metronome"):
+                    beat = Fraction(4, BEATS[mark.findtext("beat-unit")]) * (2 - Fraction(1, 2 ** len(mark.findall("beat-unit-dot"))))
+                    if beat * int(mark.findtext("per-minute")) != found.get(at):
+                        raise ValueError(f"the metronome mark at {at} does not say the tempo that sounds, {found.get(at)}")
+                longest = max(longest, pos)
+            measure_start = longest
+    return sorted(({Fraction(0): Fraction(120)} | found).items())
+
+
+def tempo_at(tempos: list[tuple[Fraction, Fraction]], at: Fraction, ends: bool = False) -> Fraction:
+    """The tempo of what starts at `at`; with `ends`, of what ends there, where a new one that starts
+    at `at` does not count yet."""
+    return [q for start, q in tempos if start < at or (start == at and not ends)][-1] if at > 0 else tempos[0][1]
+
+
+def seconds_at(tempos: list[tuple[Fraction, Fraction]], at: Fraction) -> float:
+    """When `at` sounds, in seconds from the start."""
+    total = Fraction(0)
+    for i, (start, quarters) in enumerate(tempos):
+        end = min(at, tempos[i + 1][0]) if i + 1 < len(tempos) else at
+        total += max(Fraction(0), end - start) * 4 * 60 / quarters
+    return float(total)
+
+
+def tempos_of_midi(mid: Path) -> list[tuple[Fraction, Fraction]]:
+    """The same from the MIDI file's tempo track."""
+    import mido
+
+    found, now = {}, 0
+    for msg in mido.MidiFile(str(mid)).tracks[0]:
+        now += msg.time
+        if msg.type == "set_tempo":
+            found[Fraction(now, TICKS_PER_WHOLE)] = Fraction(60_000_000, msg.tempo)
+    return sorted(({Fraction(0): Fraction(120)} | found).items())
+
+
+def check_tempo(fixture: Path, out: Path) -> dict:
+    """expected.tempo: `start seconds`, needed in every piece whose tempo changes (contract 0.9, section
+    6). The score's tempos and the MIDI file's tempo track must both agree with it, to a thousandth
+    of a second."""
+    xml, mid, path = out / "score.musicxml", out / "score.mid", fixture / "expected.tempo"
+    if not (xml.exists() and mid.exists()):
+        return result("5-tempo", not path.exists(), "expected.tempo exists but there is no score" if path.exists() else "")
+    try:
+        both = [("score", tempos_of(xml)), ("MIDI file", tempos_of_midi(mid))]
+    except ValueError as e:
+        return result("5-tempo", False, str(e))
+    if not path.exists():
+        changes = any(len(tempos) > 1 for _, tempos in both)
+        return result("5-tempo", not changes, "the tempo changes but expected.tempo is missing" if changes else "")
+    problems = []
+    for line in path.read_text().splitlines():
+        if line.strip() and not line.startswith("#"):
+            start, want = line.split()
+            for what, tempos in both:
+                got = seconds_at(tempos, Fraction(start))
+                if abs(got - float(want)) > 0.001:
+                    problems.append(f"{what}: {start} is at {got:.3f} s, expected {want}")
+    return result("5-tempo", not problems, "\n".join(problems[:8]))
 
 
 def printed_graces(xml: Path) -> dict[str, list[tuple[bool, Fraction]]]:
@@ -524,7 +619,7 @@ def modern_ornaments(fixture: Path) -> bool:
     return json.loads((fixture / "input.ir.json").read_text()).get("ornaments") == "modern"
 
 
-def time_graces(notes: list, tempo: int, printed: list, modern: bool, rests: list) -> list:
+def time_graces(notes: list, tempos: list, printed: list, modern: bool, rests: list) -> list:
     """When grace notes sound (contract 0.7, D6), worked out here from the score alone.
 
     A grace note has no time in the bar, so music21 gives it length 0 at its main note's offset.
@@ -568,14 +663,16 @@ def time_graces(notes: list, tempo: int, printed: list, modern: bool, rests: lis
             else:
                 source = length
             first = int(source * TICKS_PER_WHOLE)
-            each = tempo * ticks_per_quarter // 960
+            # Before the beat the old tempo still holds, on the beat a new one that starts there.
+            tempo = tempo_at(tempos, start, ends=bool(before))
+            each = int(tempo * ticks_per_quarter / 960)
             if len(waiting) * each > first // 2:
                 each = (first // 2) // len(waiting)
             if before and each == 0:
                 # No time to borrow: on the beat, from the main note (contract 0.7, section 8, Q13).
                 before = False
                 first = int(length * TICKS_PER_WHOLE)
-                each = min(tempo * ticks_per_quarter // 960, (first // 2) // len(waiting))
+                each = min(int(tempo_at(tempos, start) * ticks_per_quarter / 960), (first // 2) // len(waiting))
             step = group[0][1] if long else Fraction(each, TICKS_PER_WHOLE)
             if before:
                 total = len(waiting) * step
@@ -856,7 +953,7 @@ def check_loudness(fixture: Path, out: Path) -> dict:
         return result("5-loudness", not path.exists(), "expected.loudness exists but there is no score" if path.exists() else "")
     midi = notes_from_midi(mid, loudness=True)
     marked = any(louder({t for t, _ in touch}) != PLAIN for notes in printed_touches(xml).values() for touch in notes)
-    marked = marked or any(LEVELS.get(word) != PLAIN for _, _, _, word, _ in directions_from_musicxml(xml))
+    marked = marked or any(LEVELS.get(word, PLAIN) != PLAIN or word in ("cresc", "dim") for _, _, _, word, _ in directions_from_musicxml(xml))
     marked = marked or any("softer" in slurred for notes in printed_slurs(xml).values() for slurred in notes)
     if not path.exists():
         if marked or any(n["loudness"] != PLAIN for n in midi):
@@ -954,7 +1051,7 @@ def check_directions(fixture: Path, out: Path) -> dict:
     xml, path = out / "score.musicxml", fixture / "expected.directions"
     got = sorted(directions_from_musicxml(xml)) if xml.exists() else []
     if not path.exists():
-        return result("5-directions", not got, "the score prints dynamics or hairpins but expected.directions is missing" if got else "")
+        return result("5-directions", not got, "the score prints dynamics, hairpins or tempos but expected.directions is missing" if got else "")
     expected = []
     for line in path.read_text().splitlines():
         if line.strip() and not line.startswith("#"):
@@ -1010,6 +1107,7 @@ def main() -> int:
     results.append(check_marks(fixture, out))
     results.append(check_loudness(fixture, out))
     results.append(check_directions(fixture, out))
+    results.append(check_tempo(fixture, out))
     results.append(check_diagnostics(fixture, out))
     if render:
         results.append(check_render(out))

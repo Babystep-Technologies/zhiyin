@@ -1,0 +1,5 @@
+# Contract 0.9, section 6, 052d-a-new-tempo.
+# staff   bar  start  length  pitch   (start counts from the beginning of the piece, in whole notes)
+melody 1 0 1/2 C5
+melody 1 1/2 1/2 D5
+melody 2 1 1 E5

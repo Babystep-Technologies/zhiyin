@@ -8,11 +8,12 @@
 //! letter in another octave after it was altered in the bar.
 
 use num_integer::Integer;
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::fmt::Write;
 use zy_ir::{
     ChordName, Clef, Duration, Event, EventKind, Finger, Hairpin, HairpinKind, Letter, Mark, Mode,
-    Part, Piece, Pitch, PitchClass, Place, RestStyle, Sign, Slur, Time, midi_channel,
+    Part, Piece, Pitch, PitchClass, Place, RestStyle, Sign, Slur, TempoKind, TempoMark, Time,
+    midi_channel,
 };
 
 /// Lowers a piece to a MusicXML 4.0 document.
@@ -55,6 +56,7 @@ pub fn write(piece: &Piece) -> String {
     out.push_str("  </part-list>\n");
 
     let divisions = divisions(piece);
+    let mut tempos = printed_tempos(piece);
     for part in &piece.parts {
         // A piano has two staves in one part (R12); every staff has the same bars and keys.
         let staff = &part.staves[0];
@@ -134,7 +136,7 @@ pub fn write(piece: &Piece) -> String {
                 prev_time_sig = Some(bar.time);
             }
             if bar.number == 1 {
-                let _ = writeln!(out, "      <sound tempo=\"{}\"/>", piece.tempo);
+                let _ = writeln!(out, "      <sound tempo=\"{}\"/>", decimal(piece.tempo));
             }
             for (si, staff) in part.staves.iter().enumerate() {
                 if si > 0 {
@@ -166,8 +168,15 @@ pub fn write(piece: &Piece) -> String {
                 // Tied-over notes that sound away from the key: they count as altered at the
                 // barline, so the next bar's first plain note of that letter gets a reminder.
                 let mut carried: HashSet<(Letter, i8)> = HashSet::new();
-                for slot in slots.iter().filter(|e| e.at >= bar.start && e.at < end) {
+                let in_bar = || slots.iter().filter(|e| e.at >= bar.start && e.at < end);
+                for slot in in_bar() {
                     // Before the grace notes, which are at their main note's time.
+                    // A tempo may change while the top staff holds a note: it stands before that
+                    // note, with the way to its place.
+                    let next = in_bar().map(|e| e.at).find(|at| *at > slot.at);
+                    while let Some(tempo) = tempos.pop_front_if(|t| t.at < next.unwrap_or(end)) {
+                        out.push_str(&tempo.direction(ticks(tempo.at - slot.at, divisions)));
+                    }
                     while let Some((_, _, direction)) =
                         directions[si].pop_if(|(at, _, _)| *at <= slot.at)
                     {
@@ -465,6 +474,82 @@ enum Order {
     HairpinEnd,
     Dynamic,
     HairpinStart,
+}
+
+/// One tempo to print: where it is, and its `<direction>` up to the place of an `<offset>` and from
+/// there on.
+struct PrintedTempo {
+    at: Time,
+    xml: [String; 2],
+}
+
+impl PrintedTempo {
+    /// The `<direction>`, `later` divisions after where it stands in the file. A reader starts the
+    /// new tempo there too.
+    fn direction(&self, later: i64) -> String {
+        let [before, after] = &self.xml;
+        match later {
+            0 => format!("{before}{after}"),
+            _ => format!("{before}<offset sound=\"yes\">{later}</offset>{after}"),
+        }
+    }
+}
+
+/// Every tempo the score prints, in order, by where it stands: above the top staff, whoever wrote it, because
+/// it is for everyone (contract 0.9, D10, D14).
+fn printed_tempos(piece: &Piece) -> VecDeque<PrintedTempo> {
+    let multi = piece.parts.first().is_some_and(|p| p.staves.len() > 1);
+    let staff = if multi { "<staff>1</staff>" } else { "" };
+    let print = |at: Time, mark: &TempoMark, sound: Option<Time>| {
+        let mut what = String::new();
+        if let Some(word) = &mark.word {
+            let word = escape(word);
+            // Engravers put the number right after the word.
+            let space = if mark.metronome.is_some() { " " } else { "" };
+            let _ = write!(
+                what,
+                "<direction-type><words font-weight=\"bold\">{word}{space}</words></direction-type>"
+            );
+        }
+        if let Some(m) = &mark.metronome {
+            let dots = "<beat-unit-dot/>".repeat(m.beat.dots.into());
+            let _ = write!(
+                what,
+                "<direction-type><metronome><beat-unit>{}</beat-unit>{dots}<per-minute>{}</per-minute></metronome></direction-type>",
+                type_name(m.beat.base),
+                m.per_minute
+            );
+        }
+        let sound = sound.map_or(String::new(), |tempo| {
+            format!("<sound tempo=\"{}\"/>", decimal(tempo))
+        });
+        PrintedTempo {
+            at,
+            xml: [
+                format!("      <direction placement=\"above\">{what}"),
+                format!("{staff}{sound}</direction>\n"),
+            ],
+        }
+    };
+    // The first bar says how fast it sounds whether anything prints or not.
+    let first = piece
+        .tempo_mark
+        .iter()
+        .map(|mark| print(Time::from_integer(0), mark, None));
+    let later = piece.tempo_changes.iter().map(|change| match &change.kind {
+        TempoKind::Tempo { tempo, mark } => print(change.at, mark, Some(*tempo)),
+    });
+    first.chain(later).collect()
+}
+
+/// A tempo as MusicXML writes one: `60`, `37.5`. Halves and quarters are all a beat can give.
+fn decimal(tempo: Time) -> String {
+    let hundredths = (tempo * 100).round().to_integer();
+    match (hundredths / 100, hundredths % 100) {
+        (whole, 0) => whole.to_string(),
+        (whole, rest) if rest % 10 == 0 => format!("{whole}.{}", rest / 10),
+        (whole, rest) => format!("{whole}.{rest:02}"),
+    }
 }
 
 /// How much earlier the last hairpin's end and the dynamic after it are drawn, when a part ends with

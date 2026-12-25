@@ -5,6 +5,6 @@
     "line": 2,
     "column": 1,
     "message": "the tempo is already set",
-    "help": "tempo changes arrive in 0.9"
+    "help": "to change it later, write it in a bar: `tempo 100 C4/4`"
   }
 ]

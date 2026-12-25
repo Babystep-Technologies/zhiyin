@@ -1,0 +1,3 @@
+# Contract 0.9, section 6, 052a-word-and-number.
+# staff   bar  start  length  pitch   (start counts from the beginning of the piece, in whole notes)
+melody 1 0 1 C5

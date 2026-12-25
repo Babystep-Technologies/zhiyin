@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0327",
+    "severity": "error",
+    "line": 3,
+    "column": 14,
+    "message": "`pno.rh` already changes the tempo here",
+    "help": "the tempo is for everyone, so write it once"
+  }
+]

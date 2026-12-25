@@ -6,7 +6,7 @@ Layers (see zhiyin-studio/loops/LOOP-DESIGN.md, section 6):
   3 snapshots       cargo test (tests/snapshots, via insta; never updated here)
   4 schema          MusicXML validates against the official XSD
   5 reader          music21 and mido read the outputs; they must equal expected.notes, and
-                    expected.rests, .names, .marks, .loudness and .directions where those exist
+                    expected.rests, .names, .marks, .loudness, .directions and .tempo where those exist
   6 diagnostics     diagnostics.json equals expected.diagnostics
   7 render          Verovio renders every score (skipped with --no-render)
   8 playground      browser tests P1-P7 in headless Chromium via Playwright
@@ -203,10 +203,10 @@ def check_sound_wav(d: Path, out: Path, wav: bytes) -> dict:
     layer = "5b-sound"
     try:
         left = read_wav(wav)[3]
-        tempo = json.loads((out / "ir.json").read_text())["tempo"]
+        tempos = oracle.tempos_of(out / "score.musicxml")
     except Exception as e:  # noqa: BLE001
         return {"layer": layer, "ok": False, "detail": f"cannot read the sound: {e}"}
-    seconds = lambda whole: float(whole) * 4 * 60 / tempo  # a whole note is four quarters
+    seconds = lambda whole: oracle.seconds_at(tempos, whole)
     notes = oracle.load_expected(d / "expected.notes")
     rests = oracle.load_expected_rests(d / "expected.rests") if (d / "expected.rests").exists() else []
     # A note softer than `mf` (80) may be as much quieter as its loudness number says: a sound's
@@ -220,7 +220,8 @@ def check_sound_wav(d: Path, out: Path, wav: bytes) -> dict:
         letter, alter, octave = n["pitch"]
         spelled = f"{letter}{'#' * alter}{'b' * -alter}{octave}"
         floor = NOTE_FLOOR * min(1, loudness.get((n["staff"], str(n["start"]), spelled), 80) / 80) ** 2
-        t, length = seconds(n["start"]), seconds(n["length"])
+        t = seconds(n["start"])
+        length = seconds(n["start"] + n["length"]) - t
         end = t + min(0.15, length)
         if end - (t + 0.05) < 0.02:
             continue  # too short to measure
@@ -228,10 +229,11 @@ def check_sound_wav(d: Path, out: Path, wav: bytes) -> dict:
         if loud < floor:
             problems.append(f"{n['staff']} bar {n['bar']}: the note at {t:.2f} s is not heard (loudness {loud:.4f}, needs {floor:.4f})")
     for r in rests:
-        t, length = seconds(r["start"]), seconds(r["length"])
+        t = seconds(r["start"])
+        length = seconds(r["start"] + r["length"]) - t
         if length < 0.4:
             continue
-        if any(seconds(n["start"]) < t + length and t < seconds(n["start"]) + seconds(n["length"]) for n in notes):
+        if any(seconds(n["start"]) < t + length and t < seconds(n["start"] + n["length"]) for n in notes):
             continue  # something else sounds in this rest
         loud = rms(left, t + 0.3, t + 0.4)
         if loud >= REST_CEILING:

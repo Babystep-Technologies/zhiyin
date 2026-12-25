@@ -1,0 +1,6 @@
+# Contract 0.9, section 6, 052f-a-mordent-after-it.
+# staff   bar  start  length  pitch   (start counts from the beginning of the piece, in whole notes)
+melody 1 0 1/4 C5
+melody 1 1/4 1/64 D5
+melody 1 17/64 1/64 C5
+melody 1 9/32 7/32 D5

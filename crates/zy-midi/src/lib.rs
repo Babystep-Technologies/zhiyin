@@ -6,7 +6,7 @@
 
 use zy_ir::{
     Duration, Event, EventKind, Level, Loudness, Mark, Ornament, OrnamentStyle, Piece, Pitch, Sign,
-    Slur, Time, is_struck, midi_channel,
+    Slur, TempoKind, Time, is_struck, midi_channel,
 };
 
 pub const TICKS_PER_QUARTER: i64 = 960;
@@ -46,6 +46,26 @@ fn to_ticks(t: Time) -> i64 {
     ticks.to_integer()
 }
 
+fn from_ticks(ticks: i64) -> Time {
+    Time::new(ticks, 4 * TICKS_PER_QUARTER)
+}
+
+fn floor(t: Time) -> i64 {
+    t.floor().to_integer()
+}
+
+/// The tempo track: each tempo with the tick it starts at, in whole microseconds per quarter note,
+/// the first one at 0. What starts before the next tempo keeps its own (contract 0.9, D10, D14).
+pub fn tempo_track(piece: &Piece) -> Vec<(i64, u32)> {
+    let micros = |tempo: Time| floor(Time::from_integer(60_000_000) / tempo) as u32;
+    let changes = piece.tempo_changes.iter().map(|change| match change.kind {
+        TempoKind::Tempo { tempo, .. } => (to_ticks(change.at), micros(tempo)),
+    });
+    std::iter::once((0, micros(piece.tempo)))
+        .chain(changes)
+        .collect()
+}
+
 /// The notes the MIDI file will contain, in track order, then time order.
 pub fn notes(piece: &Piece) -> Vec<MidiNote> {
     let (struck, ornaments) = written_notes(piece);
@@ -55,9 +75,12 @@ pub fn notes(piece: &Piece) -> Vec<MidiNote> {
     let mut out = Vec::new();
     for (index, note) in struck.into_iter().enumerate() {
         match ornaments.next_if(|(at, _)| *at == index) {
-            Some((_, ornament)) => {
-                out.extend(expand(piece.tempo, piece.ornaments, &note, ornament))
-            }
+            Some((_, ornament)) => out.extend(expand(
+                piece.tempo_at(from_ticks(note.start)),
+                piece.ornaments,
+                &note,
+                ornament,
+            )),
             None => out.push(note),
         }
     }
@@ -65,7 +88,7 @@ pub fn notes(piece: &Piece) -> Vec<MidiNote> {
 }
 
 /// The notes an ornament plays in place of `note`, which they fill exactly.
-fn expand(tempo: u32, style: OrnamentStyle, note: &MidiNote, ornament: Ornament) -> Vec<MidiNote> {
+fn expand(tempo: Time, style: OrnamentStyle, note: &MidiNote, ornament: Ornament) -> Vec<MidiNote> {
     let main = note.key;
     let key = |p: Option<Pitch>| p.map_or(main, |p| p.midi() as u8);
     let (above, below) = (key(ornament.above), key(ornament.below));
@@ -76,12 +99,12 @@ fn expand(tempo: u32, style: OrnamentStyle, note: &MidiNote, ornament: Ornament)
         Sign::Mordent => (vec![main, below], acciaccatura_ticks(tempo, 2, note.length)),
         // D7: at trill speed, or four equal notes when there is no time for that.
         Sign::Turn => {
-            let each = (i64::from(tempo) * TICKS_PER_QUARTER / 720).min(note.length / 4);
+            let each = floor(tempo * TICKS_PER_QUARTER / 720).min(note.length / 4);
             (vec![above, main, below], each)
         }
         // D6: as many equal notes as fit at 12 a second, ending on the main note.
         Sign::Trill => {
-            let most = note.length * 720 / (i64::from(tempo) * TICKS_PER_QUARTER);
+            let most = floor(Time::from_integer(note.length * 720) / (tempo * TICKS_PER_QUARTER));
             let (first, second, count) = match style {
                 // Starts on the note above: an even number, at least 4.
                 OrnamentStyle::Baroque => (above, main, (most / 2 * 2).max(4)),
@@ -164,13 +187,19 @@ pub fn written_notes(piece: &Piece) -> (Vec<MidiNote>, Vec<(usize, Ornament)>) {
                     let modern = piece.ornaments == OrnamentStyle::Modern
                         && !matches!(graces.first(), Some((_, Some(_))));
                     let count = graces.len() as i64;
+                    // Grace notes before the beat start, and the note before them ends, while the old
+                    // tempo still holds; on the beat the new one does (contract 0.9, D11).
+                    let (tempo_before, tempo_here) = (
+                        piece.tempo_before(event.at.time),
+                        piece.tempo_at(event.at.time),
+                    );
                     // Before the beat, if the event before has time to give: when the grace notes
                     // would round to nothing, they are played on the beat (Q13).
                     let lender = before
                         .take()
                         .filter(|_| modern && count > 0)
                         .map(|(notes, sounds)| {
-                            (notes, acciaccatura_ticks(piece.tempo, count, sounds))
+                            (notes, acciaccatura_ticks(tempo_before, count, sounds))
                         })
                         .filter(|&(_, each)| each > 0);
                     if let Some((notes, each)) = lender {
@@ -208,7 +237,7 @@ pub fn written_notes(piece: &Piece) -> (Vec<MidiNote>, Vec<(usize, Ornament)>) {
                                 to_ticks(written.value())
                             }
                             Some(_) => first_piece / 2,
-                            None => acciaccatura_ticks(piece.tempo, count, first_piece),
+                            None => acciaccatura_ticks(tempo_here, count, first_piece),
                         };
                         for (j, (pitch, _)) in graces.drain(..).enumerate() {
                             out.push(MidiNote {
@@ -263,7 +292,10 @@ pub fn written_notes(piece: &Piece) -> (Vec<MidiNote>, Vec<(usize, Ornament)>) {
                         Some(Mark::Staccato) if slurred.inside => Some(Early::Mark(Mark::Portato)),
                         Some(&mark) => Some(Early::Mark(mark)),
                         // The hand lifts at the end of a slur, unless the last note is held long.
-                        None if slurred.last && !held_tenuto => Some(Early::Lift(piece.tempo)),
+                        None if slurred.last && !held_tenuto => {
+                            let end = event.at.time + event.kind.length();
+                            Some(Early::Lift(piece.tempo_before(end)))
+                        }
                         None => None,
                     };
                     if let Some(why) = why {
@@ -299,7 +331,7 @@ enum Early {
     /// Staccato or portato.
     Mark(Mark),
     /// The end of a slur, at this many quarter notes a minute.
-    Lift(u32),
+    Lift(Time),
 }
 
 /// What is left of `ticks`, rounded down to a whole tick but never to nothing: half for staccato,
@@ -310,7 +342,7 @@ fn shortened(why: Early, ticks: i64) -> i64 {
         Early::Mark(Mark::Staccato) => ticks / 2,
         Early::Mark(Mark::Portato) => ticks * 3 / 4,
         Early::Mark(_) => ticks,
-        Early::Lift(tempo) => (ticks * 3 / 4).max(ticks - 2 * i64::from(tempo)),
+        Early::Lift(tempo) => (ticks * 3 / 4).max(floor(Time::from_integer(ticks) - tempo * 2)),
     }
     .max(1)
 }
@@ -374,8 +406,8 @@ fn loudness(level: u8, marks: &[Mark], softer: bool) -> u8 {
 /// which at `tempo` quarter notes per minute is exactly `tempo` ticks (960 per quarter); but a
 /// group never takes more than half of the note it takes its time from, `first_piece` ticks
 /// long. Rounded down to a whole tick.
-pub fn acciaccatura_ticks(tempo: u32, count: i64, first_piece: i64) -> i64 {
-    let each = i64::from(tempo) * TICKS_PER_QUARTER / 960;
+pub fn acciaccatura_ticks(tempo: Time, count: i64, first_piece: i64) -> i64 {
+    let each = floor(tempo * TICKS_PER_QUARTER / 960);
     let half = first_piece / 2;
     if count * each > half {
         half / count
@@ -398,10 +430,14 @@ pub fn end_tick(piece: &Piece) -> i64 {
 
 /// A readable dump of the file's musical content, for snapshots.
 pub fn dump(piece: &Piece) -> String {
-    let mut s = format!(
-        "ticks-per-quarter {TICKS_PER_QUARTER}\ntempo-us-per-quarter {}\n",
-        60_000_000 / piece.tempo
-    );
+    let mut s = format!("ticks-per-quarter {TICKS_PER_QUARTER}\n");
+    for (tick, us) in tempo_track(piece) {
+        // The first one reads as it did when a piece had only one.
+        s.push_str(&match tick {
+            0 => format!("tempo-us-per-quarter {us}\n"),
+            _ => format!("tempo-us-per-quarter {us} from {tick}\n"),
+        });
+    }
     for (i, part) in piece.parts.iter().enumerate() {
         s.push_str(&format!(
             "track {} channel {} program {}\n",
@@ -429,15 +465,16 @@ pub fn dump(piece: &Piece) -> String {
 pub fn write(piece: &Piece) -> Vec<u8> {
     let mut tracks: Vec<Vec<u8>> = Vec::new();
 
-    // Track 0: tempo and the first time signature.
+    // Track 0: the tempos and the first time signature.
     let mut conductor = Vec::new();
-    let us = 60_000_000 / piece.tempo;
-    push_meta(
-        &mut conductor,
-        0,
-        0x51,
-        &[(us >> 16) as u8, (us >> 8) as u8, us as u8],
-    );
+    let push_tempo = |track: &mut Vec<u8>, delta: i64, us: u32| {
+        let bytes = [(us >> 16) as u8, (us >> 8) as u8, us as u8];
+        push_meta(track, delta as u32, 0x51, &bytes);
+    };
+    let mut tempos = tempo_track(piece).into_iter();
+    if let Some((_, us)) = tempos.next() {
+        push_tempo(&mut conductor, 0, us);
+    }
     if let Some(bar) = piece
         .parts
         .first()
@@ -449,7 +486,12 @@ pub fn write(piece: &Piece) -> Vec<u8> {
     }
     // Every track ends with the score, not with its last note.
     let end = end_tick(piece);
-    push_meta(&mut conductor, end as u32, 0x2F, &[]);
+    let mut now = 0;
+    for (tick, us) in tempos {
+        push_tempo(&mut conductor, tick - now, us);
+        now = tick;
+    }
+    push_meta(&mut conductor, (end - now) as u32, 0x2F, &[]);
     tracks.push(conductor);
 
     let all = notes(piece);

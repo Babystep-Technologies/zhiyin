@@ -11,18 +11,19 @@
 
 use crate::syntax::{
     BarItem, BarRange, ChordSyntax, DynamicSyntax, File, GraceSyntax, Hand, MarkSyntax, NoteSyntax,
-    OrnamentSyntax, RepeatSyntax, RestSyntax, ScopeInfo, StaffLine,
+    OrnamentSyntax, RepeatSyntax, RestSyntax, ScopeInfo, StaffLine, TempoSpeed, TempoSyntax,
 };
 use crate::{Diagnostic, Severity, diagnostic, error};
 use std::collections::{HashMap, HashSet};
 use zy_ir::{
     Bar, ChordNote, Clef, Duration, Dynamic, Event, EventKind, Hairpin, HairpinKind, Instrument,
-    Key, KeySpan, Letter, Mark, Ornament, Part, Piece, Pitch, Position, RestStyle, Sign, Slur,
-    Span, Staff, Time, TimeSig, Voice, fmt_time, is_struck,
+    Key, KeySpan, Letter, Mark, Metronome, Ornament, Part, Piece, Pitch, Position, RestStyle, Sign,
+    Slur, Span, Staff, TempoChange, TempoKind, TempoMark, Time, TimeSig, Voice, fmt_time,
+    is_struck,
 };
 
 const DEFAULT_TIME: TimeSig = TimeSig { beats: 4, unit: 4 };
-const DEFAULT_TEMPO: u32 = 120;
+const DEFAULT_TEMPO: i64 = 120;
 
 /// Builds the piece with its hints, or returns no piece and the errors that prevent it.
 /// A file with no music (empty, or header lines only) compiles to nothing, with no
@@ -95,6 +96,8 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
     let mut events: Vec<Vec<Event>> = parts.iter().map(|_| Vec::new()).collect();
     let mut dynamics: Vec<Vec<Dynamic>> = vec![Vec::new(); parts.len()];
     let mut slurs: Vec<Vec<Slur>> = vec![Vec::new(); parts.len()];
+    // Every new tempo, with the staff it is written on: it is for all of them (0.9, D10).
+    let mut tempos: Vec<(Time, String, &TempoSyntax)> = Vec::new();
     // The slur still open on each staff: it may close on a later line (0.9, D7).
     let mut open_slurs: Vec<Option<OpenSlur>> = vec![None; parts.len()];
     let mut hairpins: Vec<Vec<Hairpin>> = vec![Vec::new(); parts.len()];
@@ -873,6 +876,36 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
             }
             // A `~` on the line's last note or chord has nothing to join.
             diags.extend(no_note_to_join(source, std::mem::take(&mut pending)));
+            for t in &line.tempos {
+                // None after an error in the line's bars, which are then not all timed.
+                let Some(place) = spans.iter().find(|s| s.0 == (t.bar, t.item)) else {
+                    continue;
+                };
+                let (at, tempo) = (place.1, &t.tempo);
+                let word = Span {
+                    start: tempo.span.start,
+                    end: tempo.span.start + "tempo".len() as u32,
+                };
+                if let Some((_, staff, _)) = tempos.iter().find(|other| other.0 == at) {
+                    diags.push(error(
+                        source,
+                        "E0327",
+                        word,
+                        format!("`{staff}` already changes the tempo here"),
+                        Some("the tempo is for everyone, so write it once".into()),
+                    ));
+                } else if at == Time::from_integer(0) && file.tempo.is_some() {
+                    diags.push(error(
+                        source,
+                        "E0221",
+                        word,
+                        "the piece starts here, and its `tempo` line sets the tempo already".into(),
+                        Some("keep one of the two".into()),
+                    ));
+                } else {
+                    tempos.push((at, line.staff.clone(), tempo));
+                }
+            }
             // A wrong tie is one mistake: a slur that ends on it is not another.
             let wrong_tie = diags[errors_before..]
                 .iter()
@@ -1037,6 +1070,36 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
         return Err(diags);
     }
 
+    // A tempo in the first bar, before its first note, is the tempo the piece starts at.
+    tempos.sort_by_key(|(at, _, _)| *at);
+    let starts = tempos.first().is_some_and(|t| t.0 == Time::from_integer(0));
+    let first = starts.then(|| tempos.remove(0).2);
+    let (tempo, tempo_mark) = match (&file.tempo, first) {
+        (_, Some(tempo)) => (speed(tempo), Some(printed_tempo(tempo))),
+        // On its header line, a number alone prints nothing (D9).
+        (Some(tempo), None) => {
+            let prints = !matches!(tempo.speed, TempoSpeed::Quarters(_));
+            (speed(tempo), prints.then(|| printed_tempo(tempo)))
+        }
+        (None, None) => (Time::from_integer(DEFAULT_TEMPO), None),
+    };
+    let written = file
+        .tempo
+        .iter()
+        .chain(first)
+        .chain(tempos.iter().map(|t| t.2));
+    hints.extend(written.filter_map(|t| tempo_word_hint(source, t)));
+    let tempo_changes = tempos
+        .iter()
+        .map(|(at, _, tempo)| TempoChange {
+            at: *at,
+            kind: TempoKind::Tempo {
+                tempo: speed(tempo),
+                mark: printed_tempo(tempo),
+            },
+        })
+        .collect();
+
     // With no errors, every bar was written out, so the numbers fit u32.
     let bars: Vec<Bar> = (1..next_bar as u32)
         .map(|n| Bar {
@@ -1048,7 +1111,9 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
         .collect();
     let piece = Piece {
         title: file.title.clone(),
-        tempo: file.tempo.unwrap_or(DEFAULT_TEMPO),
+        tempo,
+        tempo_mark,
+        tempo_changes,
         ornaments: file.ornaments.unwrap_or_default(),
         parts: {
             // A piano's two staves are one part (R12).
@@ -1090,6 +1155,70 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
             Some("this is a bug in zhiyin; please report it with the source that caused it".into()),
         )]),
     }
+}
+
+/// The tempo words zhiyin knows, with the usual number of quarter notes a minute (0.9, D9).
+const TEMPO_WORDS: [(&str, u32); 9] = [
+    ("largo", 50),
+    ("larghetto", 63),
+    ("adagio", 70),
+    ("andante", 92),
+    ("moderato", 108),
+    ("allegretto", 116),
+    ("allegro", 138),
+    ("vivace", 160),
+    ("presto", 184),
+];
+
+/// Quarter notes a minute for a tempo that is only a word: its first word decides, and one that is
+/// not known plays at the default.
+fn usual_tempo(words: &str) -> u32 {
+    let first: String = words.chars().take_while(|c| c.is_alphabetic()).collect();
+    let first = first.to_lowercase();
+    let known = TEMPO_WORDS.iter().find(|(word, _)| *word == first);
+    known.map_or(DEFAULT_TEMPO as u32, |(_, number)| *number)
+}
+
+/// Quarter notes a minute.
+fn speed(t: &TempoSyntax) -> Time {
+    match t.speed {
+        TempoSpeed::Quarters(n) => Time::from_integer(n.into()),
+        TempoSpeed::Beat(metronome) => metronome.quarters(),
+        TempoSpeed::Word => {
+            let word = t.word.as_ref().map_or("", |(word, _)| word);
+            Time::from_integer(usual_tempo(word).into())
+        }
+    }
+}
+
+/// What the score prints for it.
+fn printed_tempo(t: &TempoSyntax) -> TempoMark {
+    let quarter = Duration { base: 4, dots: 0 };
+    TempoMark {
+        word: t.word.as_ref().map(|(word, _)| word.clone()),
+        metronome: match t.speed {
+            TempoSpeed::Quarters(per_minute) => Some(Metronome {
+                beat: quarter,
+                per_minute,
+            }),
+            TempoSpeed::Beat(metronome) => Some(metronome),
+            TempoSpeed::Word => None,
+        },
+    }
+}
+
+/// H0203: which number a tempo word plays at.
+fn tempo_word_hint(source: &str, t: &TempoSyntax) -> Option<Diagnostic> {
+    let (word, at) = t.word.as_ref().filter(|_| t.speed == TempoSpeed::Word)?;
+    let number = usual_tempo(word);
+    Some(diagnostic(
+        source,
+        Severity::Hint,
+        "H0203",
+        *at,
+        format!("`{word}` has no number, so it plays at {number} quarter notes a minute"),
+        Some(format!("`tempo 4={number} \"{word}\"`")),
+    ))
 }
 
 /// R9: every pitch is at most G9, MIDI key 127 (E0501). The lowest pitch zhiyin

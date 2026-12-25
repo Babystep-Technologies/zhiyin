@@ -1,0 +1,3 @@
+part pno piano
+pno.rh: C5/1 | tempo 60 D5/1
+pno.lh: C3/2 D | E3/2 F

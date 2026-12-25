@@ -1,0 +1,10 @@
+[
+  {
+    "code": "H0203",
+    "severity": "hint",
+    "line": 1,
+    "column": 7,
+    "message": "`Andante` has no number, so it plays at 92 quarter notes a minute",
+    "help": "`tempo 4=92 \"Andante\"`"
+  }
+]

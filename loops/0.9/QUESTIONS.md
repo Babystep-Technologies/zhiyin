@@ -116,4 +116,4 @@ None blocks F67. It does this:
 
 **Recommendation:** yes. With it, the local `./verify --no-render` gives PASS 4671/4671, the selftest 14/14 and the 62 browser tests pass. F69 is built and waits for this answer; nothing of it is committed.
 
-**Answer:**
+**Answer (Marshall, 2026-12-24):** "approve the listening check change, continue with F69".

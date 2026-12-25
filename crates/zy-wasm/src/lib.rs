@@ -39,11 +39,38 @@ struct Sounding {
     grace: bool,
 }
 
+/// From `start`, in quarter notes, which is at `seconds`, a quarter note lasts `quarter` seconds.
+#[derive(serde::Serialize)]
+struct TempoPoint {
+    start: f64,
+    seconds: f64,
+    quarter: f64,
+}
+
+/// The tempo track of the MIDI file, with the seconds worked out.
+fn tempo_points(piece: &zy_ir::Piece) -> Vec<TempoPoint> {
+    let mut points: Vec<TempoPoint> = Vec::new();
+    for (tick, us) in zy_midi::tempo_track(piece) {
+        let start = tick as f64 / zy_midi::TICKS_PER_QUARTER as f64;
+        let seconds = points
+            .last()
+            .map_or(0.0, |p| p.seconds + (start - p.start) * p.quarter);
+        points.push(TempoPoint {
+            start,
+            seconds,
+            quarter: f64::from(us) / 1e6,
+        });
+    }
+    points
+}
+
 /// Which source text sounds when.
 #[derive(serde::Serialize)]
 struct Timeline {
-    /// Seconds per quarter note, as the MIDI file has it (whole microseconds).
+    /// Seconds per quarter note at the start, as the MIDI file has it (whole microseconds).
     quarter: f64,
+    /// Every tempo of the piece, the first one included, in order (contract 0.9, D16).
+    tempos: Vec<TempoPoint>,
     notes: Vec<Sounding>,
 }
 
@@ -178,8 +205,10 @@ fn timeline(source: &str, piece: &zy_ir::Piece) -> Timeline {
             }
         }
     }
+    let tempos = tempo_points(piece);
     Timeline {
-        quarter: f64::from(60_000_000 / piece.tempo) / 1e6,
+        quarter: tempos[0].quarter,
+        tempos,
         notes,
     }
 }
@@ -294,6 +323,33 @@ mod tests {
                 (2.0, 4.0, "[E4 G4]/2"),
                 (4.0, 8.0, "D/1")
             ]
+        );
+    }
+
+    #[test]
+    fn the_timeline_has_every_tempo_with_its_seconds() {
+        // Contract 0.9, 052d: two quarters at 120, then a quarter note a second, for all staves.
+        let points = |source: &str| -> Vec<(f64, f64, f64)> {
+            let v: serde_json::Value = serde_json::from_slice(&compile_to_parts(source).0).unwrap();
+            let tempos = v["timeline"]["tempos"].as_array().unwrap().iter();
+            let number = |t: &serde_json::Value, k: &str| t[k].as_f64().unwrap();
+            tempos
+                .map(|t| {
+                    (
+                        number(t, "start"),
+                        number(t, "seconds"),
+                        number(t, "quarter"),
+                    )
+                })
+                .collect()
+        };
+        assert_eq!(
+            points("melody: C5/2 tempo 60 D | tempo 8=60 E5/1\n"),
+            [(0.0, 0.0, 0.5), (2.0, 1.0, 1.0), (4.0, 3.0, 2.0)]
+        );
+        assert_eq!(
+            points("tempo 4.=60\nmelody: C5/1\n"),
+            [(0.0, 0.0, 0.666666)]
         );
     }
 

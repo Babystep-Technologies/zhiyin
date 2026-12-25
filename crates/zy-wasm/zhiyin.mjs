@@ -6,9 +6,11 @@
 //   out.musicxml     string | null      (null when errors prevent a score)
 //   out.midi         Uint8Array | null  (a Standard MIDI File)
 //   out.diagnostics  [{ code, severity, line, column, message, help? }]
-//   out.timeline     { quarter, notes: [{ start, end, from, to, staff, grace }] } | null
+//   out.timeline     { quarter, tempos, notes: [{ start, end, from, to, staff, grace }] } | null
 //                    which source text sounds when: `from` and `to` are positions in the source
 //                    string, `start` and `end` are in quarter notes, `quarter` is in seconds;
+//                    `tempos` is [{ start, seconds, quarter }]: from `start` on, which is `seconds`
+//                    into the piece, a quarter note lasts `quarter` seconds;
 //                    while a grace note sounds, it is the only one its staff sounds
 //
 // The same compile() as the command line: ./verify layer 10 requires

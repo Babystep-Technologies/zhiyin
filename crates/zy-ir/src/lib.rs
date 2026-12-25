@@ -28,6 +28,35 @@ pub mod time_serde {
     }
 }
 
+/// Serialises a tempo as a number when it is whole, as it always was, else as `"n/d"`.
+pub mod tempo_serde {
+    use super::{Time, fmt_time, parse_time};
+    use serde::{Deserialize, Deserializer, Serializer, de::Error};
+
+    pub fn serialize<S: Serializer>(t: &Time, s: S) -> Result<S::Ok, S::Error> {
+        if t.is_integer() {
+            s.serialize_i64(t.to_integer())
+        } else {
+            s.serialize_str(&fmt_time(*t))
+        }
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Time, D::Error> {
+        #[derive(Deserialize)]
+        #[serde(untagged)]
+        enum Either {
+            Whole(i64),
+            Text(String),
+        }
+        match Either::deserialize(d)? {
+            Either::Whole(n) => Ok(Time::from_integer(n)),
+            Either::Text(text) => {
+                parse_time(&text).ok_or_else(|| D::Error::custom(format!("not a tempo: {text}")))
+            }
+        }
+    }
+}
+
 /// Formats a time as `n/d`, or `n` when the denominator is 1.
 pub fn fmt_time(t: Time) -> String {
     if *t.denom() == 1 {
@@ -54,12 +83,62 @@ pub fn parse_time(text: &str) -> Option<Time> {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Piece {
     pub title: Option<String>,
-    /// Quarter notes per minute. A tempo map replaces this in 0.8.
-    pub tempo: u32,
+    /// Quarter notes per minute at the start; exact, as `tempo 8=75` is 37½ of them.
+    #[serde(with = "tempo_serde")]
+    pub tempo: Time,
+    /// What the score prints for that tempo, when it prints anything (contract 0.9, D9).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tempo_mark: Option<TempoMark>,
+    /// Every new tempo after the start, in order, for all staves (contract 0.9, D10).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tempo_changes: Vec<TempoChange>,
     /// When short grace notes sound (contract 0.7, D9); left out of the JSON when `baroque`.
     #[serde(default, skip_serializing_if = "OrnamentStyle::is_baroque")]
     pub ornaments: OrnamentStyle,
     pub parts: Vec<Part>,
+}
+
+/// A tempo as printed: a word, a metronome mark, or both.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TempoMark {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub word: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub metronome: Option<Metronome>,
+}
+
+/// `4.=60`: sixty dotted quarters a minute.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Metronome {
+    pub beat: Duration,
+    pub per_minute: u32,
+}
+
+impl Metronome {
+    /// The same speed in quarter notes a minute.
+    pub fn quarters(self) -> Time {
+        self.beat.value() * 4 * i64::from(self.per_minute)
+    }
+}
+
+/// Where the tempo changes, on every staff at once.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TempoChange {
+    #[serde(with = "time_serde")]
+    pub at: Time,
+    pub kind: TempoKind,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum TempoKind {
+    /// `tempo 60` in a bar: a new tempo from here on.
+    Tempo {
+        /// Quarter notes per minute.
+        #[serde(with = "tempo_serde")]
+        tempo: Time,
+        mark: TempoMark,
+    },
 }
 
 /// `ornaments baroque` or `ornaments modern`: where an acciaccatura's time comes from.
@@ -914,7 +993,61 @@ impl Piece {
     }
 
     /// Checks the invariants listed in the grammar draft's Core IR section.
+    /// The tempo of what starts at `time`, in quarter notes a minute.
+    pub fn tempo_at(&self, time: Time) -> Time {
+        self.tempo_where(|at| at <= time)
+    }
+
+    /// The tempo of what ends at `time`: a new one that starts there does not count yet.
+    pub fn tempo_before(&self, time: Time) -> Time {
+        self.tempo_where(|at| at < time)
+    }
+
+    fn tempo_where(&self, holds: impl Fn(Time) -> bool) -> Time {
+        let last = self.tempo_changes.iter().rfind(|c| holds(c.at));
+        last.map_or(self.tempo, |c| match c.kind {
+            TempoKind::Tempo { tempo, .. } => tempo,
+        })
+    }
+
+    /// Invariant 19 (contract 0.9, D13): tempo changes are in order, one at a time, after the start
+    /// and before the end of the piece; and every tempo is 4 to 999 quarter notes a minute.
+    fn validate_tempo(&self) -> Result<(), Invalid> {
+        let zero = Ratio::from_integer(0);
+        let bars = self
+            .parts
+            .iter()
+            .flat_map(|p| &p.staves)
+            .flat_map(|s| &s.bars);
+        let end = bars.map(|b| b.start + b.length).max().unwrap_or(zero);
+        let mut before = zero;
+        for change in &self.tempo_changes {
+            if change.at <= before || change.at >= end {
+                return Err(Invalid(format!(
+                    "the tempo change at {} is out of order or outside the piece",
+                    fmt_time(change.at)
+                )));
+            }
+            before = change.at;
+        }
+        let later = self.tempo_changes.iter().map(|c| match c.kind {
+            TempoKind::Tempo { tempo, .. } => tempo,
+        });
+        let in_range = |t: &Time| (4.into()..=999.into()).contains(t);
+        match std::iter::once(self.tempo)
+            .chain(later)
+            .find(|t| !in_range(t))
+        {
+            Some(t) => Err(Invalid(format!(
+                "the tempo {} is out of range",
+                fmt_time(t)
+            ))),
+            None => Ok(()),
+        }
+    }
+
     pub fn validate(&self) -> Result<(), Invalid> {
+        self.validate_tempo()?;
         let mut ids = std::collections::HashSet::new();
         for part in &self.parts {
             if part.staves.is_empty() {
@@ -1519,7 +1652,9 @@ mod tests {
             .collect();
         Piece {
             title: None,
-            tempo: 120,
+            tempo: Ratio::from_integer(120),
+            tempo_mark: None,
+            tempo_changes: Vec::new(),
             ornaments: OrnamentStyle::Baroque,
             parts: vec![Part {
                 id: "melody".into(),
@@ -2209,6 +2344,44 @@ mod tests {
             one_hand: false,
         }];
         assert!(piece.validate().is_ok());
+    }
+
+    #[test]
+    fn invariant_19_tempo_changes_are_in_order_inside_the_piece() {
+        let change = |n, d, tempo| TempoChange {
+            at: Ratio::new(n, d),
+            kind: TempoKind::Tempo {
+                tempo,
+                mark: TempoMark {
+                    word: Some("Adagio".into()),
+                    metronome: None,
+                },
+            },
+        };
+        let with = |changes: Vec<TempoChange>| {
+            let mut piece = one_bar(vec![full_bar(Ratio::from_integer(1))]);
+            piece.tempo_changes = changes;
+            piece
+        };
+        let ok = |changes| with(changes).validate().is_ok();
+        let slow = Ratio::from_integer(60);
+        assert!(ok(vec![change(1, 4, slow), change(1, 2, slow)]));
+        // At the start (that is `tempo`), at the end, out of order, twice in one place, too slow.
+        assert!(!ok(vec![change(0, 1, slow)]));
+        assert!(!ok(vec![change(1, 1, slow)]));
+        assert!(!ok(vec![change(1, 2, slow), change(1, 4, slow)]));
+        assert!(!ok(vec![change(1, 4, slow), change(1, 4, slow)]));
+        assert!(!ok(vec![change(1, 4, Ratio::from_integer(3))]));
+        // What starts at the change has the new tempo; what ends there has the old one.
+        let piece = with(vec![change(1, 2, Ratio::new(75, 2))]);
+        let half = Ratio::new(1, 2);
+        assert_eq!(piece.tempo_at(half), Ratio::new(75, 2));
+        assert_eq!(piece.tempo_before(half), Ratio::from_integer(120));
+        // A whole number is written as it always was, and both forms can be read back.
+        let json = piece.to_json();
+        assert!(json.contains("\"tempo\": 120") && json.contains("\"tempo\": \"75/2\""));
+        assert_eq!(Piece::from_json(&json).unwrap(), piece);
+        assert!(!with(Vec::new()).to_json().contains("tempo_"));
     }
 
     #[test]

@@ -8,7 +8,8 @@
 use crate::Diagnostic;
 use std::collections::HashSet;
 use zy_ir::{
-    Finger, HairpinKind, Key, Letter, Level, Mark, Mode, OrnamentStyle, Place, Sign, Span, TimeSig,
+    Duration, Finger, HairpinKind, Key, Letter, Level, Mark, Metronome, Mode, OrnamentStyle, Place,
+    Sign, Span, Time, TimeSig,
 };
 
 /// An ornament as written, `!prall`: which one, and where its `!` is.
@@ -264,6 +265,34 @@ pub struct HairpinSyntax {
     pub span: Span,
 }
 
+/// A tempo as written, on a header line or in a bar (contract 0.9, D9, D10).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TempoSyntax {
+    pub speed: TempoSpeed,
+    /// `"Allegretto"`, and where it is written.
+    pub word: Option<(String, Span)>,
+    /// From the `tempo` to the end of what belongs to it.
+    pub span: Span,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TempoSpeed {
+    /// `100`: quarter notes a minute.
+    Quarters(u32),
+    /// `4.=60`: the beat, and how many of it a minute.
+    Beat(Metronome),
+    /// Only a word: the usual speed for it.
+    Word,
+}
+
+/// A new tempo in a bar: what it stands before, as in `DynamicSyntax`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NewTempoSyntax {
+    pub tempo: TempoSyntax,
+    pub bar: usize,
+    pub item: usize,
+}
+
 /// A `(` or `)` as written (contract 0.9, D7).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ParenSyntax {
@@ -303,6 +332,8 @@ pub struct StaffLine {
     pub hairpins: Vec<HairpinSyntax>,
     /// Every `(` and `)`, as written.
     pub slurs: Vec<ParenSyntax>,
+    /// The new tempos among the notes, in order.
+    pub tempos: Vec<NewTempoSyntax>,
 }
 
 /// `block [range] { staff lines }`.
@@ -345,8 +376,8 @@ pub struct File {
     pub title: Option<String>,
     /// `time 3/4`; None means the default, 4/4.
     pub time: Option<TimeSig>,
-    /// `tempo 100`, quarter notes per minute; None means the default, 120.
-    pub tempo: Option<u32>,
+    /// `tempo 100` or `tempo 4=112 "Allegretto"`; None means the default, 120.
+    pub tempo: Option<TempoSyntax>,
     /// The header line `key G major`: the key outside any scope. None means C major,
     /// with no signature printed.
     pub key: Option<Key>,
@@ -1370,6 +1401,13 @@ fn parse_chord(
                     Some(&help),
                 ));
             }
+            // E0221: `[C4 tempo 60 E4]/1`.
+            Tok::Name(word) if word == "tempo" => {
+                let message = "a new tempo goes before the chord";
+                let help = "such as `tempo 60 [C4 E4]/1`";
+                diags.push(err(source, "E0221", *sp, message, Some(help)));
+                j += tempo_args(source, &toks[j + 1..]).len();
+            }
             // E0113: `[C4 bass E]` has no quality. The bass is read, so nothing else is reported.
             Tok::Name(word) if notes.len() == 1 && named.is_none() && word == "bass" => {
                 diags.push(err(
@@ -1702,6 +1740,7 @@ fn staff_line(
         dynamics: Vec::new(),
         hairpins: Vec::new(),
         slurs: Vec::new(),
+        tempos: Vec::new(),
     };
     // Where each token would go, with the number of errors before it was read: a place whose
     // token gave an error holds a note that could not be read (see `grace_places`), unless the
@@ -2125,6 +2164,22 @@ fn staff_line(
                 skipped = true;
                 break;
             }
+            Tok::Name(word) if word == "tempo" => {
+                let args = tempo_args(source, &toks[*i + 1..]);
+                match read_tempo(source, *span, args) {
+                    Ok(tempo) => line.tempos.push(NewTempoSyntax {
+                        tempo,
+                        bar,
+                        item: line.bars[bar].len(),
+                    }),
+                    Err(TempoError::Range(d)) => diags.push(d),
+                    Err(TempoError::Shape(message, help)) => {
+                        let help = help.unwrap_or("such as `tempo 60` or `tempo 4=60`");
+                        diags.push(err(source, "E0221", *span, &message, Some(help)));
+                    }
+                }
+                *i += args.len();
+            }
             Tok::Name(word) if is_dynamic(word) => {
                 let level = level(word).expect("a dynamic word");
                 match hand_after(source, toks, i, *span) {
@@ -2178,6 +2233,13 @@ fn staff_line(
                 *i = line_end(toks, *i);
                 skipped = true;
                 break;
+            }
+            // `Tempo 60 C5/1`.
+            Tok::Other(_) if text.eq_ignore_ascii_case("tempo") => {
+                let message = format!("`{text}` is written `tempo`");
+                let help = "such as `tempo 60` or `tempo 4=60`";
+                diags.push(err(source, "E0221", *span, &message, Some(help)));
+                *i += tempo_args(source, &toks[*i + 1..]).len();
             }
             // `Cresc { C5/1 }`.
             Tok::Other(_) if capital_hairpin(source, *span).is_some() => {
@@ -2240,10 +2302,173 @@ fn staff_line(
         }
     }
     dynamic_places(source, &line, &unread, diags);
+    tempo_places(source, &line, &unread, diags);
     if !skipped {
         slur_places(source, &line, &unread, diags);
     }
     line
+}
+
+/// What belongs to a `tempo` in a bar: every token after it that can be part of a number, a beat or
+/// a word, right or wrong, so that a mistake there is one error.
+fn tempo_args<'a>(source: &str, after: &'a [(Tok, Span)]) -> &'a [(Tok, Span)] {
+    let belongs = |(tok, at): &(Tok, Span)| match tok {
+        Tok::Str(_) | Tok::BadStr | Tok::Int(_) | Tok::Fraction(..) | Tok::Range(..) => true,
+        Tok::Equals => true,
+        _ => {
+            let text = text_of(source, *at);
+            text.starts_with(|c: char| c.is_ascii_digit() || matches!(c, '=' | '-'))
+        }
+    };
+    // `tempo:rh 60`: the hand belongs to it too, and is the mistake.
+    let hand = match after {
+        [(Tok::Colon, _), (Tok::Name(_), _), ..] => 2,
+        _ => 0,
+    };
+    let end = after[hand..].iter().position(|t| !belongs(t));
+    &after[..end.map_or(after.len(), |n| hand + n)]
+}
+
+fn text_of(source: &str, at: Span) -> &str {
+    &source[at.start as usize..at.end as usize]
+}
+
+/// Why a tempo could not be read.
+enum TempoError {
+    /// A number out of range, whose error is the same everywhere.
+    Range(Diagnostic),
+    /// The message, and the help when there is something special to say.
+    Shape(String, Option<&'static str>),
+}
+
+/// Reads what follows a `tempo`: `100`, `4=112`, `4=112 "Allegretto"` or `"Andante"`.
+fn read_tempo(source: &str, word: Span, args: &[(Tok, Span)]) -> Result<TempoSyntax, TempoError> {
+    let needs_number = || TempoError::Shape("`tempo` needs a number".into(), None);
+    let whole = Span {
+        start: word.start,
+        end: args.last().map_or(word.end, |(_, at)| at.end),
+    };
+    let (number, text) = match args {
+        [(Tok::Colon, _), ..] => {
+            return Err(TempoError::Shape(
+                "a tempo is for everyone, so it takes no hand".into(),
+                Some("such as `tempo 60`"),
+            ));
+        }
+        [(Tok::Str(text), at)] => (None, Some((text, *at))),
+        [number] => (Some(number), None),
+        [number, (Tok::Str(text), at)] => (Some(number), Some((text, *at))),
+        _ => return Err(needs_number()),
+    };
+    if text.is_some_and(|(text, _)| text.trim().is_empty()) {
+        return Err(TempoError::Shape("this tempo word is empty".into(), None));
+    }
+    let range = |quarters: Option<Time>, digits: &str, at: Span| {
+        // MIDI stores 60,000,000 / tempo in 24 bits, so 4 is the slowest it can hold.
+        let fits = quarters.is_some_and(|q| (4.into()..=999.into()).contains(&q));
+        if fits && !leading_zero(digits) {
+            return Ok(());
+        }
+        Err(TempoError::Range(err(
+            source,
+            "E0205",
+            at,
+            &format!("tempo {} is out of range", text_of(source, at)),
+            Some("write 4 to 999 quarter notes per minute"),
+        )))
+    };
+    let speed = match number {
+        None => TempoSpeed::Word,
+        // `tempo 112 "Allegretto"` does not say whether the number should print.
+        Some((Tok::Int(_), _)) if text.is_some() => {
+            return Err(TempoError::Shape(
+                "a tempo with a word needs its beat too".into(),
+                Some("such as `tempo 4=112 \"Allegretto\"`"),
+            ));
+        }
+        Some((Tok::Int(n), at)) => {
+            range(
+                Some(Time::from_integer((*n).into())),
+                text_of(source, *at),
+                *at,
+            )?;
+            TempoSpeed::Quarters(*n)
+        }
+        Some((_, at)) => {
+            let (beat, digits) = text_of(source, *at)
+                .split_once('=')
+                .ok_or_else(needs_number)?;
+            let (base, dots) = match beat {
+                "2" => (2, 0),
+                "2." => (2, 1),
+                "4" => (4, 0),
+                "4." => (4, 1),
+                "8" => (8, 0),
+                "8." => (8, 1),
+                "" => return Err(needs_number()),
+                _ => {
+                    return Err(TempoError::Shape(
+                        format!("`{beat}` is not a beat for a tempo"),
+                        Some("the beat is 2, 2., 4, 4., 8 or 8., such as `tempo 4.=60`"),
+                    ));
+                }
+            };
+            if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
+                return Err(needs_number());
+            }
+            let metronome = digits.parse().ok().map(|per_minute| Metronome {
+                beat: Duration { base, dots },
+                per_minute,
+            });
+            range(metronome.map(Metronome::quarters), digits, *at)?;
+            TempoSpeed::Beat(metronome.expect("in range"))
+        }
+    };
+    Ok(TempoSyntax {
+        speed,
+        word: text.map(|(text, at)| (text.trim().to_string(), at)),
+        span: whole,
+    })
+}
+
+/// Checks that each new tempo has a note, chord, rest or grace notes to start on (E0221). `unread` is
+/// as in `grace_places`.
+fn tempo_places(
+    source: &str,
+    line: &StaffLine,
+    unread: &HashSet<(usize, usize)>,
+    diags: &mut Vec<Diagnostic>,
+) {
+    for (k, t) in line.tempos.iter().enumerate() {
+        let written = text_of(source, t.tempo.span);
+        let bar = line.bars.get(t.bar).map_or(&[][..], Vec::as_slice);
+        let before = t.item.checked_sub(1).and_then(|j| bar.get(j));
+        let twice = line.tempos[..k]
+            .iter()
+            .any(|e| (e.bar, e.item) == (t.bar, t.item));
+        let (message, help) = if unread.contains(&(t.bar, t.item)) {
+            continue;
+        } else if twice {
+            (
+                "there is a new tempo here already".into(),
+                "keep one of the two".into(),
+            )
+        } else if let Some(BarItem::Grace(g)) = before {
+            let graces = &source[g.span.start as usize..t.tempo.span.start as usize];
+            let help = format!("`{written} {}`", graces.trim_end());
+            ("a new tempo goes before the grace notes".into(), help)
+        } else if t.item >= bar.len() {
+            let on = before.map_or("C4/1", |b| text_of(source, b.span()));
+            let help = format!("it goes before the note it starts on: `{written} {on}`");
+            (
+                format!("`{written}` has no note after it in this bar"),
+                help,
+            )
+        } else {
+            continue;
+        };
+        diags.push(err(source, "E0221", t.tempo.span, &message, Some(&help)));
+    }
 }
 
 /// True when a `)` stands right before `at`.
@@ -2804,19 +3029,30 @@ fn header(source: &str, file: &mut File, line: &[(Tok, Span)]) -> Option<Diagnos
             "write it as a fraction, such as `time 3/4`",
         )
     };
-    let tempo_wrong = || {
-        wrong(
-            "`tempo` needs a number",
-            "write quarter notes per minute, such as `tempo 100`",
-        )
-    };
+    if keyword == "tempo" {
+        return match read_tempo(source, *key_span, &line[1..]) {
+            Err(TempoError::Shape(message, help)) => wrong(
+                &message,
+                help.unwrap_or("write quarter notes per minute, such as `tempo 100`"),
+            ),
+            // A second tempo is one mistake, whatever its number.
+            Ok(_) | Err(TempoError::Range(_)) if file.tempo.is_some() => {
+                let help = format!(
+                    "to change it later, write it in a bar: `{} C4/4`",
+                    text_of(source, whole)
+                );
+                twice("the tempo is already set", Some(&help))
+            }
+            Err(TempoError::Range(d)) => Some(d),
+            Ok(tempo) => {
+                file.tempo = Some(tempo);
+                None
+            }
+        };
+    }
     let value = line.get(1);
     if line.len() > 2 {
-        return if keyword == "time" {
-            time_wrong()
-        } else {
-            tempo_wrong()
-        };
+        return time_wrong();
     }
     match (keyword.as_str(), value) {
         ("time", Some((Tok::Fraction(beats, unit), span))) => {
@@ -2842,26 +3078,7 @@ fn header(source: &str, file: &mut File, line: &[(Tok, Span)]) -> Option<Diagnos
             });
             None
         }
-        ("tempo", Some((Tok::Int(bpm), span))) => {
-            if file.tempo.is_some() {
-                return twice("the tempo is already set", Some(&arrives("tempo changes")));
-            }
-            // MIDI stores 60,000,000 / tempo in 24 bits, so 4 is the slowest it can hold.
-            let text = &source[span.start as usize..span.end as usize];
-            if !(4..=999).contains(bpm) || leading_zero(text) {
-                return Some(err(
-                    source,
-                    "E0205",
-                    *span,
-                    &format!("tempo {text} is out of range"),
-                    Some("write 4 to 999 quarter notes per minute"),
-                ));
-            }
-            file.tempo = Some(*bpm);
-            None
-        }
-        ("time", _) => time_wrong(),
-        _ => tempo_wrong(),
+        _ => time_wrong(),
     }
 }
 
@@ -2956,7 +3173,6 @@ const ARRIVES: &[(&str, &str)] = &[
     ("tuplets", "1.1"),
     ("ornaments", "0.8"),
     ("marks and slurs", "0.9"),
-    ("tempo changes", "0.9"),
 ];
 
 fn version_of(what: &str) -> &'static str {
@@ -4666,7 +4882,7 @@ mod tests {
         let (file, diags) = parse("time 3/4\ntempo 100\nmelody: C4/2.\n");
         assert!(diags.is_empty(), "{diags:?}");
         assert_eq!(file.time, Some(TimeSig { beats: 3, unit: 4 }));
-        assert_eq!(file.tempo, Some(100));
+        assert_eq!(file.tempo.map(|t| t.speed), Some(TempoSpeed::Quarters(100)));
         // `time` is a keyword only where a statement starts: here it names a staff.
         let (file, _) = parse("time: C4/1\n");
         assert_eq!(file.lines[0].staff, "time");

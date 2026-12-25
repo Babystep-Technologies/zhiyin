@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0221",
+    "severity": "error",
+    "line": 1,
+    "column": 14,
+    "message": "`tempo` needs a number",
+    "help": "such as `tempo 60` or `tempo 4=60`"
+  }
+]
