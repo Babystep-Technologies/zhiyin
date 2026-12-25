@@ -1,0 +1,6 @@
+# Contract 0.10, section 6, 059a-high-loud.
+# staff   bar  start  length  pitch   (start counts from the beginning of the piece, in whole notes)
+melody 1 0 1/4 C4
+melody 1 1/4 1/4 C5
+melody 1 1/2 1/4 C6
+melody 1 3/4 1/4 C3

@@ -570,6 +570,14 @@ In the key number, step is C 0, D 2, E 4, F 5, G 7, A 9, B 11. So F-sharp 4 is 1
 
 A slurred note stays joined to the next, a tenuto note keeps its full length, and staccato, portato and the end of a slur keep the lengths they have in the written sound. A note under a fermata and a grace note have no gap. An accented note has one. On a tie only the end is shortened, and an ornament fills the shortened note.
 
+**High loud (0.10).** In the performance a note is one step of MIDI loudness louder for every two semitones above C4, and one softer for every two below, rounded toward C4:
+
+```latex
+\text{loudness} = \text{written} + \text{trunc}\left(\tfrac{\text{key} - 60}{2}\right)
+```
+
+So at `mf` (80), C5 is played at 86 and C3 at 74. The written loudness has its dynamics, hairpins, marks and slurs in it already. Grace notes and the notes of an ornament each follow their own pitch. The rule never takes a note below 30 or above 127, and a note already written softer than 30 keeps its loudness.
+
 **The agreement property.** Both readings must agree on which notes exist, when they start, how long they last and what pitch they sound. Drawn as a diagram, the two paths from a Core IR value to "a list of sounding notes" must give the same answer: directly through the sound reading, or through the score and a MusicXML reader. In CS terms this is a *commuting diagram*. It is also check 3 of the implementation plan: music21 reads zhiyin's MusicXML, and its notes are compared with the MIDI dump and the hand-written expected list. Every fixture runs it.
 
 ## How it extends

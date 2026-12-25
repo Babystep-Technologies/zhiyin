@@ -319,7 +319,25 @@ pub fn notes_of(piece: &Piece, reading: Reading) -> Vec<MidiNote> {
             None => out.push(note),
         }
     }
+    // The notes of ornaments too, each by its own pitch (contract 0.10, D11).
+    if reading == Reading::Performed {
+        for note in &mut out {
+            note.velocity = performed_loudness(note.velocity, note.key);
+        }
+    }
     out
+}
+
+/// How loud a player gives a note that is written as loud as `written` (contract 0.10, D7, D11):
+/// one step more for every two semitones above C4 and one less for every two below, rounded toward
+/// C4; never below 30 or above 127. What is written softer than 30 stays as it is.
+fn performed_loudness(written: u8, key: u8) -> u8 {
+    const SOFTEST: u8 = 30;
+    if written < SOFTEST {
+        return written;
+    }
+    let higher = (i16::from(key) - 60) / 2;
+    (i16::from(written) + higher).clamp(SOFTEST.into(), 127) as u8
 }
 
 /// The notes an ornament plays in place of `note`, which they fill exactly. They keep their usual
@@ -807,5 +825,19 @@ mod tests {
         assert_eq!(enc(0x7F), vec![0x7F]);
         assert_eq!(enc(0x80), vec![0x81, 0x00]);
         assert_eq!(enc(3840), vec![0x9E, 0x00]);
+    }
+
+    #[test]
+    fn high_notes_are_louder() {
+        // One semitone makes no difference, on either side of C4.
+        let steps: Vec<u8> = [57, 58, 59, 60, 61, 62, 63]
+            .map(|key| performed_loudness(80, key))
+            .into();
+        assert_eq!(steps, vec![79, 79, 80, 80, 80, 81, 81]);
+        assert_eq!(performed_loudness(30, 21), 30);
+        assert_eq!(performed_loudness(127, 108), 127);
+        // The second of two slurred notes at `ppp` is written at 22.
+        assert_eq!(performed_loudness(22, 21), 22);
+        assert_eq!(performed_loudness(22, 108), 22);
     }
 }

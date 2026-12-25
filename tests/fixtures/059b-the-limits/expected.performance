@@ -1,0 +1,6 @@
+# Contract 0.10, section 6, 059b-the-limits.
+# staff bar start length pitch loudness, in performance.mid
+melody 1 0 7/16 C4 40
+melody 1 1/2 7/16 C2 30
+melody 2 1 7/16 C4 127
+melody 2 3/2 7/16 C6 127

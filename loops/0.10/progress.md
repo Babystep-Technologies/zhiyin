@@ -39,3 +39,13 @@
 - `score.mid` and every approved snapshot are unchanged, and no existing browser test had to change.
 - `tools/wasm_check.mjs` and `tools/synth_check.mjs` also changed, which section 6 does not list: approved in Q11.
 - A plain note of a quarter or shorter at 120 is now as long as a portato note (three quarters): the performance no longer tells the two apart by length.
+
+## F76 · 2026-12-25 · high loud
+
+In the performance a note is one step louder for every two semitones above C4 and one softer for every two below, within 30 and 127. The rule comes after ornaments and grace notes are worked out, so each of their notes follows its own pitch.
+
+- **Checks:** `059a` to `059c`, a unit test for the rounding and the limits, and the oracle's own calculation for every fixture (`5-performance`).
+- D11, "a note already softer than 30 keeps its loudness", is read exactly: such a note does not get louder either. Only the second of two slurred notes at `ppp` (22) is that soft.
+- 552 random valid pieces, with high and low notes, give the same performance from the score and from `performance.mid`.
+- One browser test, "a tied note with a trill moves on in the source when it does in the score", failed once in a full `./verify` on a busy computer. It uses a fixed clock and not the performance. It then passed 15 times of 15 alone and in the next full run. The cause is not found.
+- Found on the way, older than 0.10 and not changed: when both hands hold the same key at once (`pno.rh: C4/1`, `pno.lh: C4/4 r r r`), the MIDI file has two notes of one key on one channel, and the end of the short one may cut the long one off.

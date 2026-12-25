@@ -205,7 +205,19 @@ def notes_from_musicxml(xml: Path, modern: bool = False, performed: bool = False
             if i < len(ornaments) and ornaments[i] is not None:
                 row["ornament"] = ornaments[i]
             rows.append(row)
-    return play_ornaments(rows, tempos, bar_starts(xml), modern)
+    rows = play_ornaments(rows, tempos, bar_starts(xml), modern)
+    if performed:
+        for row in rows:
+            row["loudness"] = as_performed(row["loudness"], row.get("key", midi_of(*row["pitch"])))
+    return rows
+
+
+def as_performed(written: int, key: int) -> int:
+    """How loud a player gives a note (contract 0.10, D7, D11): a step for every whole two semitones
+    from C4, up or down, within 30 to 127; a note written softer than 30 is left alone."""
+    steps = abs(key - midi_of("C", 0, 4)) // 2
+    louder_by = steps if key > midi_of("C", 0, 4) else -steps
+    return written if written < 30 else min(127, max(30, written + louder_by))
 
 
 def bar_starts(xml: Path) -> list[tuple[Fraction, int]]:
