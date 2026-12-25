@@ -48,7 +48,7 @@ pub fn run(request: Request) -> ExitCode {
     if crate::has_errors(&output) {
         return ExitCode::from(1);
     }
-    let Some(midi) = output.midi.as_ref() else {
+    let Some(midi) = output.performance.as_ref() else {
         eprintln!("nothing to play: {} has no music", request.input.display());
         return ExitCode::from(1);
     };

@@ -4,15 +4,16 @@
 //! hand-written `zhiyin.mjs`. The source goes in as UTF-8 bytes; the result
 //! comes back as one JSON document (`musicxml`, `diagnostics`, whether there is a
 //! MIDI file, and `timeline`: where in the source each sound comes from, for the
-//! playground's highlighter) plus the MIDI bytes. `./verify` layer 10 requires every
+//! playground's highlighter) plus the bytes of the two MIDI files, as written and as performed
+//! (contract 0.10, D4). `./verify` layer 10 requires every
 //! output to be byte-identical to `zy build`.
 //!
 //! Protocol, as used by `zhiyin.mjs`:
 //! 1. `zy_alloc(len)` returns a buffer; JavaScript writes the source into it.
 //! 2. `zy_compile(ptr, len)` compiles it and keeps the result.
 //! 3. `zy_free(ptr, len)` releases the source buffer.
-//! 4. `zy_result_json_ptr/len` and `zy_result_midi_ptr/len` locate the result,
-//!    which stays valid until the next `zy_compile`.
+//! 4. `zy_result_json_ptr/len`, `zy_result_midi_ptr/len` and `zy_result_performance_ptr/len`
+//!    locate the result, which stays valid until the next `zy_compile`.
 //!
 //! Swap condition (spec): when the JavaScript interface grows beyond `compile`,
 //! replace this crate and `zhiyin.mjs` with generated glue.
@@ -21,8 +22,9 @@ use std::cell::RefCell;
 use zy_ir::{EventKind, Span, Time};
 
 thread_local! {
-    /// The last result: the JSON document and the MIDI bytes, if any.
-    static RESULT: RefCell<(Vec<u8>, Vec<u8>)> = const { RefCell::new((Vec::new(), Vec::new())) };
+    /// The last result: the JSON document, and the bytes of the two MIDI files, if any.
+    static RESULT: RefCell<[Vec<u8>; 3]> =
+        const { RefCell::new([Vec::new(), Vec::new(), Vec::new()]) };
 }
 
 /// A stretch of the source that sounds: bytes `from..to`, from `start` until `end`, in quarter notes.
@@ -213,11 +215,18 @@ fn timeline(source: &str, piece: &zy_ir::Piece) -> Timeline {
     }
 }
 
-/// Compiles `source` into the JSON document and the MIDI bytes the wrapper reads.
-/// `midi` in the JSON says whether a MIDI file exists, since an empty buffer is ambiguous.
+/// What the wrapper reads: the JSON document, and the two MIDI files if there are any.
+pub struct Parts {
+    pub json: Vec<u8>,
+    pub midi: Option<Vec<u8>>,
+    pub performance: Option<Vec<u8>>,
+}
+
+/// Compiles `source` into what the wrapper reads.
+/// `midi` in the JSON says whether there are MIDI files, since an empty buffer is ambiguous.
 /// Serialised from the diagnostics themselves (not through `serde_json::Value`, which
 /// sorts keys), so each diagnostic keeps the field order of `diagnostics.json`.
-pub fn compile_to_parts(source: &str) -> (Vec<u8>, Option<Vec<u8>>) {
+pub fn compile_to_parts(source: &str) -> Parts {
     #[derive(serde::Serialize)]
     struct Result<'a> {
         musicxml: &'a Option<String>,
@@ -233,7 +242,11 @@ pub fn compile_to_parts(source: &str) -> (Vec<u8>, Option<Vec<u8>>) {
         timeline: out.ir.as_ref().map(|p| timeline(source, p)),
     })
     .expect("the result always serialises");
-    (json, out.midi)
+    Parts {
+        json,
+        midi: out.midi,
+        performance: out.performance,
+    }
 }
 
 /// Returns a buffer of `len` bytes for the caller to fill.
@@ -262,28 +275,39 @@ pub unsafe extern "C" fn zy_free(ptr: *mut u8, len: usize) {
 pub unsafe extern "C" fn zy_compile(ptr: *const u8, len: usize) {
     let bytes = unsafe { std::slice::from_raw_parts(ptr, len) };
     let source = String::from_utf8_lossy(bytes);
-    let (json, midi) = compile_to_parts(&source);
-    RESULT.with(|r| *r.borrow_mut() = (json, midi.unwrap_or_default()));
+    let parts = compile_to_parts(&source);
+    let [midi, performance] = [parts.midi, parts.performance].map(Option::unwrap_or_default);
+    RESULT.with(|r| *r.borrow_mut() = [parts.json, midi, performance]);
 }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn zy_result_json_ptr() -> *const u8 {
-    RESULT.with(|r| r.borrow().0.as_ptr())
+    RESULT.with(|r| r.borrow()[0].as_ptr())
 }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn zy_result_json_len() -> usize {
-    RESULT.with(|r| r.borrow().0.len())
+    RESULT.with(|r| r.borrow()[0].len())
 }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn zy_result_midi_ptr() -> *const u8 {
-    RESULT.with(|r| r.borrow().1.as_ptr())
+    RESULT.with(|r| r.borrow()[1].as_ptr())
 }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn zy_result_midi_len() -> usize {
-    RESULT.with(|r| r.borrow().1.len())
+    RESULT.with(|r| r.borrow()[1].len())
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn zy_result_performance_ptr() -> *const u8 {
+    RESULT.with(|r| r.borrow()[2].as_ptr())
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn zy_result_performance_len() -> usize {
+    RESULT.with(|r| r.borrow()[2].len())
 }
 
 #[cfg(test)]
@@ -292,7 +316,7 @@ mod tests {
 
     #[test]
     fn result_carries_all_three_fields() {
-        let (json, midi) = compile_to_parts("melody: C4/1\n");
+        let Parts { json, midi, .. } = compile_to_parts("melody: C4/1\n");
         let v: serde_json::Value = serde_json::from_slice(&json).unwrap();
         assert!(v["musicxml"].as_str().unwrap().contains("<score-partwise"));
         assert_eq!(v["midi"], true);
@@ -303,7 +327,7 @@ mod tests {
     #[test]
     fn the_timeline_says_which_text_sounds_when() {
         let source = "tempo 90\nmelody: C4/4 r [E4 G4]/2 | D/1\n";
-        let (json, _) = compile_to_parts(source);
+        let Parts { json, .. } = compile_to_parts(source);
         let v: serde_json::Value = serde_json::from_slice(&json).unwrap();
         assert_eq!(v["timeline"]["quarter"], 0.666666);
         let notes: Vec<(f64, f64, &str)> = v["timeline"]["notes"]
@@ -330,7 +354,8 @@ mod tests {
     fn the_timeline_has_every_tempo_with_its_seconds() {
         // Contract 0.9, 052d: two quarters at 120, then a quarter note a second, for all staves.
         let points = |source: &str| -> Vec<(f64, f64, f64)> {
-            let v: serde_json::Value = serde_json::from_slice(&compile_to_parts(source).0).unwrap();
+            let v: serde_json::Value =
+                serde_json::from_slice(&compile_to_parts(source).json).unwrap();
             let tempos = v["timeline"]["tempos"].as_array().unwrap().iter();
             let number = |t: &serde_json::Value, k: &str| t[k].as_f64().unwrap();
             tempos
@@ -371,7 +396,7 @@ mod tests {
     #[test]
     fn each_word_of_a_tied_note_has_its_own_time() {
         let source = "melody: C4/4 D/4.~ D/8 E/4~ | E/2 F~ | F/2. G/4\n";
-        let (json, _) = compile_to_parts(source);
+        let Parts { json, .. } = compile_to_parts(source);
         let v: serde_json::Value = serde_json::from_slice(&json).unwrap();
         let words: Vec<(f64, f64, &str)> = v["timeline"]["notes"]
             .as_array()
@@ -402,7 +427,8 @@ mod tests {
     fn grace_notes_have_the_times_of_the_midi_file() {
         // At 120 a short grace note is 1/8 of a quarter. The tied C sends no second MIDI note.
         let graces = |source: &str| -> Vec<(f64, f64)> {
-            let v: serde_json::Value = serde_json::from_slice(&compile_to_parts(source).0).unwrap();
+            let v: serde_json::Value =
+                serde_json::from_slice(&compile_to_parts(source).json).unwrap();
             let notes = v["timeline"]["notes"].as_array().unwrap().iter();
             notes
                 .filter(|n| n["grace"] == true)
@@ -419,7 +445,7 @@ mod tests {
     fn an_ornament_is_one_word_as_long_as_its_note() {
         // At 120 the trill plays 12 notes; the grace notes around it keep their times.
         let source = "melody: acciaccatura { D5 } C5/2!tr acciaccatura { E5 } D5/4!turn [C5 E5]!mordent | C5/2!tr~ C5/2 | acciaccatura { D5 } C5/1\n";
-        let v: serde_json::Value = serde_json::from_slice(&compile_to_parts(source).0).unwrap();
+        let v: serde_json::Value = serde_json::from_slice(&compile_to_parts(source).json).unwrap();
         assert_eq!(v["diagnostics"], serde_json::json!([]));
         let words: Vec<(f64, f64, &str, bool)> = v["timeline"]["notes"]
             .as_array()
@@ -455,7 +481,7 @@ mod tests {
 
     #[test]
     fn errors_give_no_score_and_their_diagnostics() {
-        let (json, midi) = compile_to_parts("melody: C4/3\n");
+        let Parts { json, midi, .. } = compile_to_parts("melody: C4/3\n");
         let v: serde_json::Value = serde_json::from_slice(&json).unwrap();
         assert!(v["musicxml"].is_null());
         assert_eq!(v["midi"], false);
@@ -474,7 +500,7 @@ mod tests {
         }
         let json =
             unsafe { std::slice::from_raw_parts(zy_result_json_ptr(), zy_result_json_len()) };
-        assert_eq!(json, compile_to_parts(source).0.as_slice());
+        assert_eq!(json, compile_to_parts(source).json.as_slice());
         assert!(zy_result_midi_len() > 0);
     }
 }

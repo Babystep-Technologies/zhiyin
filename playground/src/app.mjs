@@ -33,7 +33,7 @@ const toolkit = new VerovioToolkit(verovioModule);
 
 let timer; // the compile waiting for a pause in typing
 let lastGood = null; // the MusicXML of the last score that compiled
-let lastGoodMidi = null; // and its MIDI file, which Play sounds
+let lastGoodMidi = null; // and its performance, a MIDI file, which Play sounds
 const player = new Player();
 const spotlight = new Spotlight({ source, marks: document.getElementById("source-marks"), score, toolkit, player });
 
@@ -150,7 +150,7 @@ function update() {
   showDiagnostics(out.diagnostics);
   if (out.musicxml !== null) {
     lastGood = out.musicxml;
-    lastGoodMidi = out.midi;
+    lastGoodMidi = out.performance;
     render(out.musicxml);
     score.dataset.state = "current";
     scoreNote.textContent = "";
@@ -333,8 +333,8 @@ window.zhiyinPlayground = {
   /** The sound of a source text, as plain arrays (waits for the sounds to load). */
   async renderSound(text) {
     const out = zy.compile(text);
-    if (out.midi === null) throw new Error("the text does not compile");
-    const sound = await player.render(out.midi);
+    if (out.performance === null) throw new Error("the text does not compile");
+    const sound = await player.render(out.performance);
     return { rate: sound.rate, left: Array.from(sound.left), right: Array.from(sound.right) };
   },
 };

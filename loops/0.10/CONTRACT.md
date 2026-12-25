@@ -2,6 +2,8 @@
 
 **Status:** approved by Marshall at Gate A on 2026-12-25 ("approve all recommendations, start with the guitar"), with the recommendations of `QUESTIONS.md` Q1 and Q3 to Q9 as drafted. Q2: no `perform plain`; the rules are on for every piece.
 
+**Revision 1** (Marshall, 2026-12-25: "double the gap"): the gap of D6 is a quarter of the note, at most 1/8 of a second, instead of an eighth and 1/16. The lengths in the tables 058 to 060 follow from it.
+
 **Process:** the same loop as 0.1 to 0.9: a contract approved by Marshall (Gate A), one feature per session checked by `./verify`, an independent evaluation, then `VERIFY.md` and Gate B. Scope: version 0.10 of the implementation plan ("Performance and guitar"; white paper, "The performance model"). **Gate A approves F73 to F81 in full, the Core IR changes (D13), the second sound file (D4), and the changes to approved tests and tools listed in section 6.**
 
 ## 1. Goal
@@ -29,12 +31,12 @@ Turning the rules off or changing their strength in the text (`perform` settings
 | D3 | `cresc { … } ff \| p` | A hairpin may have two dynamics after it if a barline (or the end of a block) stands between them: it arrives at the first, and the second starts suddenly on the next note. The same for `dim`, and for `cresc:rh`. The first must lie in the hairpin's direction. Without the barline, two dynamics in one place stay an error. In print the hairpin and its `ff` end a little before the barline: by three quarters of the last note's length, at most a dotted eighth. At the barline itself Verovio prints the two on top of each other |
 | D4 | Two sound files | The **written** sound is today's `score.mid`, unchanged: every approved note, length and loudness stays as it is. The **performance** is a second MIDI file made from it by the rules. The playground's Play, `zy play` and `zy piece.zy` use the performance. The harness command `zy build <input> --out <dir>` keeps writing `score.mid` and adds `performance.mid`. For other music software, `zy piece.zy --written` writes the written sound as `piece.mid` instead of the performance. `compile(source)` keeps its signature; its `Output` gains `performance` beside `midi` |
 | D5 | Always on (Q2) | Every piece is played with the rules, and the language has no word to turn them off: a `.zy` file describes the music, and a machine-like reading is a wish of tools, not of the piece. The writer still decides wherever a rule steps aside: tenuto and slurs (D6), different dynamics for the hands (D8), a written tempo or fermata (D9, D10) |
-| D6 | Rule 1: the gap (Q3) | A plain note stops early by an **eighth** of its last written length, at most 1/16 of a second. Slurred notes stay joined, tenuto keeps its full length, staccato, portato and the end of a slur keep their own (0.9), and a note under a fermata has no gap. An accented note has the gap. On a tie only the end is shortened. An ornament fills the shortened note. Grace notes have no gap |
+| D6 | Rule 1: the gap (Q3) | A plain note stops early by a **quarter** of its last written length, at most 1/8 of a second: as much as the end of a slur (0.9). Slurred notes stay joined, tenuto keeps its full length, staccato, portato and the end of a slur keep their own (0.9), and a note under a fermata has no gap. An accented note has the gap. On a tie only the end is shortened. An ornament fills the shortened note. Grace notes have no gap |
 | D7 | Rule 2: high loud (Q4) | One step of MIDI loudness for every two semitones above C4, and one less for every two below, rounded toward C4: C5 +6, G5 +9, C3 -6. That is about 1 decibel an octave on our piano, a third of the published 3 |
 | D8 | Rule 3: the left hand under the melody (Q5) | On a piano the left hand plays 8 steps softer, half a dynamic word, in every bar in which the right hand sounds. Where the two hands have different dynamics or hairpins (`p:lh`, or `f` in one and `p` in the other), the writer has set the balance and the rule steps aside. Other instruments are left alone |
 | D9 | Rule 4: duration contrast (Q6) | Inside a bar, long notes get a little longer and short ones a little shorter; the bar keeps its length. All staves are read together: the bar is cut wherever a note starts, on any staff, and at its two ends. A piece of the bar that lasts 30, 200, 400 or 600 thousandths of a second changes by 0, -16.5, -10.5 or 0, with straight lines between and no change outside; then all the pieces are stretched evenly so that the bar lasts as long as before. The tempo track does the bending, so the hands stay together and no note moves in the bar. Even notes do not change. A bar with a `rit`, an `accel`, a fermata or a tempo that changes after the bar's start is left alone |
 | D10 | Rule 5: final ritard (Q7) | A piece of **8 bars or more** slows over its next-to-last bar to three quarters of the tempo, along the curve of `rit` (*q* = 3), and the last bar stays there. If the last two bars hold any written `tempo`, `rit`, `accel`, `a-tempo` or fermata, or the piece is still inside a `rit`, the writer has decided the ending and the rule does nothing. In those two bars there is no duration contrast. It prints nothing |
-| D11 | Order and limits | Loudness is the written one (dynamics, hairpins, marks, slurs), then D7, then D8. The rules never take a note below 30 or above 127; a note already softer than 30 keeps its loudness. "At most 1/16 of a second", and the speed of ornaments and grace notes, are measured at the written tempo. Grace and ornament notes each follow D7 with their own pitch, and D8 |
+| D11 | Order and limits | Loudness is the written one (dynamics, hairpins, marks, slurs), then D7, then D8. The rules never take a note below 30 or above 127; a note already softer than 30 keeps its loudness. "At most 1/8 of a second", and the speed of ornaments and grace notes, are measured at the written tempo. Grace and ornament notes each follow D7 with their own pitch, and D8 |
 | D12 | The score | Nothing the rules do appears in the MusicXML, and the Core IR holds only what is written. Every existing score snapshot staying as it is shows this |
 | D13 | The Core IR (needs approval) | `Clef` gains `TrebleOctaveDown`. `Hairpin` gains `arrives: Option<Level>`, used only when another dynamic starts where the hairpin ends (D3). Both are left out of the JSON when not used, so no snapshot changes. **Invariant 17** also says: `arrives` lies in the hairpin's direction and stands only where the staff has a dynamic at the hairpin's end. Invariant 16, one dynamic at a time, stays |
 | D14 | Errors | No new codes. Wider: **E0219** a hairpin with two dynamics that cannot arrive at the first. **E0305** names the guitar in its help, and **E0323** suggests `gt` for one |
@@ -100,29 +102,29 @@ The snapshot of the score shows sign G, line 2 and `<clef-octave-change>-1</clef
 
 | Fixture | Input | Performance (start length pitch), then loudness |
 | --- | --- | --- |
-| 058a plain notes | `melody: C4/4 C C C \| C/8 C C C C C C C \| C/1` | from 0, 7/32 each at every quarter; from 1, 7/64 each at every eighth; 2 31/32 (the limit). All C4, 80 |
-| 058b beside the marks | `melody: C4/4- C C' C \| (C C C) C` | 0 1/4 (88); 1/4 7/32; 1/2 1/8; 3/4 7/32; 1 1/4; 5/4 1/4; 3/2 3/16; 7/4 7/32. All C4, 80 but the first |
-| 058c a tie, slowly | `tempo 60` ⏎ `melody: C4/2~ C/4 C` | 0 47/64 C4; 3/4 15/64 C4. All 80 |
-| 058d a trill | `melody: B3/2!tr r` | from 0, 3/64 each, ten notes: C4 B3, five times. All 80 |
+| 058a plain notes | `melody: C4/4 C C C \| C/8 C C C C C C C \| C/1` | from 0, 3/16 each at every quarter; from 1, 3/32 each at every eighth; 2 15/16 (the limit). All C4, 80 |
+| 058b beside the marks | `melody: C4/4- C C' C \| (C C C) C` | 0 1/4 (88); 1/4 3/16; 1/2 1/8; 3/4 3/16; 1 1/4; 5/4 1/4; 3/2 3/16; 7/4 3/16. All C4, 80 but the first |
+| 058c a tie, slowly | `tempo 60` ⏎ `melody: C4/2~ C/4 C` | 0 23/32 C4; 3/4 7/32 C4. All 80 |
+| 058d a trill | `melody: B3/2!tr r` | from 0, 7/160 each, ten notes: C4 B3, five times. All 80 |
 
-The `zy-cli` test: `zy piece.zy` on 058a writes notes of 7/32 in `piece.mid`, and with `--written` notes of 1/4.
+The `zy-cli` test: `zy piece.zy` on 058a writes notes of 3/16 in `piece.mid`, and with `--written` notes of 1/4.
 
 ### 059 high loud (F76)
 
 | Fixture | Input | Performance |
 | --- | --- | --- |
-| 059a | `melody: C4/4 C5 C6 C3` | 7/32 each: 80, 86, 92, 74 |
-| 059b the limits | `melody: pp C4/2 C2 \| fff C4 C6` | 15/32 each: 40, 30, 127, 127 |
-| 059c with an accent, and an odd number of semitones | `melody: C5/2!accent B4` | 15/32 each: 102, 85 |
+| 059a | `melody: C4/4 C5 C6 C3` | 3/16 each: 80, 86, 92, 74 |
+| 059b the limits | `melody: pp C4/2 C2 \| fff C4 C6` | 7/16 each: 40, 30, 127, 127 |
+| 059c with an accent, and an odd number of semitones | `melody: C5/2!accent B4` | 7/16 each: 102, 85 |
 
 ### 060 the left hand (F77)
 
 | Fixture | Input | Performance |
 | --- | --- | --- |
-| 060a, and alone in bar 2 | `part pno piano` ⏎ `pno.rh: C5/2 C \| r/1` ⏎ `pno.lh: C3/1 \| C/1` | rh 0 15/32 and 1/2 15/32 C5 (86); lh 0 31/32 C3 (66); 1 31/32 C3 (74) |
-| 060b the writer's own balance | `part pno piano` ⏎ `pno.rh: f:rh C5/1` ⏎ `pno.lh: C3/1` | 31/32 each: rh 102; lh 74 |
-| 060c one dynamic for both | `part pno piano` ⏎ `pno.rh: p C5/1` ⏎ `pno.lh: C3/1` | 31/32 each: rh 58; lh 38 |
-| 060d two instruments | `part vn violin` ⏎ `part vc cello` ⏎ `vn: C5/1` ⏎ `vc: C3/1` | 31/32 each: vn 86; vc 74 |
+| 060a, and alone in bar 2 | `part pno piano` ⏎ `pno.rh: C5/2 C \| r/1` ⏎ `pno.lh: C3/1 \| C/1` | rh 0 7/16 and 1/2 7/16 C5 (86); lh 0 15/16 C3 (66); 1 15/16 C3 (74) |
+| 060b the writer's own balance | `part pno piano` ⏎ `pno.rh: f:rh C5/1` ⏎ `pno.lh: C3/1` | 15/16 each: rh 102; lh 74 |
+| 060c one dynamic for both | `part pno piano` ⏎ `pno.rh: p C5/1` ⏎ `pno.lh: C3/1` | 15/16 each: rh 58; lh 38 |
+| 060d two instruments | `part vn violin` ⏎ `part vc cello` ⏎ `vn: C5/1` ⏎ `vc: C3/1` | 15/16 each: vn 86; vc 74 |
 
 ### 061 duration contrast (F78)
 

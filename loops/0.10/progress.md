@@ -29,3 +29,13 @@
 - **Checks:** `057a` to `057c`, `057-E0219-two`, `057-E0219-way`, the invariant's unit test, and `crates/zhiyin/tests/arrival.rs` for the piano. 1354 random valid pieces, half of them for piano, give the same loudness read from the score and from the MIDI file.
 - **Choices the contract leaves open**, for Gate B: after `cresc:rh { … }` the first dynamic may be `ff` or `ff:rh`, both for the right hand; after a hairpin for both hands `ff:rh` before the barline is E0219, "this hairpin is for both hands, so it cannot arrive at `ff:rh`".
 - The message "this note already has a dynamic, …, at the end of the line before" (0.9) is gone: what it refused is now `057c`.
+
+## F75 · 2026-12-25 · the performance and the gap
+
+`compile()` gives a second MIDI file, `performance`, beside the written `midi`. Plain notes stop a quarter early, by at most 1/8 s (first built as an eighth and 1/16 s; Marshall could not hear it against a slur on the piano, and doubled it: Revision 1); slurs, tenuto, staccato, portato, fermata and grace notes do not. Play, `zy play` and `zy piece.zy` use the performance. `zy piece.zy` is new: it was in `spec/cli.md` but had never been built. `--written` gives the written sound.
+
+- **Checks:** `058a` to `058d`, selftest `000-harness-broken-performance`, `crates/zy-cli/tests/beside.rs`, `playground/tests/performance.spec.mjs`, and the new layer `5-performance`, which works out the performance of every fixture from its score.
+- 601 random valid pieces with ties, graces, ornaments, slurs, marks and tempo changes give the same performance from the score and from `performance.mid`.
+- `score.mid` and every approved snapshot are unchanged, and no existing browser test had to change.
+- `tools/wasm_check.mjs` and `tools/synth_check.mjs` also changed, which section 6 does not list: approved in Q11.
+- A plain note of a quarter or shorter at 120 is now as long as a portato note (three quarters): the performance no longer tells the two apart by length.

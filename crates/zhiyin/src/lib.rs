@@ -10,6 +10,7 @@ mod syntax;
 
 use serde::Serialize;
 use zy_ir::{Piece, Span};
+use zy_midi::Reading;
 
 /// How serious a diagnostic is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -38,8 +39,11 @@ pub struct Diagnostic {
 pub struct Output {
     /// None when errors prevent a score.
     pub musicxml: Option<String>,
-    /// A Standard MIDI File, or None.
+    /// The sound exactly as written, a Standard MIDI File, or None.
     pub midi: Option<Vec<u8>>,
+    /// The sound as a player gives it (contract 0.10, D4), a Standard MIDI File, or None: what
+    /// `zy play` and the playground play.
+    pub performance: Option<Vec<u8>>,
     /// The Core IR, for inspection and snapshots. None when errors prevent it.
     pub ir: Option<Piece>,
     pub diagnostics: Vec<Diagnostic>,
@@ -134,7 +138,8 @@ pub fn lower_ir(json: &str) -> Output {
 pub fn lower(piece: Piece) -> Output {
     Output {
         musicxml: Some(zy_musicxml::write(&piece)),
-        midi: Some(zy_midi::write(&piece)),
+        midi: Some(zy_midi::write(&piece, Reading::Written)),
+        performance: Some(zy_midi::write(&piece, Reading::Performed)),
         ir: Some(piece),
         diagnostics: Vec::new(),
     }

@@ -4,7 +4,8 @@
 //   const zy = await load(wasmBytesOrUrl);
 //   const out = zy.compile("melody: C4/4 D E F");
 //   out.musicxml     string | null      (null when errors prevent a score)
-//   out.midi         Uint8Array | null  (a Standard MIDI File)
+//   out.midi         Uint8Array | null  (a Standard MIDI File of exactly what is written)
+//   out.performance  Uint8Array | null  (the same as a player gives it: what to play)
 //   out.diagnostics  [{ code, severity, line, column, message, help? }]
 //   out.timeline     { quarter, tempos, notes: [{ start, end, from, to, staff, grace }] } | null
 //                    which source text sounds when: `from` and `to` are positions in the source
@@ -19,7 +20,7 @@
 /**
  * Loads the WebAssembly module.
  * @param {BufferSource | URL | string | Response} wasm the module's bytes, or where to fetch them
- * @returns {Promise<{ compile(source: string): { musicxml: string | null, midi: Uint8Array | null, diagnostics: object[], timeline: object | null } }>}
+ * @returns {Promise<{ compile(source: string): { musicxml: string | null, midi: Uint8Array | null, performance: Uint8Array | null, diagnostics: object[], timeline: object | null } }>}
  */
 export async function load(wasm) {
   let bytes = wasm;
@@ -52,7 +53,8 @@ export async function load(wasm) {
     const result = JSON.parse(decoder.decode(view(x.zy_result_json_ptr(), x.zy_result_json_len())));
     // slice() copies the bytes out, because the next compile reuses the buffer.
     const midi = result.midi ? view(x.zy_result_midi_ptr(), x.zy_result_midi_len()).slice() : null;
-    return { musicxml: result.musicxml, midi, diagnostics: result.diagnostics, timeline: inText(result.timeline, input) };
+    const performance = result.midi ? view(x.zy_result_performance_ptr(), x.zy_result_performance_len()).slice() : null;
+    return { musicxml: result.musicxml, midi, performance, diagnostics: result.diagnostics, timeline: inText(result.timeline, input) };
   }
 
   return { compile };

@@ -1,6 +1,8 @@
 //! The sound reading: lowers a Core IR `Piece` to a Standard MIDI File (format 1).
 //!
 //! 960 ticks per quarter note, so every planned length lands on a whole tick.
+//! There are two of them (contract 0.10, D4): the piece as written, and the performance, which the
+//! rules of a player make from it. No rule moves a note in its bar.
 //! Track 0 holds the tempo and time signature; each part gets its own track,
 //! named after the part, on its own channel, with its General MIDI program.
 
@@ -225,17 +227,17 @@ impl Clock<'_> {
         waits.fold(seconds(&self.stretches, from, to).0, |sum, s| sum + s)
     }
 
-    /// How many ticks 1/8 of a second takes when it ends at `end`, whatever the tempo does there,
-    /// rounded up: the most the hand lifts at the end of a slur (contract 0.9, D8, Q19).
-    fn eighth_of_a_second(&self, end: i64) -> i64 {
+    /// How many ticks `lasts` seconds take when they end at `end`, whatever the tempo does there,
+    /// rounded up (contract 0.9, D8, Q19).
+    fn ticks_before(&self, end: i64, lasts: f64) -> i64 {
         // The last tick that is far enough from the end, whatever the last bits are.
         let (mut far, mut near) = (0, end);
-        if self.seconds(far, end) < 0.125 - 1e-9 {
+        if self.seconds(far, end) < lasts - 1e-9 {
             return end;
         }
         while near - far > 1 {
             let middle = far + (near - far) / 2;
-            if self.seconds(middle, end) < 0.125 - 1e-9 {
+            if self.seconds(middle, end) < lasts - 1e-9 {
                 near = middle;
             } else {
                 far = middle;
@@ -291,9 +293,21 @@ fn first_piece(kind: &EventKind) -> i64 {
     })
 }
 
-/// The notes the MIDI file will contain, in track order, then time order.
+/// Which sound of a piece: exactly what is written, or as a player gives it (contract 0.10, D4).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Reading {
+    Written,
+    Performed,
+}
+
+/// The notes of the written sound, in track order, then time order.
 pub fn notes(piece: &Piece) -> Vec<MidiNote> {
-    let (struck, ornaments) = written_notes(piece);
+    notes_of(piece, Reading::Written)
+}
+
+/// The notes of one of the two sounds, in track order, then time order.
+pub fn notes_of(piece: &Piece, reading: Reading) -> Vec<MidiNote> {
+    let (struck, ornaments) = struck_notes(piece, reading);
     let clock = Clock::new(piece);
     // Ornaments are worked out last, on what each note really sounds: after its grace notes, with
     // everything tied to it, and less what it gives to grace notes after it (contract 0.8, D3).
@@ -368,6 +382,10 @@ fn expand(clock: &Clock, note: &MidiNote, ornament: Ornament) -> Vec<MidiNote> {
 /// time; and which of them, by index, have an ornament to be played in their place. The playground
 /// times its marks by these, because an ornament is one note on the page (contract 0.8, D12).
 pub fn written_notes(piece: &Piece) -> (Vec<MidiNote>, Vec<(usize, Ornament)>) {
+    struck_notes(piece, Reading::Written)
+}
+
+fn struck_notes(piece: &Piece, reading: Reading) -> (Vec<MidiNote>, Vec<(usize, Ornament)>) {
     let clock = Clock::new(piece);
     let mut out: Vec<MidiNote> = Vec::new();
     let mut ornaments = Vec::new();
@@ -509,6 +527,15 @@ pub fn written_notes(piece: &Piece) -> (Vec<MidiNote>, Vec<(usize, Ornament)>) {
                         Some(&mark) => Some(Early::Mark(mark)),
                         // The hand lifts at the end of a slur, unless the last note is held long.
                         None if slurred.last && !held_tenuto => Some(Early::Lift),
+                        // Between plain notes a player leaves a gap, as large as at the end of a
+                        // slur (contract 0.10, D6).
+                        None if reading == Reading::Performed
+                            && !slurred.inside
+                            && !held_tenuto
+                            && !marks.contains(&Mark::Fermata) =>
+                        {
+                            Some(Early::Lift)
+                        }
                         None => None,
                     };
                     if let Some(why) = why {
@@ -533,8 +560,8 @@ pub fn written_notes(piece: &Piece) -> (Vec<MidiNote>, Vec<(usize, Ornament)>) {
     }
     // What is left is rounded down to a whole tick but never to nothing: half for staccato, three
     // quarters for portato (contract 0.9, D2). At the end of a slur a quarter goes, but at most 1/8
-    // of a second (D8). Grace notes of the next note may have taken the whole of a short last piece
-    // already.
+    // of a second (D8), and the same of a plain note in a performance (contract 0.10, D6). Grace
+    // notes of the next note may have taken the whole of a short last piece already.
     for (index, why, last) in early.into_iter().filter(|&(_, _, last)| last > 0) {
         let kept = match why {
             Early::Mark(Mark::Staccato) => last / 2,
@@ -542,7 +569,7 @@ pub fn written_notes(piece: &Piece) -> (Vec<MidiNote>, Vec<(usize, Ornament)>) {
             Early::Mark(_) => last,
             Early::Lift => {
                 let end = out[index].start + out[index].length;
-                (last * 3 / 4).max(last - clock.eighth_of_a_second(end))
+                (last * 3 / 4).max(last - clock.ticks_before(end, 0.125))
             }
         };
         out[index].length -= last - kept.max(1);
@@ -555,7 +582,7 @@ pub fn written_notes(piece: &Piece) -> (Vec<MidiNote>, Vec<(usize, Ornament)>) {
 enum Early {
     /// Staccato or portato.
     Mark(Mark),
-    /// The end of a slur.
+    /// The end of a slur, or a plain note in a performance.
     Lift,
 }
 
@@ -673,8 +700,8 @@ pub fn dump(piece: &Piece) -> String {
     s
 }
 
-/// Writes the Standard MIDI File.
-pub fn write(piece: &Piece) -> Vec<u8> {
+/// Writes the Standard MIDI File of one of the two sounds.
+pub fn write(piece: &Piece, reading: Reading) -> Vec<u8> {
     let mut tracks: Vec<Vec<u8>> = Vec::new();
 
     // Track 0: the tempos and the first time signature.
@@ -706,7 +733,7 @@ pub fn write(piece: &Piece) -> Vec<u8> {
     push_meta(&mut conductor, (end - now) as u32, 0x2F, &[]);
     tracks.push(conductor);
 
-    let all = notes(piece);
+    let all = notes_of(piece, reading);
     for (i, part) in piece.parts.iter().enumerate() {
         let channel = midi_channel(i);
         let mut events: Vec<(i64, u8, u8, u8, u8)> = Vec::new(); // (tick, order, status, key, velocity): note-offs sort before note-ons

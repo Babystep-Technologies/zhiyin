@@ -1,0 +1,12 @@
+# Contract 0.10, section 6, 058d-a-trill.
+# staff bar start length pitch loudness, in performance.mid
+melody 1 0 7/160 C4 80
+melody 1 7/160 7/160 B3 80
+melody 1 7/80 7/160 C4 80
+melody 1 21/160 7/160 B3 80
+melody 1 7/40 7/160 C4 80
+melody 1 7/32 7/160 B3 80
+melody 1 21/80 7/160 C4 80
+melody 1 49/160 7/160 B3 80
+melody 1 7/20 7/160 C4 80
+melody 1 63/160 7/160 B3 80

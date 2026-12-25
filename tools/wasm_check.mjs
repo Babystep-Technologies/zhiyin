@@ -6,6 +6,7 @@
 // compile), this compiles the source through zhiyin.mjs and compares:
 //   score.musicxml  with out.musicxml (both absent, or the same bytes)
 //   score.mid       with out.midi     (both absent, or the same bytes)
+//   performance.mid with out.performance (both absent, or the same bytes)
 //   diagnostics.json with JSON.stringify(out.diagnostics, null, 2)
 // Prints a JSON list of {fixture, ok, detail} and exits 0; verify.py records them.
 
@@ -57,6 +58,7 @@ for (const id of ids) {
     detail = [
       compareBytes("score.musicxml", read("score.musicxml"), xml),
       compareBytes("score.mid", read("score.mid"), got.midi),
+      compareBytes("performance.mid", read("performance.mid"), got.performance),
       compareBytes("diagnostics.json", read("diagnostics.json"), diags),
     ].filter(Boolean);
   } catch (e) {

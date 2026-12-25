@@ -6,8 +6,8 @@ zhiyin ships as one binary named `zy`. Where a package registry needs a name, th
 
 | Command | Does | Arrives |
 | --- | --- | --- |
-| `zy piece.zy` | Same as `zy build piece.zy` | 0.x |
-| `zy build piece.zy` | Writes `piece.musicxml` and `piece.mid` next to the source | 0.x |
+| `zy piece.zy [--written]` | Writes `piece.musicxml` and `piece.mid` next to the source. `piece.mid` is the performance; with `--written` it is exactly what the text says, for other music software | 0.10 |
+| `zy build piece.zy` | Same as `zy piece.zy` | 0.x |
 | `zy build` (no file) | Builds the project's entry file, named in the Baofile (`main.zy` by default); every file of a project still builds alone | 1.3 |
 | `zy build piece.zy --score` | MusicXML only | 0.x |
 | `zy build piece.zy --sound` | MIDI only | 0.x |
@@ -18,7 +18,7 @@ zhiyin ships as one binary named `zy`. Where a package registry needs a name, th
 | `zy init`, `zy add`, `zy install`, `zy update`, `zy vendor`, `zy bao build`, `zy bao push` | Baos (packages) | First bao release |
 | `zy render piece.zy --out dir` | Draws the score as SVG with the `verovio` program (found on the PATH): `score.svg`, then `score-2.svg` and so on for more pages. Prints the diagnostics as `zy build` does; with an error it writes nothing and exits 1; without `verovio` it says so and exits 2. SVG ids are fixed by the score, so one score gives one file | 0.4 |
 | `zy render piece.zy --pdf` | PDF output | later |
-| `zy play piece.zy [--soundfont f.sf2] [--out f.wav]` | Makes the sound with a SoundFont (GeneralUser GS, fetched once with `curl` and checked by SHA-256) and plays the WAV file with the system player (`afplay`, `paplay`/`aplay`, PowerShell); with `--out` it writes the WAV and plays nothing. Exit 0 played or written, 1 the piece has errors or no music (it says "nothing to play"), 2 the sound could not be made, or `--out` names the input file | 0.5 |
+| `zy play piece.zy [--soundfont f.sf2] [--out f.wav]` | Makes the sound of the performance (0.10) with a SoundFont (GeneralUser GS, fetched once with `curl` and checked by SHA-256) and plays the WAV file with the system player (`afplay`, `paplay`/`aplay`, PowerShell); with `--out` it writes the WAV and plays nothing. Exit 0 played or written, 1 the piece has errors or no music (it says "nothing to play"), 2 the sound could not be made, or `--out` names the input file | 0.5 |
 
 ## Rules
 
@@ -27,7 +27,7 @@ zhiyin ships as one binary named `zy`. Where a package registry needs a name, th
 3. **Diagnostics** print for people by default (code, position, message, help line). `--format json` prints the same data as JSON, matching `Output::diagnostics_json()` and what the playground shows.
 4. **Exit codes:** 0 compiled (warnings and hints allowed), 1 the piece has errors, 2 usage or file problems.
 5. **One compiler.** Every command that compiles calls `zhiyin::compile(source)`, the same function the playground's WebAssembly build calls.
-6. **Harness mode stays.** `zy build <input> --out <dir>` writes `diagnostics.json`, `score.musicxml`, `score.mid` and `ir.json`, and accepts `.ir.json` input. `./verify` depends on it, so it does not change without Marshall's approval.
+6. **Harness mode stays.** `zy build <input> --out <dir>` writes `diagnostics.json`, `score.musicxml`, `score.mid` (the written sound), `performance.mid` (0.10) and `ir.json`, and accepts `.ir.json` input. `./verify` depends on it, so it does not change without Marshall's approval.
 
 ## Installing (from 1.0)
 

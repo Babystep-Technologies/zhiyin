@@ -34,6 +34,7 @@ import shutil
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
+from fractions import Fraction
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -215,13 +216,20 @@ def check_sound_wav(d: Path, out: Path, wav: bytes) -> dict:
     if (d / "expected.loudness").exists():
         rows = [l.split() for l in (d / "expected.loudness").read_text().splitlines() if l.strip() and not l.startswith("#")]
         loudness = {(staff, start, pitch): int(v) for staff, _, start, pitch, v in rows}
+    # `zy play` plays the performance (contract 0.10, D4): the oracle has worked out how long and how
+    # loud each of these notes is there, in the same order.
+    played = out / "performance.json"
+    performed = json.loads(played.read_text()) if played.exists() else []
     problems = []
-    for n in notes:
+    for i, n in enumerate(notes):
         letter, alter, octave = n["pitch"]
         spelled = f"{letter}{'#' * alter}{'b' * -alter}{octave}"
-        floor = NOTE_FLOOR * min(1, loudness.get((n["staff"], str(n["start"]), spelled), 80) / 80) ** 2
+        sounds, loud_as = n["length"], loudness.get((n["staff"], str(n["start"]), spelled), 80)
+        if i < len(performed):
+            sounds, loud_as = Fraction(performed[i][0]), performed[i][1]
+        floor = NOTE_FLOOR * min(1, loud_as / 80) ** 2
         t = seconds(n["start"])
-        length = seconds(n["start"] + n["length"]) - t
+        length = seconds(n["start"] + sounds) - t
         end = t + min(0.15, length)
         if end - (t + 0.05) < 0.02:
             continue  # too short to measure

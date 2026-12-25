@@ -72,3 +72,11 @@ Section 6 lists `tools/oracle.py` and `tools/verify.py` as the tools that change
 - `tools/synth_check.mjs` compares the sound `zy play` makes with the sound the playground makes. `zy play` now plays the performance (D4), so the script must read `performance.mid` instead of `score.mid`. The comparison is as strict as before.
 
 **Recommendation:** approve both. Everything else in F75 is done and waits for this.
+
+**Answer (Marshall, 2026-12-25):** "double the gap, and approve the two check scripts".
+
+## Q12 · 2026-12-25 · F75 · the gap is too small to hear on the piano
+
+Marshall played `melody: C5/4 D E F | (C5/4 D E F) | G5/1` and heard no difference between the two bars. Measured in the sound: just before each new note the plain bar was only about 4 decibels quieter than the slurred one, because the piano goes on ringing. With a gap twice as long it is about 7.
+
+**Answer (Marshall, 2026-12-25):** "double the gap, and approve the two check scripts". D6 is now a quarter of the note, at most 1/8 of a second (Revision 1 of the contract).

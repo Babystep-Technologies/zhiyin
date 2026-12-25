@@ -4,7 +4,7 @@
 // values differently; Marshall chose this rule, answer A to Q4).
 //
 // usage: node tools/synth_check.mjs <zy_synth.wasm> <soundfont.sf2> <fixtures-out-dir> <wav-dir> <name>...
-// <fixtures-out-dir>/<name>/score.mid is the MIDI file; <wav-dir>/<name>.wav is what `zy play` wrote.
+// <fixtures-out-dir>/<name>/performance.mid is the MIDI file `zy play` plays; <wav-dir>/<name>.wav is what `zy play` wrote.
 import fs from "node:fs";
 
 const [wasmPath, fontPath, outDir, wavDir, ...names] = process.argv.slice(2);
@@ -20,7 +20,7 @@ const fontAt = put(font);
 const results = [];
 for (const name of names) {
   try {
-    const midi = fs.readFileSync(`${outDir}/${name}/score.mid`);
+    const midi = fs.readFileSync(`${outDir}/${name}/performance.mid`);
     const frames = x.render_sound(fontAt, font.length, put(midi), midi.length);
     const wasm = Buffer.from(new Uint8Array(x.memory.buffer, x.wav_ptr(), x.wav_len()));
     const native = fs.readFileSync(`${wavDir}/${name}.wav`);

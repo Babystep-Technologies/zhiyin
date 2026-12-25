@@ -8,6 +8,9 @@ None of these checks use zhiyin's own code to read the outputs:
                 ornament sign, finger number and playing mark the score prints; expected.loudness
                 lists how loud each note is, which both outputs must show, and
                 expected.directions the dynamics and hairpins the score prints;
+                the performance (performance.mid) is worked out here from the printed score by the
+                rules of contract 0.10, for every fixture that sounds, and expected.performance
+                lists its notes;
                 a guitar, and nothing else, has a treble clef with an 8 below
   6. diagnostics diagnostics.json must equal expected.diagnostics (error fixtures)
   7. render     Verovio renders the MusicXML to SVG without errors
@@ -131,7 +134,9 @@ def part_of(staff: str) -> str:
     return staff.split(".")[0]
 
 
-def notes_from_musicxml(xml: Path, modern: bool = False) -> list[dict]:
+def notes_from_musicxml(xml: Path, modern: bool = False, performed: bool = False) -> list[dict]:
+    """The notes a reader of the score plays: exactly as printed, or `performed`, by the rules of
+    contract 0.10."""
     import music21  # imported here so layers 4 and 6 run without it
 
     score = music21.converter.parse(str(xml), format="musicxml")
@@ -157,6 +162,7 @@ def notes_from_musicxml(xml: Path, modern: bool = False) -> list[dict]:
         ornaments = printed_ornaments(xml).get(staff, [])
         touches = printed_touches(xml).get(staff, [])
         slurs = printed_slurs(xml).get(staff, [])
+        plain = printed_plain(xml).get(staff, []) if performed else []
         dynamics = directions_from_musicxml(xml)
         for i, (n, (bar, start, length)) in enumerate(notes):
             p = n.pitch
@@ -165,6 +171,7 @@ def notes_from_musicxml(xml: Path, modern: bool = False) -> list[dict]:
             # D3), which an ornament then fills.
             touch = {t for t, _ in touches[i]} if i < len(touches) else set()
             touch |= slurs[i] if i < len(slurs) else set()
+            touch |= {"gap"} if i < len(plain) and plain[i] else set()
             cut = early(length, touch, tempos, start + length)
             # A note that continues a tie is the same sound as the note before it (contract 0.4,
             # T6): one row, from the first piece's start, as long as all the pieces together.
@@ -337,6 +344,36 @@ def printed_slurs(xml: Path) -> dict[str, list[set[str]]]:
     return out
 
 
+def printed_plain(xml: Path) -> dict[str, list[bool]]:
+    """For each printed note, per staff in document order, whether a player leaves a small gap after
+    it (contract 0.10, D6): not a grace note, not under a slur, not tied on, and with no staccato,
+    tenuto or fermata on it, nor a tenuto on the note its tie comes from."""
+    out: dict[str, list[bool]] = {}
+    for part in ET.parse(xml).getroot().iter("part"):
+        multi = part.find(".//staves") is not None
+        slur_open: dict[str, bool] = {}
+        long: dict[str, bool] = {}  # whether what sounds now began with a tenuto
+        chord: dict[str, bool] = {}  # what holds for every note of the chord being read
+        for el in part.iter("note"):
+            name = part.get("id") + ((".rh" if (el.findtext("staff") or "1") == "1" else ".lh") if multi else "")
+            if el.find("rest") is not None:
+                continue
+            here = out.setdefault(name, [])
+            if el.find("grace") is not None:
+                here.append(False)
+                continue
+            if el.find("chord") is None:
+                slurs = {s.get("type") for s in el.findall("notations/slur")}
+                marks = {a.tag for a in el.findall("notations/articulations/*")} | {f.tag for f in el.findall("notations/fermata")}
+                under = slur_open.get(name, False) or "start" in slurs
+                held = any(t.get("type") == "stop" for t in el.findall("tie"))
+                long[name] = "tenuto" in marks or (held and long.get(name, False))
+                chord[name] = not (under or long[name] or marks & {"staccato", "fermata"})
+                slur_open[name] = "start" in slurs or (slur_open.get(name, False) and "stop" not in slurs)
+            here.append(chord[name] and not any(t.get("type") == "start" for t in el.findall("tie")))
+    return out
+
+
 # The MIDI loudness of each dynamic (contract 0.9, D4).
 LEVELS = {"ppp": 30, "pp": 40, "p": 52, "mp": 66, "mf": 80, "f": 96, "ff": 112, "fff": 127}
 
@@ -458,8 +495,9 @@ def level_at(directions: list[tuple], staff: str, at: Fraction) -> int:
 def early(length: Fraction, touch: set[str], tempos: list, end: Fraction) -> Fraction:
     """How much earlier a note ends (contract 0.9, D2, D8): a staccato keeps half, a portato, which a
     staccato under a slur is too, three quarters; the end of a slur gives up a quarter, but at most
-    1/8 of a second before `end`, with every tempo and hold on the way. In whole MIDI ticks, and at
-    least one of them is kept."""
+    1/8 of a second before `end`, with every tempo and hold on the way. The gap after a plain note in
+    a performance is as large (contract 0.10, D6). In whole MIDI
+    ticks, and at least one of them is kept."""
     ticks = int(length * TICKS_PER_WHOLE)
     if ticks <= 0:
         return Fraction(0)
@@ -467,11 +505,11 @@ def early(length: Fraction, touch: set[str], tempos: list, end: Fraction) -> Fra
         kept = ticks // 2
     elif touch & {"staccato", "portato"}:
         kept = 3 * ticks // 4
-    elif "lift" in touch:
-        kept = 3 * ticks // 4
-        # The latest tick that is 1/8 of a second before the end (to a billionth), if that is later.
+    elif touch & {"lift", "gap"}:
+        kept, most = 3 * ticks // 4, 0.125
+        # The latest tick that is that long before the end (to a billionth), if that is later.
         when = seconds_at(tempos, end)
-        while kept < ticks and when - seconds_at(tempos, end - Fraction(ticks - kept - 1, TICKS_PER_WHOLE)) >= 0.125 - 1e-9:
+        while kept < ticks and when - seconds_at(tempos, end - Fraction(ticks - kept - 1, TICKS_PER_WHOLE)) >= most - 1e-9:
             kept += 1
     else:
         return Fraction(0)
@@ -1049,6 +1087,49 @@ def check_reader(fixture: Path, out: Path) -> dict:
     return result("5-reader", not problems, "\n".join(problems[:10]))
 
 
+def check_performance(fixture: Path, out: Path) -> dict:
+    """performance.mid against the performance worked out here from the printed score (contract 0.10,
+    D6 to D11), and against expected.performance: `staff bar start length pitch loudness`."""
+    layer = "5-performance"
+    xml, mid, path = out / "score.musicxml", out / "performance.mid", fixture / "expected.performance"
+    if not xml.exists():
+        there = [p.name for p in (mid, path) if p.exists()]
+        return result(layer, not there, f"there is no score, but there is {there}" if there else "")
+    if not mid.exists():
+        return result(layer, False, "there is a score but no performance.mid")
+    problems = []
+    score = notes_from_musicxml(xml, modern_ornaments(fixture), performed=True)
+    # For the listening check, in the order of expected.notes.
+    (out / "performance.json").write_text(json.dumps([[str(n["length"]), n["loudness"]] for n in score]))
+    rows = [(n["staff"], n["bar"], n["start"], n["length"], n.get("key", midi_of(*n["pitch"])), n["loudness"]) for n in score]
+    sound = sorted((n["staff"], n["start"], n["length"], n["key"], n["loudness"]) for n in notes_from_midi(mid, loudness=True))
+    lists = [("the score, played by the rules", rows)]
+    if path.exists():
+        expected = []
+        for line in path.read_text().splitlines():
+            if line.strip() and not line.startswith("#"):
+                staff, bar, start, length, pitch, loudness = line.split()
+                expected.append((staff, int(bar), Fraction(start), Fraction(length), midi_of(*parse_pitch(pitch)), int(loudness)))
+        lists.append(("expected.performance", expected))
+        if sorted(expected) != sorted(rows):
+            problems.append("expected.performance is not what the score gives by the rules")
+    show = lambda r: " ".join(map(str, r)) if r else "nothing"
+    for what, wanted in lists:
+        want = sorted((part_of(staff), start, length, key, v) for staff, _, start, length, key, v in wanted)
+        for i in range(max(len(want), len(sound))):
+            e, g = (r[i] if i < len(r) else None for r in (want, sound))
+            if e != g:
+                problems.append(f"performance.mid, note {i + 1}: {what} has {show(e)}, got {show(g)}")
+                break
+    # The tempo is the written one.
+    played, printed = tempos_of_midi(mid), tempos_of_midi(out / "score.mid")
+    if played != printed:
+        problems.append("the tempo of performance.mid is not the one of score.mid")
+    if midi_end(mid) != score_end(xml):
+        problems.append(f"performance.mid ends at {midi_end(mid)} but the score ends at {score_end(xml)}")
+    return result(layer, not problems, "\n".join(problems))
+
+
 # ---------- layer 6: diagnostics ----------
 
 def names_from_musicxml(xml: Path) -> list[dict]:
@@ -1306,6 +1387,7 @@ def main() -> int:
     results.append(check_clefs(out))
     results.append(check_marks(fixture, out))
     results.append(check_loudness(fixture, out))
+    results.append(check_performance(fixture, out))
     results.append(check_directions(fixture, out))
     results.append(check_tempo(fixture, out))
     results.append(check_diagnostics(fixture, out))

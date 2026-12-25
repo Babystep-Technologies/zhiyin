@@ -560,6 +560,16 @@ In the key number, step is C 0, D 2, E 4, F 5, G 7, A 9, B 11. So F-sharp 4 is 1
 
 **Where the file ends (0.4).** The MIDI file ends where the score ends: the end-of-track of every track is at the end of the last bar, so a rest at the end of a piece is heard as silence (`C4/4 D E r` lasts 2.0 seconds at 120, not 1.5). A tied note is one note-on and one note-off, as long as all its pieces. The text dump of the file ends with a line `end <ticks>`.
 
+**Two sounds (0.10).** The sound reading above gives the **written** sound, `score.mid`: exactly what the text says. From 0.10 there is a second MIDI file, the **performance**, `performance.mid`: the same notes as a player gives them. Play in the playground, `zy play` and `zy piece.zy` use the performance. `Output` holds both, as `midi` and `performance`. The performance is on for every piece, and the language has no word to turn it off; the writer decides by what is written, because a rule steps aside for the marks named with it.
+
+**The gap (0.10).** In the performance a plain note stops early by a quarter of its last written length, and by at most 1/8 of a second, as much as the end of a slur (R28):
+
+```latex
+\text{gap} = \min\left(\tfrac{1}{4} \cdot \text{last written length},\ \tfrac{1}{8}\ \text{s}\right)
+```
+
+A slurred note stays joined to the next, a tenuto note keeps its full length, and staccato, portato and the end of a slur keep the lengths they have in the written sound. A note under a fermata and a grace note have no gap. An accented note has one. On a tie only the end is shortened, and an ornament fills the shortened note.
+
 **The agreement property.** Both readings must agree on which notes exist, when they start, how long they last and what pitch they sound. Drawn as a diagram, the two paths from a Core IR value to "a list of sounding notes" must give the same answer: directly through the sound reading, or through the score and a MusicXML reader. In CS terms this is a *commuting diagram*. It is also check 3 of the implementation plan: music21 reads zhiyin's MusicXML, and its notes are compared with the MIDI dump and the hand-written expected list. Every fixture runs it.
 
 ## How it extends

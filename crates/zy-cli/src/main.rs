@@ -1,7 +1,12 @@
 //! The `zy` command.
 //!
+//! zy <piece.zy> [--written]
+//!     Writes piece.musicxml and piece.mid beside the source. The MIDI file is the performance, or
+//!     with --written exactly what is written, for other music software. Writes nothing and exits 1
+//!     when there are errors.
 //! zy build <input.zy | input.ir.json> --out <dir>
-//!     Writes score.musicxml, score.mid, ir.json and diagnostics.json into <dir>.
+//!     Writes score.musicxml, score.mid (as written), performance.mid, ir.json and
+//!     diagnostics.json into <dir>.
 //!     Exits 1 when there are errors.
 //! zy play <input.zy> [--soundfont <file.sf2>] [--out <file.wav>]
 //!     Makes the sound with a SoundFont and plays it, or with --out writes the WAV file only.
@@ -19,6 +24,10 @@ use std::process::ExitCode;
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.as_slice() {
+        [input] if input.ends_with(".zy") => beside(PathBuf::from(input), false),
+        [input, flag] if input.ends_with(".zy") && flag == "--written" => {
+            beside(PathBuf::from(input), true)
+        }
         [cmd, input, flag, out] if cmd == "build" && flag == "--out" => {
             build(PathBuf::from(input), PathBuf::from(out))
         }
@@ -29,12 +38,46 @@ fn main() -> ExitCode {
             play::run(play::parse(rest).expect("parsed"))
         }
         _ => {
-            eprintln!("usage: zy build <input.zy | input.ir.json> --out <dir>");
+            eprintln!("usage: zy <piece.zy> [--written]");
+            eprintln!("       zy build <input.zy | input.ir.json> --out <dir>");
             eprintln!("       zy render <input.zy> --out <dir>");
             eprintln!("       zy play <input.zy> [--soundfont <file.sf2>] [--out <file.wav>]");
             ExitCode::from(2)
         }
     }
+}
+
+/// `zy piece.zy`: the score and the sound beside the source, named after it (contract 0.10, D4).
+fn beside(input: PathBuf, written: bool) -> ExitCode {
+    let output = match zhiyin::build_file(&input) {
+        Ok(o) => o,
+        Err(e) => {
+            eprintln!("cannot read {}: {e}", input.display());
+            return ExitCode::from(2);
+        }
+    };
+    report(&output);
+    if has_errors(&output) {
+        return ExitCode::from(1);
+    }
+    let sound = if written {
+        output.midi
+    } else {
+        output.performance
+    };
+    let (Some(xml), Some(sound)) = (output.musicxml, sound) else {
+        eprintln!("nothing to write: {} has no music", input.display());
+        return ExitCode::from(1);
+    };
+    for (extension, bytes) in [("musicxml", xml.into_bytes()), ("mid", sound)] {
+        let file = input.with_extension(extension);
+        if let Err(e) = std::fs::write(&file, bytes) {
+            eprintln!("cannot write {}: {e}", file.display());
+            return ExitCode::from(2);
+        }
+        eprintln!("wrote {}", file.display());
+    }
+    ExitCode::SUCCESS
 }
 
 fn build(input: PathBuf, out: PathBuf) -> ExitCode {
@@ -183,7 +226,7 @@ fn report(output: &zhiyin::Output) {
 
 fn write_all(output: &zhiyin::Output, out: &std::path::Path) -> std::io::Result<()> {
     std::fs::create_dir_all(out)?;
-    for name in ["score.musicxml", "score.mid", "ir.json"] {
+    for name in ["score.musicxml", "score.mid", "performance.mid", "ir.json"] {
         let _ = std::fs::remove_file(out.join(name));
     }
     std::fs::write(out.join("diagnostics.json"), output.diagnostics_json())?;
@@ -192,6 +235,9 @@ fn write_all(output: &zhiyin::Output, out: &std::path::Path) -> std::io::Result<
     }
     if let Some(midi) = &output.midi {
         std::fs::write(out.join("score.mid"), midi)?;
+    }
+    if let Some(performance) = &output.performance {
+        std::fs::write(out.join("performance.mid"), performance)?;
     }
     if let Some(ir) = &output.ir {
         std::fs::write(out.join("ir.json"), ir.to_json())?;
