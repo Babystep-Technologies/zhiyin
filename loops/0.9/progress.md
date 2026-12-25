@@ -126,3 +126,5 @@ The 0.9 section with its six items, word for word from the contract, above 0.8. 
 - **E11:** `sfz C5/1`, `C5/1 fermata`, `pppp` and `C5/1^3-` say what to write.
 - **Found while looking at the page:** in the playground every hairpin was a filled wedge, because the colour rule of the page filled it. The score file was right. Fixed, with a browser test.
 - **More than the fixtures:** 463 random pieces have the same notes, loudness and seconds from the score and the MIDI file. No approved fixture, snapshot or existing test changed.
+
+**Evidence (evaluation fixes):** CI verify PASS 5414/5414 at 1e341e0; selftest 14/14. `VERIFY.md` is written for Gate B.
