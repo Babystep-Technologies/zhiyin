@@ -149,8 +149,8 @@
         "F67",
         "F69"
       ],
-      "passes": false,
-      "evidence": ""
+      "passes": true,
+      "evidence": "CI verify PASS 5260/5260 at db67607; selftest 14/14"
     },
     {
       "id": "F71",

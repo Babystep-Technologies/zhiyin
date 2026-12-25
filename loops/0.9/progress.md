@@ -85,3 +85,5 @@ Three new kinds of `TempoChange`. The Core IR stores where a `rit` ends, not whe
 - **Seen on the page:** *a tempo* was bold, because the engraver makes every mark with a tempo bold. The weight is now written.
 - **`000-harness-broken-tempo`** is now caught by `5-tempo` alone, as F69 asked to confirm.
 - **More than the fixtures:** 541 random pieces with `rit`, `accel` and `a-tempo` have the same notes from the score and the MIDI file, and the same seconds at every thirty-second note, to 9 millionths of a second. Between them the MIDI file, whose tempo is steady there, is at most 11 thousandths away.
+
+**Evidence (F70):** CI verify PASS 5260/5260 at db67607; selftest 14/14.
