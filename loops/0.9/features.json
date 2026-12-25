@@ -1,0 +1,195 @@
+{
+  "version": "0.9",
+  "status": "draft",
+  "rules": "Agents may change only `passes` and `evidence`. Everything else changes only in a commit marked approved-by: Marshall.",
+  "features": [
+    {
+      "id": "F65",
+      "title": "Marks on one note except !fermata (D1 to D3): syntax, Core IR marks, invariant 15, MusicXML, lengths and loudness, expected.loudness, one selftest case",
+      "fixtures": [
+        "048a",
+        "048b",
+        "048c",
+        "048d",
+        "048e",
+        "048f",
+        "048-E0120-spelling",
+        "048-E0120-space",
+        "048-E0216-rest",
+        "048-E0216-order",
+        "048-E0324",
+        "048-E0326",
+        "031c-E0208-mark",
+        "042-E0208-caret",
+        "000-harness-broken-loudness",
+        "zy-ir invariant 15 test"
+      ],
+      "depends_on": [],
+      "passes": false,
+      "evidence": ""
+    },
+    {
+      "id": "F66",
+      "title": "Dynamics (D4, D5): invariant 16, both hands, several parts, expected.directions, the listening check for soft notes",
+      "fixtures": [
+        "049a",
+        "049b",
+        "049c",
+        "049d",
+        "049e",
+        "049f",
+        "049g",
+        "049h",
+        "049-E0219-end",
+        "049-E0219-two",
+        "049-E0219-in-chord",
+        "042-E0208-dynamic",
+        "042-E0208-bang-dynamic",
+        "042-E0323",
+        "042-E0118-dynamic",
+        "043-E0320-dynamic",
+        "zy-ir invariant 16 test"
+      ],
+      "depends_on": [
+        "F65"
+      ],
+      "passes": false,
+      "evidence": ""
+    },
+    {
+      "id": "F67",
+      "title": "Hairpins (D6): invariant 17",
+      "fixtures": [
+        "050a",
+        "050b",
+        "050c",
+        "050d",
+        "050e",
+        "050f",
+        "050-E0220-braces",
+        "050-E0220-open",
+        "050-E0220-inside",
+        "050-E0220-empty",
+        "zy-ir invariant 17 test"
+      ],
+      "depends_on": [
+        "F66"
+      ],
+      "passes": false,
+      "evidence": ""
+    },
+    {
+      "id": "F68",
+      "title": "Slurs (D7, D8): invariant 18",
+      "fixtures": [
+        "051a",
+        "051b",
+        "051c",
+        "051d",
+        "051e",
+        "051f",
+        "051g",
+        "051h",
+        "051-E0218-open",
+        "051-E0218-close",
+        "051-E0218-one",
+        "051-E0218-inside",
+        "051-E0218-rest",
+        "051-E0218-tie",
+        "031d-E0208-slur",
+        "zy-ir invariant 18 test"
+      ],
+      "depends_on": [
+        "F67"
+      ],
+      "passes": false,
+      "evidence": ""
+    },
+    {
+      "id": "F69",
+      "title": "Tempo marks and a new tempo inside the piece (D9, D10): invariant 19, the tempo track, expected.tempo, Spotlight's seconds, one selftest case",
+      "fixtures": [
+        "052a",
+        "052b",
+        "052c",
+        "052d",
+        "052e",
+        "052f",
+        "052-E0221",
+        "052-E0327",
+        "011-E0203-tempo",
+        "000-harness-broken-tempo",
+        "zy-ir invariant 19 test",
+        "zy-wasm timeline test"
+      ],
+      "depends_on": [
+        "F66"
+      ],
+      "passes": false,
+      "evidence": ""
+    },
+    {
+      "id": "F70",
+      "title": "rit, accel, a-tempo (D11)",
+      "fixtures": [
+        "053a",
+        "053b",
+        "053c",
+        "053d",
+        "053-E0220",
+        "053-E0219",
+        "zy-wasm timeline test"
+      ],
+      "depends_on": [
+        "F67",
+        "F69"
+      ],
+      "passes": false,
+      "evidence": ""
+    },
+    {
+      "id": "F71",
+      "title": "!fermata (D12)",
+      "fixtures": [
+        "054a",
+        "054b",
+        "054c",
+        "054d",
+        "054e",
+        "054-E0326",
+        "zy-wasm timeline test"
+      ],
+      "depends_on": [
+        "F65",
+        "F69"
+      ],
+      "passes": false,
+      "evidence": ""
+    },
+    {
+      "id": "F72",
+      "title": "Playground: All syntax for 0.9, browser tests P47 to P53, verify.py requires P1 to P5 and P7 to P53",
+      "fixtures": [
+        "P7",
+        "P47",
+        "P48",
+        "P49",
+        "P50",
+        "P51",
+        "P52",
+        "P53"
+      ],
+      "depends_on": [
+        "F65",
+        "F66",
+        "F67",
+        "F68",
+        "F69",
+        "F70",
+        "F71"
+      ],
+      "passes": false,
+      "evidence": ""
+    }
+  ]
+}
