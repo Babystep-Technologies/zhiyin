@@ -168,8 +168,8 @@
         "F65",
         "F69"
       ],
-      "passes": false,
-      "evidence": ""
+      "passes": true,
+      "evidence": "CI verify PASS 5356/5356 at d02ceed; selftest 14/14"
     },
     {
       "id": "F72",

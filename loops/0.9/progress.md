@@ -97,3 +97,5 @@ On a note, chord or rest. `Mark::Fermata` and `Rest.marks` are new in the Core I
 - **Decided here, because the contract does not say:** on a tied note the last written note is doubled, as staccato halves only that one; the longest of several fermatas that end together counts; `R!fermata` works too; an appoggiatura under a fermata comes first and its note then waits.
 - **Found with random pieces:** a hold factor exactly between two ten-thousandths was rounded up by the compiler and to even by the oracle. Both now round it up.
 - **More than the fixtures:** 550 random pieces with fermatas have the same notes from the score and the MIDI file, and the same seconds at every thirty-second note, to 9 millionths of a second.
+
+**Evidence (F71):** CI verify PASS 5356/5356 at d02ceed; selftest 14/14.
