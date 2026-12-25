@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0326",
+    "severity": "error",
+    "line": 1,
+    "column": 13,
+    "message": "this note is tied on, so it cannot have a fermata",
+    "help": "write `!fermata` on the last note of the tie"
+  }
+]

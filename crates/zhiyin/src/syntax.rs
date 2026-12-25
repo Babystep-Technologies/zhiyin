@@ -43,6 +43,8 @@ pub struct NoteSyntax {
 pub struct RestSyntax {
     /// Base and dots.
     pub length: Option<(u8, u8)>,
+    /// Only `!fermata` (contract 0.9, D12).
+    pub marks: Vec<MarkSyntax>,
     pub span: Span,
 }
 
@@ -223,8 +225,8 @@ pub enum BarItem {
     Chord(Box<ChordSyntax>),
     Note(NoteSyntax),
     Rest(RestSyntax),
-    /// `R`: one whole bar of silence.
-    BarRest(Span),
+    /// `R`: one whole bar of silence, and its `!fermata`.
+    BarRest(Span, Vec<MarkSyntax>),
 }
 
 impl BarItem {
@@ -236,7 +238,7 @@ impl BarItem {
             BarItem::Chord(c) => c.span,
             BarItem::Note(n) => n.span,
             BarItem::Rest(r) => r.span,
-            BarItem::BarRest(span) => *span,
+            BarItem::BarRest(span, _) => *span,
         }
     }
 }
@@ -441,7 +443,7 @@ enum Tok {
     Note(NoteSyntax),
     Rest(RestSyntax),
     /// `R`.
-    BarRest,
+    BarRest(Vec<MarkSyntax>),
     /// `q/4`: the last chord again, with a length. (A bare `q` is a name until the parser
     /// sees it inside a bar.)
     Repeat(RepeatSyntax),
@@ -1852,11 +1854,11 @@ fn staff_line(
                 let text = &source[span.start as usize..span.end as usize];
                 diags.push(not_a_note(source, text, *span));
             }
-            Tok::BarRest => line
+            Tok::BarRest(marks) => line
                 .bars
                 .last_mut()
                 .expect("one bar")
-                .push(BarItem::BarRest(*span)),
+                .push(BarItem::BarRest(*span, marks.clone())),
             Tok::Rest(r) => line
                 .bars
                 .last_mut()
@@ -1947,6 +1949,7 @@ fn staff_line(
                     .expect("one bar")
                     .push(BarItem::Rest(RestSyntax {
                         length: None,
+                        marks: Vec::new(),
                         span: *span,
                     }));
             }
@@ -1975,6 +1978,7 @@ fn staff_line(
                     .expect("one bar")
                     .push(BarItem::Rest(RestSyntax {
                         length: None,
+                        marks: Vec::new(),
                         span: *span,
                     }))
             }
@@ -2014,7 +2018,7 @@ fn staff_line(
             Tok::Loose(mark, touching) => {
                 let after_rest = matches!(
                     line.bars.last().and_then(|bar| bar.last()),
-                    Some(BarItem::Rest(_) | BarItem::BarRest(_))
+                    Some(BarItem::Rest(_) | BarItem::BarRest(..))
                 );
                 let place = match line.bars.last_mut().and_then(|bar| bar.last_mut()) {
                     Some(BarItem::Note(n)) => Some((&mut n.ornament, &mut n.marks, n.span)),
@@ -2035,6 +2039,13 @@ fn staff_line(
                         Sort::Ornament(_) => {
                             let message = "a rest cannot have an ornament";
                             err(source, "E0216", *span, message, None)
+                        }
+                        Sort::Played(Mark::Fermata) => {
+                            let rest = line.bars.last().and_then(|bar| bar.last());
+                            let on = rest.map_or("r/4", |r| text_of(source, r.span()));
+                            let message = "`!fermata` goes right after its rest, with no space";
+                            let help = format!("`{on}!fermata`");
+                            err(source, "E0120", *span, message, Some(&help))
                         }
                         Sort::Played(m) => rest_mark(source, *m, *span),
                     }),
@@ -2391,7 +2402,7 @@ fn staff_line(
             Tok::Name(word) => {
                 let after_bar_rest = matches!(
                     line.bars.last().and_then(|bar| bar.last()),
-                    Some(BarItem::BarRest(_))
+                    Some(BarItem::BarRest(..))
                 );
                 let mut d = lowercase_note(source, word, *span)
                     .unwrap_or_else(|| not_a_note(source, word, *span));
@@ -2840,7 +2851,7 @@ fn dynamic_places(
             ),
             // One error for `C4/1 p f`, and the grace notes' own for `acciaccatura { D4 } p r/1`.
             (None, Some(_)) => {}
-            (None | Some(BarItem::Rest(_) | BarItem::BarRest(_)), _)
+            (None | Some(BarItem::Rest(_) | BarItem::BarRest(..)), _)
                 if matches!(before, Some(BarItem::Grace(_))) => {}
             (Some(_), None) => {
                 if let Some(BarItem::Grace(g)) = before {
@@ -3069,7 +3080,7 @@ fn grace_places(
                 ) => {}
                 _ if unread.contains(&(b, j + 1)) => {}
                 next => {
-                    let help = matches!(next, Some(BarItem::Rest(_) | BarItem::BarRest(_)))
+                    let help = matches!(next, Some(BarItem::Rest(_) | BarItem::BarRest(..)))
                         .then_some("a rest cannot have grace notes");
                     diags.push(err(
                         source,
@@ -3627,7 +3638,7 @@ impl Marks {
 
     /// Puts the marks on the token the word without them gave, and moves what was found after
     /// them (a `~`, or an error in `diags`) to where it is in the source. Err for a rest, which
-    /// takes none, with what to say.
+    /// takes only a fermata, with what to say.
     fn put_back(
         &self,
         source: &str,
@@ -3668,13 +3679,15 @@ impl Marks {
         if let Some(((_, at), on)) = self.finger.zip(chord) {
             return Ok(Tok::Other(Box::new(chord_finger(source, at, on))));
         }
+        // Of the marks, a rest takes only a fermata.
+        let unfit = self.marks.iter().find(|(m, _)| *m != Mark::Fermata);
+        let unfit = unfit.filter(|(_, m)| {
+            self.ornament.is_none_or(|(_, o)| m.start < o.start)
+                && self.finger.is_none_or(|(_, f)| m.start < f.start)
+        });
         let on_a_rest = || match (self.ornament, self.finger) {
-            _ if self.marks.first().is_some_and(|(_, m)| {
-                self.ornament.is_none_or(|(_, o)| m.start < o.start)
-                    && self.finger.is_none_or(|(_, f)| m.start < f.start)
-            }) =>
-            {
-                let (mark, at) = self.marks[0];
+            _ if unfit.is_some() => {
+                let (mark, at) = *unfit.expect("just looked");
                 Some(Box::new(rest_mark(source, mark, at)))
             }
             (Some((_, at)), _) => {
@@ -3727,8 +3740,25 @@ impl Marks {
                     span: word,
                 }));
             }
-            Tok::Rest(_) | Tok::BarRest => return on_a_rest().map_or(Ok(tok), Err),
-            Tok::Name(name) if name == "r" => return on_a_rest().map_or(Ok(tok), Err),
+            Tok::Rest(RestSyntax { marks, .. }) | Tok::BarRest(marks) => {
+                if let Some(d) = on_a_rest() {
+                    return Err(d);
+                }
+                marks.clone_from(&self.marks);
+            }
+            // `r!fermata`: with the running length.
+            Tok::Name(name) if name == "r" => {
+                return on_a_rest().map_or_else(
+                    || {
+                        Ok(Tok::Rest(RestSyntax {
+                            length: None,
+                            marks: self.marks.clone(),
+                            span: word,
+                        }))
+                    },
+                    Err,
+                );
+            }
             // `r4!tr`: a rest with an octave, which has its own error.
             Tok::Name(name) if rest_octave_suffix(name).is_some() => {}
             // Any other name with a mark is a word that cannot be read.
@@ -3873,6 +3903,9 @@ fn take_marks(
     }
     let (stem, marks, tail) = (&word[..at], written.as_str(), &word[end..]);
     let mut fixed = format!("{stem}{tail}");
+    let only_fermata = ornament.is_none()
+        && finger.is_none()
+        && marks_read.iter().all(|(m, _)| *m == Mark::Fermata);
     let is_bracket = start > 0 && source.as_bytes()[start - 1] == b']';
     let shown = shown_before(source, start);
     if diags.len() == before {
@@ -3910,8 +3943,9 @@ fn take_marks(
             ));
             fixed = format!("{held}{tail}~");
         } else if tail.starts_with('/')
-            // `r!tr/1`: a rest takes no mark, wherever it stands.
-            && !matches!(stem, "r" | "R")
+            // `r!tr/1`: a rest takes only a fermata, wherever another mark stands.
+            && (stem != "r" || only_fermata)
+            && stem != "R"
             // `tri^3/1`, `[C4 E4]^3/1`: what takes no finger is told so, wherever it stands.
             && !(finger.is_some()
                 && ornament.is_none()
@@ -4108,7 +4142,7 @@ fn loose_finger(
     let on = match before {
         Some(Tok::Note(n)) if n.finger.is_some() => return second_finger(source, at),
         Some(Tok::Note(_)) => &source[there.start as usize..there.end as usize],
-        Some(Tok::Rest(_) | Tok::BarRest) => return rest_finger(source, at),
+        Some(Tok::Rest(_) | Tok::BarRest(_)) => return rest_finger(source, at),
         Some(Tok::Name(name)) if name == "r" => return rest_finger(source, at),
         Some(Tok::Repeat(_)) => return chord_finger(source, at, FingerOn::Repeat),
         Some(Tok::Name(name)) if name == "q" => {
@@ -4280,6 +4314,7 @@ pub(crate) fn to_be(mark: Mark) -> &'static str {
         Mark::Tenuto => "be tenuto",
         Mark::Portato => "be portato",
         Mark::Accent => "be accented",
+        Mark::Fermata => "have a fermata",
         _ => "have `!sfz`",
     }
 }
@@ -4308,9 +4343,10 @@ fn second_mark(source: &str, marks: &[MarkSyntax], mark: Mark, at: Span) -> Opti
             Some("such as `C4/4-'`"),
         ));
     }
-    let message = match to_be(*has).strip_prefix("be ") {
-        Some(what) => format!("this note is already {what}"),
-        None => "this note already has `!sfz`".to_string(),
+    let has = to_be(*has);
+    let message = match (has.strip_prefix("be "), has.strip_prefix("have ")) {
+        (Some(what), _) => format!("this note is already {what}"),
+        (_, what) => format!("this note already has {}", what.unwrap_or(has)),
     };
     Some(err(source, "E0216", at, &message, None))
 }
@@ -4322,8 +4358,7 @@ enum Sort {
     Played(Mark),
 }
 
-/// The mark with this name, without its `!`; or why there is none: a misspelling (E0120), or a
-/// mark that comes in a later version (E0208).
+/// The mark with this name, without its `!`; or why there is none: a misspelling (E0120).
 fn mark_name(source: &str, name: &str, at: Span) -> Result<Sort, Diagnostic> {
     match name {
         "tr" => return Ok(Sort::Ornament(Sign::Trill)),
@@ -4332,6 +4367,7 @@ fn mark_name(source: &str, name: &str, at: Span) -> Result<Sort, Diagnostic> {
         "turn" => return Ok(Sort::Ornament(Sign::Turn)),
         "accent" => return Ok(Sort::Played(Mark::Accent)),
         "sfz" => return Ok(Sort::Played(Mark::Sforzando)),
+        "fermata" => return Ok(Sort::Played(Mark::Fermata)),
         _ => {}
     }
     if is_dynamic(name) {
@@ -4357,27 +4393,15 @@ fn mark_name(source: &str, name: &str, at: Span) -> Result<Sort, Diagnostic> {
             Some(&format!("before the note they start on: `{name} {on}`")),
         ));
     }
-    if name != "fermata" {
-        let help = match mark_near_miss(name) {
-            Some(("", help)) => help.to_string(),
-            Some((meant, _)) => format!("did you mean `!{meant}`?"),
-            None => "the marks are `'`, `-`, `-'`, `!accent`, `!sfz`, `!tr`, `!mordent`, `!prall` \
-                     and `!turn`"
-                .to_string(),
-        };
-        let message = format!("`!{name}` is not a mark of zhiyin");
-        return Err(err(source, "E0120", at, &message, Some(&help)));
-    }
-    let (_, message) = later_in_word(&format!("!{name}")).expect("a word that starts with `!`");
-    Err(later(
-        source,
-        Span {
-            start: at.start,
-            end: at.start + 1,
-        },
-        &message,
-        None,
-    ))
+    let help = match mark_near_miss(name) {
+        Some(("", help)) => help.to_string(),
+        Some((meant, _)) => format!("did you mean `!{meant}`?"),
+        None => "the marks are `'`, `-`, `-'`, `!accent`, `!sfz`, `!fermata`, `!tr`, `!mordent`, \
+                 `!prall` and `!turn`"
+            .to_string(),
+    };
+    let message = format!("`!{name}` is not a mark of zhiyin");
+    Err(err(source, "E0120", at, &message, Some(&help)))
 }
 
 /// The mark that `name` is a misspelling or another word of, if any; or, with no name, what to
@@ -4388,6 +4412,10 @@ fn mark_near_miss(name: &str) -> Option<(&'static str, &'static str)> {
         "sf" | "fz" | "sffz" | "sforz" | "sforzando" | "sforzato" => return Some(("sfz", "")),
         "staccato" | "stacc" | "dot" => return sign("staccato is `'`, such as `C4/4'`"),
         "tenuto" | "ten" | "line" => return sign("tenuto is `-`, such as `C4/4-`"),
+        "ferm" | "fermate" | "hold" | "pause" | "corona" => return Some(("fermata", "")),
+        lower if lower.starts_with('f') && crate::resolve::edit_distance(lower, "fermata") <= 2 => {
+            return Some(("fermata", ""));
+        }
         "portato" => return sign("portato is `-'`, such as `C4/4-'`"),
         lower if lower.starts_with('a') && crate::resolve::edit_distance(lower, "accent") <= 2 => {
             return Some(("accent", ""));
@@ -4633,6 +4661,7 @@ fn lex(source: &str, lets: &HashSet<String>) -> (Vec<(Tok, Span)>, Vec<Diagnosti
                     ));
                     Tok::Rest(RestSyntax {
                         length: rest_length(&format!("r{suffix}")).and_then(Result::ok),
+                        marks: Vec::new(),
                         span: span(i),
                     })
                 } else if word == "q~" || word.starts_with("q/") {
@@ -4680,11 +4709,12 @@ fn lex(source: &str, lets: &HashSet<String>) -> (Vec<(Tok, Span)>, Vec<Diagnosti
                             Some("write `R`, or `r/1` for a rest of one whole note"),
                         ));
                     }
-                    Tok::BarRest
+                    Tok::BarRest(Vec::new())
                 } else if let Some(length) = rest_length(word) {
                     match length {
                         Ok(length) => Tok::Rest(RestSyntax {
                             length: Some(length),
+                            marks: Vec::new(),
                             span: span(i),
                         }),
                         Err(e) => Tok::Other(Box::new(word_error(source, word, span(i), e))),
@@ -4704,6 +4734,7 @@ fn lex(source: &str, lets: &HashSet<String>) -> (Vec<(Tok, Span)>, Vec<Diagnosti
                         }
                         Tok::Rest(RestSyntax {
                             length: rest_length(word).and_then(Result::ok),
+                            marks: Vec::new(),
                             span: span(i),
                         })
                     }
@@ -4889,10 +4920,11 @@ fn tilde_word(
                 Some(help),
             ));
             let tok = if stem == "R" {
-                Tok::BarRest
+                Tok::BarRest(Vec::new())
             } else {
                 Tok::Rest(RestSyntax {
                     length: rest_length(stem).and_then(Result::ok),
+                    marks: Vec::new(),
                     span: at(0, word.len()),
                 })
             };

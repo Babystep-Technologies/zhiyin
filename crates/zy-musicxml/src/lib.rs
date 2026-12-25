@@ -302,6 +302,7 @@ pub fn write(piece: &Piece) -> String {
                         length,
                         style,
                         written,
+                        fermata,
                     } = slot.what
                     {
                         // Silence: no pitch, and no accidental state to update (L7).
@@ -323,6 +324,9 @@ pub fn write(piece: &Piece) -> String {
                             }
                         }
                         out.push_str(&staff_tag);
+                        if fermata {
+                            out.push_str("        <notations><fermata/></notations>\n");
+                        }
                         out.push_str("      </note>\n");
                     }
                 }
@@ -453,6 +457,7 @@ enum Slot {
         length: Time,
         style: RestStyle,
         written: Option<Duration>,
+        fermata: bool,
     },
     /// A grace note, drawn small before its note (contract 0.7, D8).
     Grace {
@@ -677,6 +682,7 @@ struct Printed {
     tenuto: bool,
     accent: bool,
     sfz: bool,
+    fermata: bool,
     slur_start: bool,
     slur_end: bool,
     /// The hands of a piano may have a slur each at the same time, told apart by this number.
@@ -701,6 +707,7 @@ impl Printed {
                 }
                 Mark::Accent => printed.accent = true,
                 Mark::Sforzando => printed.sfz = true,
+                Mark::Fermata => printed.fermata = true,
                 _ => {}
             }
         }
@@ -812,6 +819,7 @@ fn slots(events: &[Event], slurs: &[Slur], slur_no: usize) -> Vec<Placed> {
                     length,
                     style,
                     written,
+                    fermata: event.kind.marks().contains(&Mark::Fermata),
                 },
                 harmony: None,
             });
@@ -897,7 +905,8 @@ fn write_notations(
 ) {
     let articulations = marks.articulations();
     let slurred = marks.slur_start || marks.slur_end;
-    let decorated = ornament.is_some() || finger.is_some() || !articulations.is_empty();
+    let decorated =
+        ornament.is_some() || finger.is_some() || !articulations.is_empty() || marks.fermata;
     if tie_start || tie_stop || slurred || decorated {
         out.push_str("        <notations>");
         if tie_stop {
@@ -938,6 +947,9 @@ fn write_notations(
             );
         }
         out.push_str(&articulations);
+        if marks.fermata {
+            out.push_str("<fermata/>");
+        }
         out.push_str("</notations>\n");
     }
 }

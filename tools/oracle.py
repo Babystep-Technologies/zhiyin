@@ -18,6 +18,7 @@ Prints one JSON object per layer to stdout.
 from __future__ import annotations
 
 import json
+import math
 import re
 import subprocess
 import sys
@@ -282,6 +283,7 @@ def printed_touches(xml: Path) -> dict[str, list[list[tuple[str, str]]]]:
             marks = [(ARTICULATIONS.get(a.tag, a.tag), a.get("placement") or "-") for a in el.findall("notations/articulations/*")]
             if {("staccato", "-"), ("tenuto", "-")} <= set(marks):
                 marks = [m for m in marks if m[0] not in ("staccato", "tenuto")] + [("portato", "-")]
+            marks += [("fermata", f.get("placement") or "-") for f in el.findall("notations/fermata")]
             here.append(marks + waiting.pop(name, []))
     return out
 
@@ -474,8 +476,11 @@ def play_ornaments(rows: list[dict], tempos: list, bars: list[tuple[Fraction, in
         if ornament is None:
             out.append(row)
             continue
-        ticks = int(row["length"] * TICKS_PER_WHOLE)
-        tempo = tempo_at(tempos, row["start"])
+        # An ornament goes on at its usual speed while the others wait (contract 0.9, D12): it is
+        # worked out as if the holds were written out, and then put back on the page's time.
+        first, last = row["start"], row["start"] + row["length"]
+        ticks = int((written_out(tempos, last) - written_out(tempos, first)) * TICKS_PER_WHOLE)
+        tempo = tempo_at(tempos, first, held=False)
         main = midi_of(*row["pitch"])
         if ornament["kind"] in ("mordent", "prall"):
             each = min(int(tempo * (TICKS_PER_WHOLE // 4) / 960), ticks // 2 // 2)
@@ -493,12 +498,13 @@ def play_ornaments(rows: list[dict], tempos: list, bars: list[tuple[Fraction, in
             # Counted back from the end, which is always the main note.
             played = [(main if (count - 1 - n) % 2 == 0 else ornament["above"], each) for n in range(count)]
             played[-1] = (main, ticks - (count - 1) * each)
-        at = row["start"]
-        for key, length in played:
-            length = Fraction(length, TICKS_PER_WHOLE)
+        at, done = first, 0
+        for n, (key, length) in enumerate(played):
+            done += length
+            until = last if n + 1 == len(played) else on_the_page(tempos, written_out(tempos, first) + Fraction(done, TICKS_PER_WHOLE))
             bar = max((start, number) for start, number in bars if start <= at)[1]
-            out.append({**row, "bar": bar, "start": at, "length": length, "key": key})
-            at += length
+            out.append({**row, "bar": bar, "start": at, "length": until - at, "key": key})
+            at = until
     return out
 
 
@@ -515,14 +521,22 @@ def sounding_offset(direction) -> int:
     return int(offset.text) if offset is not None and offset.get("sound") == "yes" else 0
 
 
-def tempos_of(xml: Path) -> list[tuple]:
+class Tempos(list):
+    """The stretches of `tempos_of`, and the holds: from, to, and how many times slower it goes there."""
+
+    holds: list[tuple[Fraction, Fraction, Fraction]] = []
+
+
+def tempos_of(xml: Path) -> Tempos:
     """Every tempo of the score (contract 0.9, D9 to D11): where it starts, in whole notes, its quarter
     notes per minute, and for a *rit.* or *accel.* where it ends and the tempo it arrives at (None,
     None for the others). Read from `<sound tempo>`, whichever part it stands in; 120 without one.
 
     A *rit.* lasts until the next `<sound tempo>`, or to the end of the piece. It arrives at two thirds
     of its tempo, an *accel.* at four thirds, unless a metronome mark or a tempo word stands there and
-    lies that way. What the page says and what it sounds must agree, else this raises."""
+    lies that way. What the page says and what it sounds must agree, else this raises.
+
+    The holds are worked out from the printed fermatas (`holds_of`)."""
     found: dict[Fraction, Fraction] = {}
     kinds: dict[Fraction, str] = {}
     bends: list[tuple[Fraction, str]] = []
@@ -554,7 +568,7 @@ def tempos_of(xml: Path) -> list[tuple]:
             end = max(end, Fraction(longest, 4 * divisions))
     found = {Fraction(0): Fraction(120)} | found
     kinds[Fraction(0)] = "new"
-    out = []
+    out = Tempos()
     now = main = arrives = None
     for at in sorted(found.keys() | {at for at, _ in bends}):
         if at in found:
@@ -572,7 +586,79 @@ def tempos_of(xml: Path) -> list[tuple]:
             if kinds.get(until) == "new" and (found[until] < now if kind == "rit" else found[until] > now):
                 arrives = found[until]
             out.append((at, now, until, arrives))
+    out.holds = holds_of(xml, out)
     return out
+
+
+def holds_of(xml: Path, tempos: Tempos) -> list[tuple[Fraction, Fraction, Fraction]]:
+    """Where everyone waits (contract 0.9, D12). A fermata makes the written note or rest under it
+    twice as long, but at most 2 seconds longer. The extra time falls between the start of the last
+    note that starts under it, on any staff, and its end; an appoggiatura comes before its note
+    there. Fermatas that end together make one hold. A MIDI file cannot say a tempo with more than
+    2^24 - 1 microseconds a quarter note, so a very short last note waits less."""
+    starts: set[Fraction] = set()
+    held: dict[Fraction, Fraction] = {}
+    for part in ET.parse(xml).getroot().iter("part"):
+        divisions, measure_start = 1, 0
+        # By staff: the grace notes waiting for their note, and how much later that note starts.
+        graces: dict[str, list[tuple[bool, Fraction]]] = {}
+        later: dict[str, Fraction] = {}
+        for measure in part.findall("measure"):
+            pos = longest = onset = measure_start
+            for child in measure:
+                if child.tag == "attributes":
+                    divisions = int(child.findtext("divisions") or divisions)
+                elif child.tag == "backup":
+                    pos -= int(child.findtext("duration"))
+                elif child.tag == "forward":
+                    pos += int(child.findtext("duration"))
+                if child.tag != "note":
+                    continue
+                hand = child.findtext("staff") or "1"
+                if child.find("grace") is not None:
+                    graces.setdefault(hand, []).append(printed_grace(child))
+                    continue
+                if child.find("chord") is None:
+                    onset = pos
+                    pos += int(child.findtext("duration"))
+                    longest = max(longest, pos)
+                    group = graces.pop(hand, [])
+                    # One without a slash is an appoggiatura, and sounds its written length.
+                    later[hand] = group[0][1] if len(group) == 1 and not group[0][0] else Fraction(0)
+                start = Fraction(onset, 4 * divisions)
+                end = start + Fraction(int(child.findtext("duration")), 4 * divisions)
+                if child.find("notations/fermata") is not None:
+                    held[end] = min(start, held.get(end, start))
+                if child.find("rest") is None and "stop" not in {tie.get("type") for tie in child.findall("tie")}:
+                    starts.add(start + later[hand])
+            measure_start = longest
+    holds: list[tuple[Fraction, Fraction, Fraction]] = []
+    for end, start in sorted(held.items()):
+        last = max([t for t in starts if start <= t < end], default=start)
+        begin = max(last, holds[-1][1] if holds else last)
+        waits = seconds_at(tempos, end) - seconds_at(tempos, begin)
+        extra = min(seconds_at(tempos, end) - seconds_at(tempos, start), 2)
+        inside = [begin, end] + [t[0] for t in tempos if begin < t[0] < end]
+        slowest = min(q for t in inside for q in ([tempo_at(tempos, t)] if t < end else []) + ([tempo_at(tempos, t, ends=True)] if t > begin else []))
+        most = Fraction(math.floor(slowest * (2**24 - 1) / 60_000_000 * 10_000), 10_000)
+        slower = max(Fraction(1), min(Fraction(math.floor((1 + extra / waits) * 10_000 + 0.5 + 1e-6), 10_000), most))
+        holds.append((begin, end, slower))
+    return holds
+
+
+def written_out(tempos: list, at: Fraction) -> Fraction:
+    """Where `at` would be if the extra time of the holds were written as longer notes."""
+    return at + sum((max(Fraction(0), min(at, end) - begin) * (slower - 1) for begin, end, slower in getattr(tempos, "holds", [])), Fraction(0))
+
+
+def on_the_page(tempos: list, place: Fraction) -> Fraction:
+    """The other way, rounded down to a whole MIDI tick."""
+    at = place
+    for begin, end, slower in getattr(tempos, "holds", []):
+        out = written_out(tempos, begin)
+        if place > out:
+            at = begin + (place - out) / slower if place <= written_out(tempos, end) else end + (place - written_out(tempos, end))
+    return Fraction(math.floor(at * TICKS_PER_WHOLE), TICKS_PER_WHOLE)
 
 
 def curve(stretch: tuple, at: Fraction) -> tuple[float, float]:
@@ -588,9 +674,12 @@ def curve(stretch: tuple, at: Fraction) -> tuple[float, float]:
     return float(first) * (1 + a * x) ** (1 / 3), whole * 3 / (2 * a) * ((1 + a * x) ** (2 / 3) - 1)
 
 
-def tempo_at(tempos: list[tuple], at: Fraction, ends: bool = False) -> Fraction:
+def tempo_at(tempos: list[tuple], at: Fraction, ends: bool = False, held: bool = True) -> Fraction:
     """The tempo of what starts at `at`, to a hundredth; with `ends`, of what ends there, where a new one
-    that starts at `at` does not count yet."""
+    that starts at `at` does not count yet. In a hold it is slower, unless `held` is False."""
+    for begin, end, slower in getattr(tempos, "holds", []) if held else []:
+        if (begin < at <= end) if ends else (begin <= at < end):
+            return tempo_at(tempos, at, ends, held=False) / slower
     if at <= 0:
         return tempos[0][1]
     stretch = [t for t in tempos if t[0] < at or (t[0] == at and not ends)][-1]
@@ -601,8 +690,12 @@ def tempo_at(tempos: list[tuple], at: Fraction, ends: bool = False) -> Fraction:
 
 
 def seconds_at(tempos: list[tuple], at: Fraction) -> float:
-    """When `at` sounds, in seconds from the start."""
+    """When `at` sounds, in seconds from the start, after every wait."""
     total = 0.0
+    for begin, end, slower in getattr(tempos, "holds", []):
+        if at > begin:
+            plain = list(tempos)
+            total += (seconds_at(plain, min(at, end)) - seconds_at(plain, begin)) * float(slower - 1)
     for i, stretch in enumerate(tempos):
         until = min(at, tempos[i + 1][0]) if i + 1 < len(tempos) else at
         if until <= stretch[0]:
@@ -635,7 +728,7 @@ def check_tempo(fixture: Path, out: Path) -> dict:
     except ValueError as e:
         return result("5-tempo", False, str(e))
     if not path.exists():
-        changes = any(len(tempos) > 1 for _, tempos in both)
+        changes = any(len(tempos) > 1 or getattr(tempos, "holds", []) for _, tempos in both)
         return result("5-tempo", not changes, "the tempo changes but expected.tempo is missing" if changes else "")
     problems = []
     for line in path.read_text().splitlines():
@@ -651,20 +744,24 @@ def check_tempo(fixture: Path, out: Path) -> dict:
 def printed_graces(xml: Path) -> dict[str, list[tuple[bool, Fraction]]]:
     """Each grace note's slash and printed length (in whole notes), per staff, in document order.
     Read from the file itself: music21 reports every grace note as slashed."""
-    base = {"whole": 1, "half": 2, "quarter": 4, "eighth": 8, "16th": 16, "32nd": 32, "64th": 64}
     out: dict[str, list[tuple[bool, Fraction]]] = {}
     for part in ET.parse(xml).getroot().iter("part"):
         multi = part.find(".//staves") is not None
         for note in part.iter("note"):
-            grace = note.find("grace")
-            if grace is None:
+            if note.find("grace") is None:
                 continue
             name = part.get("id")
             if multi:
                 name += ".rh" if (note.findtext("staff") or "1") == "1" else ".lh"
-            length = Fraction(1, base[note.findtext("type")]) * (2 - Fraction(1, 2 ** len(note.findall("dot"))))
-            out.setdefault(name, []).append((grace.get("slash") == "yes", length))
+            out.setdefault(name, []).append(printed_grace(note))
     return out
+
+
+def printed_grace(note) -> tuple[bool, Fraction]:
+    """A grace note's slash and printed length."""
+    base = {"whole": 1, "half": 2, "quarter": 4, "eighth": 8, "16th": 16, "32nd": 32, "64th": 64}
+    length = Fraction(1, base[note.findtext("type")]) * (2 - Fraction(1, 2 ** len(note.findall("dot"))))
+    return note.find("grace").get("slash") == "yes", length
 
 
 def modern_ornaments(fixture: Path) -> bool:
@@ -1075,8 +1172,10 @@ def marks_from_musicxml(xml: Path) -> list[tuple]:
                     if child.find("rest") is None:
                         touch = next(touches[staff])
                         marks += touch if child.find("chord") is None else []
+                    else:  # a rest has no pitch; it is written `r`
+                        marks += [("fermata", f.get("placement") or "-") for f in child.findall("notations/fermata")]
                     for mark, place in marks:
-                        pitch = child.findtext("pitch/step") + sign[int(child.findtext("pitch/alter") or 0)] + child.findtext("pitch/octave")
+                        pitch = "r" if child.find("rest") is not None else child.findtext("pitch/step") + sign[int(child.findtext("pitch/alter") or 0)] + child.findtext("pitch/octave")
                         rows.append((staff, int(measure.get("number")), Fraction(onset, 4 * divisions), pitch, mark, place))
             measure_start = longest
     return rows

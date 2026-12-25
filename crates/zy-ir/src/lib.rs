@@ -688,6 +688,9 @@ pub enum EventKind {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         written: Option<Duration>,
         style: RestStyle,
+        /// Only a fermata (contract 0.9, D13).
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        marks: Vec<Mark>,
     },
 }
 
@@ -707,12 +710,14 @@ pub enum Mark {
     Accent,
     /// `sfz`.
     Sforzando,
+    /// Held, while everyone waits (D12). The only one a rest may have.
+    Fermata,
 }
 
 impl Mark {
-    /// True for a mark that shortens the end of the sound; the others are about its start.
+    /// True for a mark about the end of the sound; the others are about its start.
     pub fn at_end(self) -> bool {
-        matches!(self, Mark::Staccato | Mark::Portato)
+        matches!(self, Mark::Staccato | Mark::Portato | Mark::Fermata)
     }
 
     /// True for staccato, tenuto and portato, of which a note has at most one.
@@ -875,6 +880,7 @@ impl EventKind {
                 length,
                 written,
                 style,
+                ..
             } => Some((*length, *style, *written)),
             EventKind::Note { .. } | EventKind::Chord { .. } | EventKind::Grace { .. } => None,
         }
@@ -910,10 +916,12 @@ impl EventKind {
             .chain(self.as_finger())
     }
 
-    /// The marks on a note or chord that say how it is played.
+    /// The marks on a note, chord or rest that say how it is played.
     pub fn marks(&self) -> &[Mark] {
         match self {
-            EventKind::Note { marks, .. } | EventKind::Chord { marks, .. } => marks,
+            EventKind::Note { marks, .. }
+            | EventKind::Chord { marks, .. }
+            | EventKind::Rest { marks, .. } => marks,
             _ => &[],
         }
     }
@@ -1410,6 +1418,7 @@ fn validate_staff(staff: &Staff, ids: &mut std::collections::HashSet<u32>) -> Re
                     length,
                     written,
                     style,
+                    ..
                 } => match (style, *written) {
                     (RestStyle::Normal, Some(w)) if supported(w) && w.value() == *length => {}
                     (RestStyle::Normal, _) => {
@@ -1591,7 +1600,8 @@ fn validate_slurs(slurs: &[Slur], events: &[Event]) -> Result<(), String> {
 
 /// Invariant 15 (contract 0.9, D13): each mark is at most once on an event, with at most one of
 /// staccato, tenuto and portato; a mark of the start is on a note that is struck, not one held by
-/// a tie from before (`tied_in`), and a mark of the end on one that no tie goes on from.
+/// a tie from before (`tied_in`), and a mark of the end on one that no tie goes on from. A rest has
+/// only a fermata.
 fn validate_marks(kind: &EventKind, tied_in: &[Pitch]) -> Result<(), String> {
     let marks = kind.marks();
     if marks
@@ -1612,6 +1622,9 @@ fn validate_marks(kind: &EventKind, tied_in: &[Pitch]) -> Result<(), String> {
             notes.iter().all(|n| tied_in.contains(&n.pitch)),
             notes.iter().any(|n| n.tie_next),
         ),
+        EventKind::Rest { .. } if marks.iter().any(|m| *m != Mark::Fermata) => {
+            return Err("is a rest with a mark other than a fermata".into());
+        }
         _ => return Ok(()),
     };
     if held && marks.iter().any(|m| !m.at_end()) {
@@ -1828,6 +1841,7 @@ mod tests {
             length: Ratio::new(1, 4),
             written: Some(Duration { base: 4, dots: 0 }),
             style: RestStyle::Normal,
+            marks: Vec::new(),
         }
     }
 
@@ -1836,6 +1850,7 @@ mod tests {
             length,
             written: None,
             style: RestStyle::FullBar,
+            marks: Vec::new(),
         }
     }
 
@@ -1884,6 +1899,7 @@ mod tests {
             length: Ratio::new(1, 2),
             written: Some(Duration { base: 4, dots: 0 }),
             style: RestStyle::Normal,
+            marks: Vec::new(),
         };
         assert!(
             one_bar(vec![wrong, quarter_rest(), quarter_rest()])
@@ -1894,6 +1910,7 @@ mod tests {
             length: Ratio::from_integer(1),
             written: None,
             style: RestStyle::Normal,
+            marks: Vec::new(),
         };
         assert!(one_bar(vec![none]).validate().is_err());
     }
@@ -2389,7 +2406,7 @@ mod tests {
             assert!(ok(half(true, &[mark]), half(false, &[])));
             assert!(!ok(half(true, &[]), half(false, &[mark])));
         }
-        for mark in [Mark::Staccato, Mark::Portato] {
+        for mark in [Mark::Staccato, Mark::Portato, Mark::Fermata] {
             assert!(!ok(half(true, &[mark]), half(false, &[])));
             assert!(ok(half(true, &[]), half(false, &[mark])));
         }
@@ -2401,6 +2418,7 @@ mod tests {
             length: Ratio::new(1, 2),
             written: Some(Duration { base: 2, dots: 0 }),
             style: RestStyle::Normal,
+            marks: Vec::new(),
         };
         let ok = |places: &[(i64, i64)], one_hand| {
             let mut piece = one_bar(vec![c4.clone(), c4.clone()]);
@@ -2448,6 +2466,7 @@ mod tests {
                 length: Ratio::from_integer(1),
                 written: Some(Duration { base: 1, dots: 0 }),
                 style: RestStyle::Normal,
+                marks: Vec::new(),
             }]);
             piece.parts[0].staves[0].hairpins = places
                 .iter()

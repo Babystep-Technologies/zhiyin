@@ -361,6 +361,11 @@ mod tests {
         assert!((seconds(7.0) - 3.678).abs() < 0.0005);
         assert!((seconds(8.0) - 4.368).abs() < 0.0005);
         assert_eq!(bent[33].2, 0.5);
+        // 054b: the left hand's last quarter waits for the held note, 2 seconds more.
+        assert_eq!(
+            points("part pno piano\npno.rh: C5/1!fermata | D5/1\npno.lh: C3/4 D E F | G3/1\n"),
+            [(0.0, 0.0, 0.5), (3.0, 1.5, 2.5), (4.0, 4.0, 0.5)]
+        );
     }
 
     #[test]

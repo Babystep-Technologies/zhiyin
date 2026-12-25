@@ -1,0 +1,4 @@
+tempo 60
+part pno piano
+pno.rh: C5/1!fermata
+pno.lh: C3/2. D/8 E/16 F/32 G/64 A

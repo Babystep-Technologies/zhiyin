@@ -1,0 +1,4 @@
+# Contract 0.9, section 6, 054d-with-a-trill.
+# staff bar start pitch mark place
+melody 1 0 C5 tr above
+melody 1 0 C5 fermata -

@@ -87,3 +87,13 @@ Three new kinds of `TempoChange`. The Core IR stores where a `rit` ends, not whe
 - **More than the fixtures:** 541 random pieces with `rit`, `accel` and `a-tempo` have the same notes from the score and the MIDI file, and the same seconds at every thirty-second note, to 9 millionths of a second. Between them the MIDI file, whose tempo is steady there, is at most 11 thousandths away.
 
 **Evidence (F70):** CI verify PASS 5260/5260 at db67607; selftest 14/14.
+
+## F71 · 2026-12-25 · `!fermata`
+
+On a note, chord or rest. `Mark::Fermata` and `Rest.marks` are new in the Core IR (D13). The MIDI writer works out the holds: a slower stretch of the tempo track from the last note that starts under the fermata to its end. The oracle finds them from the printed fermatas by itself.
+
+- **Quick notes keep their speed.** The contract says so for a trill. A grace note, mordent, turn or the lift of a slur would have been stretched with the held note, up to 30 times, so they take fewer ticks there too (fixture `054f`).
+- **A limit of MIDI:** a tempo cannot be slower than about 3.6 quarters a minute. When the last note under a fermata is very short, there is no room for the whole wait: a 64th at 60 waits 0.99 seconds, not 2 (fixture `054g`).
+- **Decided here, because the contract does not say:** on a tied note the last written note is doubled, as staccato halves only that one; the longest of several fermatas that end together counts; `R!fermata` works too; an appoggiatura under a fermata comes first and its note then waits.
+- **Found with random pieces:** a hold factor exactly between two ten-thousandths was rounded up by the compiler and to even by the oracle. Both now round it up.
+- **More than the fixtures:** 550 random pieces with fermatas have the same notes from the score and the MIDI file, and the same seconds at every thirty-second note, to 9 millionths of a second.

@@ -208,7 +208,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                     ),
                 };
                 let at = block.range.map_or(line.staff_span, |r| r.span);
-                let lone_bar_rest = matches!(line.bars.as_slice(), [bar] if matches!(bar.as_slice(), [BarItem::BarRest(_)]));
+                let lone_bar_rest = matches!(line.bars.as_slice(), [bar] if matches!(bar.as_slice(), [BarItem::BarRest(..)]));
                 let help = match block.range {
                     // `R` rests one bar: the writer may have meant it to fill the block.
                     Some(_) if lone_bar_rest => format!(
@@ -274,7 +274,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                 // there is exactly one diagnostic.
                 if written.len() > 1
                     && let Some(at) = written.iter().find_map(|i| match i {
-                        Item::BarRest(span) => Some(*span),
+                        Item::BarRest(span, _) => Some(*span),
                         _ => None,
                     })
                 {
@@ -290,7 +290,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                     ));
                     continue;
                 }
-                let whole_bar = matches!(written.as_slice(), [Item::BarRest(_)]);
+                let whole_bar = matches!(written.as_slice(), [Item::BarRest(..)]);
                 let next = full.get(j + 1);
                 let split = if first_note_error || whole_bar {
                     None
@@ -314,7 +314,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                 for (at, item) in written.iter().enumerate() {
                     let dynamic = line.dynamics.iter().find(|d| (d.bar, d.item) == (j, at));
                     let lasts = match item {
-                        Item::BarRest(_) => time.bar_length(),
+                        Item::BarRest(..) => time.bar_length(),
                         _ => item.length().map_or(Time::from_integer(0), Duration::value),
                     };
                     spans.push(((j, at), now, now + lasts, events[k].len()));
@@ -412,7 +412,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                             }
                             continue;
                         }
-                        Item::BarRest(span) => {
+                        Item::BarRest(span, marks) => {
                             diags.extend(no_note_to_join(source, std::mem::take(&mut pending)));
                             events[k].push(Event {
                                 id: next_id,
@@ -424,6 +424,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                                     length: time.bar_length(),
                                     written: None,
                                     style: RestStyle::FullBar,
+                                    marks: marks.iter().map(|(m, _)| *m).collect(),
                                 },
                                 src: Some(*span),
                             });
@@ -447,6 +448,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                                     length: dur.value(),
                                     written: Some(dur),
                                     style: RestStyle::Normal,
+                                    marks: r.marks.iter().map(|(m, _)| *m).collect(),
                                 },
                                 src: Some(r.span),
                             });
@@ -961,7 +963,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                     }
                     let first = place(paren.item).and_then(|(item, from, to)| {
                         let wrong = match item {
-                            Item::Rest(..) | Item::BarRest(_) => {
+                            Item::Rest(..) | Item::BarRest(..) => {
                                 "a slur starts on a note, not on a rest"
                             }
                             Item::Grace(..) => {
@@ -1008,7 +1010,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                             _ => false,
                         };
                         let wrong = match item {
-                            Item::Rest(..) | Item::BarRest(_) => {
+                            Item::Rest(..) | Item::BarRest(..) => {
                                 "a slur ends on a note, not on a rest"
                             }
                             Item::Grace(..) => {
@@ -1079,6 +1081,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                             length: time.bar_length(),
                             written: None,
                             style: RestStyle::FullBar,
+                            marks: Vec::new(),
                         },
                         src: Some(block.anchor),
                     });
@@ -1413,7 +1416,11 @@ fn played(
                 Some("write it on the first note of the tie".into()),
             ));
         } else if tied_on && mark.at_end() {
-            let sign = if mark == Mark::Portato { "-'" } else { "'" };
+            let sign = match mark {
+                Mark::Portato => "-'",
+                Mark::Fermata => "!fermata",
+                _ => "'",
+            };
             diags.push(error(
                 source,
                 "E0326",
@@ -1798,7 +1805,7 @@ enum Item<'a> {
     Repeat(&'a RepeatSyntax, (u8, u8)),
     Rest(&'a RestSyntax, (u8, u8)),
     /// A whole-bar rest: as long as its bar, whatever that is.
-    BarRest(Span),
+    BarRest(Span, &'a [MarkSyntax]),
     /// Grace notes: each pitch with its octave and written length. They take no time in the bar.
     /// An appoggiatura's length is settled later, from its main note (`long_grace`).
     Grace(&'a GraceSyntax, Vec<(i8, (u8, u8))>),
@@ -1811,7 +1818,7 @@ impl Item<'_> {
             Item::Chord(c, ..) => c.span,
             Item::Repeat(r, _) => r.span,
             Item::Rest(r, _) => r.span,
-            Item::BarRest(span) => *span,
+            Item::BarRest(span, _) => *span,
             Item::Grace(g, _) => g.span,
         }
     }
@@ -1822,7 +1829,7 @@ impl Item<'_> {
             Item::Note(_, _, l) | Item::Chord(_, _, l) | Item::Repeat(_, l) | Item::Rest(_, l) => {
                 *l
             }
-            Item::BarRest(_) | Item::Grace(..) => return None,
+            Item::BarRest(..) | Item::Grace(..) => return None,
         };
         Some(Duration { base, dots })
     }
@@ -2089,7 +2096,7 @@ fn carry<'a>(
                         Item::Repeat(r, length)
                     }
                     // `R` is one bar of silence: no length to carry, and no octave to change.
-                    BarItem::BarRest(span) => Item::BarRest(*span),
+                    BarItem::BarRest(span, marks) => Item::BarRest(*span, marks),
                     // Grace notes carry the octave like notes (contract 0.7, D3), but their lengths
                     // never carry in or out: one grace is an eighth and a group sixteenths (D2).
                     BarItem::Grace(g) => {
@@ -2293,6 +2300,7 @@ fn define_lets<'a>(source: &str, file: &'a File, diags: &mut Vec<Diagnostic>) ->
         scopes: &file.scopes,
         stand_in: RestSyntax {
             length: None,
+            marks: Vec::new(),
             span: Span { start: 0, end: 0 },
         },
     }
@@ -2718,7 +2726,7 @@ fn split_last_note(
     };
     // The next bar must exist and be written out in notes and rests, not empty or an `R`.
     let next = next?;
-    if next.is_empty() || next.iter().any(|i| matches!(i, Item::BarRest(_))) {
+    if next.is_empty() || next.iter().any(|i| matches!(i, Item::BarRest(..))) {
         return None;
     }
     let last = Duration {

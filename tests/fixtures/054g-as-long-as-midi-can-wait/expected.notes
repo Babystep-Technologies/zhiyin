@@ -1,0 +1,9 @@
+# Contract 0.9, D12, 054g-as-long-as-midi-can-wait.
+# staff   bar  start  length  pitch   (start counts from the beginning of the piece, in whole notes)
+pno.rh 1 0 1 C5
+pno.lh 1 0 3/4 C3
+pno.lh 1 3/4 1/8 D3
+pno.lh 1 7/8 1/16 E3
+pno.lh 1 15/16 1/32 F3
+pno.lh 1 31/32 1/64 G3
+pno.lh 1 63/64 1/64 A3

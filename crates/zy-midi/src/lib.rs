@@ -6,7 +6,7 @@
 
 use zy_ir::{
     Duration, Event, EventKind, Level, Loudness, Mark, Ornament, OrnamentStyle, Piece, Pitch, Sign,
-    Slur, Time, is_struck, midi_channel,
+    Slur, Stretch, Time, is_struck, midi_channel,
 };
 
 pub const TICKS_PER_QUARTER: i64 = 960;
@@ -57,71 +57,245 @@ fn floor(t: Time) -> i64 {
 /// The tempo track: each tempo with the tick it starts at, in whole microseconds per quarter note,
 /// the first one at 0. What starts before the next tempo keeps its own (contract 0.9, D10, D14).
 /// A `rit` or `accel` has a tempo for every thirty-second note, each the average of the curve there.
+/// During a hold the tempo is that much slower (D12).
 pub fn tempo_track(piece: &Piece) -> Vec<(i64, u32)> {
-    let micros = |tempo: Time| floor(Time::from_integer(60_000_000) / tempo) as u32;
+    let clock = Clock::new(piece);
+    let stretches = piece.stretches();
+    let end = to_ticks(piece.length());
     let mut out: Vec<(i64, u32)> = Vec::new();
-    for stretch in piece.stretches() {
+    for (i, stretch) in stretches.iter().enumerate() {
         let from = to_ticks(stretch.from);
-        // Where two stretches start in one place, the later one counts.
-        out.pop_if(|(tick, _)| *tick == from);
-        let Some((to, _)) = stretch.bend else {
-            out.push((from, micros(stretch.tempo)));
-            continue;
-        };
-        let to = to_ticks(to);
-        for tick in (from..to).step_by(TICKS_PER_QUARTER as usize / 8) {
-            let next = to.min(tick + TICKS_PER_QUARTER / 8);
-            let lasts = stretch.seconds(from_ticks(next)) - stretch.seconds(from_ticks(tick));
-            let quarters = (next - tick) as f64 / TICKS_PER_QUARTER as f64;
-            out.push((tick, (lasts / quarters * 1e6).round() as u32));
+        let to = stretches.get(i + 1).map_or(end, |next| to_ticks(next.from));
+        // Where the tempo changes inside it: where a hold starts or ends, and in a bend every
+        // thirty-second note.
+        let mut cuts: Vec<i64> = clock.holds.iter().flat_map(|h| [h.from, h.to]).collect();
+        if stretch.bend.is_some() {
+            cuts.extend((from..to).step_by(TICKS_PER_QUARTER as usize / 8));
+        }
+        cuts.extend([from, to]);
+        cuts.retain(|tick| (from..=to).contains(tick));
+        cuts.sort_unstable();
+        cuts.dedup();
+        for (tick, next) in cuts.iter().zip(&cuts[1..]) {
+            let slower = clock.slower(|h| h.from <= *tick && *tick < h.to);
+            let us = if stretch.bend.is_some() {
+                let lasts = stretch.seconds(from_ticks(*next)) - stretch.seconds(from_ticks(*tick));
+                let quarters = (next - tick) as f64 / TICKS_PER_QUARTER as f64;
+                (lasts / quarters * 1e6 * to_f64(slower)).round() as i64
+            } else {
+                floor(Time::from_integer(60_000_000) / stretch.tempo * slower)
+            };
+            out.push((*tick, us as u32));
         }
     }
-    // The last bend may end with the piece.
-    let end = to_ticks(piece.length());
-    out.retain(|(tick, _)| *tick < end || *tick == 0);
     out
+}
+
+fn to_f64(t: Time) -> f64 {
+    *t.numer() as f64 / *t.denom() as f64
+}
+
+/// A place where everyone waits (contract 0.9, D12): from the last note that starts under a fermata to
+/// where the held note ends, the piece goes `slower` times slower.
+struct Hold {
+    from: i64,
+    to: i64,
+    slower: Time,
+}
+
+/// The longest a quarter note can last in a MIDI file, in microseconds: 24 bits.
+const LONGEST_QUARTER: i64 = 0xFF_FFFF;
+
+/// Every hold of the piece, in order. A fermata makes the written note under it last twice as long,
+/// but at most 2 seconds longer. Fermatas that end together make one hold, as long as the longest.
+fn holds(piece: &Piece) -> Vec<Hold> {
+    // Where each note that is struck starts, and each written note with a fermata: end, start.
+    let (mut struck, mut held) = (Vec::new(), Vec::new());
+    for staff in piece.parts.iter().flat_map(|p| &p.staves) {
+        for events in staff.voices.iter().map(|v| &v.events) {
+            for (i, event) in events.iter().enumerate() {
+                let (at, length) = (event.at.time, event.kind.length());
+                if is_struck(events, i) {
+                    // An appoggiatura before it comes first, and takes its written time.
+                    let long = i.checked_sub(1).and_then(|b| events[b].kind.as_grace());
+                    let leans = long.filter(|(_, _, long)| *long);
+                    let later = leans.map_or(0, |(_, written, _)| {
+                        appoggiatura_ticks(written, &event.kind)
+                    });
+                    struck.push(to_ticks(at) + later);
+                }
+                if event.kind.marks().contains(&Mark::Fermata) {
+                    let last = event.kind.as_note_pieces();
+                    let last = last.map_or(length, |(_, pieces)| pieces[pieces.len() - 1].value());
+                    held.push((to_ticks(at + length), to_ticks(at + length - last)));
+                }
+            }
+        }
+    }
+    if held.is_empty() {
+        return Vec::new();
+    }
+    // The longest of those that end together comes first.
+    held.sort_unstable();
+    held.dedup_by_key(|(to, _)| *to);
+    let stretches = piece.stretches();
+    let mut out: Vec<Hold> = Vec::new();
+    for (to, start) in held {
+        let last = struck.iter().filter(|t| (start..to).contains(t)).max();
+        let after = out.last().map_or(0, |h| h.to);
+        let from = last.map_or(start, |t| *t).max(after);
+        let (note, _) = seconds(&stretches, start, to);
+        let (waits, slowest) = seconds(&stretches, from, to);
+        // To a ten-thousandth, a half going up whatever the last bits are, and never slower than
+        // MIDI can say.
+        let slower = 1.0 + note.min(2.0) / waits;
+        let most = slowest * Time::new(LONGEST_QUARTER, 60_000_000);
+        out.push(Hold {
+            from,
+            to,
+            slower: Time::new((slower * 1e4 + 0.5 + 1e-6).floor() as i64, 10_000)
+                .min((most * 10_000).floor() / 10_000)
+                .max(Time::from_integer(1)),
+        });
+    }
+    out
+}
+
+/// The seconds between two ticks, without any hold, and the slowest tempo there.
+fn seconds(stretches: &[Stretch], from: i64, to: i64) -> (f64, Time) {
+    let (from, to) = (from_ticks(from), from_ticks(to));
+    let mut total = 0.0;
+    let mut slowest = None;
+    for (i, stretch) in stretches.iter().enumerate() {
+        let start = stretch.from.max(from);
+        let end = stretches.get(i + 1).map_or(to, |next| next.from.min(to));
+        if start < end {
+            total += stretch.seconds(end) - stretch.seconds(start);
+            let here = stretch.tempo_at(start).min(stretch.tempo_at(end));
+            slowest = Some(slowest.map_or(here, |s: Time| s.min(here)));
+        }
+    }
+    (total, slowest.unwrap_or(stretches[0].tempo))
+}
+
+/// The holds of a piece, and what they do to notes that go on at their usual speed while the rest
+/// waits: grace notes, ornaments, and the lift at the end of a slur (contract 0.9, D12).
+struct Clock<'a> {
+    piece: &'a Piece,
+    holds: Vec<Hold>,
+}
+
+impl Clock<'_> {
+    fn new(piece: &Piece) -> Clock<'_> {
+        Clock {
+            piece,
+            holds: holds(piece),
+        }
+    }
+
+    fn slower(&self, here: impl Fn(&&Hold) -> bool) -> Time {
+        let hold = self.holds.iter().find(here);
+        hold.map_or(Time::from_integer(1), |h| h.slower)
+    }
+
+    /// The tempo of what starts at `time`, or with `ends` of what ends there, holds included.
+    fn tempo(&self, time: Time, ends: bool) -> Time {
+        let tick = to_ticks(time);
+        if ends {
+            self.piece.tempo_before(time) / self.slower(|h| h.from < tick && tick <= h.to)
+        } else {
+            self.piece.tempo_at(time) / self.slower(|h| h.from <= tick && tick < h.to)
+        }
+    }
+
+    /// The tick as it would be if the holds were written out: every tick of a hold counts for
+    /// `slower` of them.
+    fn written_out(&self, tick: i64) -> Time {
+        let more = self.holds.iter().map(|h| {
+            let inside = (tick.min(h.to) - h.from).max(0);
+            (h.slower - 1) * inside
+        });
+        more.fold(Time::from_integer(tick), |sum, m| sum + m)
+    }
+
+    /// The other way: the last tick that is not after `place`.
+    fn tick_at(&self, place: Time) -> i64 {
+        let mut before = Time::from_integer(0);
+        for h in &self.holds {
+            let length = h.slower * (h.to - h.from);
+            if place - before <= Time::from_integer(h.from) {
+                break;
+            }
+            if place - before <= Time::from_integer(h.from) + length {
+                return h.from + floor((place - before - h.from) / h.slower);
+            }
+            before += length - (h.to - h.from);
+        }
+        floor(place - before)
+    }
+}
+
+/// How long an appoggiatura sounds: its written length, whatever the tempo. `compile` keeps it
+/// shorter than its note; in other Core IR it takes half of the first written piece.
+fn appoggiatura_ticks(written: Duration, main: &EventKind) -> i64 {
+    let ticks = to_ticks(written.value());
+    if ticks < to_ticks(main.length()) {
+        ticks
+    } else {
+        first_piece(main) / 2
+    }
+}
+
+/// The first written length of an event, in ticks.
+fn first_piece(kind: &EventKind) -> i64 {
+    to_ticks(match (kind.as_chord(), kind.as_note_pieces()) {
+        (Some((_, written)), _) => written.value(),
+        (None, Some((_, pieces))) => pieces[0].value(),
+        (None, None) => kind.length(),
+    })
 }
 
 /// The notes the MIDI file will contain, in track order, then time order.
 pub fn notes(piece: &Piece) -> Vec<MidiNote> {
     let (struck, ornaments) = written_notes(piece);
+    let clock = Clock::new(piece);
     // Ornaments are worked out last, on what each note really sounds: after its grace notes, with
     // everything tied to it, and less what it gives to grace notes after it (contract 0.8, D3).
     let mut ornaments = ornaments.into_iter().peekable();
     let mut out = Vec::new();
     for (index, note) in struck.into_iter().enumerate() {
         match ornaments.next_if(|(at, _)| *at == index) {
-            Some((_, ornament)) => out.extend(expand(
-                piece.tempo_at(from_ticks(note.start)),
-                piece.ornaments,
-                &note,
-                ornament,
-            )),
+            Some((_, ornament)) => out.extend(expand(&clock, &note, ornament)),
             None => out.push(note),
         }
     }
     out
 }
 
-/// The notes an ornament plays in place of `note`, which they fill exactly.
-fn expand(tempo: Time, style: OrnamentStyle, note: &MidiNote, ornament: Ornament) -> Vec<MidiNote> {
+/// The notes an ornament plays in place of `note`, which they fill exactly. They keep their usual
+/// speed through a hold, so there each takes fewer ticks: a trill goes on while the others wait.
+fn expand(clock: &Clock, note: &MidiNote, ornament: Ornament) -> Vec<MidiNote> {
+    let tempo = clock.piece.tempo_at(from_ticks(note.start));
+    let start = clock.written_out(note.start);
+    let end = note.start + note.length;
+    let whole = floor(clock.written_out(end) - start);
     let main = note.key;
     let key = |p: Option<Pitch>| p.map_or(main, |p| p.midi() as u8);
     let (above, below) = (key(ornament.above), key(ornament.below));
     // The notes before the last, which all sound equally long, and that length in ticks.
     let (quick, each) = match ornament.sign {
         // D4: as quick as acciaccaturas, and together at most half of the note.
-        Sign::Prall => (vec![main, above], acciaccatura_ticks(tempo, 2, note.length)),
-        Sign::Mordent => (vec![main, below], acciaccatura_ticks(tempo, 2, note.length)),
+        Sign::Prall => (vec![main, above], acciaccatura_ticks(tempo, 2, whole)),
+        Sign::Mordent => (vec![main, below], acciaccatura_ticks(tempo, 2, whole)),
         // D7: at trill speed, or four equal notes when there is no time for that.
         Sign::Turn => {
-            let each = floor(tempo * TICKS_PER_QUARTER / 720).min(note.length / 4);
+            let each = floor(tempo * TICKS_PER_QUARTER / 720).min(whole / 4);
             (vec![above, main, below], each)
         }
         // D6: as many equal notes as fit at 12 a second, ending on the main note.
         Sign::Trill => {
-            let most = floor(Time::from_integer(note.length * 720) / (tempo * TICKS_PER_QUARTER));
-            let (first, second, count) = match style {
+            let most = floor(Time::from_integer(whole * 720) / (tempo * TICKS_PER_QUARTER));
+            let (first, second, count) = match clock.piece.ornaments {
                 // Starts on the note above: an even number, at least 4.
                 OrnamentStyle::Baroque => (above, main, (most / 2 * 2).max(4)),
                 // Starts on the main note: an odd number, at least 3.
@@ -130,26 +304,26 @@ fn expand(tempo: Time, style: OrnamentStyle, note: &MidiNote, ornament: Ornament
             let quick = (0..count - 1)
                 .map(|n| if n % 2 == 0 { first } else { second })
                 .collect();
-            (quick, note.length / count)
+            (quick, whole / count)
         }
     };
     // Too short to divide: the note alone.
     let quick = if each > 0 { quick } else { Vec::new() };
-    let last = note.length - each * quick.len() as i64;
-    let mut start = note.start;
+    let count = quick.len() as i64;
+    let place = |n: i64| clock.tick_at(start + each * n);
     quick
         .into_iter()
-        .map(|key| (key, each))
-        .chain([(main, last)])
-        .map(|(key, length)| {
-            let played = MidiNote {
+        .chain([main])
+        .zip(0..)
+        .map(|(key, n)| {
+            let from = if n == 0 { note.start } else { place(n) };
+            let to = if n == count { end } else { place(n + 1) };
+            MidiNote {
                 key,
-                start,
-                length,
+                start: from,
+                length: to - from,
                 ..note.clone()
-            };
-            start += length;
-            played
+            }
         })
         .collect()
 }
@@ -158,6 +332,7 @@ fn expand(tempo: Time, style: OrnamentStyle, note: &MidiNote, ornament: Ornament
 /// time; and which of them, by index, have an ornament to be played in their place. The playground
 /// times its marks by these, because an ornament is one note on the page (contract 0.8, D12).
 pub fn written_notes(piece: &Piece) -> (Vec<MidiNote>, Vec<(usize, Ornament)>) {
+    let clock = Clock::new(piece);
     let mut out: Vec<MidiNote> = Vec::new();
     let mut ornaments = Vec::new();
     // Notes that end early (contract 0.9, D2, D8): the index into `out`, why, and how long the last
@@ -206,8 +381,8 @@ pub fn written_notes(piece: &Piece) -> (Vec<MidiNote>, Vec<(usize, Ornament)>) {
                     // Grace notes before the beat start, and the note before them ends, while the old
                     // tempo still holds; on the beat the new one does (contract 0.9, D11).
                     let (tempo_before, tempo_here) = (
-                        piece.tempo_before(event.at.time),
-                        piece.tempo_at(event.at.time),
+                        clock.tempo(event.at.time, true),
+                        clock.tempo(event.at.time, false),
                     );
                     // Before the beat, if the event before has time to give: when the grace notes
                     // would round to nothing, they are played on the beat (Q13).
@@ -240,20 +415,9 @@ pub fn written_notes(piece: &Piece) -> (Vec<MidiNote>, Vec<(usize, Ornament)>) {
                     } else if !graces.is_empty() {
                         // On the beat: the grace notes take their time from the start of this
                         // note, which then sounds that much later and shorter.
-                        let first_piece = match (event.kind.as_chord(), event.kind.as_note_pieces())
-                        {
-                            (Some((_, written)), _) => to_ticks(written.value()),
-                            (None, Some((_, pieces))) => to_ticks(pieces[0].value()),
-                            (None, None) => length,
-                        };
                         let each = match graces[0].1 {
-                            // An appoggiatura sounds its written length, whatever the tempo.
-                            // `compile` keeps it shorter than its note; other Core IR is capped.
-                            Some(written) if to_ticks(written.value()) < length => {
-                                to_ticks(written.value())
-                            }
-                            Some(_) => first_piece / 2,
-                            None => acciaccatura_ticks(tempo_here, count, first_piece),
+                            Some(written) => appoggiatura_ticks(written, &event.kind),
+                            None => acciaccatura_ticks(tempo_here, count, first_piece(&event.kind)),
                         };
                         for (j, (pitch, _)) in graces.drain(..).enumerate() {
                             out.push(MidiNote {
@@ -303,14 +467,14 @@ pub fn written_notes(piece: &Piece) -> (Vec<MidiNote>, Vec<(usize, Ornament)>) {
                             next_open.push((key, index));
                         }
                     }
-                    let why = match marks.iter().find(|m| m.at_end()) {
+                    let why = match marks.iter().find(|m| m.at_end() && m.is_touch()) {
                         // Dots under a slur mean portato on paper (D8).
                         Some(Mark::Staccato) if slurred.inside => Some(Early::Mark(Mark::Portato)),
                         Some(&mark) => Some(Early::Mark(mark)),
                         // The hand lifts at the end of a slur, unless the last note is held long.
                         None if slurred.last && !held_tenuto => {
                             let end = event.at.time + event.kind.length();
-                            Some(Early::Lift(piece.tempo_before(end)))
+                            Some(Early::Lift(clock.tempo(end, true)))
                         }
                         None => None,
                     };
