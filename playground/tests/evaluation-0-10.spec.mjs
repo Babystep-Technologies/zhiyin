@@ -76,11 +76,15 @@ test("a long text inserted by a program is drawn once, not line by line (E08)", 
   expect(seconds).toBeLessThan(5); // it took 25 seconds
 });
 
-test("two dynamics stand apart after a 1/32 and a 1/64 (E02)", async ({ page }) => {
+test("two dynamics stand apart, also the widest after a short note (E02)", async ({ page }) => {
   await open(page);
   for (const [text, words] of [
     ["melody: p cresc { C5/2 D/4 E/8 F/16 G/32 F } fff | ppp G5/1", ["p", "fff", "ppp"]],
     ["melody: p cresc { C5/2 D/4 E/8 F/16 G/32 F/64 G } fff | mp G5/1", ["p", "fff", "mp"]],
+    ["melody: p cresc { C5/2. D/8 E/16 F } fff | ppp G5/1", ["p", "fff", "ppp"]],
+    ["melody: p cresc { C5/2. D/8. E/16 } fff | ppp G5/1", ["p", "fff", "ppp"]],
+    ["melody: p cresc { C5/2. D/8 E } fff | ppp G5/1", ["p", "fff", "ppp"]],
+    ["melody: p cresc { C5/8 D E F C D E F } fff | ppp G5/1", ["p", "fff", "ppp"]],
   ]) {
     await write(page, text);
     const boxes = await page.locator("#score svg g.dynam").evaluateAll((all) => all.map((d) => d.getBoundingClientRect()).map(({ left, right }) => ({ left, right })).sort((a, b) => a.left - b.left));

@@ -148,3 +148,5 @@ Q14 said that after a sixteenth or longer the two dynamics are apart. That is wr
 | `ff \| p`, 1/8 | 4 | 4 | 8 |
 
 **Recommendation:** at least 1/8 of a whole note, and at most a dotted eighth as before. Then no pair overlaps. The approved example `057c` moves from 29/32 to 7/8, and `057d` from 61/64 to 7/8. Only the printed place changes.
+
+**Answer (Marshall, 2026-12-25):** "approve Q19".

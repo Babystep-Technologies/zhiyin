@@ -101,5 +101,9 @@ Asked for by Marshall: syntax colours, line numbers, and **Highlight** (what is 
 
 "approve other suggestions" (Q14, Q16 to Q18) and "move it to 1.3" (Q15): Revision 2 of the contract. New fixtures `057d`, `062e`, `062f`; the oracle has the same rule for a `rit` that ends where the last two bars begin. No older snapshot changed.
 
-- **Q14's reason was partly wrong:** `fff | ppp` still overlaps after a sixteenth or an eighth. What was approved is built; Q19 asks for a larger distance.
+- **Q14's reason was partly wrong:** `fff | ppp` still overlaps after a sixteenth or an eighth. Q19 (approved) makes the smallest distance an eighth.
 - **Playground, asked for by Marshall:** Tab in the source box writes two spaces or indents the selected lines, Shift+Tab takes them back, and after Escape Tab leaves the box.
+
+## 2026-12-25 · ready for Gate B
+
+`VERIFY.md` is written. The two sound files of the Minuet are in `target/gate-b/` on Marshall's computer (not in git): `score.mid` and `performance.mid` of `063a`, both made with `zy-synth`.
