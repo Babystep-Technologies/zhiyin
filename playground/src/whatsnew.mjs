@@ -3,6 +3,14 @@
 
 export const WHATS_NEW = [
   {
+    version: "0.10",
+    summary: "Every piece is now played with small gaps, a softer left hand and a gentler ending. And there is a guitar.",
+    items: [
+      { topic: "guitar", name: "Guitar", text: "A nylon-string guitar. Write the note you hear; the 8 under the clef puts it where guitarists read it.", example: "part gt guitar\ngt: [E2 B2 E3 G3 B3 E4]/2 G4/4 A | B4/1" },
+      { topic: "sudden", name: "Suddenly soft", text: "A hairpin can arrive at one dynamic and the next bar can start with another.", example: "melody: p cresc { C5/4 D E F } ff | p G5/1" },
+    ],
+  },
+  {
     version: "0.9",
     summary: "Expression: loud and soft, joined and short, faster and slower.",
     items: [

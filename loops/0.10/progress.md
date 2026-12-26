@@ -80,3 +80,15 @@ In the performance a piece of 8 bars or more slows down over the bar before the 
 Fixture `063a`: the Minuet in G, 16 bars, piano. Nothing in the compiler changes.
 
 - **Checks:** 101 notes, read from the contract's text by a small reader of its own (not the compiler), and the contract's four times in seconds. The oracle's calculation of loudness, gaps and tempos agrees for all rules together.
+
+## F81 · 2026-12-25 · All syntax for 0.10, and browser tests P54 to P58
+
+The 0.10 section with its two items, word for word from the contract, above 0.9. `performed.spec.mjs` has P54 to P58; `tools/verify.py` requires P1 to P5 and P7 to P58, as the contract approves.
+
+- **Only the playground's text changed:** P55 to P58 passed at once, on what F73 to F79 built. P54 failed until the section was there.
+- **P55 and P57** listen to the sound the page plays: the guitar is heard after its rests, and the last of eight bars at 14.270 seconds, not at 14.
+- **The version** shown on the page is still 0.9; it changes at Gate B.
+
+## 2026-12-25 · the playground, beside the contract's features
+
+Asked for by Marshall: syntax colours, line numbers, and **Highlight** (what is selected in the source or in the score shows on both sides, in blue, with a switch of its own). Each has browser tests; the language does not change.
