@@ -11,6 +11,7 @@ import { Player } from "./playback.mjs";
 import { Highlighter } from "./highlight.mjs";
 import { LineNumbers } from "./lines.mjs";
 import { Link } from "./link.mjs";
+import { indentWithTab } from "./tab.mjs";
 import { Spotlight } from "./spotlight.mjs";
 import { decodeSource, shareLink } from "./share.mjs";
 import { WHATS_NEW } from "./whatsnew.mjs";
@@ -42,6 +43,7 @@ const lineNumbers = new LineNumbers({ source, layer: document.getElementById("so
 const highlighter = new Highlighter({ source, layer: document.getElementById("source-highlight") });
 const spotlight = new Spotlight({ source, marks: document.getElementById("source-marks"), score, toolkit, player });
 
+indentWithTab(source);
 const link = new Link({ source, marks: document.getElementById("source-links"), score, toolkit });
 
 // The switches: on unless the person turned them off, which this browser remembers.
