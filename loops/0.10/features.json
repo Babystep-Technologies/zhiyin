@@ -107,8 +107,8 @@
       "depends_on": [
         "F78"
       ],
-      "passes": false,
-      "evidence": ""
+      "passes": true,
+      "evidence": "CI verify PASS 6727/6727 at 4c8b17f; selftest 16/16"
     },
     {
       "id": "F80",
