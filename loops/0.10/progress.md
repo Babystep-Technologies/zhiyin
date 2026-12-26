@@ -74,3 +74,9 @@ In the performance a piece of 8 bars or more slows down over the bar before the 
 - **Checks:** `062a` to `062d`, selftest `000-harness-broken-ritard` (16 selftests now), the `zy-wasm` timeline test, and the oracle's own seconds for every fixture. 158 random valid pieces agree to 0.03 ms; 44 of them slow down, and 49 long ones do not because of a written tempo, `rit`, `accel` or fermata.
 - **Read closely, for Gate B:** three quarters is exact, not rounded to a hundredth. A `rit` that ends right where the last two bars begin is over, so the piece slows down once more from there.
 - One browser test had to change, "in every tune and example, what lights up is what the sound file plays": Q13, approved.
+
+## F80 · 2026-12-25 · all rules together on the Minuet
+
+Fixture `063a`: the Minuet in G, 16 bars, piano. Nothing in the compiler changes.
+
+- **Checks:** 101 notes, read from the contract's text by a small reader of its own (not the compiler), and the contract's four times in seconds. The oracle's calculation of loudness, gaps and tempos agrees for all rules together.

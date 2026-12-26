@@ -1,0 +1,12 @@
+time 3/4
+tempo 112
+key G major
+part pno piano
+block 1..8 {
+  pno.rh: D5/4 G4/8 A B C5 | D5/4 G4 G4 | E5/4 C5/8 D E F | G5/4 G4 G4 | C5/4 D/8 C B4 A | B4/4 C5/8 B4 A G | F4/4 G/8 A B G | A4/2.
+  pno.lh: [G3 B3 D4]/2 A3/4 | B3/2. | C4/2. | B3/2. | A3/2. | G3/2. | D4/4 B3 G3 | D4/4 D3/8 C4 B3 A3
+}
+block 9..16 {
+  pno.rh: D5/4 G4/8 A B C5 | D5/4 G4 G4 | E5/4 C5/8 D E F | G5/4 G4 G4 | C5/4 D/8 C B4 A | B4/4 C5/8 B4 A G | A4/4 B/8 A G F | G4/2.
+  pno.lh: B3/2 A3/4 | G3/4 B3 G3 | C4/2. | B3/4 C4/8 B3 A3 G3 | A3/2 F3/4 | G3/2 B3/4 | C4/4 D4 D3 | G3/2 G2/4
+}
