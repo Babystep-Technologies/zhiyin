@@ -10,6 +10,7 @@ import { VerovioToolkit } from "./verovio/verovio.mjs";
 import { Player } from "./playback.mjs";
 import { Highlighter } from "./highlight.mjs";
 import { LineNumbers } from "./lines.mjs";
+import { Link } from "./link.mjs";
 import { Spotlight } from "./spotlight.mjs";
 import { decodeSource, shareLink } from "./share.mjs";
 import { WHATS_NEW } from "./whatsnew.mjs";
@@ -41,18 +42,26 @@ const lineNumbers = new LineNumbers({ source, layer: document.getElementById("so
 const highlighter = new Highlighter({ source, layer: document.getElementById("source-highlight") });
 const spotlight = new Spotlight({ source, marks: document.getElementById("source-marks"), score, toolkit, player });
 
-// The Spotlight switch: on unless the person turned it off, which this browser remembers.
-const SPOTLIGHT_KEY = "zhiyin-spotlight";
-const spotlightSwitch = document.getElementById("spotlight");
-function setSpotlight(on) {
-  spotlight.on = on;
-  spotlightSwitch.setAttribute("aria-checked", String(on));
+const link = new Link({ source, marks: document.getElementById("source-links"), score, toolkit });
+
+// The switches: on unless the person turned them off, which this browser remembers.
+function connectSwitch(id, feature) {
+  const key = `zhiyin-${id}`;
+  const button = document.getElementById(id);
+  const set = (on) => {
+    feature.on = on;
+    button.setAttribute("aria-checked", String(on));
+  };
+  let on = true;
+  try { on = localStorage.getItem(key) !== "off"; } catch {}
+  set(on);
+  button.addEventListener("click", () => {
+    set(!feature.on);
+    try { localStorage.setItem(key, feature.on ? "on" : "off"); } catch {}
+  });
 }
-try { setSpotlight(localStorage.getItem(SPOTLIGHT_KEY) !== "off"); } catch {}
-spotlightSwitch.addEventListener("click", () => {
-  setSpotlight(!spotlight.on);
-  try { localStorage.setItem(SPOTLIGHT_KEY, spotlight.on ? "on" : "off"); } catch {}
-});
+connectSwitch("highlight", link);
+connectSwitch("spotlight", spotlight);
 
 function showPlayState() {
   if (player.playing) spotlight.start();
@@ -95,6 +104,7 @@ function render(musicxml) {
   for (let n = 1; n <= toolkit.getPageCount(); n++) pages.push(toolkit.renderToSVG(n));
   score.innerHTML = pages.join("");
   spotlight.scoreChanged();
+  link.scoreChanged();
 }
 
 function showEmpty(text) {
@@ -160,6 +170,7 @@ function update() {
     lastGoodMidi = out.performance;
     render(out.musicxml);
     score.dataset.state = "current";
+    link.follow(source.value, out.timeline);
     scoreNote.textContent = "";
   } else if (out.diagnostics.some((d) => d.severity === "error")) {
     // Keep the last good score on screen while the text is broken.

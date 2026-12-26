@@ -55,6 +55,7 @@
       <textarea id="source" spellcheck="false" autocapitalize="off" autocomplete="off"
         placeholder="melody: C4/4 D E F" aria-describedby="diagnostics"></textarea>
       <div id="source-lines" aria-hidden="true"><div></div></div>
+      <div id="source-links" aria-hidden="true"><div></div></div>
       <div id="source-highlight" aria-hidden="true"><div></div></div>
       <div id="source-marks" aria-hidden="true"><div></div></div>
       </div>
@@ -64,6 +65,7 @@
     <section class="score-pane" aria-label="Score">
       <div class="score-bar">
         <div class="pane-title">Score <span id="score-note" class="score-note"></span></div>
+        <button id="highlight" class="switch" type="button" role="switch" aria-checked="true" title="Select in the source, or click or drag in the score, to highlight the same notes on the other side">Highlight<i aria-hidden="true"></i></button>
         <button id="spotlight" class="switch" type="button" role="switch" aria-checked="true" title="Mark each note as it plays">Spotlight<i aria-hidden="true"></i></button>
         <button id="play" type="button" disabled aria-label="Play the score">▶ Play</button>
       </div>

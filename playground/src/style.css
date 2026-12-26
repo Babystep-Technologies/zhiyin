@@ -25,6 +25,8 @@
   --hl-mark: #A0306B;
   --hl-string: #2E6B3A;
   --hl-comment: #5A5148;
+  --link: #1D64B0;
+  --link-bg: #D3E4F5;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
@@ -49,6 +51,8 @@
     --hl-mark: #F0A0C8;
     --hl-string: #8FD19E;
     --hl-comment: #B3AA9A;
+    --link: #7DB7F5;
+    --link-bg: #23405F;
   }
 }
 :root[data-theme="dark"] {
@@ -73,6 +77,8 @@
   --hl-mark: #F0A0C8;
   --hl-string: #8FD19E;
   --hl-comment: #B3AA9A;
+  --link: #7DB7F5;
+  --link-bg: #23405F;
 }
 
 * { box-sizing: border-box; }
@@ -236,6 +242,37 @@ textarea {
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
 }
+/* Highlight: what is selected on one side is highlighted on the other. The marks lie under the
+   coloured text, and the editor's own selection has the same colour. */
+#source-links {
+  position: absolute;
+  overflow: hidden;
+  pointer-events: none;
+  color: transparent;
+}
+#source-links div {
+  padding: 0.6rem 0.7rem 0.6rem var(--text-left);
+  font: 0.95rem/1.5 var(--mono);
+  tab-size: 2;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
+#source-links mark {
+  color: transparent;
+  background: var(--link-bg);
+  border-radius: 4px;
+  box-shadow: 0 0 0 2px var(--link-bg);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.source-box.linked textarea::selection { background: var(--link-bg); }
+.pick-frame {
+  position: fixed;
+  z-index: 5;
+  pointer-events: none;
+  border: 1px solid var(--link);
+  background: color-mix(in srgb, var(--link) 12%, transparent);
+}
 /* Line numbers: every line of the text again, invisible, with its number in the margin. */
 #source-lines {
   position: absolute;
@@ -310,11 +347,21 @@ textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
 #score svg * { fill: currentColor; stroke: currentColor; }
 /* A hairpin is an open shape: two lines, not a wedge. */
 #score svg [fill="none"] { fill: none; }
+#score.linked svg { user-select: none; -webkit-user-select: none; }
+#score.linked svg g.note { cursor: pointer; }
+#score svg g.picked { color: var(--link); }
+#score svg .ring { fill: var(--link); fill-opacity: 0.22; stroke: none; }
 #score svg g.sounding { color: var(--accent); }
 #score svg .halo { fill: var(--accent); fill-opacity: 0.18; stroke: none; }
 #score .empty { color: var(--muted); margin: 2rem 0; text-align: center; }
 .score-bar { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.4rem; }
 .score-bar .pane-title { margin: 0 auto 0 0; }
+#play { white-space: nowrap; }
+@media (max-width: 760px) {
+  .score-bar { flex-wrap: wrap; }
+  .score-bar .pane-title { flex-basis: 100%; }
+  .score-bar .switch { padding-left: 0; }
+}
 .switch {
   display: inline-flex; align-items: center; gap: 0.45rem;
   padding: 0.4rem 0.5rem; border: 0; border-radius: 8px;
@@ -324,6 +371,7 @@ textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
 .switch i::after { content: ""; position: absolute; top: 0.15rem; left: 0.15rem; width: 0.9rem; height: 0.9rem; border-radius: 50%; background: var(--surface); transition: transform 120ms; }
 .switch[aria-checked="true"] i { background: var(--accent); }
 .switch[aria-checked="true"] i::after { transform: translateX(0.9rem); }
+#highlight[aria-checked="true"] i { background: var(--link); }
 .switch:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 #play {
   font: 700 0.9rem var(--sans);

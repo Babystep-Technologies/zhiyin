@@ -18,6 +18,54 @@ function soundingAt(notes, now) {
   return active.filter((n) => n.grace || !graced.has(n.staff));
 }
 
+/** The printed notes in time order: { id, start, end, staff, grace }, in quarter notes. */
+export function printedNotes(toolkit, timeline) {
+  const notes = new Map();
+  for (const { qstamp, on = [], off = [] } of toolkit.renderToTimemap()) {
+    for (const id of off) if (notes.has(id)) notes.get(id).end = qstamp;
+    for (const id of on) {
+      const staff = document.getElementById(id)?.closest("g.staff");
+      if (!staff) continue;
+      const staves = [...staff.parentNode.children].filter((g) => g.classList.contains("staff"));
+      const grace = Boolean(toolkit.getElementAttr(id).grace);
+      notes.set(id, { id, start: qstamp, end: Infinity, staff: staves.indexOf(staff), grace });
+    }
+  }
+  // Verovio gives grace notes rough times of its own, from the beat on, and starts the note
+  // after them late. They take the compiler's times instead, and that note its written one.
+  const printed = [...notes.values()];
+  const graces = timeline.notes.filter((n) => n.grace);
+  for (const staff of new Set(graces.map((n) => n.staff))) {
+    const real = graces.filter((n) => n.staff === staff);
+    let run = null; // the grace notes just passed: where they began and ended for Verovio
+    for (const note of printed.filter((n) => n.staff === staff)) {
+      if (note.grace) {
+        run = { start: run && !run.passed ? run.start : note.start, end: note.end, passed: false };
+        const { start, end } = real.shift() ?? note;
+        Object.assign(note, { start, end });
+      } else if (run && note.start === run.end) {
+        note.start = run.start; // each note of a chord
+        run.passed = true;
+      }
+    }
+  }
+  return printed;
+}
+
+/** Fills `layer`, which lies over the editor, with the text and a <mark> round each word. */
+export function drawOver(layer, text, words) {
+  const parts = [];
+  let at = 0;
+  for (const { from, to } of [...words].sort((a, b) => a.from - b.from)) {
+    if (from < at) continue; // the same words, played by two staves
+    const mark = document.createElement("mark");
+    mark.textContent = text.slice(from, to);
+    parts.push(text.slice(at, from), mark);
+    at = to;
+  }
+  layer.replaceChildren(...parts, text.slice(at));
+}
+
 export class Spotlight {
   #source;
   #marks;
@@ -95,7 +143,7 @@ export class Spotlight {
       return;
     }
     const now = quartersAt(this.#timeline.tempos, this.#player.position) + EPS;
-    this.#printed ??= this.#readScore();
+    this.#printed ??= printedNotes(this.#toolkit, this.#timeline);
     const words = soundingAt(this.#timeline.notes, now);
     const ids = soundingAt(this.#printed, now).map((n) => n.id);
     const key = JSON.stringify([words.map((n) => [n.start, n.from]), ids]);
@@ -106,52 +154,8 @@ export class Spotlight {
     this.#markScore(ids);
   }
 
-  /** The printed notes in time order: { id, start, end, staff, grace }, in quarter notes. */
-  #readScore() {
-    const notes = new Map();
-    for (const { qstamp, on = [], off = [] } of this.#toolkit.renderToTimemap()) {
-      for (const id of off) if (notes.has(id)) notes.get(id).end = qstamp;
-      for (const id of on) {
-        const staff = document.getElementById(id)?.closest("g.staff");
-        if (!staff) continue;
-        const staves = [...staff.parentNode.children].filter((g) => g.classList.contains("staff"));
-        const grace = Boolean(this.#toolkit.getElementAttr(id).grace);
-        notes.set(id, { id, start: qstamp, end: Infinity, staff: staves.indexOf(staff), grace });
-      }
-    }
-    // Verovio gives grace notes rough times of its own, from the beat on, and starts the note
-    // after them late. They take the compiler's times instead, and that note its written one.
-    const printed = [...notes.values()];
-    const graces = this.#timeline.notes.filter((n) => n.grace);
-    for (const staff of new Set(graces.map((n) => n.staff))) {
-      const real = graces.filter((n) => n.staff === staff);
-      let run = null; // the grace notes just passed: where they began and ended for Verovio
-      for (const note of printed.filter((n) => n.staff === staff)) {
-        if (note.grace) {
-          run = { start: run && !run.passed ? run.start : note.start, end: note.end, passed: false };
-          const { start, end } = real.shift() ?? note;
-          Object.assign(note, { start, end });
-        } else if (run && note.start === run.end) {
-          note.start = run.start; // each note of a chord
-          run.passed = true;
-        }
-      }
-    }
-    return printed;
-  }
-
   #markSource(words) {
-    const text = this.#text;
-    const parts = [];
-    let at = 0;
-    for (const { from, to } of [...words].sort((a, b) => a.from - b.from)) {
-      if (from < at) continue; // the same words, played by two staves
-      const mark = document.createElement("mark");
-      mark.textContent = text.slice(from, to);
-      parts.push(text.slice(at, from), mark);
-      at = to;
-    }
-    this.#layer.replaceChildren(...parts, text.slice(at));
+    drawOver(this.#layer, this.#text, words);
     this.#align();
     const first = this.#layer.querySelector("mark");
     if (!first || !this.#following) return;
