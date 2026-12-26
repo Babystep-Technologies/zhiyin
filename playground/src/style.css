@@ -204,12 +204,16 @@ textarea {
   background: var(--bg);
   border: 1px solid var(--border);
   border-radius: 6px;
-  padding: 0.6rem 0.7rem;
+  padding: 0.6rem 0.7rem 0.6rem var(--text-left);
   tab-size: 2;
 }
 /* Spotlight: the notes sounding now, marked in the source and in the score. The marks lie over
    the editor in the same type, with only the marked words visible. */
-.source-box { position: relative; }
+.source-box {
+  position: relative;
+  --digits: 2; /* of the last line number */
+  --text-left: calc(var(--digits) * 1ch + 1.4rem);
+}
 .source-box textarea { display: block; }
 #source-marks {
   position: absolute;
@@ -218,7 +222,7 @@ textarea {
   color: transparent;
 }
 #source-marks div {
-  padding: 0.6rem 0.7rem;
+  padding: 0.6rem 0.7rem 0.6rem var(--text-left);
   font: 0.95rem/1.5 var(--mono);
   tab-size: 2;
   white-space: pre-wrap;
@@ -232,6 +236,28 @@ textarea {
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
 }
+/* Line numbers: every line of the text again, invisible, with its number in the margin. */
+#source-lines {
+  position: absolute;
+  overflow: hidden;
+  pointer-events: none;
+}
+#source-lines > div {
+  counter-reset: line;
+  padding: 0.6rem 0.7rem 0.6rem var(--text-left);
+  font: 0.95rem/1.5 var(--mono);
+  tab-size: 2;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  color: transparent;
+}
+#source-lines > div > div { position: relative; counter-increment: line; }
+#source-lines > div > div::before {
+  content: counter(line);
+  position: absolute;
+  right: calc(100% + 0.8rem);
+  color: var(--muted);
+}
 /* Syntax highlighting: the coloured text lies over the editor, which turns its own text invisible
    only once the colours are drawn, so a failure leaves plain, readable text. */
 #source-highlight {
@@ -240,7 +266,7 @@ textarea {
   pointer-events: none;
 }
 #source-highlight div {
-  padding: 0.6rem 0.7rem;
+  padding: 0.6rem 0.7rem 0.6rem var(--text-left);
   font: 0.95rem/1.5 var(--mono);
   tab-size: 2;
   white-space: pre-wrap;

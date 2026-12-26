@@ -9,6 +9,7 @@ import createVerovioModule from "./verovio/verovio-module.mjs";
 import { VerovioToolkit } from "./verovio/verovio.mjs";
 import { Player } from "./playback.mjs";
 import { Highlighter } from "./highlight.mjs";
+import { LineNumbers } from "./lines.mjs";
 import { Spotlight } from "./spotlight.mjs";
 import { decodeSource, shareLink } from "./share.mjs";
 import { WHATS_NEW } from "./whatsnew.mjs";
@@ -36,6 +37,7 @@ let timer; // the compile waiting for a pause in typing
 let lastGood = null; // the MusicXML of the last score that compiled
 let lastGoodMidi = null; // and its performance, a MIDI file, which Play sounds
 const player = new Player();
+const lineNumbers = new LineNumbers({ source, layer: document.getElementById("source-lines") });
 const highlighter = new Highlighter({ source, layer: document.getElementById("source-highlight") });
 const spotlight = new Spotlight({ source, marks: document.getElementById("source-marks"), score, toolkit, player });
 
@@ -146,7 +148,9 @@ function goTo(line, column) {
 }
 
 function update() {
-  highlighter.refresh(); // the text may have been set by code, which fires no input event
+  // The text may have been set by code, which fires no input event.
+  lineNumbers.refresh();
+  highlighter.refresh();
   clearTimeout(timer);
   timer = undefined;
   const out = zy.compile(source.value);
@@ -309,6 +313,7 @@ document.getElementById("tune-next").addEventListener("click", () => openTune(tu
 document.getElementById("tune-mine").addEventListener("click", () => replaceText(mine));
 
 source.addEventListener("input", () => {
+  lineNumbers.refresh();
   highlighter.refresh();
   if (!isOurs(source.value)) mine = null; // what is on screen is now the person's version
   showTune();
