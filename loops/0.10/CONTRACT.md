@@ -4,6 +4,13 @@
 
 **Revision 1** (Marshall, 2026-12-25: "double the gap"): the gap of D6 is a quarter of the note, at most 1/8 of a second, instead of an eighth and 1/16. The lengths in the tables 058 to 060 follow from it.
 
+**Revision 2** (Marshall, 2026-12-25, after the evaluation: "approve other suggestions", Q14, Q16, Q17 and Q18):
+
+- **D3:** a hairpin's end and its dynamic stand at least 3/64 of a whole note before the barline, as after a sixteenth, but always inside the hairpin. **057d**, `melody: p cresc { C5/2 D/4 E/8 F/16 G/32 F } fff | ppp G5/1`: 52, 89, 108, 117, 122, 124, 30; `cresc-end` and `fff` at 61/64.
+- **D6:** when grace notes take part of a note's time, the gap is a quarter of what they leave.
+- **D10:** a `rit` or `accel` that ends exactly where the last two bars begin is the writer's own ending too. **062e**, `melody: C4/1 | C | C | C | C | rit { C } | C | C`: 5 10.000; 6 12.368; 7 15.368; 8 18.368. **062f**, `melody: C4/1 | C | C | C | rit { C } | C | C | C`, slows again: 4 8.000; 5 10.368; 6 13.368; 7 16.774; 8 20.774.
+- **D10:** a MIDI file cannot be slower than about 4 quarter notes a minute, so at `tempo 4` and `tempo 5` the final ritard cannot reach three quarters.
+
 **Process:** the same loop as 0.1 to 0.9: a contract approved by Marshall (Gate A), one feature per session checked by `./verify`, an independent evaluation, then `VERIFY.md` and Gate B. Scope: version 0.10 of the implementation plan ("Performance and guitar"; white paper, "The performance model"). **Gate A approves F73 to F81 in full, the Core IR changes (D13), the second sound file (D4), and the changes to approved tests and tools listed in section 6.**
 
 ## 1. Goal

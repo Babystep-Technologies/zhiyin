@@ -96,3 +96,10 @@ Asked for by Marshall: syntax colours, line numbers, and **Highlight** (what is 
 ## 2026-12-25 · the evaluation
 
 `EVALUATION.md`: no blocker, 1 major, 3 minor findings and 5 notes. Fixed at once, because they are plain faults of the playground: E01 (a note with one grace note was linked to the word before; Spotlight also lit it a little early, since before 0.10), E04 and E08. Each has a test that fails on the old code. E02, E03, E05, E06 and E07 wait for Marshall (Q14 to Q18).
+
+## 2026-12-25 · the evaluation's findings, after Marshall's answers
+
+"approve other suggestions" (Q14, Q16 to Q18) and "move it to 1.3" (Q15): Revision 2 of the contract. New fixtures `057d`, `062e`, `062f`; the oracle has the same rule for a `rit` that ends where the last two bars begin. No older snapshot changed.
+
+- **Q14's reason was partly wrong:** `fff | ppp` still overlaps after a sixteenth or an eighth. What was approved is built; Q19 asks for a larger distance.
+- **Playground, asked for by Marshall:** Tab in the source box writes two spaces or indents the selected lines, Shift+Tab takes them back, and after Escape Tab leaves the box.

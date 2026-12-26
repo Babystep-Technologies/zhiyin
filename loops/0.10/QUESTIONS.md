@@ -101,11 +101,15 @@ A dynamic at the end of a hairpin stands three quarters of the last note before 
 
 **Recommendation:** never closer to the barline than after a sixteenth (3/64 of a whole note), with a fixture and a browser test. Only the place of the sign changes, not the sound.
 
+**Answer (Marshall, 2026-12-25):** "approve other suggestions". Revision 2 of the contract.
+
 ## Q15 · 2026-12-25 · E03 · `zy build piece.zy`
 
 `spec/cli.md` says it is the same as `zy piece.zy`; it prints the usage text instead. Only `zy build <input> --out <dir>` exists.
 
 **Recommendation:** build it, with a test that both commands write the same files.
+
+**Answer (Marshall, 2026-12-25):** "move it to 1.3". Only the row in `spec/cli.md` changes; `zy piece.zy` does the same today.
 
 ## Q16 · 2026-12-25 · E05 · the gap of a note that shares its time with grace notes
 
@@ -113,14 +117,34 @@ D6 takes a quarter of the "last written length". In `melody: appoggiatura { D4/8
 
 **Recommendation:** keep it, since a gap follows from how long the note sounds, and say so in the spec.
 
+**Answer (Marshall, 2026-12-25):** "approve other suggestions". Revision 2 of the contract.
+
 ## Q17 · 2026-12-25 · E06 · a `rit` that ends just before the last two bars
 
 `melody: C4/1 | C | C | C | C | rit { C } | C | C`: the `rit` goes from 120 to 80, then the final ritard from 80 to 60. D10 leaves the ending alone only when the writer changes the tempo inside the last two bars.
 
 **Recommendation:** a `rit` or `accel` that ends exactly where the last two bars begin also counts as the writer's own ending, so there is no second slowing. One that ends earlier changes nothing. This needs a new fixture, and the oracle has the same rule.
 
+**Answer (Marshall, 2026-12-25):** "approve other suggestions". Revision 2 of the contract.
+
 ## Q18 · 2026-12-25 · E07 · the slowest tempos
 
 A MIDI file cannot be slower than about 4 quarter notes a minute, so at `tempo 4` and `tempo 5` the final ritard cannot reach three quarters.
 
 **Recommendation:** one sentence in the spec; nothing else changes.
+
+**Answer (Marshall, 2026-12-25):** "approve other suggestions". Revision 2 of the contract.
+
+## Q19 · 2026-12-25 · Q14 again · the widest dynamics still touch after a sixteenth or an eighth
+
+Q14 said that after a sixteenth or longer the two dynamics are apart. That is wrong for the widest signs. Measured in the playground, in pixels between the two (below 0 they overlap), by the smallest distance to the barline:
+
+| Pair, last note | 3/64 (Q14) | 3/32 | 1/8 |
+| --- | --- | --- | --- |
+| `fff \| ppp`, 1/32 | 6 | 17 | 23 |
+| `fff \| ppp`, 1/16 | -5 | 1 to 4 | 5 to 10 |
+| `fff \| ppp`, 1/8 | -2 | -2 | 2 |
+| `ff \| p`, 1/16 | 1 | 7 to 10 | 11 to 16 |
+| `ff \| p`, 1/8 | 4 | 4 | 8 |
+
+**Recommendation:** at least 1/8 of a whole note, and at most a dotted eighth as before. Then no pair overlaps. The approved example `057c` moves from 29/32 to 7/8, and `057d` from 61/64 to 7/8. Only the printed place changes.

@@ -763,13 +763,13 @@ def performed_tempos(xml: Path) -> Tempos:
 
 def ending_is_written(xml: Path, written: Tempos, begin: Fraction) -> bool:
     """Whether the page says anything about the tempo from `begin` on (contract 0.10, D10): a tempo word
-    or metronome mark, *rit.*, *accel.*, *a tempo* or a fermata, or a *rit.* or *accel.* that is not
-    over yet."""
+    or metronome mark, *rit.*, *accel.*, *a tempo* or a fermata, or a *rit.* or *accel.* that lasts
+    until there (Q17) or longer."""
     loud = set(LEVELS) | {"cresc", "dim", "cresc-end", "dim-end"}
     said = [at for _, _, at, name, _ in directions_from_musicxml(xml) if name not in loud and not name.startswith("arrive:")]
     waits = [end for _, end, _ in written.holds]
     bends = [until for _, _, until, _ in written if until is not None]
-    return any(at >= begin for at in said) or any(end > begin for end in waits + bends)
+    return any(at >= begin for at in said) or any(end > begin for end in waits) or any(end >= begin for end in bends)
 
 
 def note_starts(xml: Path) -> set[Fraction]:

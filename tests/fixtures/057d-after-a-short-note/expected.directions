@@ -1,0 +1,7 @@
+# Contract 0.10, Revision 2 (Q14), 057d-after-a-short-note.
+# staff bar start mark place
+melody 1 0 p below
+melody 1 0 cresc below
+melody 1 61/64 cresc-end below
+melody 1 61/64 fff below
+melody 2 1 ppp below

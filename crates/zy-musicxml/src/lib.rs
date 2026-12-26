@@ -622,7 +622,8 @@ fn closing_offset(part: &Part) -> Option<Time> {
 
 /// How much earlier a hairpin's end and the dynamic it arrives at are drawn, when another dynamic
 /// starts there: otherwise the two print on top of each other (contract 0.10, D3). Three quarters of
-/// the last written note, at most a dotted eighth.
+/// the last written note, at most a dotted eighth and at least as after a sixteenth (Q14), but always
+/// inside the hairpin.
 fn arrival_offset(staff: &Staff, h: &Hairpin) -> Option<Time> {
     h.arrives?;
     let mut events = staff.voices.iter().flat_map(|v| &v.events);
@@ -631,7 +632,8 @@ fn arrival_offset(staff: &Staff, h: &Hairpin) -> Option<Time> {
         Some((_, pieces)) => pieces[pieces.len() - 1].value(),
         None => last.kind.length(),
     };
-    Some((length * 3 / 4).min(Time::new(3, 16)))
+    let earlier = (length * 3 / 4).clamp(Time::new(3, 64), Time::new(3, 16));
+    Some(earlier.min((h.to - h.from) * 3 / 4))
 }
 
 /// Every dynamic and hairpin of a part, for the staff it is written on, latest first (contract 0.9,

@@ -1,4 +1,4 @@
-// What the evaluation of 0.10 found in the playground (loops/0.10/EVALUATION.md, E01, E04 and E08).
+// What the evaluation of 0.10 found in the playground (loops/0.10/EVALUATION.md, E01, E02, E04 and E08).
 import { expect, test } from "@playwright/test";
 
 const open = async (page) => {
@@ -74,4 +74,17 @@ test("a long text inserted by a program is drawn once, not line by line (E08)", 
   await expect(page.locator("#source-lines > div > div")).toHaveCount(600);
   await expect(page.locator("#source-highlight .hl-bar, #source-highlight .hl-brace")).toHaveCount(400);
   expect(seconds).toBeLessThan(5); // it took 25 seconds
+});
+
+test("two dynamics stand apart after a 1/32 and a 1/64 (E02)", async ({ page }) => {
+  await open(page);
+  for (const [text, words] of [
+    ["melody: p cresc { C5/2 D/4 E/8 F/16 G/32 F } fff | ppp G5/1", ["p", "fff", "ppp"]],
+    ["melody: p cresc { C5/2 D/4 E/8 F/16 G/32 F/64 G } fff | mp G5/1", ["p", "fff", "mp"]],
+  ]) {
+    await write(page, text);
+    const boxes = await page.locator("#score svg g.dynam").evaluateAll((all) => all.map((d) => d.getBoundingClientRect()).map(({ left, right }) => ({ left, right })).sort((a, b) => a.left - b.left));
+    expect(boxes, text).toHaveLength(words.length);
+    expect(boxes[2].left - boxes[1].right, text).toBeGreaterThan(1);
+  }
 });

@@ -7,7 +7,7 @@ zhiyin ships as one binary named `zy`. Where a package registry needs a name, th
 | Command | Does | Arrives |
 | --- | --- | --- |
 | `zy piece.zy [--written]` | Writes `piece.musicxml` and `piece.mid` next to the source. `piece.mid` is the performance; with `--written` it is exactly what the text says, for other music software | 0.10 |
-| `zy build piece.zy` | Same as `zy piece.zy` | 0.x |
+| `zy build piece.zy` | Same as `zy piece.zy` | 1.3 |
 | `zy build` (no file) | Builds the project's entry file, named in the Baofile (`main.zy` by default); every file of a project still builds alone | 1.3 |
 | `zy build piece.zy --score` | MusicXML only | 0.x |
 | `zy build piece.zy --sound` | MIDI only | 0.x |
