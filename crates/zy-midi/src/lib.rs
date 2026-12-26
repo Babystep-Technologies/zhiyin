@@ -63,7 +63,7 @@ fn floor(t: Time) -> i64 {
 /// the first one at 0. What starts before the next tempo keeps its own (contract 0.9, D10, D14).
 /// A `rit` or `accel` has a tempo for every thirty-second note, each the average of the curve there.
 /// During a hold the tempo is that much slower (D12).
-/// In the performance the tempo bends in each steady bar too, and slows down at the end of a longer
+/// In the performance the tempo bends in each steady bar too, and may slow down at the end of a longer
 /// piece (contract 0.10, D9, D10).
 pub fn tempo_track(piece: &Piece, reading: Reading) -> Vec<(i64, u32)> {
     let clock = Clock::new(piece);
@@ -201,10 +201,10 @@ fn with_contrast(clock: &Clock, written: Vec<(i64, u32)>) -> Vec<(i64, u32)> {
         .collect()
 }
 
-/// How a piece of 8 bars or more ends in the performance (contract 0.10, D10): over the bar before the
+/// How a piece of 8 bars or more with `final-rit on` ends in the performance (contract 0.10, D10, D16): over the bar before the
 /// last one it slows down to three quarters of its tempo, along the curve of a `rit`, and the last bar
 /// stays there. None when the writer says anything about the tempo in those two bars, with a fermata
-/// too, or a `rit` or `accel` lasts until they begin (Q17) or longer. `final-rit off` turns it off (D16).
+/// too, or a `rit` or `accel` lasts until they begin (Q17) or longer.
 fn final_ritard(clock: &Clock) -> Option<Stretch> {
     let piece = clock.piece;
     if !piece.final_rit {

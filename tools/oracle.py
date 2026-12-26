@@ -722,11 +722,12 @@ def contrast(ms: float) -> float:
     return 0.0
 
 
-def performed_tempos(xml: Path, final_rit: bool = True) -> Tempos:
+def performed_tempos(xml: Path, final_rit: bool = False) -> Tempos:
     """The tempos of the performance (contract 0.10, D9, D10): the printed ones, but in a bar where these are
     steady, each piece between two places where a note starts goes a little slower or faster by how
-    long it lasts, so that the bar lasts as long as before. A piece of 8 bars or more slows down over the
-    bar before the last one, and stays there, unless the page says how it ends or `final-rit off` stands in the file (D16)."""
+    long it lasts, so that the bar lasts as long as before. With
+    `final-rit on` in the file (D16), a piece of 8 bars or more slows down over the bar before the last
+    one, and stays there, unless the page says how it ends."""
     written = tempos_of(xml)
     starts = note_starts(xml)
     bars = [at for at, _ in bar_starts(xml)] + [score_end(xml)]
@@ -981,11 +982,11 @@ def modern_ornaments(fixture: Path) -> bool:
 
 
 def has_final_rit(fixture: Path) -> bool:
-    """Whether the piece may slow down at its end (contract 0.10, D16): not with the header line
-    `final-rit off`, or the same field in Core IR JSON. The score does not say."""
+    """Whether the input asks for a slower ending (contract 0.10, D16): its header line `final-rit on`,
+    or the same field in Core IR JSON. The score does not say."""
     if (fixture / "input.zy").exists():
-        return re.search(r"^[ \t]*final-rit[ \t]+off\b", (fixture / "input.zy").read_text(), re.M) is None
-    return json.loads((fixture / "input.ir.json").read_text()).get("final_rit", True)
+        return re.search(r"^[ \t]*final-rit[ \t]+on\b", (fixture / "input.zy").read_text(), re.M) is not None
+    return json.loads((fixture / "input.ir.json").read_text()).get("final_rit", False)
 
 
 def time_graces(notes: list, tempos: list, printed: list, modern: bool, rests: list) -> list:

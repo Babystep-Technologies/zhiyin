@@ -19,14 +19,14 @@ afplay target/gate-b/minuet-as-written.wav
 afplay target/gate-b/minuet-as-performed.wav
 ```
 
-The text is in `tests/fixtures/063a-the-minuet-in-g/input.zy`; paste it into the playground to see the score.
+The text is in `tests/fixtures/063a-the-minuet-in-g/input.zy`; paste it into the playground to see the score. It starts with `final-rit on`, so the performed one slows down at the end.
 
 - [ ] The score is the Minuet in G, bars 1 to 16
 - [ ] The performed one is the more musical of the two
 
 ## 3. Each rule by itself
 
-Use your local playground, http://localhost:4174. The heading says 0.9 until the version is set.
+Use your local playground, http://localhost:4174. The heading says 0.10.
 
 **3a. The gap.** Bar 1 has small gaps, bar 2 is joined by the slur, bar 3 is held by its tenuto lines.
 
@@ -49,31 +49,32 @@ tempo 100
 melody: C5/4 D/16 E F G A/4 G/8 F | E5/4. F/8 G/2 | C5/4 D/16 E F G A/4 G/8 F | E5/1
 ```
 
-**3d. The ending.** Eight bars: the piece slows down over bar 7 and stays there.
+**3d. The ending.** Without a word about it, the piece keeps its tempo to the last note.
 
 ```
 melody: C5/4 D E C | C5/4 D E C | E5/4 F G/2 | E5/4 F G/2 | G5/8 A G F E/4 C | G5/8 A G F E/4 C | C5/4 G4 C5/2 | C5/4 G4 C5/2
 ```
 
-**3e. The same with your own `rit`.** Now only yours is heard.
+**3e. A slower ending.** With `final-rit on` it slows down over bar 7 and stays there. The score is the same.
 
 ```
+final-rit on
+melody: C5/4 D E C | C5/4 D E C | E5/4 F G/2 | E5/4 F G/2 | G5/8 A G F E/4 C | G5/8 A G F E/4 C | C5/4 G4 C5/2 | C5/4 G4 C5/2
+```
+
+**3f. Your own `rit`.** It wins over `final-rit on`: only yours is heard.
+
+```
+final-rit on
 melody: C5/4 D E C | C5/4 D E C | E5/4 F G/2 | E5/4 F G/2 | G5/8 A G F E/4 C | G5/8 A G F E/4 C | C5/4 G4 rit { C5/2 } | C5/4 G4 C5/2
-```
-
-**3f. A steady ending.** The first line turns the slowing off: bar 8 comes in time, and the score is the same.
-
-```
-final-rit off
-melody: C5/4 D E C | C5/4 D E C | E5/4 F G/2 | E5/4 F G/2 | G5/8 A G F E/4 C | G5/8 A G F E/4 C | C5/4 G4 C5/2 | C5/4 G4 C5/2
 ```
 
 High notes are also a little louder than low ones; that is hard to hear by itself.
 
 - [ ] The gaps sound natural, also at this tempo, where a quarter note now lasts as long as a portato one
 - [ ] The left hand 8 steps softer is right, and so is its return in 3b
-- [ ] Long and short notes, and the ending on a piece of only 8 bars, sound natural
-- [ ] `final-rit off` keeps the tempo steady to the last note
+- [ ] Long and short notes sound natural
+- [ ] 3d keeps its tempo to the last note, and 3e ends in a natural way
 - [ ] Spotlight stays on the right note
 
 ## 4. The guitar, and suddenly soft

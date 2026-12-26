@@ -1,7 +1,7 @@
-// Contract 0.10, Revision 3: P59 and P60 (F82).
+// Contract 0.10, Revisions 3 and 4: P59 and P60 (F82).
 import { expect, test } from "@playwright/test";
 
-const STEADY = "final-rit off\nmelody: C4/1 | C | C | C | C | C | C | C"; // fixture 064a
+const STEADY = "melody: C4/1 | C | C | C | C | C | C | C"; // fixture 064b
 
 test("P59: All syntax has `final-rit` in the 0.10 section", async ({ page }) => {
   await page.goto("/");
@@ -18,7 +18,7 @@ test("P59: All syntax has `final-rit` in the 0.10 section", async ({ page }) => 
   await expect(page.locator("#source-highlight .hl-key").first()).toHaveText("final-rit");
 });
 
-test("P60: with final-rit off the last bar comes in time, in what plays and in Spotlight", async ({ page }) => {
+test("P60: without final-rit on the last bar comes in time, in what plays and in Spotlight", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("body")).toHaveAttribute("data-ready", "true", { timeout: 15_000 });
   await page.locator("#source").fill(STEADY);

@@ -118,3 +118,7 @@ Marshall noticed at Gate B that an 8-bar tune slows down at its end and asked fo
 ## Gate B · 2026-12-25 · Marshall approved 0.10
 
 "approve 0.10, set the version to 0.10.0". The version is 0.10.0 and the playground's heading is 0.10; it builds to `/v0.10/`. The tag `v0.10.0`, which publishes it, waits for Marshall.
+
+## Revision 4 · 2026-12-26 · `final-rit` is off by default
+
+After Gate B and before publishing, Marshall decided: "final-rit should be off by default". A piece keeps its tempo to the end, and `final-rit on` asks for the final ritard. The pieces that test the ritard now have the line and keep their approved times; `064b` tests the default. "Für Elise" in the playground's tunes, with 9 bars, no longer slows down.

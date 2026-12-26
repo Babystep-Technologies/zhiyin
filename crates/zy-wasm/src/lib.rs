@@ -408,7 +408,7 @@ mod tests {
             assert!((seconds(start) - wanted).abs() < 0.0006, "{start}");
         }
         // D10, 062a: eight bars slow down over the seventh, and the last one stays slow.
-        let long = "melody: C4/1 | C | C | C | C | C | C | C\n";
+        let long = "final-rit on\nmelody: C4/1 | C | C | C | C | C | C | C\n";
         let v: serde_json::Value = serde_json::from_slice(&compile_to_parts(long).json).unwrap();
         let slowing = v["timeline"]["tempos"].as_array().unwrap();
         let last = slowing.last().unwrap();

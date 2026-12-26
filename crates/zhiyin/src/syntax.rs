@@ -429,7 +429,7 @@ pub struct File {
     pub chord_symbols: Option<bool>,
     /// `ornaments baroque` or `modern`; None means the default, baroque.
     pub ornaments: Option<OrnamentStyle>,
-    /// `final-rit on` or `off`; None means the default, on.
+    /// `final-rit on` or `off`; None means the default, off.
     pub final_rit: Option<bool>,
 }
 
@@ -3343,7 +3343,7 @@ fn header(source: &str, file: &mut File, line: &[(Tok, Span)]) -> Option<Diagnos
                 "E0121",
                 wrong_at.map_or(whole, |(_, span)| *span),
                 "`final-rit` is `on` or `off`",
-                Some("`final-rit off` keeps the tempo to the end"),
+                Some("`final-rit on` slows down at the end of the piece"),
             ));
         }
         if file.final_rit.is_some() {

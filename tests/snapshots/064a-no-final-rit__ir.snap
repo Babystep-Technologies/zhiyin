@@ -5,7 +5,6 @@ expression: ir.to_json()
 {
   "title": null,
   "tempo": 120,
-  "final_rit": false,
   "parts": [
     {
       "id": "melody",

@@ -15,7 +15,6 @@ expression: ir.to_json()
       }
     }
   ],
-  "final_rit": false,
   "parts": [
     {
       "id": "melody",

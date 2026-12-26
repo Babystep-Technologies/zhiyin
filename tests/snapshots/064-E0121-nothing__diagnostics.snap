@@ -9,6 +9,6 @@ expression: out.diagnostics_json()
     "line": 1,
     "column": 1,
     "message": "`final-rit` is `on` or `off`",
-    "help": "`final-rit off` keeps the tempo to the end"
+    "help": "`final-rit on` slows down at the end of the piece"
   }
 ]

@@ -15,6 +15,7 @@ expression: ir.to_json()
       }
     }
   ],
+  "final_rit": true,
   "parts": [
     {
       "id": "melody",
@@ -123,8 +124,8 @@ expression: ir.to_json()
                     }
                   },
                   "src": {
-                    "start": 8,
-                    "end": 12
+                    "start": 21,
+                    "end": 25
                   }
                 },
                 {
@@ -146,8 +147,8 @@ expression: ir.to_json()
                     }
                   },
                   "src": {
-                    "start": 15,
-                    "end": 16
+                    "start": 28,
+                    "end": 29
                   }
                 },
                 {
@@ -169,8 +170,8 @@ expression: ir.to_json()
                     }
                   },
                   "src": {
-                    "start": 19,
-                    "end": 20
+                    "start": 32,
+                    "end": 33
                   }
                 },
                 {
@@ -192,8 +193,8 @@ expression: ir.to_json()
                     }
                   },
                   "src": {
-                    "start": 23,
-                    "end": 24
+                    "start": 36,
+                    "end": 37
                   }
                 },
                 {
@@ -215,8 +216,8 @@ expression: ir.to_json()
                     }
                   },
                   "src": {
-                    "start": 27,
-                    "end": 28
+                    "start": 40,
+                    "end": 41
                   }
                 },
                 {
@@ -238,8 +239,8 @@ expression: ir.to_json()
                     }
                   },
                   "src": {
-                    "start": 37,
-                    "end": 38
+                    "start": 50,
+                    "end": 51
                   }
                 },
                 {
@@ -261,8 +262,8 @@ expression: ir.to_json()
                     }
                   },
                   "src": {
-                    "start": 43,
-                    "end": 44
+                    "start": 56,
+                    "end": 57
                   }
                 },
                 {
@@ -284,8 +285,8 @@ expression: ir.to_json()
                     }
                   },
                   "src": {
-                    "start": 47,
-                    "end": 48
+                    "start": 60,
+                    "end": 61
                   }
                 }
               ]

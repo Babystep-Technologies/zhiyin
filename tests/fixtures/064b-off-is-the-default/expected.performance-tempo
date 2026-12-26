@@ -1,5 +1,5 @@
-# Contract 0.10, Revision 3, 064b-on-is-the-default.
+# Contract 0.10, Revision 4, 064b-off-is-the-default.
 # start seconds, in performance.mid (within 1 thousandth of a second)
 6 12.000
-7 14.270
-8 16.937
+7 14.000
+8 16.000

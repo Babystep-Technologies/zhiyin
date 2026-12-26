@@ -31,6 +31,14 @@
 | P59 | Open All syntax | The 0.10 section also has `final-rit`; its example compiles with no errors |
 | P60 | Type the 064a text and play it | The last note starts at 14.000 s, in what Play sounds, and Spotlight lights bar 8 at 14.1 s |
 
+**Revision 4** (Marshall, 2026-12-26: "final-rit should be off by default"): the final ritard (D10) is only for a piece with `final-rit on`; `final-rit off` is the default. This replaces the default of Revision 3 and D5's "always on" for this one rule.
+
+- **Fixtures:** `062a` to `062f`, `063a` and the selftest `000-harness-broken-ritard` start with the line `final-rit on` and keep their results. `064b` is now `064b-off-is-the-default`: 062a's melody without the line, 6 12.000; 7 14.000; 8 16.000. `064a`, `064c` and `064d` keep their text and results.
+- **E0121** has the help "`final-rit on` slows down at the end of the piece".
+- **The Core IR:** `Piece.final_rit` is false by default, and left out of the JSON when false.
+- **P57 and P58** use 062a with its new first line; **P60** uses 064b.
+- **All syntax:** the summary is "Every piece is now played with small gaps and a softer left hand, and can end more slowly. And there is a guitar.", and the example of `final-rit` has `final-rit on`.
+
 **Process:** the same loop as 0.1 to 0.9: a contract approved by Marshall (Gate A), one feature per session checked by `./verify`, an independent evaluation, then `VERIFY.md` and Gate B. Scope: version 0.10 of the implementation plan ("Performance and guitar"; white paper, "The performance model"). **Gate A approves F73 to F81 in full, the Core IR changes (D13), the second sound file (D4), and the changes to approved tests and tools listed in section 6.**
 
 ## 1. Goal

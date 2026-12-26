@@ -7,7 +7,7 @@ key E minor
 part gt guitar
 gt: r/2 r/8 E4/8 | G/4 A/8 B/8. C5/16 B4/8 | A/4 F/8 D/8. E/16 F/8 | G/4 E/8 E/8. D#/16 E/8 | F/4. B3/4 E4/8 | G/4 A/8 B/8. C5/16 B4/8 | A/4 F/8 D/8. E/16 F/8 | G/8. F/16 E/8 D#/8. C#/16 D#/8 | E/4. E`; // fixture 056a
 const SUDDEN = "melody: p cresc { C5/4 D E F } ff | p G5/1"; // fixture 057a
-const EIGHT_BARS = "melody: C4/1 | C | C | C | C | C | C | C"; // fixture 062a
+const EIGHT_BARS = "final-rit on\nmelody: C4/1 | C | C | C | C | C | C | C"; // fixture 062a
 
 async function open(page) {
   await page.goto("/");
@@ -110,7 +110,7 @@ test("P56: a hairpin arrives at ff before the barline, and p stands after it", a
   expect(soft.left).toBeGreaterThan(barline.right);
 });
 
-test("P57: Play slows down at the end of eight bars; the written sound does not", async ({ page }) => {
+test("P57: Play slows down at the end of eight bars with final-rit on; the written sound does not", async ({ page }) => {
   await keepSound(page);
   await open(page);
   await typeSource(page, EIGHT_BARS);
