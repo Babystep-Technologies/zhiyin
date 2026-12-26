@@ -168,8 +168,8 @@
         "F79",
         "F81"
       ],
-      "passes": false,
-      "evidence": ""
+      "passes": true,
+      "evidence": "CI verify PASS 6959/6959 at da3f2b2; selftest 16/16"
     }
   ]
 }
