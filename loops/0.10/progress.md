@@ -114,3 +114,7 @@ Marshall noticed at Gate B that an 8-bar tune slows down at its end and asked fo
 
 - **Checks:** `064a` to `064d`, six fixtures for mistakes, P59 and P60. The score does not say whether the line is there, so the oracle reads it from the text, as it does for `ornaments modern`.
 - With the rule off, duration contrast (D9) works in the last two bars as in the others (`064d`).
+
+## Gate B · 2026-12-25 · Marshall approved 0.10
+
+"approve 0.10, set the version to 0.10.0". The version is 0.10.0 and the playground's heading is 0.10; it builds to `/v0.10/`. The tag `v0.10.0`, which publishes it, waits for Marshall.
