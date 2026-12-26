@@ -61,11 +61,19 @@ melody: C5/4 D E C | C5/4 D E C | E5/4 F G/2 | E5/4 F G/2 | G5/8 A G F E/4 C | G
 melody: C5/4 D E C | C5/4 D E C | E5/4 F G/2 | E5/4 F G/2 | G5/8 A G F E/4 C | G5/8 A G F E/4 C | C5/4 G4 rit { C5/2 } | C5/4 G4 C5/2
 ```
 
+**3f. A steady ending.** The first line turns the slowing off: bar 8 comes in time, and the score is the same.
+
+```
+final-rit off
+melody: C5/4 D E C | C5/4 D E C | E5/4 F G/2 | E5/4 F G/2 | G5/8 A G F E/4 C | G5/8 A G F E/4 C | C5/4 G4 C5/2 | C5/4 G4 C5/2
+```
+
 High notes are also a little louder than low ones; that is hard to hear by itself.
 
 - [ ] The gaps sound natural, also at this tempo, where a quarter note now lasts as long as a portato one
 - [ ] The left hand 8 steps softer is right, and so is its return in 3b
 - [ ] Long and short notes, and the ending on a piece of only 8 bars, sound natural
+- [ ] `final-rit off` keeps the tempo steady to the last note
 - [ ] Spotlight stays on the right note
 
 ## 4. The guitar, and suddenly soft
@@ -98,7 +106,7 @@ melody: p cresc { C5/2. D/8 E/16 F } fff | ppp G5/1
 - [ ] **Highlight:** text selected in the source turns blue in the score; a click on a note, or a rectangle round several, marks their words
 - [ ] **Tab** writes two spaces, Shift+Tab takes them back
 - [ ] The line numbers and the colours of the text are right
-- [ ] **All syntax** has a 0.10 section, and its two examples are clear
+- [ ] **All syntax** has a 0.10 section, and its three examples are clear
 
 ## 6. The mistakes
 
@@ -109,6 +117,7 @@ Paste one at a time. Each gives one error. Is the message clear?
 | `melody: cresc { C5/2 D/4 } ff p E5/4` | **E0219** this note already has a dynamic, `ff` |
 | `melody: cresc { C5/1 } p \| ff D5/1` | **E0219** a `cresc` that starts at `mf` cannot arrive at `p` |
 | `part gt banjo` ⏎ `gt: C4/1` | **E0305** `banjo` is not an instrument zhiyin knows |
+| `final-rit slow` ⏎ `melody: C4/1` | **E0121** `final-rit` is `on` or `off` |
 | `part gt guitar` ⏎ `gt: E4/1^1` | **E0325** fingering for the guitar comes after 1.0 |
 
 - [ ] The messages are clear
@@ -117,7 +126,7 @@ Paste one at a time. Each gives one error. Is the message clear?
 
 `loops/0.10/EVALUATION.md`: no blocker, 1 major and 3 minor problems, and 5 notes. In 3,700 random pieces its own calculation agreed with the performance, and 2,208 older pieces have the same score and written sound as in 0.9.
 
-- **Fixed:** Highlight marked the wrong word on a note with one grace note; an edit during a drag gave an error; a long text put in by a program froze the page; two dynamics after a short note ran together; a `rit` just before the last two bars was followed by a second slowing. The fixes have tests but were not evaluated a second time.
+- **Fixed:** Highlight marked the wrong word on a note with one grace note; an edit during a drag gave an error; a long text put in by a program froze the page; two dynamics after a short note ran together; a `rit` just before the last two bars was followed by a second slowing. The fixes have tests but were not evaluated a second time; nor was `final-rit`, which came after it.
 - **Moved to 1.3:** `zy build piece.zy`. Today `zy piece.zy` does the same.
 
 Limits:

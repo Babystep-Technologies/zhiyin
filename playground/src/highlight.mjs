@@ -6,7 +6,7 @@
 // `tokens(text)` splits the text into runs that together give back the text exactly, each with a
 // class (or null for plain text). `Highlighter` draws them.
 
-const HEADERS = new Set(["title", "key", "time", "tempo", "part", "let", "block", "form", "use", "chord-symbols", "ornaments"]);
+const HEADERS = new Set(["title", "key", "time", "tempo", "part", "let", "block", "form", "use", "chord-symbols", "ornaments", "final-rit"]);
 const WORDS = new Set([
   "major", "minor", "on", "off", "baroque", "modern",
   "piano", "violin", "cello", "flute", "guitar",

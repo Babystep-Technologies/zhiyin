@@ -11,6 +11,26 @@
 - **D10:** a `rit` or `accel` that ends exactly where the last two bars begin is the writer's own ending too. **062e**, `melody: C4/1 | C | C | C | C | rit { C } | C | C`: 5 10.000; 6 12.368; 7 15.368; 8 18.368. **062f**, `melody: C4/1 | C | C | C | rit { C } | C | C | C`, slows again: 4 8.000; 5 10.368; 6 13.368; 7 16.774; 8 20.774.
 - **D10:** a MIDI file cannot be slower than about 4 quarter notes a minute, so at `tempo 4` and `tempo 5` the final ritard cannot reach three quarters.
 
+**Revision 3** (Marshall, 2026-12-25, at Gate B: "approve `final-rit`, add it to 0.10"): **D16** and **F82**. A header line, `final-rit off`, keeps the tempo of the performance to the end of the piece; `final-rit on` is the default (D10). The other rules, and the writer's own `rit`, `tempo` and fermatas, are the same with both, and nothing is printed. This is the one exception to D5. The Core IR gains `Piece.final_rit`, a bool, left out of the JSON when true. New error E0121. All syntax gains a third item for 0.10, `final-rit`, and `tools/verify.py` requires P1 to P5 and P7 to P60.
+
+| Fixture | Input | Seconds in the performance, or diagnostics |
+| --- | --- | --- |
+| 064a | `final-rit off` ⏎ 062a | 6 12.000; 7 14.000; 8 16.000 |
+| 064b | `final-rit on` ⏎ 062a | as 062a: 6 12.000; 7 14.270; 8 16.937 |
+| 064c | `final-rit off` ⏎ 062c | as 062c: 6 12.000; 7 14.368; 8 17.368 |
+| 064d duration contrast stays (D9), now in the last two bars too | `final-rit off` ⏎ `melody: C5/1 \| C \| C \| C \| C \| C \| C/4 D/8 E F/2 \| G/1` | 6 12.000; 25/4 12.504; 51/8 12.743; 13/2 12.982; 7 14.000; 8 16.000 |
+| 064-E0121 | `final-rit slow` | E0121 1:11 "`final-rit` is `on` or `off`", help "`final-rit off` keeps the tempo to the end" |
+| 064-E0121-more | `final-rit off now` | the same at 1:15 |
+| 064-E0121-nothing | `final-rit` | the same at 1:1 |
+| 064-E0203-final-rit | `final-rit off` ⏎ `final-rit on` | E0203 2:1 "`final-rit` is already set" |
+| 064-E0201-final-rit | the line after the music | E0201 2:1, as for every header line |
+| 064-E0118-final-rit | `let final-rit = [C4 E4]` | E0118 1:5 |
+
+| # | Steps | Expected |
+| --- | --- | --- |
+| P59 | Open All syntax | The 0.10 section also has `final-rit`; its example compiles with no errors |
+| P60 | Type the 064a text and play it | The last note starts at 14.000 s, in what Play sounds, and Spotlight lights bar 8 at 14.1 s |
+
 **Process:** the same loop as 0.1 to 0.9: a contract approved by Marshall (Gate A), one feature per session checked by `./verify`, an independent evaluation, then `VERIFY.md` and Gate B. Scope: version 0.10 of the implementation plan ("Performance and guitar"; white paper, "The performance model"). **Gate A approves F73 to F81 in full, the Core IR changes (D13), the second sound file (D4), and the changes to approved tests and tools listed in section 6.**
 
 ## 1. Goal

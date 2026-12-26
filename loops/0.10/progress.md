@@ -107,3 +107,10 @@ Asked for by Marshall: syntax colours, line numbers, and **Highlight** (what is 
 ## 2026-12-25 · ready for Gate B
 
 `VERIFY.md` is written. The two sound files of the Minuet are in `target/gate-b/` on Marshall's computer (not in git): `score.mid` and `performance.mid` of `063a`, both made with `zy-synth`.
+
+## F82 · 2026-12-25 · `final-rit off`
+
+Marshall noticed at Gate B that an 8-bar tune slows down at its end and asked for a setting. `final-rit off` at the top of the file keeps the tempo (Revision 3, D16). The Core IR gains `Piece.final_rit`, left out of the JSON when true, so no older snapshot changes.
+
+- **Checks:** `064a` to `064d`, six fixtures for mistakes, P59 and P60. The score does not say whether the line is there, so the oracle reads it from the text, as it does for `ornaments modern`.
+- With the rule off, duration contrast (D9) works in the last two bars as in the others (`064d`).

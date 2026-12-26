@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0203",
+    "severity": "error",
+    "line": 2,
+    "column": 1,
+    "message": "`final-rit` is already set",
+    "help": "keep one `final-rit` line, at the top of the file"
+  }
+]

@@ -95,7 +95,19 @@ pub struct Piece {
     /// When short grace notes sound (contract 0.7, D9); left out of the JSON when `baroque`.
     #[serde(default, skip_serializing_if = "OrnamentStyle::is_baroque")]
     pub ornaments: OrnamentStyle,
+    /// Whether the performance may slow down at the end of the piece (contract 0.10, D16); left out of
+    /// the JSON when it may.
+    #[serde(default = "yes", skip_serializing_if = "is_yes")]
+    pub final_rit: bool,
     pub parts: Vec<Part>,
+}
+
+fn yes() -> bool {
+    true
+}
+
+fn is_yes(value: &bool) -> bool {
+    *value
 }
 
 /// A tempo as printed: a word, a metronome mark, or both.
@@ -1867,6 +1879,7 @@ mod tests {
             tempo_mark: None,
             tempo_changes: Vec::new(),
             ornaments: OrnamentStyle::Baroque,
+            final_rit: true,
             parts: vec![Part {
                 id: "melody".into(),
                 instrument: Instrument {

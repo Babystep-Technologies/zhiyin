@@ -146,6 +146,30 @@
       ],
       "passes": true,
       "evidence": "CI verify PASS 6773/6773 at 13bfc29; selftest 16/16"
+    },
+    {
+      "id": "F82",
+      "title": "`final-rit off`: a steady ending (D16, Revision 3)",
+      "fixtures": [
+        "064a",
+        "064b",
+        "064c",
+        "064d",
+        "064-E0118",
+        "064-E0121",
+        "064-E0121-more",
+        "064-E0121-nothing",
+        "064-E0201",
+        "064-E0203",
+        "P59",
+        "P60"
+      ],
+      "depends_on": [
+        "F79",
+        "F81"
+      ],
+      "passes": false,
+      "evidence": ""
     }
   ]
 }

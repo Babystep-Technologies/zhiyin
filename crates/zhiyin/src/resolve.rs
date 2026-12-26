@@ -1198,6 +1198,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
         tempo_mark,
         tempo_changes,
         ornaments: file.ornaments.unwrap_or_default(),
+        final_rit: file.final_rit.unwrap_or(true),
         parts: {
             // A piano's two staves are one part (R12).
             let mut out: Vec<Part> = Vec::new();

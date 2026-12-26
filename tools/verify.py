@@ -51,7 +51,7 @@ PY = ROOT / ".venv" / "bin" / "python"
 ZY = ROOT / "target" / "debug" / "zy"
 PLAYGROUND = ROOT / "playground"
 # The contract's browser tests (section 6); each must run in layer 8.
-REQUIRED_BROWSER_TESTS = [f"P{n}" for n in range(1, 59) if n != 6]  # P6 (Feedback) was removed in 0.2, F22
+REQUIRED_BROWSER_TESTS = [f"P{n}" for n in range(1, 61) if n != 6]  # P6 (Feedback) was removed in 0.2, F22
 WASM = ROOT / "target" / "wasm32-unknown-unknown" / "release" / "zy_wasm.wasm"
 
 
@@ -224,7 +224,7 @@ def check_sound_wav(d: Path, out: Path, wav: bytes) -> dict:
     layer = "5b-sound"
     try:
         left = read_wav(wav)[3]
-        tempos = oracle.performed_tempos(out / "score.musicxml")
+        tempos = oracle.performed_tempos(out / "score.musicxml", oracle.has_final_rit(d))
     except Exception as e:  # noqa: BLE001
         return {"layer": layer, "ok": False, "detail": f"cannot read the sound: {e}"}
     seconds = lambda whole: oracle.seconds_at(tempos, whole)

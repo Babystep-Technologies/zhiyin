@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0121",
+    "severity": "error",
+    "line": 1,
+    "column": 11,
+    "message": "`final-rit` is `on` or `off`",
+    "help": "`final-rit off` keeps the tempo to the end"
+  }
+]

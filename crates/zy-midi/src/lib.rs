@@ -204,9 +204,12 @@ fn with_contrast(clock: &Clock, written: Vec<(i64, u32)>) -> Vec<(i64, u32)> {
 /// How a piece of 8 bars or more ends in the performance (contract 0.10, D10): over the bar before the
 /// last one it slows down to three quarters of its tempo, along the curve of a `rit`, and the last bar
 /// stays there. None when the writer says anything about the tempo in those two bars, with a fermata
-/// too, or a `rit` or `accel` lasts until they begin (Q17) or longer.
+/// too, or a `rit` or `accel` lasts until they begin (Q17) or longer. `final-rit off` turns it off (D16).
 fn final_ritard(clock: &Clock) -> Option<Stretch> {
     let piece = clock.piece;
+    if !piece.final_rit {
+        return None;
+    }
     let bars = &piece.parts.first()?.staves.first()?.bars;
     let [.., slows, last] = bars.as_slice() else {
         return None;

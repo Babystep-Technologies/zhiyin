@@ -1,0 +1,13 @@
+# Contract 0.10, Revision 3, 064d-long-and-short-notes-stay.
+# staff   bar  start  length  pitch   (start counts from the beginning of the piece, in whole notes)
+melody 1 0 1 C5
+melody 2 1 1 C5
+melody 3 2 1 C5
+melody 4 3 1 C5
+melody 5 4 1 C5
+melody 6 5 1 C5
+melody 7 6 1/4 C5
+melody 7 25/4 1/8 D5
+melody 7 51/8 1/8 E5
+melody 7 13/2 1/2 F5
+melody 8 7 1 G5

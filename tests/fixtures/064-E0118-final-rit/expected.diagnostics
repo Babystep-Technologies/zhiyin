@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0118",
+    "severity": "error",
+    "line": 1,
+    "column": 5,
+    "message": "`final-rit` is a word of the language, so it cannot name a chord",
+    "help": "choose another name, such as `tri`"
+  }
+]

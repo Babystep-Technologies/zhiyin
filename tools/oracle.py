@@ -722,17 +722,17 @@ def contrast(ms: float) -> float:
     return 0.0
 
 
-def performed_tempos(xml: Path) -> Tempos:
+def performed_tempos(xml: Path, final_rit: bool = True) -> Tempos:
     """The tempos of the performance (contract 0.10, D9, D10): the printed ones, but in a bar where these are
     steady, each piece between two places where a note starts goes a little slower or faster by how
     long it lasts, so that the bar lasts as long as before. A piece of 8 bars or more slows down over the
-    bar before the last one, and stays there, unless the page says how it ends."""
+    bar before the last one, and stays there, unless the page says how it ends or `final-rit off` stands in the file (D16)."""
     written = tempos_of(xml)
     starts = note_starts(xml)
     bars = [at for at, _ in bar_starts(xml)] + [score_end(xml)]
     pieces: dict[Fraction, tuple] = {}
     back: dict[Fraction, tuple] = {}
-    ends = len(bars) - 1 >= 8 and not ending_is_written(xml, written, bars[-3])
+    ends = final_rit and len(bars) - 1 >= 8 and not ending_is_written(xml, written, bars[-3])
     for begin, end in zip(bars[: -3 if ends else None], bars[1:]):
         bent = any(until is not None and at < end and until > begin for at, _, until, _ in written)
         new = any(begin < at < end for at, _, _, _ in written)
@@ -978,6 +978,14 @@ def modern_ornaments(fixture: Path) -> bool:
     if (fixture / "input.zy").exists():
         return re.search(r"^[ \t]*ornaments[ \t]+modern\b", (fixture / "input.zy").read_text(), re.M) is not None
     return json.loads((fixture / "input.ir.json").read_text()).get("ornaments") == "modern"
+
+
+def has_final_rit(fixture: Path) -> bool:
+    """Whether the piece may slow down at its end (contract 0.10, D16): not with the header line
+    `final-rit off`, or the same field in Core IR JSON. The score does not say."""
+    if (fixture / "input.zy").exists():
+        return re.search(r"^[ \t]*final-rit[ \t]+off\b", (fixture / "input.zy").read_text(), re.M) is None
+    return json.loads((fixture / "input.ir.json").read_text()).get("final_rit", True)
 
 
 def time_graces(notes: list, tempos: list, printed: list, modern: bool, rests: list) -> list:
@@ -1268,7 +1276,7 @@ def check_performance(fixture: Path, out: Path) -> dict:
                 problems.append(f"performance.mid, note {i + 1}: {what} has {show(e)}, got {show(g)}")
                 break
     # The seconds, wherever a note starts and at every barline, to a thousandth (D9).
-    played, wanted = tempos_of_midi(mid), performed_tempos(xml)
+    played, wanted = tempos_of_midi(mid), performed_tempos(xml, has_final_rit(fixture))
     for at in sorted(note_starts(xml) | {start for start, _ in bar_starts(xml)} | {score_end(xml)}):
         want, got = seconds_at(wanted, at), seconds_at(played, at)
         if abs(want - got) > 0.001:

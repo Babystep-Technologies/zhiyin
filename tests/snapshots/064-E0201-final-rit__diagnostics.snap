@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0201",
+    "severity": "error",
+    "line": 2,
+    "column": 1,
+    "message": "header lines come before the music",
+    "help": "move this line above the first staff line"
+  }
+]

@@ -8,6 +8,7 @@ export const WHATS_NEW = [
     items: [
       { topic: "guitar", name: "Guitar", text: "A nylon-string guitar. Write the note you hear; the 8 under the clef puts it where guitarists read it.", example: "part gt guitar\ngt: [E2 B2 E3 G3 B3 E4]/2 G4/4 A | B4/1" },
       { topic: "sudden", name: "Suddenly soft", text: "A hairpin can arrive at one dynamic and the next bar can start with another.", example: "melody: p cresc { C5/4 D E F } ff | p G5/1" },
+      { topic: "final-rit", name: "A steady ending", text: "A piece of 8 bars or more slows down a little at the end. final-rit off keeps its tempo to the last note.", example: "final-rit off\nmelody: C5/4 D E C | C5/4 D E C | E5/4 F G/2 | E5/4 F G/2 | G5/8 A G F E/4 C | G5/8 A G F E/4 C | C5/4 G4 C5/2 | C5/4 G4 C5/2" },
     ],
   },
   {
