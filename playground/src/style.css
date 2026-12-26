@@ -19,6 +19,12 @@
   --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --sans: Figtree, system-ui, -apple-system, "Segoe UI", sans-serif;
   color-scheme: light;
+  --hl-key: #7A3E9D;
+  --hl-label: #1F5F8B;
+  --hl-length: #8A5A00;
+  --hl-mark: #A0306B;
+  --hl-string: #2E6B3A;
+  --hl-comment: #5A5148;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
@@ -37,6 +43,12 @@
     --hint-bg: #1b2a38;
     --score-ink: #F1ECE0;
     color-scheme: dark;
+    --hl-key: #C9A0E8;
+    --hl-label: #8FC1F0;
+    --hl-length: #F0C060;
+    --hl-mark: #F0A0C8;
+    --hl-string: #8FD19E;
+    --hl-comment: #B3AA9A;
   }
 }
 :root[data-theme="dark"] {
@@ -55,6 +67,12 @@
   --hint-bg: #1b2a38;
   --score-ink: #F1ECE0;
   color-scheme: dark;
+  --hl-key: #C9A0E8;
+  --hl-label: #8FC1F0;
+  --hl-length: #F0C060;
+  --hl-mark: #F0A0C8;
+  --hl-string: #8FD19E;
+  --hl-comment: #B3AA9A;
 }
 
 * { box-sizing: border-box; }
@@ -214,6 +232,31 @@ textarea {
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
 }
+/* Syntax highlighting: the coloured text lies over the editor, which turns its own text invisible
+   only once the colours are drawn, so a failure leaves plain, readable text. */
+#source-highlight {
+  position: absolute;
+  overflow: hidden;
+  pointer-events: none;
+}
+#source-highlight div {
+  padding: 0.6rem 0.7rem;
+  font: 0.95rem/1.5 var(--mono);
+  tab-size: 2;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  color: var(--text);
+}
+.source-box.highlighted textarea { color: transparent; caret-color: var(--text); }
+.source-box.highlighted textarea::placeholder { color: var(--muted); }
+.hl-key { color: var(--hl-key); font-weight: 600; }
+.hl-label { color: var(--hl-label); font-weight: 600; }
+.hl-mark { color: var(--hl-mark); }
+.hl-length { color: var(--hl-length); }
+.hl-string { color: var(--hl-string); }
+.hl-comment { color: var(--hl-comment); font-style: italic; }
+.hl-bar, .hl-brace, .hl-tie { color: var(--muted); }
+.hl-rest { color: var(--muted); }
 textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
 #diagnostics-title { margin-top: 0.9rem; }
 
