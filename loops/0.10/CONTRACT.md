@@ -39,6 +39,15 @@
 - **P57 and P58** use 062a with its new first line; **P60** uses 064b.
 - **All syntax:** the summary is "Every piece is now played with small gaps and a softer left hand, and can end more slowly. And there is a guitar.", and the example of `final-rit` has `final-rit on`.
 
+**Revision 5** (Marshall, 2026-12-26: "remove the 8-bar limit"): with `final-rit on`, a piece of **two bars or more** slows down at its end (D10 had 8). One bar has no bar before the last, so it keeps its tempo. A `tempo` at the very start of a piece is its tempo and not the writer's own ending.
+
+| Fixture | Input, after `final-rit on` | Seconds in the performance |
+| --- | --- | --- |
+| 062b seven bars (changed) | `melody: C4/1 \| C \| C \| C \| C \| C \| C` | 5 10.000; 6 12.270; 7 14.937 |
+| 062g two bars | `melody: C4/1 \| C` | 1 2.270; 2 4.937 |
+| 062h one bar | `melody: C4/1` | 1 2.000 |
+| 062i a tempo at the start | `tempo 4=120 "Allegro"` ⏎ `melody: C4/1 \| C` | as 062g |
+
 **Process:** the same loop as 0.1 to 0.9: a contract approved by Marshall (Gate A), one feature per session checked by `./verify`, an independent evaluation, then `VERIFY.md` and Gate B. Scope: version 0.10 of the implementation plan ("Performance and guitar"; white paper, "The performance model"). **Gate A approves F73 to F81 in full, the Core IR changes (D13), the second sound file (D4), and the changes to approved tests and tools listed in section 6.**
 
 ## 1. Goal

@@ -122,3 +122,9 @@ Marshall noticed at Gate B that an 8-bar tune slows down at its end and asked fo
 ## Revision 4 · 2026-12-26 · `final-rit` is off by default
 
 After Gate B and before publishing, Marshall decided: "final-rit should be off by default". A piece keeps its tempo to the end, and `final-rit on` asks for the final ritard. The pieces that test the ritard now have the line and keep their approved times; `064b` tests the default. "Für Elise" in the playground's tunes, with 9 bars, no longer slows down.
+
+## Revision 5 · 2026-12-26 · no 8-bar limit
+
+"remove the 8-bar limit": `final-rit on` works for a piece of two bars or more, since the writer now asks for it. New fixtures `062g`, `062h`, `062i`; `062b` changes. In a piece of two bars the tempo printed at the start stands inside "the last two bars"; the compiler already took it for the piece's tempo, and the oracle now does too (`062i`).
+
+450 random pieces of 1 to 12 bars with `final-rit on`: the 422 valid ones agree with the oracle to 0.02 ms, and 28 were refused with a right error.

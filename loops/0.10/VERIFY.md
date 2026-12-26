@@ -55,7 +55,7 @@ melody: C5/4 D/16 E F G A/4 G/8 F | E5/4. F/8 G/2 | C5/4 D/16 E F G A/4 G/8 F | 
 melody: C5/4 D E C | C5/4 D E C | E5/4 F G/2 | E5/4 F G/2 | G5/8 A G F E/4 C | G5/8 A G F E/4 C | C5/4 G4 C5/2 | C5/4 G4 C5/2
 ```
 
-**3e. A slower ending.** With `final-rit on` it slows down over bar 7 and stays there. The score is the same.
+**3e. A slower ending.** With `final-rit on` it slows down over bar 7 and stays there. The score is the same. It works for any piece of two bars or more.
 
 ```
 final-rit on

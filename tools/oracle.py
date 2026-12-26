@@ -726,14 +726,14 @@ def performed_tempos(xml: Path, final_rit: bool = False) -> Tempos:
     """The tempos of the performance (contract 0.10, D9, D10): the printed ones, but in a bar where these are
     steady, each piece between two places where a note starts goes a little slower or faster by how
     long it lasts, so that the bar lasts as long as before. With
-    `final-rit on` in the file (D16), a piece of 8 bars or more slows down over the bar before the last
+    `final-rit on` in the file (D16), a piece of two bars or more slows down over the bar before the last
     one, and stays there, unless the page says how it ends."""
     written = tempos_of(xml)
     starts = note_starts(xml)
     bars = [at for at, _ in bar_starts(xml)] + [score_end(xml)]
     pieces: dict[Fraction, tuple] = {}
     back: dict[Fraction, tuple] = {}
-    ends = final_rit and len(bars) - 1 >= 8 and not ending_is_written(xml, written, bars[-3])
+    ends = final_rit and len(bars) - 1 >= 2 and not ending_is_written(xml, written, bars[-3])
     for begin, end in zip(bars[: -3 if ends else None], bars[1:]):
         bent = any(until is not None and at < end and until > begin for at, _, until, _ in written)
         new = any(begin < at < end for at, _, _, _ in written)
@@ -765,12 +765,12 @@ def performed_tempos(xml: Path, final_rit: bool = False) -> Tempos:
 def ending_is_written(xml: Path, written: Tempos, begin: Fraction) -> bool:
     """Whether the page says anything about the tempo from `begin` on (contract 0.10, D10): a tempo word
     or metronome mark, *rit.*, *accel.*, *a tempo* or a fermata, or a *rit.* or *accel.* that lasts
-    until there (Q17) or longer."""
+    until there (Q17) or longer. A tempo at the very start of the piece is its tempo, not an ending."""
     loud = set(LEVELS) | {"cresc", "dim", "cresc-end", "dim-end"}
     said = [at for _, _, at, name, _ in directions_from_musicxml(xml) if name not in loud and not name.startswith("arrive:")]
     waits = [end for _, end, _ in written.holds]
     bends = [until for _, _, until, _ in written if until is not None]
-    return any(at >= begin for at in said) or any(end > begin for end in waits) or any(end >= begin for end in bends)
+    return any(at >= begin and at > 0 for at in said) or any(end > begin for end in waits) or any(end >= begin for end in bends)
 
 
 def note_starts(xml: Path) -> set[Fraction]:

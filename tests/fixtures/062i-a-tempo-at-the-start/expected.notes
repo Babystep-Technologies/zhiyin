@@ -1,0 +1,4 @@
+# Contract 0.10, Revision 5, 062i-a-tempo-at-the-start.
+# staff   bar  start  length  pitch   (start counts from the beginning of the piece, in whole notes)
+melody 1 0 1 C4
+melody 2 1 1 C4
