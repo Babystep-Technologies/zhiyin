@@ -31,21 +31,22 @@ export function printedNotes(toolkit, timeline) {
       notes.set(id, { id, start: qstamp, end: Infinity, staff: staves.indexOf(staff), grace });
     }
   }
-  // Verovio gives grace notes rough times of its own, from the beat on, and starts the note
-  // after them late. They take the compiler's times instead, and that note its written one.
+  // Verovio gives grace notes rough times of its own, on the beat or a little before it, and may
+  // start the note after them late. Both take the compiler's times instead.
   const printed = [...notes.values()];
-  const graces = timeline.notes.filter((n) => n.grace);
-  for (const staff of new Set(graces.map((n) => n.staff))) {
-    const real = graces.filter((n) => n.staff === staff);
-    let run = null; // the grace notes just passed: where they began and ended for Verovio
+  for (const staff of new Set(timeline.notes.filter((n) => n.grace).map((n) => n.staff))) {
+    const words = timeline.notes.filter((n) => n.staff === staff);
+    let at = -1; // the last grace note's word
+    let end = null; // when Verovio ends the grace notes just passed
     for (const note of printed.filter((n) => n.staff === staff)) {
       if (note.grace) {
-        run = { start: run && !run.passed ? run.start : note.start, end: note.end, passed: false };
-        const { start, end } = real.shift() ?? note;
-        Object.assign(note, { start, end });
-      } else if (run && note.start === run.end) {
-        note.start = run.start; // each note of a chord
-        run.passed = true;
+        end = note.end;
+        at = words.findIndex((n, i) => i > at && n.grace);
+        if (at < 0) break;
+        note.start = words[at].start;
+        note.end = words[at].end;
+      } else if (note.start === end) {
+        note.start = words[at + 1].start; // each note of a chord
       }
     }
   }

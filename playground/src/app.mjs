@@ -323,9 +323,15 @@ document.getElementById("tune-prev").addEventListener("click", () => openTune(tu
 document.getElementById("tune-next").addEventListener("click", () => openTune(tuneAt + 1));
 document.getElementById("tune-mine").addEventListener("click", () => replaceText(mine));
 
+// A program that inserts a long text line by line fires an input event for each: one redraw
+// before the next frame is enough, and what is typed never shows without its colours.
+let redraw;
 source.addEventListener("input", () => {
-  lineNumbers.refresh();
-  highlighter.refresh();
+  cancelAnimationFrame(redraw);
+  redraw = requestAnimationFrame(() => {
+    lineNumbers.refresh();
+    highlighter.refresh();
+  });
   if (!isOurs(source.value)) mine = null; // what is on screen is now the person's version
   showTune();
   score.dataset.state = "pending"; // the score on screen is not this text's yet

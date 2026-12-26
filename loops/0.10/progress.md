@@ -92,3 +92,7 @@ The 0.10 section with its two items, word for word from the contract, above 0.9.
 ## 2026-12-25 · the playground, beside the contract's features
 
 Asked for by Marshall: syntax colours, line numbers, and **Highlight** (what is selected in the source or in the score shows on both sides, in blue, with a switch of its own). Each has browser tests; the language does not change.
+
+## 2026-12-25 · the evaluation
+
+`EVALUATION.md`: no blocker, 1 major, 3 minor findings and 5 notes. Fixed at once, because they are plain faults of the playground: E01 (a note with one grace note was linked to the word before; Spotlight also lit it a little early, since before 0.10), E04 and E08. Each has a test that fails on the old code. E02, E03, E05, E06 and E07 wait for Marshall (Q14 to Q18).

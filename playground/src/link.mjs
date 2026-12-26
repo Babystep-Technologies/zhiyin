@@ -183,9 +183,14 @@ export class Link {
       return { x: e.clientX - corner.left, y: e.clientY - corner.top };
     };
     const from = place(event);
+    const timeline = this.#timeline;
     let frame = null;
     const move = (e) => {
       if (e.pointerId !== event.pointerId || e.pointerType === "touch") return;
+      if (this.#timeline !== timeline) {
+        stop(); // the score is another one now: these places are the old one's
+        return;
+      }
       const to = place(e);
       if (!frame) {
         if (Math.hypot(to.x - from.x, to.y - from.y) < DRAG) return;
@@ -205,13 +210,17 @@ export class Link {
       const inside = heads.filter((h) => h.left < right && left < h.right && h.top < bottom && top < h.bottom);
       this.#pickInScore(inside.map((h) => h.word), false);
     };
-    const end = (e) => {
-      if (e.pointerId !== event.pointerId) return;
+    const stop = () => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", end);
       window.removeEventListener("pointercancel", end);
+      frame?.remove();
+    };
+    const end = (e) => {
+      if (e.pointerId !== event.pointerId) return;
+      stop();
+      if (this.#timeline !== timeline) return;
       if (frame) {
-        frame.remove();
         this.#showSource();
       } else if (e.type === "pointerup") {
         this.#pickInScore(this.#at(heads, from, event.target), true);

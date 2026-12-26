@@ -90,3 +90,37 @@ Marshall played `melody: C5/4 D E F | (C5/4 D E F) | G5/1` and heard no differen
 **Recommendation:** approve it. Everything else in F79 is done and waits for this.
 
 **Answer (Marshall, 2026-12-25):** "approve the Spotlight test change, finish F79".
+
+# From the evaluation (EVALUATION.md)
+
+E01, E04 and E08 are faults of the playground with no rule to decide: they are fixed, with tests in `playground/tests/evaluation-0-10.spec.mjs`.
+
+## Q14 · 2026-12-25 · E02 · two dynamics after a very short last note
+
+A dynamic at the end of a hairpin stands three quarters of the last note before the barline (D3). When that note is a 1/32 or 1/64, this is too little room: `melody: p cresc { C5/2 D/4 E/8 F/16 G/32 F } fff | ppp G5/1` prints `fffppp`. After a sixteenth or longer the two are apart.
+
+**Recommendation:** never closer to the barline than after a sixteenth (3/64 of a whole note), with a fixture and a browser test. Only the place of the sign changes, not the sound.
+
+## Q15 · 2026-12-25 · E03 · `zy build piece.zy`
+
+`spec/cli.md` says it is the same as `zy piece.zy`; it prints the usage text instead. Only `zy build <input> --out <dir>` exists.
+
+**Recommendation:** build it, with a test that both commands write the same files.
+
+## Q16 · 2026-12-25 · E05 · the gap of a note that shares its time with grace notes
+
+D6 takes a quarter of the "last written length". In `melody: appoggiatura { D4/8 } C4/4 C r/2` the first C is written as a quarter and sounds for an eighth; its gap is a quarter of that eighth.
+
+**Recommendation:** keep it, since a gap follows from how long the note sounds, and say so in the spec.
+
+## Q17 · 2026-12-25 · E06 · a `rit` that ends just before the last two bars
+
+`melody: C4/1 | C | C | C | C | rit { C } | C | C`: the `rit` goes from 120 to 80, then the final ritard from 80 to 60. D10 leaves the ending alone only when the writer changes the tempo inside the last two bars.
+
+**Recommendation:** a `rit` or `accel` that ends exactly where the last two bars begin also counts as the writer's own ending, so there is no second slowing. One that ends earlier changes nothing. This needs a new fixture, and the oracle has the same rule.
+
+## Q18 · 2026-12-25 · E07 · the slowest tempos
+
+A MIDI file cannot be slower than about 4 quarter notes a minute, so at `tempo 4` and `tempo 5` the final ritard cannot reach three quarters.
+
+**Recommendation:** one sentence in the spec; nothing else changes.
