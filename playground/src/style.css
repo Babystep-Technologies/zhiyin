@@ -78,6 +78,9 @@ h1 .home:hover { color: var(--accent); }
 h1 .home:focus-visible { outline: 3px solid var(--text); outline-offset: 3px; }
 /* The same bar as zhiyin-lang.org, in the same colours day and night. */
 .alpha { position: sticky; top: 0; z-index: 20; padding: 8px 18px; background: #211D18; color: #F7F3EA; border-bottom: 1px solid var(--border); font-size: 15px; line-height: 1.35; text-align: center; }
+.alpha a { color: inherit; font-weight: 600; text-underline-offset: 3px; }
+.alpha a:hover { color: #F6B5A4; }
+.alpha a:focus-visible { outline: 2px solid #F6B5A4; outline-offset: 2px; }
 .alpha b { margin-right: 8px; padding: 1px 8px; border-radius: 99px; background: #B5382A; font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; }
 h1 .mark { display: block; width: 40px; height: 40px; }
 .version { color: var(--accent); font-size: 0.9rem; font-weight: 600; letter-spacing: 0; }
