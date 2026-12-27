@@ -8,6 +8,8 @@
 
 **Revision 3 (2026-12-27), approved by Marshall:** "approve all three message changes, continue with F89" (`QUESTIONS.md`, Q13). Every `zy` command prints a message's advice on a second line. E0206 and E0321 have advice. E0320 says "grace notes need a note after them in the bar". Changed with it: `038-E0320-end`, `038-E0320-rest`, `038-E0321`, `041-E0206-use`, `043-E0320-dynamic` and their snapshots.
 
+**Revision 4 (2026-12-27), approved by Marshall:** "yes, print `sfz` once when both hands have it", and "approve all" for `QUESTIONS.md`, Q14 and Q15. (a) `!sfz` on a piano is placed as D8 places a dynamic: once between the staves when both hands have it at one moment, above for the right hand alone, below for the left alone; side by side with a dynamic only when both are for the same hand or hands. Fixtures 069a to 069c; `tools/oracle.py` reads it so; two counts in `playground/tests/evaluation-0-9.spec.mjs` change from 5 and 6 to 2 and 3. The sound does not change. (b) The player: an edit forgets the place, the part and the pause at the first key, and while the text has an error Play and the slider work on the last good score; a rectangle in the score chooses a part with Highlight off too; a click in the source leaves Follow on. (c) `spec/errors.md` explains E0102 and E0303 for all their messages. (d) Two more selftest cases, 19 in all: a missing final barline, and a dynamic for the wrong hand.
+
 **Renumbered on 2026-12-27.** This was first drafted as 1.0. Marshall: "change the version to 0.11 instead of 1.0 … all the known feature should be pre 1.0 (0.11, 0.12, etc.)". The planned versions 1.1 to 1.8 are now 0.12 to 0.19. What only makes sense at 1.0 left this contract: the line `zhiyin 1.0` and its promise, and the public release with its installing lines. Their design is kept in the implementation plan, "1.0".
 
 **Process:** the same loop as 0.1 to 0.10: a contract approved by Marshall (Gate A), one feature per session checked by `./verify`, an independent evaluation, then `VERIFY.md` and Gate B. Scope: "0.11" of the implementation plan. **Gate A approves F83 to F89 in full, the change to every approved score snapshot (D3), and the changes to tests and tools listed in section 6.**
@@ -176,6 +178,16 @@ block 65..73 {
   pno.lh: r/16 C4 E A C5/4 r/16 D4 F A D5/4 | r/16 B3 D4 G B/4 r/16 C4 E G C5/4 | r/8 [F4 A] [F A] [F A] cresc { [F A] [F A] [F A] [F A] | r [F#3 C4 Eb] [F3 C4 E] [F3 C4 E] [F3 C4 E] [F3 C4 E] [F3 C4 E] [F3 C4 E] | G3/16 E4 C E G3 E4 C E G3 E4 C E G3 E4 C E | G3 F4 B3 F4 G3 F4 B3 F4 G3 F4 B3 F4 G3 F4 B3 F4 } | f [C E]/4 r r [G3 D4 F] | [C E] r r [G2 D3 F] | [C3 E]/4 [C C4] [C2 C3] r
 }
 ```
+
+### 069 `sfz` on a piano (Revision 4)
+
+After `part pno piano`. A plain note is 80, `!sfz` adds 32; under `p` they are 52 and 84.
+
+| Fixture | Source | Signs in the score | Loudness |
+| --- | --- | --- | --- |
+| 069a both hands | `pno.rh: C5/2!sfz D` ⏎ `pno.lh: C3/2!sfz D` | one `sfz`, between the staves | rh 112, 80; lh 112, 80 |
+| 069b one hand | `pno.rh: C5/2!sfz D` ⏎ `pno.lh: C3/2 D!sfz` | above the right hand's C5, below the left hand's D3 | rh 112, 80; lh 80, 112 |
+| 069c with a dynamic | `pno.rh: p C5/4!sfz p D!sfz p E!sfz p F` ⏎ `pno.lh: p C3/4!sfz p D E!sfz p F!sfz` | beat 1: `p sfz` between; beat 2: `p` between, `sfz` above; beat 3: `p` above, `sfz` between; beat 4: `p` between, `sfz` below | rh 84, 84, 84, 52; lh 84, 52, 84, 84 |
 
 ### Changed expectations (approved by this contract)
 

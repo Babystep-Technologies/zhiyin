@@ -1,0 +1,6 @@
+# Contract 0.11, section 6, 069c-sfz-with-a-dynamic.
+# staff bar start pitch mark place
+pno.rh 1 0 C5 sfz below
+pno.rh 1 1/4 D5 sfz above
+pno.rh 1 1/2 E5 sfz below
+pno.lh 1 3/4 F3 sfz below

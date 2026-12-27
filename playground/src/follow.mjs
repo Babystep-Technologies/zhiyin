@@ -28,6 +28,7 @@ export class Follow {
   #source;
   #wanted = true; // the person's choice
   #aside = false; // put aside by their own scrolling, until the next Play
+  #pressed = false; // the pointer is down in the source
   #onChange = () => {};
 
   constructor({ source, player }) {
@@ -37,12 +38,19 @@ export class Follow {
       const scrolls = e.type === "keydown" && scrollsPage(e);
       if (e.target.closest?.("#player") && !scrolls) return;
       // A click or a key elsewhere, such as on a note, is no wish to look somewhere else.
-      if ((e.type === "pointerdown" || e.type === "keydown") && e.target !== source && !scrolls) return;
+      if (e.type === "keydown" && e.target !== source && !scrolls) return;
       this.#set(true);
     };
-    for (const move of ["wheel", "touchmove", "pointerdown", "keydown"]) {
+    for (const move of ["wheel", "touchmove", "keydown"]) {
       window.addEventListener(move, aside, { passive: true, capture: true });
     }
+    // A click in the source chooses a place and scrolls nothing. Its scroll bar, or a selection
+    // dragged past its edge, does scroll it, while the pointer is down.
+    source.addEventListener("pointerdown", () => (this.#pressed = true));
+    for (const up of ["pointerup", "pointercancel"]) window.addEventListener(up, () => (this.#pressed = false), true);
+    source.addEventListener("scroll", () => {
+      if (this.#pressed && player.playing) this.#set(true);
+    });
   }
 
   /** Called when it is put aside or taken up again, so that the switch can show it. */
@@ -72,7 +80,7 @@ export class Follow {
 
   /** Scrolls the source box to a word, given its top and bottom inside the text. */
   word(top, bottom) {
-    if (!this.on) return;
+    if (!this.on || this.#pressed) return; // never moves the text under a pressed pointer
     const { scrollTop, clientHeight } = this.#source;
     if (top < scrollTop || bottom > scrollTop + clientHeight) this.#source.scrollTop = top - clientHeight / 3;
   }

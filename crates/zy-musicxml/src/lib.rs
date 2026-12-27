@@ -214,9 +214,13 @@ pub fn write(piece: &Piece) -> String {
                             } else {
                                 String::new()
                             };
+                            let place = match sfz_place(part, slot.at) {
+                                Some((_, place)) => place,
+                                None => "below",
+                            };
                             let _ = writeln!(
                                 out,
-                                "      <direction placement=\"below\"><direction-type><dynamics><sfz/></dynamics></direction-type>{staff}</direction>"
+                                "      <direction placement=\"{place}\"><direction-type><dynamics><sfz/></dynamics></direction-type>{staff}</direction>"
                             );
                         }
                         out.push_str("      <note>\n");
@@ -634,20 +638,38 @@ fn arrival_offset(staff: &Staff, h: &Hairpin) -> Option<Time> {
     Some(earlier.min((h.to - h.from) * 3 / 4))
 }
 
+/// The staff and the side of the `sfz` printed at `at`, placed as a dynamic is (contract 0.11, Q14):
+/// one for both hands between the staves, the right hand's own above its staff, the left hand's below.
+fn sfz_place(part: &Part, at: Time) -> Option<(usize, &'static str)> {
+    let has = |staff: &Staff| {
+        let mut events = staff.voices.iter().flat_map(|v| &v.events);
+        events.any(|e| e.at.time == at && e.kind.marks().contains(&Mark::Sforzando))
+    };
+    let first = part.staves.iter().position(has)?;
+    let both = part.staves[first + 1..].iter().any(has);
+    let above = first == 0 && !both && part.staves.len() > 1;
+    Some((first, if above { "above" } else { "below" }))
+}
+
 /// Every dynamic and hairpin of a part, for the staff it is written on, latest first (contract 0.9,
 /// D14). One for both hands prints between the staves, once if both hands have the same; one
-/// hand's own prints above the right hand's staff or below the left's. A dynamic that stands where a
-/// note's `sfz` goes is written with it, side by side (Q17); the places of those come second.
+/// hand's own prints above the right hand's staff or below the left's. A dynamic that stands where
+/// an `sfz` goes is written with it, side by side (Q17). Second, for each staff, the places where its
+/// notes print no `sfz` of their own: it is with a dynamic, or with the other hand's (0.11, Q14).
 fn printed_directions(part: &Part, divisions: i64) -> (Vec<Vec<Direction>>, Vec<HashSet<Time>>) {
     let multi = part.staves.len() > 1;
     let end = part.staves[0].bars.last().map(|b| b.start + b.length);
     let earlier = closing_offset(part);
     let mut out: Vec<Vec<Direction>> = vec![Vec::new(); part.staves.len()];
     let mut joined = vec![HashSet::new(); part.staves.len()];
-    let has_sfz = |si: usize, at: Time| {
-        let mut events = part.staves[si].voices.iter().flat_map(|v| &v.events);
-        events.any(|e| e.at.time == at && e.kind.marks().contains(&Mark::Sforzando))
-    };
+    for si in 1..part.staves.len() {
+        let times = part.staves[si].voices.iter().flat_map(|v| &v.events);
+        let shared = times
+            .filter(|e| e.kind.marks().contains(&Mark::Sforzando))
+            .map(|e| e.at.time)
+            .filter(|at| sfz_place(part, *at) == Some((0, "below")));
+        joined[si].extend(shared);
+    }
     for (si, staff) in part.staves.iter().enumerate() {
         // `twin`: the other hand has the very same. `own`: it is for this hand alone.
         let direction = |back: Option<Time>, twin: bool, own: bool, what: &str| {
@@ -678,11 +700,15 @@ fn printed_directions(part: &Part, divisions: i64) -> (Vec<Vec<Direction>>, Vec<
             let other = others().find_map(|(_, s)| s.dynamics.iter().find(|o| o.at == d.at));
             let twin = other.is_some_and(|o| o.level == d.level);
             let own = other.is_some() || part.is_one_hand(si, d);
-            // `sfz` goes below its own staff: where one for both hands stands, if that is the first,
-            // or one for the left hand alone.
-            let below = if own && !twin { si } else { 0 };
-            let is_above = own && !twin && si == 0 && multi;
-            let word = if !is_above && has_sfz(below, d.at) {
+            let alone = own && !twin;
+            let on = if alone { si } else { 0 };
+            let place = if alone && si == 0 && multi {
+                "above"
+            } else {
+                "below"
+            };
+            let with_sfz = sfz_place(part, d.at) == Some((on, place));
+            let word = if with_sfz {
                 format!("<dynamics><{}/><sfz/></dynamics>", d.level.as_str())
             } else {
                 format!("<dynamics><{}/></dynamics>", d.level.as_str())
@@ -690,9 +716,9 @@ fn printed_directions(part: &Part, divisions: i64) -> (Vec<Vec<Direction>>, Vec<
             let Some(xml) = direction(closing(d.at), twin, own, &word) else {
                 continue;
             };
-            if word.contains("sfz") {
-                joined[below].insert(d.at);
-                out[below].push((d.at, Order::WithSfz, xml));
+            if with_sfz {
+                joined[on].insert(d.at);
+                out[on].push((d.at, Order::WithSfz, xml));
             } else {
                 printed.push((d.at, Order::Dynamic, xml));
             }

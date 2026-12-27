@@ -1,0 +1,6 @@
+# Contract 0.11, section 6, 069a-sfz-both-hands.
+# staff bar start pitch loudness
+pno.rh 1 0 C5 112
+pno.rh 1 1/2 D5 80
+pno.lh 1 0 C3 112
+pno.lh 1 1/2 D3 80

@@ -19,12 +19,13 @@ test("a mark with a letter outside ASCII is an error, and the last good score st
 test("a dynamic and an sfz on one note stand side by side, before a hairpin too", async ({ page }) => {
   await open(page);
   // Each letter of a sign is drawn on its own: `f sfz` is f, s, f and z.
+  // One `sfz` for both hands of a piano prints once, in one piece (contract 0.11, Q14).
   for (const [text, signs] of [
     ["melody: f C5/4!sfz D p E!sfz F", 8],
     ["melody: mf cresc { C5/2!sfz D } | ff C5/1", 6],
     ["melody: C5/2 f acciaccatura { D5 } C5/2!sfz", 4],
-    ["part pno piano\npno.rh: C5/1!sfz\npno.lh: f C3/2!sfz D", 5],
-    ["part pno piano\npno.rh: p:rh C5/1!sfz\npno.lh: f:lh C3/2!sfz D", 6],
+    ["part pno piano\npno.rh: C5/1!sfz\npno.lh: f C3/2!sfz D", 2],
+    ["part pno piano\npno.rh: p:rh C5/1!sfz\npno.lh: f:lh C3/2!sfz D", 3],
   ]) {
     await page.locator("#source").fill(text);
     await expect(page.locator("#score")).toHaveAttribute("data-state", "current");

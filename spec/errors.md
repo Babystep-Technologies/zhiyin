@@ -23,7 +23,7 @@ help: write Bb4 (B-flat)
 
 ### E0102
 
-`H`, the German name of B, is written as a note.
+A letter that is not a note, such as `H`, the German name of B.
 
 ```zy
 melody: H4/1
@@ -585,7 +585,7 @@ help: write the length after the octave, such as `C4/4`
 
 ### E0303
 
-The bar numbers of a block do not match the bars in it.
+The bars do not match: the lines have different numbers of bars, or the bar numbers of the block are wrong.
 
 ```zy
 block 1..3 {

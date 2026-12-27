@@ -35,6 +35,7 @@ import io
 import json
 import multiprocessing
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -366,6 +367,31 @@ def tampered_tie_checks() -> list[tuple[str, bool, str]]:
     return results
 
 
+def tampered_sign_checks() -> list[tuple[str, bool, str]]:
+    """Self-test of two signs of contract 0.11 (Q15, E11): the oracle must catch a score without its
+    final barline, and one whose dynamic for the right hand stands where one for both hands does."""
+    results = []
+    for what, name, cut, put, layers in (
+        ("no-final-barline", "001-one-note", r"\s*<barline.*?</barline>", "", {"5-barline"}),
+        ("dynamic-for-the-wrong-hand", "068a-right-hand-only", r'placement="above"', 'placement="below"', {"5-directions", "5-loudness"}),
+    ):
+        fixture, out = FIXTURES / name, OUT / "selftest-signs" / what
+        shutil.rmtree(out, ignore_errors=True)
+        subprocess.run([str(ZY), "build", str(fixture / "input.zy"), "--out", str(out)], cwd=ROOT, capture_output=True, text=True)
+        xml = out / "score.musicxml"
+        text, count = re.subn(cut, put, xml.read_text(), flags=re.DOTALL)
+        xml.write_text(text)
+        proc = subprocess.run([str(PY), str(ROOT / "tools" / "oracle.py"), str(fixture), str(out)], cwd=ROOT, capture_output=True, text=True)
+        try:
+            failed = {r["layer"] for r in json.loads(proc.stdout) if not r["ok"]}
+            caught = count == 1 and layers <= failed
+            detail = f"changed {count} place(s); caught by {', '.join(sorted(failed)) or 'nothing'}"
+        except (json.JSONDecodeError, KeyError):
+            caught, detail = False, tail(proc.stdout + proc.stderr)
+        results.append((what, caught, detail))
+    return results
+
+
 def main() -> int:
     args = sys.argv[1:]
     render = "--no-render" not in args
@@ -433,6 +459,8 @@ def main() -> int:
     if selftest and not only:
         for what, ok, detail in tampered_tie_checks():
             record("oracle-tied-piece", f"selftest-{what}", ok, detail)
+        for what, ok, detail in tampered_sign_checks():
+            record("oracle-signs", f"selftest-{what}", ok, detail)
         for what, ok, detail in sound_selftests():
             record("listening-check", f"selftest-{what}", ok, detail)
     # Layer 10: needs the `zy build` outputs the fixture loop just wrote.

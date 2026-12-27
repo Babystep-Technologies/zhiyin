@@ -325,15 +325,27 @@ PLAIN = 80  # how loud a note is with no mark and no dynamic (contract 0.9, D4)
 def printed_touches(xml: Path) -> dict[str, list[list[tuple[str, str]]]]:
     """For each printed note, per staff in document order, its marks of contract 0.9 (D1) and the side
     of each, `-` where the file leaves it to the engraver. A chord's marks stand on its first note
-    and hold for all of them; `sfz` is a direction before the note it is for."""
+    and hold for all of them; `sfz` is a direction before the note it is for. Between the staves of a
+    piano it is for both hands (contract 0.11, Q14): the left hand's note there has it too, `between`.
+    """
     out: dict[str, list[list[tuple[str, str]]]] = {}
     for part in ET.parse(xml).getroot().iter("part"):
         multi = part.find(".//staves") is not None
         hand = lambda el: part.get("id") + ((".rh" if (el.findtext("staff") or "1") == "1" else ".lh") if multi else "")
         waiting: dict[str, list[tuple[str, str]]] = {}
+        pos, between = 0, set()  # where we are in the bar, and where an `sfz` for both hands is
         for el in part.iter():
+            if el.tag == "measure":
+                pos, between = 0, set()
+            if el.tag in ("backup", "forward"):
+                pos += int(el.findtext("duration")) * (1 if el.tag == "forward" else -1)
+            here_at = pos
+            if el.tag == "note" and el.find("chord") is None:
+                pos += int(el.findtext("duration") or 0)
             if el.tag == "direction" and el.find("direction-type/dynamics/sfz") is not None:
                 waiting.setdefault(hand(el), []).append(("sfz", el.get("placement") or "unplaced"))
+                if hand(el).endswith(".rh") and el.get("placement") == "below":
+                    between.add(here_at)
             if el.tag != "note" or el.find("rest") is not None:
                 continue
             name = hand(el)
@@ -345,6 +357,8 @@ def printed_touches(xml: Path) -> dict[str, list[list[tuple[str, str]]]]:
             if {("staccato", "-"), ("tenuto", "-")} <= set(marks):
                 marks = [m for m in marks if m[0] not in ("staccato", "tenuto")] + [("portato", "-")]
             marks += [("fermata", f.get("placement") or "-") for f in el.findall("notations/fermata")]
+            if name.endswith(".lh") and here_at in between and el.find("grace") is None:
+                marks.append(("sfz", "between"))
             here.append(marks + waiting.pop(name, []))
     return out
 
@@ -1473,7 +1487,7 @@ def marks_from_musicxml(xml: Path) -> list[tuple]:
                         marks.append((name, slur.get("placement") or "-"))
                     if child.find("rest") is None:
                         touch = next(touches[staff])
-                        marks += touch if child.find("chord") is None else []
+                        marks += [t for t in touch if t[1] != "between"] if child.find("chord") is None else []
                     else:  # a rest has no pitch; it is written `r`
                         marks += [("fermata", f.get("placement") or "-") for f in child.findall("notations/fermata")]
                     for mark, place in marks:

@@ -159,7 +159,7 @@ start, velocity = open_notes[msg.note].pop(0)
 
 **What changes.** The score only, not the sound. New fixtures 069a (both hands), 069b (one hand) and 069c (with a dynamic); no approved fixture or snapshot changes, since none has an `sfz` on a piano. One approved browser test does change: in `playground/tests/evaluation-0-9.spec.mjs`, "a dynamic and an sfz on one note stand side by side", two piano texts have `!sfz` in both hands. They now print 2 signs instead of 5, and 3 instead of 6, because the `sfz` is there once and the `f` of the left hand stands alone below. `tools/oracle.py` works out the loudness from the page, so it must read an `sfz` between the staves as one for both hands: `printed_touches` gives it to the left hand's note there too, and `marks_from_musicxml` lists the sign once.
 
-**Answer:** waiting for Marshall, on the right hand's own `sfz`, the change to `tools/oracle.py` and the two numbers in the browser test.
+**Answer (Marshall, 2026-12-27):** "approve all". Revision 4 of the contract.
 
 ## Q15: the evaluation of 0.11
 
@@ -176,4 +176,4 @@ start, velocity = open_notes[msg.note].pop(0)
 
 **No change recommended:** E10 (the slider at its very end leaves nothing to play). E11 (gaps in the tests) is closed by the new tests, except that no selftest breaks the final barline or the hand of a dynamic; adding two cases changes `tools/verify.py`. **Recommendation:** add them.
 
-**Answer:** waiting for Marshall.
+**Answer (Marshall, 2026-12-27):** "approve all". Revision 4 of the contract. A click in the source and a scroll there are told apart by whether the box scrolls while the pointer is down.

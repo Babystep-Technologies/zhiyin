@@ -201,8 +201,9 @@ export class Link {
     const from = place(event);
     const timeline = this.#timeline;
     let frame = null;
+    let words = []; // in the frame; with Highlight off they are still a part to play
     const move = (e) => {
-      if (e.pointerId !== event.pointerId || e.pointerType === "touch" || !this.#on) return;
+      if (e.pointerId !== event.pointerId || e.pointerType === "touch") return;
       if (this.#timeline !== timeline) {
         stop(); // the score is another one now: these places are the old one's
         return;
@@ -224,7 +225,8 @@ export class Link {
         height: `${bottom - top}px`,
       });
       const inside = heads.filter((h) => h.left < right && left < h.right && h.top < bottom && top < h.bottom);
-      this.#pickInScore(inside.map((h) => h.word), false);
+      words = [...new Set(inside.map((h) => h.word))];
+      this.#pickInScore(words, false);
     };
     const stop = () => {
       window.removeEventListener("pointermove", move);
@@ -238,9 +240,9 @@ export class Link {
       if (this.#timeline !== timeline) return;
       if (frame) {
         this.#showSource();
-        this.onPick([...this.#picked], false);
+        this.onPick(words, false);
       } else if (e.type === "pointerup") {
-        const words = this.#at(heads, from, event.target);
+        words = this.#at(heads, from, event.target);
         this.#pickInScore(words, true);
         this.onPick(words, true);
       }

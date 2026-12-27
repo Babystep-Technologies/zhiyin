@@ -1,0 +1,3 @@
+part pno piano
+pno.rh: p C5/4!sfz p D!sfz p E!sfz p F
+pno.lh: p C3/4!sfz p D E!sfz p F!sfz

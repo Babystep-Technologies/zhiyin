@@ -72,10 +72,11 @@ export class Transport {
     source.addEventListener("select", () => this.#readSelection());
     // A click selects nothing: it says where to start. The browser moves the cursor before `click`.
     source.addEventListener("click", () => setTimeout(() => this.#readClick()));
-
-    // A rectangle in the score hears Escape itself (link.mjs).
+    source.addEventListener("input", () => {
+      if (source.value !== this.#text) this.#forget();
+    });
     window.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && this.#part?.side === "source" && !document.querySelector("dialog[open]")) this.#dropPart();
+      if (e.key === "Escape" && this.#part && !document.querySelector("dialog[open]")) this.#dropPart();
     });
 
     ui.start.addEventListener("click", () => this.#toStart());
@@ -89,6 +90,13 @@ export class Transport {
       this.#dragging = null;
       this.#seek(to);
     });
+  }
+
+  /** An edit forgets the place, the part and the pause, whether or not the new text compiles. */
+  #forget() {
+    this.#place = 0;
+    this.#part = null;
+    this.#newPlan();
   }
 
   /** The score on screen was drawn, from this text (or the same one again, at another width). */
@@ -233,11 +241,11 @@ export class Transport {
 
   /** Plays from where it was paused, the part selected, or the place chosen. */
   async play() {
-    const usable = this.#usable();
+    // While the text has an error this is the last good score, which the slider moves in too.
     const tempos = this.#timeline.tempos;
-    const part = usable ? this.#part : null;
-    const from = usable ? (this.#held ?? part?.from ?? this.#place) : 0;
-    const resumed = usable && this.#held !== null;
+    const part = this.#part;
+    const from = this.#held ?? part?.from ?? this.#place;
+    const resumed = this.#held !== null;
     this.#held = null;
     this.#moved = false;
     this.#seen = {};
