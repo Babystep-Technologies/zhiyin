@@ -1,6 +1,6 @@
 # Questions for 0.11
 
-Q1 to Q7 answered on 2026-12-27; Q8 is open. The draft contract follows each answer. (First drafted for 1.0. Its questions about the line `zhiyin 1.0`, the public opening and the ways to install went to the implementation plan, "1.0".)
+Q1 to Q8 answered on 2026-12-27. The contract follows each answer. (First drafted for 1.0. Its questions about the line `zhiyin 1.0`, the public opening and the ways to install went to the implementation plan, "1.0".)
 
 ## Q1 · 2026-12-27 · the edition of the two pieces
 
@@ -59,4 +59,4 @@ All of this is what the plan already gives 0.12. Three things stay approximate e
 
 **Recommendation:** 0.11 has Bach and Mozart; Für Elise and the Nocturne are the two pieces that 0.12 must deliver. The other choices: move only tuplets into 0.11, which brings Für Elise (without pedal) but not the Nocturne; or join 0.11 and 0.12, which brings all four at once, much later.
 
-**Answer:** open.
+**Answer:** Marshall, 2026-12-27: "approve both texts and 0.12 plan". The recommendation.

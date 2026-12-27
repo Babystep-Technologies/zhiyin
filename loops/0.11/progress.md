@@ -9,3 +9,5 @@
 (2026-12-27) Marshall chose Für Elise and Chopin's Nocturne in E flat instead of the Ecossaise and the Prelude. Both need 0.12's notation, so the draft keeps Bach and Mozart and asks Q8. The checked texts of the Ecossaise and the Prelude are in commit 4801431.
 
 (2026-12-27) At Marshall's request the Mozart text (067a) has the dynamics printed in the 1878 edition: p, f and four crescendos and a decrescendo. All 1,404 notes and rests of the score are the same as before; it compiles with 0.10 without errors or hints. Some blocks now divide elsewhere (17 to 25, 26 to 32, 33 to 41, 42 to 48, 65 to 73), because a hairpin must close on its own line.
+
+(2026-12-27) Gate A: Marshall approved the contract, with both texts and Q8 ("approve both texts and 0.12 plan, start on the beams").

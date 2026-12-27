@@ -1,6 +1,6 @@
 # Version 0.11 contract: beams, and two complete pieces
 
-**Status: DRAFT for Gate A (2026-12-27).** Nothing here is built. Marshall approved the recommendations of `QUESTIONS.md`, Q1 to Q7, and chose four pieces: "let's do Beethoven Fur Elise, Chopin Nocturne in Eb major, Bach Invention, and Mozart Sonata facil". Bach and Mozart are here. Für Elise and the Nocturne need notation planned for 0.12 and are proposed as that version's pieces (Q8). What is left to approve: the text of the two pieces (section 6), and Q8.
+**Status: APPROVED at Gate A (2026-12-27).** Marshall: "approve both texts and 0.12 plan, start on the beams". Before that Marshall approved the recommendations of `QUESTIONS.md`, Q1 to Q7, and chose four pieces: "let's do Beethoven Fur Elise, Chopin Nocturne in Eb major, Bach Invention, and Mozart Sonata facil". Bach and Mozart are here. Für Elise and the Nocturne need notation planned for 0.12 and are the two pieces that version must deliver (Q8).
 
 **Renumbered on 2026-12-27.** This was first drafted as 1.0. Marshall: "change the version to 0.11 instead of 1.0 … all the known feature should be pre 1.0 (0.11, 0.12, etc.)". The planned versions 1.1 to 1.8 are now 0.12 to 0.19. What only makes sense at 1.0 left this contract: the line `zhiyin 1.0` and its promise, and the public release with its installing lines. Their design is kept in the implementation plan, "1.0".
 
@@ -56,7 +56,7 @@ Everything in the plan's 0.12 to 0.19, in particular two voices, tuplets, pedal 
 | F88 | Every error with an example (D6) | a test over `spec/errors.md` | F85 |
 | F89 | Playground for 0.11 (D7); `tools/verify.py` requires the new tests | P61 to P64 | F87 |
 
-## 6. Expected results (to be approved)
+## 6. Expected results (approved)
 
 ### 065 beams (F83)
 
