@@ -1133,9 +1133,10 @@ def notes_from_midi(mid: Path, loudness: bool = False) -> list[dict]:
             if msg.type == "track_name":
                 name = msg.name
             elif msg.type == "note_on" and msg.velocity > 0:
-                open_notes[msg.note] = (now, msg.velocity)
+                # Both hands may strike one key together: then the first struck is the first to end.
+                open_notes.setdefault(msg.note, []).append((now, msg.velocity))
             elif msg.type in ("note_off", "note_on"):
-                start, velocity = open_notes.pop(msg.note)
+                start, velocity = open_notes[msg.note].pop(0)
                 rows.append(({"loudness": velocity} if loudness else {}) | {"staff": name, "start": Fraction(start, TICKS_PER_WHOLE), "length": Fraction(now - start, TICKS_PER_WHOLE), "key": msg.note})
     rows.sort(key=lambda r: (r["staff"], r["start"], r["key"]))
     return rows

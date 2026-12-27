@@ -1,0 +1,46 @@
+# Contract 0.11, section 6, 066a-bach-invention-1.
+# staff bar beams: brackets hold the notes under one beam (contract 0.11, D1)
+pno.rh 1 r [C D E] [F D E C] [G C B C]
+pno.rh 2 [D G A B] [C A B G] [D G F G]
+pno.rh 3 [E A G F] [E G F A] [G F E D] [C E D F]
+pno.rh 4 [E D C B] [A C B D] [C B A G] [F# A G B]
+pno.rh 5 [A D] [C D] [B A G F#] [E G F# A]
+pno.rh 6 [G B A C] [B D C E] [D B C D G] [B A G]
+pno.rh 7 G r r r [G A B] [C A B G]
+pno.rh 8 F# r r r [A B C] [D B C A]
+pno.rh 9 B r r r [D C B] [A C B D]
+pno.rh 10 C r r r [E D C] [B D C# E]
+pno.rh 11 [D C# D E] [F A B C#]
+pno.rh 12 [D F# G# A] [B C] D
+pno.rh 13 [D E F# G#] [A F# G# E] [E D C E] [D C B D]
+pno.rh 14 [C A G# B] [A E F D] [G# F E D] [C B A]
+pno.rh 15 [A A G F] [E G F A] G
+pno.rh 16 [G E F G] [A F G E] F
+pno.rh 17 [F G F E] [D F E G] F
+pno.rh 18 [F D E F] [G E F D] E
+pno.rh 19 [E C D E] [F D E C] [D E F G] [A F G E]
+pno.rh 20 [F G A B] [C A B G] [C G] [E D C]
+pno.rh 21 [C Bb A G] [F A G Bb] [A B C E] [D C F B]
+pno.rh 22 [E G C]
+pno.lh 1 r r [C D E] [F D E C]
+pno.lh 2 [G G] r r [G A B] [C A B G]
+pno.lh 3 [C B C D] [E G A B]
+pno.lh 4 [C E F# G] [A B] C
+pno.lh 5 [C D E F#] [G E F# D] [G B C D]
+pno.lh 6 [E F# G E] [B C] [D D]
+pno.lh 7 r [G A B] [C A B G] [D G F# G]
+pno.lh 8 [A D E F#] [G E F# D] [A D C D]
+pno.lh 9 [G G F E] [D F E G] [F E F D]
+pno.lh 10 [E A G F] [E G F A] [G F G E]
+pno.lh 11 [F Bb A G] [F A G Bb] [A G F E] [D F E G]
+pno.lh 12 [F E D C] [B D C E] [D C B A] [G# B A C]
+pno.lh 13 [B E] [D E] [C B A G] [F# A G# B]
+pno.lh 14 [A C B D] [C E D F] [E A E E]
+pno.lh 15 [A A] r r [E D C] [B D C# E]
+pno.lh 16 D [D A B C] [D B C A]
+pno.lh 17 B [B D C B] [A C B D]
+pno.lh 18 C [C G A Bb] [C A Bb G]
+pno.lh 19 [A Bb A G] [F D C Bb]
+pno.lh 20 [A F E D] [E D E F] [G E F D]
+pno.lh 21 [E C D E] [F D E F] [G G]
+pno.lh 22 [C C]
