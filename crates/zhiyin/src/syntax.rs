@@ -3219,7 +3219,7 @@ fn grace_places(
                         source,
                         "E0320",
                         at,
-                        "a grace needs a note after it in the bar",
+                        "grace notes need a note after them in the bar",
                         help,
                     ));
                 }
@@ -3250,7 +3250,7 @@ fn grace_places(
                     "E0321",
                     tie,
                     "a tie cannot pass over grace notes",
-                    None,
+                    Some("put the grace notes before the first note of the tie, or remove the `~`"),
                 ));
             }
         }
@@ -3479,7 +3479,7 @@ fn unknown_use(source: &str, word: &str, span: Span) -> Option<Diagnostic> {
     // A mark after the name does not change what is wrong with it.
     let word = &word[..word.find(['!', '^']).unwrap_or(word.len())];
     let at = word.find(['/', '~'])?;
-    let name = &word[..at];
+    let (name, length) = (&word[..at], word[at..].trim_end_matches('~'));
     // A note in lower case (`c4/2`) and a misspelled rest keep their own messages.
     if !is_name(name) || reserved(name) || lowercase_note(source, name, span).is_some() {
         return None;
@@ -3501,9 +3501,11 @@ fn unknown_use(source: &str, word: &str, span: Span) -> Option<Diagnostic> {
         "E0206",
         sub_span(span, 0, at),
         &format!("`{name}` is not a note or a name made with `let`"),
-        (name == "rest")
-            .then(|| format!("write `r{}` for a rest", word[at..].trim_end_matches('~')))
-            .as_deref(),
+        Some(&if name == "rest" {
+            format!("write `r{length}` for a rest")
+        } else {
+            format!("write a note, such as `D4{length}`, or define `{name}` with `let` first")
+        }),
     ))
 }
 

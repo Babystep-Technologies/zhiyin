@@ -8,7 +8,7 @@ expression: out.diagnostics_json()
     "severity": "error",
     "line": 1,
     "column": 9,
-    "message": "a grace needs a note after it in the bar",
+    "message": "grace notes need a note after them in the bar",
     "help": "a rest cannot have grace notes"
   }
 ]

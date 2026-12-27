@@ -139,12 +139,7 @@ fn build(input: PathBuf, out: PathBuf) -> ExitCode {
         eprintln!("cannot write to {}: {e}", out.display());
         return ExitCode::from(2);
     }
-    for d in &output.diagnostics {
-        eprintln!(
-            "{}: {:?} {}:{} {}",
-            d.code, d.severity, d.line, d.column, d.message
-        );
-    }
+    report(&output);
     if output
         .diagnostics
         .iter()
@@ -262,12 +257,16 @@ fn has_errors(output: &zhiyin::Output) -> bool {
         .any(|d| d.severity == zhiyin::Severity::Error)
 }
 
+/// Every message, each with its advice on a line of its own (contract 0.11, Q13).
 fn report(output: &zhiyin::Output) {
     for d in &output.diagnostics {
         eprintln!(
             "{}: {:?} {}:{} {}",
             d.code, d.severity, d.line, d.column, d.message
         );
+        if let Some(help) = &d.help {
+            eprintln!("  help: {help}");
+        }
     }
 }
 

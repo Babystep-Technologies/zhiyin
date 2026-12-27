@@ -139,10 +139,12 @@ start, velocity = open_notes[msg.note].pop(0)
 
 **Answer (Marshall, 2026-12-27):** "approve the faster checks, continue with F88".
 
-## Q13: Marshall's pass over the error messages (F88, D6), open
+## Q13: Marshall's pass over the error messages (F88, D6)
 
 `spec/errors.md` has one example for each of the 81 codes. Marshall reads it once; each wording they change is a revision of the contract. Noticed while writing it, and not changed:
 
 1. **`zy check` never prints the advice.** It shows `E0101: Error 1:9 notes use capital letters`, but not "write Bb4 (B-flat)". The playground shows both. **Recommendation:** print a second line, `  help: write Bb4 (B-flat)`, from every `zy` command that prints problems.
 2. **Nine examples have no advice:** E0206, E0213, E0215, E0216, E0218, E0321, E0322, E0505, E0506. Most say enough. **Recommendation:** give it to E0206 and E0321: "write a note, such as `D4/2`, or define `dom` with `let` first", and "put the grace notes before the first note of the tie, or remove the `~`".
 3. **E0320 says "a grace needs a note after it in the bar".** The others say "grace notes". **Recommendation:** "grace notes need a note after them in the bar".
+
+**Answer (Marshall, 2026-12-27):** "approve all three message changes, continue with F89". Revision 3 of the contract.

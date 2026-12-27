@@ -12,7 +12,7 @@ zhiyin ships as one binary named `zy`. Where a package registry needs a name, th
 | `zy build piece.zy --score` | MusicXML only | 0.x |
 | `zy build piece.zy --sound` | MIDI only | 0.x |
 | `zy build piece.zy -o <dir>` | Writes the outputs into `<dir>` | 0.x |
-| `zy check piece.zy` | Prints errors, warnings and hints, then `piece.zy: no errors` when there are none; writes nothing | 0.11 |
+| `zy check piece.zy` | Prints errors, warnings and hints, each with its advice on a line below, then `piece.zy: no errors` when there are none; writes nothing | 0.11 |
 | `zy --version`, `zy help [command]` | Version and help | 0.11 |
 | `zy fmt`, `zy import song.musicxml` | Formatter; MusicXML import | 0.16 |
 | `zy init`, `zy add`, `zy install`, `zy update`, `zy vendor`, `zy bao build`, `zy bao push` | Baos (packages) | First bao release |

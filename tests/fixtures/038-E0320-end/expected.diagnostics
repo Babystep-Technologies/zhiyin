@@ -4,6 +4,6 @@
     "severity": "error",
     "line": 1,
     "column": 14,
-    "message": "a grace needs a note after it in the bar"
+    "message": "grace notes need a note after them in the bar"
   }
 ]

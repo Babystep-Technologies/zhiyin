@@ -8,6 +8,7 @@ expression: out.diagnostics_json()
     "severity": "error",
     "line": 1,
     "column": 9,
-    "message": "`dom` is not a note or a name made with `let`"
+    "message": "`dom` is not a note or a name made with `let`",
+    "help": "write a note, such as `D4/2`, or define `dom` with `let` first"
   }
 ]

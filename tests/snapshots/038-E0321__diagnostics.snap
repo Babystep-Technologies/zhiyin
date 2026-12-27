@@ -1,6 +1,5 @@
 ---
 source: crates/zhiyin/tests/fixtures.rs
-assertion_line: 38
 expression: out.diagnostics_json()
 ---
 [
@@ -9,6 +8,7 @@ expression: out.diagnostics_json()
     "severity": "error",
     "line": 1,
     "column": 13,
-    "message": "a tie cannot pass over grace notes"
+    "message": "a tie cannot pass over grace notes",
+    "help": "put the grace notes before the first note of the tie, or remove the `~`"
   }
 ]

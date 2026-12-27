@@ -2,7 +2,7 @@
 
 Every message the compiler can give has a code. This page lists all of them, each with a small text that causes it, what the compiler then says, and its advice where it has some. A code can have several messages, for different ways to make the same mistake; the page shows one.
 
-The first line of a message is what `zy check` prints: the code, the line and the column, and what is wrong. The line that starts with `help:` is the advice, which the playground shows below it. An **error** stops the compiler: there is no score and no sound until it is corrected. A **hint** does not: the piece compiles, and the hint says what zhiyin did that you may not expect.
+The first line of a message has the code, the line and the column, and what is wrong. The line that starts with `help:` is the advice. `zy` prints both, and the playground shows both. An **error** stops the compiler: there is no score and no sound until it is corrected. A **hint** does not: the piece compiles, and the hint says what zhiyin did that you may not expect.
 
 A test compiles every example here. It fails if the compiler says anything else, or if a code is missing from this page.
 
@@ -369,6 +369,7 @@ melody: dom/2
 
 ```text
 E0206: Error 1:9 `dom` is not a note or a name made with `let`
+help: write a note, such as `D4/2`, or define `dom` with `let` first
 ```
 
 ### E0207
@@ -833,7 +834,7 @@ melody: acciaccatura { D4 } r/1
 ```
 
 ```text
-E0320: Error 1:9 a grace needs a note after it in the bar
+E0320: Error 1:9 grace notes need a note after them in the bar
 help: a rest cannot have grace notes
 ```
 
@@ -847,6 +848,7 @@ melody: C4/2~ acciaccatura { D4 } C4/2
 
 ```text
 E0321: Error 1:13 a tie cannot pass over grace notes
+help: put the grace notes before the first note of the tie, or remove the `~`
 ```
 
 ### E0322
