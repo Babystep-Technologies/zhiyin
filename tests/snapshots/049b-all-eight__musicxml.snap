@@ -27,6 +27,7 @@ expression: xml
         <duration>1</duration>
         <voice>1</voice>
         <type>eighth</type>
+        <beam number="1">begin</beam>
       </note>
       <direction placement="below"><direction-type><dynamics><pp/></dynamics></direction-type></direction>
       <note>
@@ -34,6 +35,7 @@ expression: xml
         <duration>1</duration>
         <voice>1</voice>
         <type>eighth</type>
+        <beam number="1">continue</beam>
       </note>
       <direction placement="below"><direction-type><dynamics><p/></dynamics></direction-type></direction>
       <note>
@@ -41,6 +43,7 @@ expression: xml
         <duration>1</duration>
         <voice>1</voice>
         <type>eighth</type>
+        <beam number="1">continue</beam>
       </note>
       <direction placement="below"><direction-type><dynamics><mp/></dynamics></direction-type></direction>
       <note>
@@ -48,6 +51,7 @@ expression: xml
         <duration>1</duration>
         <voice>1</voice>
         <type>eighth</type>
+        <beam number="1">end</beam>
       </note>
       <direction placement="below"><direction-type><dynamics><mf/></dynamics></direction-type></direction>
       <note>
@@ -55,6 +59,7 @@ expression: xml
         <duration>1</duration>
         <voice>1</voice>
         <type>eighth</type>
+        <beam number="1">begin</beam>
       </note>
       <direction placement="below"><direction-type><dynamics><f/></dynamics></direction-type></direction>
       <note>
@@ -62,6 +67,7 @@ expression: xml
         <duration>1</duration>
         <voice>1</voice>
         <type>eighth</type>
+        <beam number="1">continue</beam>
       </note>
       <direction placement="below"><direction-type><dynamics><ff/></dynamics></direction-type></direction>
       <note>
@@ -69,6 +75,7 @@ expression: xml
         <duration>1</duration>
         <voice>1</voice>
         <type>eighth</type>
+        <beam number="1">continue</beam>
       </note>
       <direction placement="below"><direction-type><dynamics><fff/></dynamics></direction-type></direction>
       <note>
@@ -76,6 +83,7 @@ expression: xml
         <duration>1</duration>
         <voice>1</voice>
         <type>eighth</type>
+        <beam number="1">end</beam>
       </note>
     </measure>
   </part>

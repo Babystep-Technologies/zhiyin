@@ -46,12 +46,14 @@ expression: xml
         <voice>1</voice>
         <type>eighth</type>
         <accidental>flat</accidental>
+        <beam number="1">begin</beam>
       </note>
       <note>
         <pitch><step>B</step><alter>-1</alter><octave>3</octave></pitch>
         <duration>1</duration>
         <voice>1</voice>
         <type>eighth</type>
+        <beam number="1">end</beam>
       </note>
     </measure>
   </part>

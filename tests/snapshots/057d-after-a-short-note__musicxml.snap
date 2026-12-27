@@ -40,24 +40,33 @@ expression: xml
         <duration>4</duration>
         <voice>1</voice>
         <type>eighth</type>
+        <beam number="1">begin</beam>
       </note>
       <note>
         <pitch><step>F</step><octave>5</octave></pitch>
         <duration>2</duration>
         <voice>1</voice>
         <type>16th</type>
+        <beam number="1">continue</beam>
+        <beam number="2">begin</beam>
       </note>
       <note>
         <pitch><step>G</step><octave>5</octave></pitch>
         <duration>1</duration>
         <voice>1</voice>
         <type>32nd</type>
+        <beam number="1">continue</beam>
+        <beam number="2">continue</beam>
+        <beam number="3">begin</beam>
       </note>
       <note>
         <pitch><step>F</step><octave>5</octave></pitch>
         <duration>1</duration>
         <voice>1</voice>
         <type>32nd</type>
+        <beam number="1">end</beam>
+        <beam number="2">end</beam>
+        <beam number="3">end</beam>
       </note>
       <direction placement="below"><direction-type><wedge type="stop" number="1"/></direction-type><offset>-4</offset></direction>
       <direction placement="below"><direction-type><dynamics><fff/></dynamics></direction-type><offset>-4</offset></direction>

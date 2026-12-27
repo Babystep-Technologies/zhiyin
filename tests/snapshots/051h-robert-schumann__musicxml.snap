@@ -27,6 +27,7 @@ expression: xml
         <duration>1</duration>
         <voice>1</voice>
         <type>eighth</type>
+        <beam number="1">begin</beam>
       </note>
       <note>
         <chord/>
@@ -40,6 +41,7 @@ expression: xml
         <duration>1</duration>
         <voice>1</voice>
         <type>eighth</type>
+        <beam number="1">continue</beam>
         <notations><slur type="start" number="1"/><articulations><staccato/></articulations></notations>
       </note>
       <note>
@@ -54,6 +56,7 @@ expression: xml
         <duration>1</duration>
         <voice>1</voice>
         <type>eighth</type>
+        <beam number="1">continue</beam>
         <notations><articulations><staccato/></articulations></notations>
       </note>
       <note>
@@ -68,6 +71,7 @@ expression: xml
         <duration>1</duration>
         <voice>1</voice>
         <type>eighth</type>
+        <beam number="1">end</beam>
         <notations><slur type="stop" number="1"/><articulations><staccato/></articulations></notations>
       </note>
       <note>

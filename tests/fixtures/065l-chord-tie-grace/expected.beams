@@ -1,0 +1,3 @@
+# staff bar beams: brackets hold the notes under one beam (contract 0.11, D1)
+# The tie is drawn inside the beam.
+melody 1 [[C E] D D E] C

@@ -74,12 +74,15 @@ expression: xml
         <voice>1</voice>
         <type>eighth</type>
         <dot/>
+        <beam number="1">begin</beam>
       </note>
       <note>
         <pitch><step>E</step><octave>3</octave></pitch>
         <duration>1</duration>
         <voice>1</voice>
         <type>16th</type>
+        <beam number="1">end</beam>
+        <beam number="2">backward hook</beam>
       </note>
     </measure>
     <measure number="2">

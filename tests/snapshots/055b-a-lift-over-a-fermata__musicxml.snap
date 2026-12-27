@@ -54,6 +54,7 @@ expression: xml
         <voice>2</voice>
         <type>eighth</type>
         <staff>2</staff>
+        <beam number="1">begin</beam>
       </note>
       <note>
         <pitch><step>E</step><octave>3</octave></pitch>
@@ -61,6 +62,8 @@ expression: xml
         <voice>2</voice>
         <type>16th</type>
         <staff>2</staff>
+        <beam number="1">continue</beam>
+        <beam number="2">begin</beam>
         <notations><fermata/></notations>
       </note>
       <note>
@@ -69,6 +72,8 @@ expression: xml
         <voice>2</voice>
         <type>16th</type>
         <staff>2</staff>
+        <beam number="1">end</beam>
+        <beam number="2">end</beam>
       </note>
     </measure>
     <measure number="2">

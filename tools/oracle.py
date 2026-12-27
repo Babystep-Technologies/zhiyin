@@ -11,6 +11,8 @@ None of these checks use zhiyin's own code to read the outputs:
                 the performance (performance.mid) is worked out here from the printed score by the
                 rules of contract 0.10, for every fixture that sounds, and expected.performance
                 lists its notes and expected.performance-tempo when they start, in seconds;
+                every beam is worked out here from the printed notes by the rules of contract 0.11,
+                and expected.beams lists which notes are under one;
                 a guitar, and nothing else, has a treble clef with an 8 below
   6. diagnostics diagnostics.json must equal expected.diagnostics (error fixtures)
   7. render     Verovio renders the MusicXML to SVG without errors
@@ -1508,6 +1510,117 @@ def check_directions(fixture: Path, out: Path) -> dict:
     return result("5-directions", ok, "" if ok else f"expected {show(sorted(expected))}\ngot {show(got)}")
 
 
+# ---------- beams (contract 0.11, D1) ----------
+
+BEAM_LINES = {"eighth": 1, "16th": 2, "32nd": 3, "64th": 4}
+
+
+def beat_of(at: Fraction, beats: int, unit: int) -> tuple[int, Fraction, Fraction]:
+    """The beat a place in the bar belongs to: its number, its start and its length."""
+    if unit >= 8:
+        size = Fraction(3 if beats % 3 == 0 else 2, unit)
+        count = max(1, beats // (3 if beats % 3 == 0 else 2))
+    else:
+        size, count = Fraction(1, 4), beats * 4 // unit
+    number = min(int(at / size), count - 1)  # an odd eighth or sixteenth belongs to the last beat
+    whole = Fraction(beats, unit)
+    return number, number * size, (whole - number * size if number == count - 1 else size)
+
+
+def joined(a: dict, b: dict, bar: list[dict], beats: int, unit: int) -> bool:
+    """Whether a beam goes from one note of a bar to the next one."""
+    if not (a["lines"] and b["lines"]):
+        return False
+    one, two = beat_of(a["at"], beats, unit), beat_of(b["at"], beats, unit)
+    if one[0] == two[0]:
+        return True
+    span = {(2, 4): Fraction(1, 2), (4, 4): Fraction(1, 2), (3, 4): Fraction(3, 4)}.get((beats, unit), Fraction(1, 2) if unit == 2 else None)
+    if span is None or one[1] // span != two[1] // span:
+        return False
+    for number, start, length in (one, two):
+        inside = [x for x in bar if start <= x["at"] < start + length]
+        if any(x["length"] < Fraction(1, 8) or x["dotted"] for x in inside):
+            return False
+        # In 3/4 only a beat of two eighths joins, so that the bar does not look like 6/8.
+        if (beats, unit) == (3, 4) and [(x["length"], bool(x["lines"])) for x in inside] != [(Fraction(1, 8), True)] * 2:
+            return False
+    return True
+
+
+def beams_for(run: list[int]) -> list[list[tuple[str, str]]]:
+    """The `<beam>` elements of each note under one beam, from how many lines each note has."""
+    out: list[list[tuple[str, str]]] = [[] for _ in run]
+    if len(run) < 2:
+        return out
+    for line in range(1, max(run) + 1):
+        i = 0
+        while i < len(run):
+            stop = i
+            while stop < len(run) and run[stop] >= line:
+                stop += 1
+            if stop - i == 1:
+                out[i].append((str(line), "forward hook" if i == 0 else "backward hook"))
+            for k in range(i, stop) if stop - i > 1 else ():
+                out[k].append((str(line), "begin" if k == i else "end" if k == stop - 1 else "continue"))
+            i = max(stop, i + 1)
+    return out
+
+
+def check_beams(fixture: Path, out: Path) -> dict:
+    """Every beam of the score is worked out here from its printed notes and compared, grace notes
+    too. expected.beams, where it exists, has `staff bar` and the notes, those under one beam in
+    square brackets; a chord has brackets of its own."""
+    xml, path = out / "score.musicxml", fixture / "expected.beams"
+    if not xml.exists():
+        return result("5-beams", not path.exists(), "expected.beams exists but there is no score" if path.exists() else "")
+    problems, lines = [], []
+    sign = {"-2": "bb", "-1": "b", "1": "#", "2": "##"}
+    for part in ET.parse(xml).getroot().iter("part"):
+        divisions, beats, unit = 1, 4, 4
+        names = staff_names_of(part)
+        for measure in part.findall("measure"):
+            divisions = int(measure.findtext("attributes/divisions") or divisions)
+            beats = int(measure.findtext("attributes/time/beats") or beats)
+            unit = int(measure.findtext("attributes/time/beat-type") or unit)
+            for number in range(1, len(names) + 1):
+                staff = part.get("id") + ("" if len(names) == 1 else ".rh" if number == 1 else ".lh")
+                place, at, bar, graces = f"{staff} bar {measure.get('number')}", Fraction(0), [], [[]]
+                for note in measure.findall("note"):
+                    if int(note.findtext("staff") or 1) != number:
+                        continue
+                    name = "r" if note.find("rest") is not None else note.findtext("pitch/step") + sign.get(note.findtext("pitch/alter"), "")
+                    got = [(b.get("number"), b.text) for b in note.findall("beam")]
+                    if note.find("chord") is not None:
+                        bar[-1]["name"] = f"[{bar[-1]['name'].strip('[]')} {name}]"
+                        problems += [f"{place}: a beam on a later note of a chord"] if got else []
+                        continue
+                    lines_here = BEAM_LINES.get(note.findtext("type"), 0) if name != "r" else 0
+                    if note.find("grace") is not None:
+                        graces[-1].append({"lines": lines_here, "got": got, "name": name})
+                        continue
+                    graces.append([])
+                    length = Fraction(int(note.findtext("duration")), 4 * divisions)
+                    bar.append({"at": at, "length": length, "lines": lines_here, "dotted": note.find("dot") is not None, "got": got, "name": name})
+                    at += length
+                runs: list[list[dict]] = []
+                for i, note in enumerate(bar):
+                    if i and joined(bar[i - 1], note, bar, beats, unit):
+                        runs[-1].append(note)
+                    else:
+                        runs.append([note])
+                for run in runs + [g for g in graces if g]:
+                    for note, want in zip(run, beams_for([n["lines"] for n in run])):
+                        if note["got"] != want:
+                            problems.append(f"{place}: {note['name']} has the beams {note['got']}, the rules give {want}")
+                text = [" ".join(n["name"] for n in run) for run in runs]
+                lines.append(f"{staff} {measure.get('number')} " + " ".join(f"[{t}]" if len(run) > 1 else t for t, run in zip(text, runs)))
+    if path.exists():
+        expected = [l.strip() for l in path.read_text().splitlines() if l.strip() and not l.startswith("#")]
+        if sorted(expected) != sorted(lines):
+            problems.append(f"expected.beams has {'; '.join(expected)}\nthe score's notes give {'; '.join(lines)}")
+    return result("5-beams", not problems, "\n".join(problems[:10]))
+
+
 def check_diagnostics(fixture: Path, out: Path) -> dict:
     got = json.loads((out / "diagnostics.json").read_text())
     expected_path = fixture / "expected.diagnostics"
@@ -1556,6 +1669,7 @@ def main() -> int:
     results.append(check_performance(fixture, out))
     results.append(check_directions(fixture, out))
     results.append(check_tempo(fixture, out))
+    results.append(check_beams(fixture, out))
     results.append(check_diagnostics(fixture, out))
     if render:
         results.append(check_render(out))

@@ -26,6 +26,8 @@ expression: xml
         <duration>1</duration>
         <voice>1</voice>
         <type>16th</type>
+        <beam number="1">begin</beam>
+        <beam number="2">begin</beam>
       </note>
       <note>
         <grace/>
@@ -48,6 +50,8 @@ expression: xml
         <duration>1</duration>
         <voice>1</voice>
         <type>16th</type>
+        <beam number="1">end</beam>
+        <beam number="2">end</beam>
       </note>
       <note>
         <rest/>

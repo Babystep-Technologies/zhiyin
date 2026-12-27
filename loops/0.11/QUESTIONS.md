@@ -60,3 +60,13 @@ All of this is what the plan already gives 0.12. Three things stay approximate e
 **Recommendation:** 0.11 has Bach and Mozart; Für Elise and the Nocturne are the two pieces that 0.12 must deliver. The other choices: move only tuplets into 0.11, which brings Für Elise (without pedal) but not the Nocturne; or join 0.11 and 0.12, which brings all four at once, much later.
 
 **Answer:** Marshall, 2026-12-27: "approve both texts and 0.12 plan". The recommendation.
+
+## Q9 · 2026-12-27 · three details of the beam rules (F83)
+
+The contract does not say these. None of its examples depends on them, so F83 is built with the recommendation, and each is one line to change.
+
+1. `/32` and `/64` times (3/32) are allowed, and rule 2 names no beat for them. **Recommendation:** as in `/16`: three units, or two.
+2. A note that starts in one beat and ends in the next, as the second of `C/8. D/8.`. **Recommendation:** it belongs to the beat it starts in, so the two are joined.
+3. "Beats of nothing shorter or dotted" (rule 3): **Recommendation:** rests count too, so in `C/8 D E r/16 r/16` the E keeps its flag.
+
+**Answer:** open.

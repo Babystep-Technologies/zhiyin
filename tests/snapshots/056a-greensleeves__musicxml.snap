@@ -59,18 +59,22 @@ expression: xml
         <voice>1</voice>
         <type>eighth</type>
         <dot/>
+        <beam number="1">begin</beam>
       </note>
       <note>
         <pitch><step>C</step><octave>5</octave></pitch>
         <duration>1</duration>
         <voice>1</voice>
         <type>16th</type>
+        <beam number="1">continue</beam>
+        <beam number="2">backward hook</beam>
       </note>
       <note>
         <pitch><step>B</step><octave>4</octave></pitch>
         <duration>2</duration>
         <voice>1</voice>
         <type>eighth</type>
+        <beam number="1">end</beam>
       </note>
     </measure>
     <measure number="3">
@@ -92,18 +96,22 @@ expression: xml
         <voice>1</voice>
         <type>eighth</type>
         <dot/>
+        <beam number="1">begin</beam>
       </note>
       <note>
         <pitch><step>E</step><octave>4</octave></pitch>
         <duration>1</duration>
         <voice>1</voice>
         <type>16th</type>
+        <beam number="1">continue</beam>
+        <beam number="2">backward hook</beam>
       </note>
       <note>
         <pitch><step>F</step><alter>1</alter><octave>4</octave></pitch>
         <duration>2</duration>
         <voice>1</voice>
         <type>eighth</type>
+        <beam number="1">end</beam>
       </note>
     </measure>
     <measure number="4">
@@ -125,6 +133,7 @@ expression: xml
         <voice>1</voice>
         <type>eighth</type>
         <dot/>
+        <beam number="1">begin</beam>
       </note>
       <note>
         <pitch><step>D</step><alter>1</alter><octave>4</octave></pitch>
@@ -132,12 +141,15 @@ expression: xml
         <voice>1</voice>
         <type>16th</type>
         <accidental>sharp</accidental>
+        <beam number="1">continue</beam>
+        <beam number="2">backward hook</beam>
       </note>
       <note>
         <pitch><step>E</step><octave>4</octave></pitch>
         <duration>2</duration>
         <voice>1</voice>
         <type>eighth</type>
+        <beam number="1">end</beam>
       </note>
     </measure>
     <measure number="5">
@@ -180,18 +192,22 @@ expression: xml
         <voice>1</voice>
         <type>eighth</type>
         <dot/>
+        <beam number="1">begin</beam>
       </note>
       <note>
         <pitch><step>C</step><octave>5</octave></pitch>
         <duration>1</duration>
         <voice>1</voice>
         <type>16th</type>
+        <beam number="1">continue</beam>
+        <beam number="2">backward hook</beam>
       </note>
       <note>
         <pitch><step>B</step><octave>4</octave></pitch>
         <duration>2</duration>
         <voice>1</voice>
         <type>eighth</type>
+        <beam number="1">end</beam>
       </note>
     </measure>
     <measure number="7">
@@ -213,18 +229,22 @@ expression: xml
         <voice>1</voice>
         <type>eighth</type>
         <dot/>
+        <beam number="1">begin</beam>
       </note>
       <note>
         <pitch><step>E</step><octave>4</octave></pitch>
         <duration>1</duration>
         <voice>1</voice>
         <type>16th</type>
+        <beam number="1">continue</beam>
+        <beam number="2">backward hook</beam>
       </note>
       <note>
         <pitch><step>F</step><alter>1</alter><octave>4</octave></pitch>
         <duration>2</duration>
         <voice>1</voice>
         <type>eighth</type>
+        <beam number="1">end</beam>
       </note>
     </measure>
     <measure number="8">
@@ -234,18 +254,22 @@ expression: xml
         <voice>1</voice>
         <type>eighth</type>
         <dot/>
+        <beam number="1">begin</beam>
       </note>
       <note>
         <pitch><step>F</step><alter>1</alter><octave>4</octave></pitch>
         <duration>1</duration>
         <voice>1</voice>
         <type>16th</type>
+        <beam number="1">continue</beam>
+        <beam number="2">backward hook</beam>
       </note>
       <note>
         <pitch><step>E</step><octave>4</octave></pitch>
         <duration>2</duration>
         <voice>1</voice>
         <type>eighth</type>
+        <beam number="1">end</beam>
       </note>
       <note>
         <pitch><step>D</step><alter>1</alter><octave>4</octave></pitch>
@@ -254,6 +278,7 @@ expression: xml
         <type>eighth</type>
         <dot/>
         <accidental>sharp</accidental>
+        <beam number="1">begin</beam>
       </note>
       <note>
         <pitch><step>C</step><alter>1</alter><octave>4</octave></pitch>
@@ -261,12 +286,15 @@ expression: xml
         <voice>1</voice>
         <type>16th</type>
         <accidental>sharp</accidental>
+        <beam number="1">continue</beam>
+        <beam number="2">backward hook</beam>
       </note>
       <note>
         <pitch><step>D</step><alter>1</alter><octave>4</octave></pitch>
         <duration>2</duration>
         <voice>1</voice>
         <type>eighth</type>
+        <beam number="1">end</beam>
       </note>
     </measure>
     <measure number="9">

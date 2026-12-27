@@ -1,0 +1,3 @@
+# staff bar beams: brackets hold the notes under one beam (contract 0.11, D1)
+# Deliberately wrong: the beam goes across the middle of the bar.
+melody 1 [C D E F G F E D]

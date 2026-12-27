@@ -36,6 +36,7 @@ expression: xml
         <voice>1</voice>
         <type>eighth</type>
         <staff>1</staff>
+        <beam number="1">begin</beam>
       </note>
       <note>
         <pitch><step>A</step><octave>4</octave></pitch>
@@ -43,6 +44,7 @@ expression: xml
         <voice>1</voice>
         <type>eighth</type>
         <staff>1</staff>
+        <beam number="1">continue</beam>
       </note>
       <note>
         <pitch><step>B</step><octave>4</octave></pitch>
@@ -50,6 +52,7 @@ expression: xml
         <voice>1</voice>
         <type>eighth</type>
         <staff>1</staff>
+        <beam number="1">continue</beam>
       </note>
       <note>
         <pitch><step>C</step><octave>5</octave></pitch>
@@ -57,6 +60,7 @@ expression: xml
         <voice>1</voice>
         <type>eighth</type>
         <staff>1</staff>
+        <beam number="1">end</beam>
       </note>
       <backup><duration>6</duration></backup>
       <note>
@@ -136,6 +140,7 @@ expression: xml
         <voice>1</voice>
         <type>eighth</type>
         <staff>1</staff>
+        <beam number="1">begin</beam>
       </note>
       <note>
         <pitch><step>D</step><octave>5</octave></pitch>
@@ -143,6 +148,7 @@ expression: xml
         <voice>1</voice>
         <type>eighth</type>
         <staff>1</staff>
+        <beam number="1">continue</beam>
       </note>
       <note>
         <pitch><step>E</step><octave>5</octave></pitch>
@@ -150,6 +156,7 @@ expression: xml
         <voice>1</voice>
         <type>eighth</type>
         <staff>1</staff>
+        <beam number="1">continue</beam>
       </note>
       <note>
         <pitch><step>F</step><alter>1</alter><octave>5</octave></pitch>
@@ -157,6 +164,7 @@ expression: xml
         <voice>1</voice>
         <type>eighth</type>
         <staff>1</staff>
+        <beam number="1">end</beam>
       </note>
       <backup><duration>6</duration></backup>
       <note>
@@ -214,6 +222,7 @@ expression: xml
         <voice>1</voice>
         <type>eighth</type>
         <staff>1</staff>
+        <beam number="1">begin</beam>
       </note>
       <note>
         <pitch><step>C</step><octave>5</octave></pitch>
@@ -221,6 +230,7 @@ expression: xml
         <voice>1</voice>
         <type>eighth</type>
         <staff>1</staff>
+        <beam number="1">continue</beam>
       </note>
       <note>
         <pitch><step>B</step><octave>4</octave></pitch>
@@ -228,6 +238,7 @@ expression: xml
         <voice>1</voice>
         <type>eighth</type>
         <staff>1</staff>
+        <beam number="1">continue</beam>
       </note>
       <note>
         <pitch><step>A</step><octave>4</octave></pitch>
@@ -235,6 +246,7 @@ expression: xml
         <voice>1</voice>
         <type>eighth</type>
         <staff>1</staff>
+        <beam number="1">end</beam>
       </note>
       <backup><duration>6</duration></backup>
       <note>
@@ -260,6 +272,7 @@ expression: xml
         <voice>1</voice>
         <type>eighth</type>
         <staff>1</staff>
+        <beam number="1">begin</beam>
       </note>
       <note>
         <pitch><step>B</step><octave>4</octave></pitch>
@@ -267,6 +280,7 @@ expression: xml
         <voice>1</voice>
         <type>eighth</type>
         <staff>1</staff>
+        <beam number="1">continue</beam>
       </note>
       <note>
         <pitch><step>A</step><octave>4</octave></pitch>
@@ -274,6 +288,7 @@ expression: xml
         <voice>1</voice>
         <type>eighth</type>
         <staff>1</staff>
+        <beam number="1">continue</beam>
       </note>
       <note>
         <pitch><step>G</step><octave>4</octave></pitch>
@@ -281,6 +296,7 @@ expression: xml
         <voice>1</voice>
         <type>eighth</type>
         <staff>1</staff>
+        <beam number="1">end</beam>
       </note>
       <backup><duration>6</duration></backup>
       <note>
@@ -306,6 +322,7 @@ expression: xml
         <voice>1</voice>
         <type>eighth</type>
         <staff>1</staff>
+        <beam number="1">begin</beam>
       </note>
       <note>
         <pitch><step>A</step><octave>4</octave></pitch>
@@ -313,6 +330,7 @@ expression: xml
         <voice>1</voice>
         <type>eighth</type>
         <staff>1</staff>
+        <beam number="1">continue</beam>
       </note>
       <note>
         <pitch><step>B</step><octave>4</octave></pitch>
@@ -320,6 +338,7 @@ expression: xml
         <voice>1</voice>
         <type>eighth</type>
         <staff>1</staff>
+        <beam number="1">continue</beam>
       </note>
       <note>
         <pitch><step>G</step><octave>4</octave></pitch>
@@ -327,6 +346,7 @@ expression: xml
         <voice>1</voice>
         <type>eighth</type>
         <staff>1</staff>
+        <beam number="1">end</beam>
       </note>
       <backup><duration>6</duration></backup>
       <note>
@@ -374,6 +394,7 @@ expression: xml
         <voice>2</voice>
         <type>eighth</type>
         <staff>2</staff>
+        <beam number="1">begin</beam>
       </note>
       <note>
         <pitch><step>C</step><octave>4</octave></pitch>
@@ -381,6 +402,7 @@ expression: xml
         <voice>2</voice>
         <type>eighth</type>
         <staff>2</staff>
+        <beam number="1">continue</beam>
       </note>
       <note>
         <pitch><step>B</step><octave>3</octave></pitch>
@@ -388,6 +410,7 @@ expression: xml
         <voice>2</voice>
         <type>eighth</type>
         <staff>2</staff>
+        <beam number="1">continue</beam>
       </note>
       <note>
         <pitch><step>A</step><octave>3</octave></pitch>
@@ -395,6 +418,7 @@ expression: xml
         <voice>2</voice>
         <type>eighth</type>
         <staff>2</staff>
+        <beam number="1">end</beam>
       </note>
     </measure>
     <measure number="9">
@@ -411,6 +435,7 @@ expression: xml
         <voice>1</voice>
         <type>eighth</type>
         <staff>1</staff>
+        <beam number="1">begin</beam>
       </note>
       <note>
         <pitch><step>A</step><octave>4</octave></pitch>
@@ -418,6 +443,7 @@ expression: xml
         <voice>1</voice>
         <type>eighth</type>
         <staff>1</staff>
+        <beam number="1">continue</beam>
       </note>
       <note>
         <pitch><step>B</step><octave>4</octave></pitch>
@@ -425,6 +451,7 @@ expression: xml
         <voice>1</voice>
         <type>eighth</type>
         <staff>1</staff>
+        <beam number="1">continue</beam>
       </note>
       <note>
         <pitch><step>C</step><octave>5</octave></pitch>
@@ -432,6 +459,7 @@ expression: xml
         <voice>1</voice>
         <type>eighth</type>
         <staff>1</staff>
+        <beam number="1">end</beam>
       </note>
       <backup><duration>6</duration></backup>
       <note>
@@ -508,6 +536,7 @@ expression: xml
         <voice>1</voice>
         <type>eighth</type>
         <staff>1</staff>
+        <beam number="1">begin</beam>
       </note>
       <note>
         <pitch><step>D</step><octave>5</octave></pitch>
@@ -515,6 +544,7 @@ expression: xml
         <voice>1</voice>
         <type>eighth</type>
         <staff>1</staff>
+        <beam number="1">continue</beam>
       </note>
       <note>
         <pitch><step>E</step><octave>5</octave></pitch>
@@ -522,6 +552,7 @@ expression: xml
         <voice>1</voice>
         <type>eighth</type>
         <staff>1</staff>
+        <beam number="1">continue</beam>
       </note>
       <note>
         <pitch><step>F</step><alter>1</alter><octave>5</octave></pitch>
@@ -529,6 +560,7 @@ expression: xml
         <voice>1</voice>
         <type>eighth</type>
         <staff>1</staff>
+        <beam number="1">end</beam>
       </note>
       <backup><duration>6</duration></backup>
       <note>
@@ -576,6 +608,7 @@ expression: xml
         <voice>2</voice>
         <type>eighth</type>
         <staff>2</staff>
+        <beam number="1">begin</beam>
       </note>
       <note>
         <pitch><step>B</step><octave>3</octave></pitch>
@@ -583,6 +616,7 @@ expression: xml
         <voice>2</voice>
         <type>eighth</type>
         <staff>2</staff>
+        <beam number="1">continue</beam>
       </note>
       <note>
         <pitch><step>A</step><octave>3</octave></pitch>
@@ -590,6 +624,7 @@ expression: xml
         <voice>2</voice>
         <type>eighth</type>
         <staff>2</staff>
+        <beam number="1">continue</beam>
       </note>
       <note>
         <pitch><step>G</step><octave>3</octave></pitch>
@@ -597,6 +632,7 @@ expression: xml
         <voice>2</voice>
         <type>eighth</type>
         <staff>2</staff>
+        <beam number="1">end</beam>
       </note>
     </measure>
     <measure number="13">
@@ -613,6 +649,7 @@ expression: xml
         <voice>1</voice>
         <type>eighth</type>
         <staff>1</staff>
+        <beam number="1">begin</beam>
       </note>
       <note>
         <pitch><step>C</step><octave>5</octave></pitch>
@@ -620,6 +657,7 @@ expression: xml
         <voice>1</voice>
         <type>eighth</type>
         <staff>1</staff>
+        <beam number="1">continue</beam>
       </note>
       <note>
         <pitch><step>B</step><octave>4</octave></pitch>
@@ -627,6 +665,7 @@ expression: xml
         <voice>1</voice>
         <type>eighth</type>
         <staff>1</staff>
+        <beam number="1">continue</beam>
       </note>
       <note>
         <pitch><step>A</step><octave>4</octave></pitch>
@@ -634,6 +673,7 @@ expression: xml
         <voice>1</voice>
         <type>eighth</type>
         <staff>1</staff>
+        <beam number="1">end</beam>
       </note>
       <backup><duration>6</duration></backup>
       <note>
@@ -665,6 +705,7 @@ expression: xml
         <voice>1</voice>
         <type>eighth</type>
         <staff>1</staff>
+        <beam number="1">begin</beam>
       </note>
       <note>
         <pitch><step>B</step><octave>4</octave></pitch>
@@ -672,6 +713,7 @@ expression: xml
         <voice>1</voice>
         <type>eighth</type>
         <staff>1</staff>
+        <beam number="1">continue</beam>
       </note>
       <note>
         <pitch><step>A</step><octave>4</octave></pitch>
@@ -679,6 +721,7 @@ expression: xml
         <voice>1</voice>
         <type>eighth</type>
         <staff>1</staff>
+        <beam number="1">continue</beam>
       </note>
       <note>
         <pitch><step>G</step><octave>4</octave></pitch>
@@ -686,6 +729,7 @@ expression: xml
         <voice>1</voice>
         <type>eighth</type>
         <staff>1</staff>
+        <beam number="1">end</beam>
       </note>
       <backup><duration>6</duration></backup>
       <note>
@@ -717,6 +761,7 @@ expression: xml
         <voice>1</voice>
         <type>eighth</type>
         <staff>1</staff>
+        <beam number="1">begin</beam>
       </note>
       <note>
         <pitch><step>A</step><octave>4</octave></pitch>
@@ -724,6 +769,7 @@ expression: xml
         <voice>1</voice>
         <type>eighth</type>
         <staff>1</staff>
+        <beam number="1">continue</beam>
       </note>
       <note>
         <pitch><step>G</step><octave>4</octave></pitch>
@@ -731,6 +777,7 @@ expression: xml
         <voice>1</voice>
         <type>eighth</type>
         <staff>1</staff>
+        <beam number="1">continue</beam>
       </note>
       <note>
         <pitch><step>F</step><alter>1</alter><octave>4</octave></pitch>
@@ -738,6 +785,7 @@ expression: xml
         <voice>1</voice>
         <type>eighth</type>
         <staff>1</staff>
+        <beam number="1">end</beam>
       </note>
       <backup><duration>6</duration></backup>
       <note>

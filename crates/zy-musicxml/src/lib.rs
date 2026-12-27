@@ -7,6 +7,9 @@
 //! parentheses: a bar's first note after a bar that ended altered, and the same
 //! letter in another octave after it was altered in the bar.
 
+mod beams;
+
+use beams::{Beams, beam_bars, beam_group};
 use num_integer::Integer;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::fmt::Write;
@@ -66,7 +69,11 @@ pub fn write(piece: &Piece) -> String {
             .staves
             .iter()
             .zip(1..)
-            .map(|(s, number)| slots(&s.voices[0].events, &s.slurs, number))
+            .map(|(s, number)| {
+                let mut placed = slots(&s.voices[0].events, &s.slurs, number);
+                beam_bars(&s.bars, &mut placed);
+                placed
+            })
             .collect();
         // Each staff's dynamics and hairpins still to print, first ones last.
         let (mut directions, joined) = printed_directions(part, divisions);
@@ -247,6 +254,7 @@ pub fn write(piece: &Piece) -> String {
                                 carried.insert(at);
                             }
                             out.push_str(&staff_tag);
+                            write_beams(&mut out, &slot.beams);
                             write_notations(
                                 &mut out, tie_start, tie_stop, ornament, finger, side, marks,
                             );
@@ -255,6 +263,7 @@ pub fn write(piece: &Piece) -> String {
                         }
                         out.push_str(&accidental(pitch, from_key, &mut in_force, ended_altered));
                         out.push_str(&staff_tag);
+                        write_beams(&mut out, &slot.beams);
                         write_notations(
                             &mut out, tie_start, tie_stop, ornament, finger, side, marks,
                         );
@@ -263,7 +272,6 @@ pub fn write(piece: &Piece) -> String {
                         pitch,
                         written,
                         slash,
-                        beams,
                         finger,
                     } = slot.what
                     {
@@ -289,10 +297,7 @@ pub fn write(piece: &Piece) -> String {
                         let from_key = key.map_or(0, |k| k.alter_for(pitch.letter));
                         out.push_str(&accidental(pitch, from_key, &mut in_force, ended_altered));
                         out.push_str(&staff_tag);
-                        for (level, state) in (1..).zip(beams.iter().flatten()) {
-                            let _ =
-                                writeln!(out, "        <beam number=\"{level}\">{state}</beam>");
-                        }
+                        write_beams(&mut out, &slot.beams);
                         write_notations(
                             &mut out,
                             false,
@@ -384,17 +389,6 @@ fn accidental(
     }
 }
 
-/// How many beams a note of this base has: one for an eighth, two for a sixteenth.
-fn beam_levels(base: u8) -> u8 {
-    match base {
-        8 => 1,
-        16 => 2,
-        32 => 3,
-        64 => 4,
-        _ => 0,
-    }
-}
-
 /// A chord name as MusicXML (contract 0.6, D12): the root, the kind with the text the score
 /// prints, and the bass if there is one. No `<degree>`: the alterations are in the text.
 fn harmony_xml(name: &ChordName) -> String {
@@ -443,6 +437,8 @@ struct Placed {
     what: Slot,
     /// A chord name to print above this note: a `<harmony>` element, ready to write.
     harmony: Option<String>,
+    /// What each of its beams does; nothing for a note alone, a rest or a chord's later notes.
+    beams: Beams,
 }
 
 #[derive(Clone, Copy)]
@@ -469,8 +465,6 @@ enum Slot {
         pitch: Pitch,
         written: Duration,
         slash: bool,
-        /// The beams of a grace note in a group, the eighths' first (see `beam_states`).
-        beams: [Option<&'static str>; 4],
         finger: Option<Finger>,
     },
 }
@@ -825,6 +819,7 @@ fn slots(events: &[Event], slurs: &[Slur], slur_no: usize) -> Vec<Placed> {
                         marks: marks_on(event, i == 0, i == last),
                     },
                     harmony: None,
+                    beams: Beams::default(),
                 });
                 at += written.value();
             }
@@ -853,23 +848,24 @@ fn slots(events: &[Event], slurs: &[Slur], slur_no: usize) -> Vec<Placed> {
                         marks: marks_on(event, i == 0, i == 0),
                     },
                     harmony: if i == 0 { harmony.clone() } else { None },
+                    beams: Beams::default(),
                 });
                 if n.tie_next {
                     tied_out.push(n.pitch);
                 }
             }
         } else if let Some((pitch, written, _)) = event.kind.as_grace() {
-            // Slash and beams are decided per group, below.
+            // Slash and beams are decided per group, in `group_graces`.
             out.push(Placed {
                 at: event.at.time,
                 what: Slot::Grace {
                     pitch,
                     written,
                     slash: false,
-                    beams: [None; 4],
                     finger,
                 },
                 harmony: None,
+                beams: Beams::default(),
             });
         } else if let Some((length, style, written)) = event.kind.as_rest() {
             out.push(Placed {
@@ -881,31 +877,13 @@ fn slots(events: &[Event], slurs: &[Slur], slur_no: usize) -> Vec<Placed> {
                     fermata: event.kind.marks().contains(&Mark::Fermata),
                 },
                 harmony: None,
+                beams: Beams::default(),
             });
         }
         tied_in = tied_out;
     }
     group_graces(events, &mut out);
     out
-}
-
-/// What each beam does at note `k` of a beamed group, whose notes have `levels` beams each. A
-/// beam joins the neighbours that have it too; with none, it is a short hook, forward on the
-/// group's first note and backward on any other.
-fn beam_states(levels: &[u8], k: usize) -> [Option<&'static str>; 4] {
-    std::array::from_fn(|n| {
-        let has = |j: usize| levels.get(j).is_some_and(|&l| usize::from(l) > n);
-        if levels.len() < 2 || !has(k) {
-            return None;
-        }
-        Some(match (k > 0 && has(k - 1), has(k + 1)) {
-            (false, true) => "begin",
-            (true, true) => "continue",
-            (true, false) => "end",
-            (false, false) if k == 0 => "forward hook",
-            (false, false) => "backward hook",
-        })
-    })
 }
 
 /// D8: a lone acciaccatura is slashed; a group is beamed and has no slash, nor has an
@@ -931,22 +909,22 @@ fn group_graces(events: &[Event], out: &mut [Placed]) {
         }
         let count = i - first;
         let long = long_at.contains(&out[first].at);
-        let levels: Vec<u8> = out[first..i]
-            .iter()
-            .map(|placed| match placed.what {
-                Slot::Grace { written, .. } => beam_levels(written.base),
-                _ => 0,
-            })
-            .collect();
-        for (k, placed) in out[first..i].iter_mut().enumerate() {
-            if let Slot::Grace { slash, beams, .. } = &mut placed.what {
+        for placed in &mut out[first..i] {
+            if let Slot::Grace { slash, .. } = &mut placed.what {
                 *slash = count == 1 && !long;
-                *beams = beam_states(&levels, k);
             }
         }
+        beam_group(out, &(first..i).collect::<Vec<_>>());
         if i < out.len() && out[i].at == out[first].at && out[i].harmony.is_some() {
             out[first].harmony = out[i].harmony.take();
         }
+    }
+}
+
+/// The `<beam>` elements of a note, the eighths' line first.
+fn write_beams(out: &mut String, beams: &Beams) {
+    for (level, state) in (1..).zip(beams.iter().flatten()) {
+        let _ = writeln!(out, "        <beam number=\"{level}\">{state}</beam>");
     }
 }
 

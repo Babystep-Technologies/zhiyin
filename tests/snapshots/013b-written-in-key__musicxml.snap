@@ -47,24 +47,28 @@ expression: xml
         <voice>1</voice>
         <type>eighth</type>
         <accidental>natural</accidental>
+        <beam number="1">begin</beam>
       </note>
       <note>
         <pitch><step>G</step><octave>4</octave></pitch>
         <duration>1</duration>
         <voice>1</voice>
         <type>eighth</type>
+        <beam number="1">continue</beam>
       </note>
       <note>
         <pitch><step>A</step><octave>4</octave></pitch>
         <duration>1</duration>
         <voice>1</voice>
         <type>eighth</type>
+        <beam number="1">continue</beam>
       </note>
       <note>
         <pitch><step>F</step><octave>4</octave></pitch>
         <duration>1</duration>
         <voice>1</voice>
         <type>eighth</type>
+        <beam number="1">end</beam>
       </note>
       <note>
         <pitch><step>G</step><octave>4</octave></pitch>
