@@ -111,3 +111,20 @@ Marshall: "the `p` should only be for one hand, if I put `p` in `lh`, only `lh` 
 | 068d a hairpin in one hand | `pno.rh: C5/1 \| D5/1` ⏎ `pno.lh: p cresc { C3/2 D } \| f E3/1` | rh 80, 80; lh 52, 74, 96. All below the left hand |
 
 **Answer:** the rule is Marshall's. The changes to approved tests: Marshall, 2026-12-27: "approve the test changes and beam details, continue with F84".
+
+## Q11: the checker cannot read one key struck by both hands (F86), open
+
+**Where.** The Bach, bar 13: the last sixteenth of beat 2 is E4 in both hands, struck and released together. The text is right (all 458 notes agree with the Humdrum encoding), and so is the MIDI file: two note-ons, two note-offs. But `notes_from_midi` in `tools/oracle.py` remembers one note for each key, so the second note-off stops it with `KeyError: 64`. No earlier fixture has such a place. The Mozart has none.
+
+**Proposal.** `notes_from_midi` keeps a list for each key, and the first struck is the first to end. Two lines change:
+
+```
+open_notes.setdefault(msg.note, []).append((now, msg.velocity))
+start, velocity = open_notes[msg.note].pop(0)
+```
+
+**Tried on a copy, outside the repository.** The Bach passes every check of the oracle. The other 536 fixtures give the same results as before. Three deliberate errors in that E4 (one of the two missing, one with a wrong key, one released on a wrong key) are still caught.
+
+**What stays as it is.** The compiler and the sound do not change. The known limit of 0.8 holds: when the hands release a shared key at different times, the first to let go ends the sound.
+
+**Needs Marshall's approval**, because it changes a verification tool.
