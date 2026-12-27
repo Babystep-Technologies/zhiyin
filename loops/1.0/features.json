@@ -1,0 +1,134 @@
+{
+  "version": "1.0",
+  "status": "draft",
+  "rules": "Agents may change only `passes` and `evidence`. Everything else changes only in a commit marked approved-by: Marshall.",
+  "features": [
+    {
+      "id": "F83",
+      "title": "Beams (D1); the oracle works out the beams of every fixture; one selftest case",
+      "fixtures": [
+        "065a",
+        "065b",
+        "065c",
+        "065d",
+        "065e",
+        "065f",
+        "065g",
+        "065h",
+        "065i",
+        "065j",
+        "065k",
+        "065l",
+        "065m",
+        "065n",
+        "000-harness-broken-beams"
+      ],
+      "depends_on": [],
+      "passes": false,
+      "evidence": ""
+    },
+    {
+      "id": "F84",
+      "title": "The final barline (D2); the oracle checks it on every fixture",
+      "fixtures": [],
+      "depends_on": [
+        "F83"
+      ],
+      "passes": false,
+      "evidence": ""
+    },
+    {
+      "id": "F85",
+      "title": "The version line (D4, D12)",
+      "fixtures": [
+        "066a",
+        "066b",
+        "066c",
+        "066-E0122-newer",
+        "066-E0122-older",
+        "066-E0122-number",
+        "066-E0122-first",
+        "066-E0203",
+        "066-E0201"
+      ],
+      "depends_on": [],
+      "passes": false,
+      "evidence": ""
+    },
+    {
+      "id": "F86",
+      "title": "The Minuet in G, complete",
+      "fixtures": [
+        "067a"
+      ],
+      "depends_on": [
+        "F84"
+      ],
+      "passes": false,
+      "evidence": ""
+    },
+    {
+      "id": "F87",
+      "title": "Invention No. 1, complete",
+      "fixtures": [
+        "068a"
+      ],
+      "depends_on": [
+        "F84"
+      ],
+      "passes": false,
+      "evidence": ""
+    },
+    {
+      "id": "F88",
+      "title": "Every error with an example (D8)",
+      "fixtures": [],
+      "depends_on": [
+        "F85"
+      ],
+      "passes": false,
+      "evidence": ""
+    },
+    {
+      "id": "F89",
+      "title": "The language reference (D5, D7)",
+      "fixtures": [],
+      "depends_on": [
+        "F88"
+      ],
+      "passes": false,
+      "evidence": ""
+    },
+    {
+      "id": "F90",
+      "title": "The conformance suite (D9)",
+      "fixtures": [],
+      "depends_on": [
+        "F89"
+      ],
+      "passes": false,
+      "evidence": ""
+    },
+    {
+      "id": "F91",
+      "title": "Playground for 1.0 (D10), browser tests P61 to P64; tools/verify.py requires them",
+      "fixtures": [],
+      "depends_on": [
+        "F87"
+      ],
+      "passes": false,
+      "evidence": ""
+    },
+    {
+      "id": "F92",
+      "title": "Release (D11): README, versions, a green dry run",
+      "fixtures": [],
+      "depends_on": [
+        "F90",
+        "F91"
+      ],
+      "passes": false,
+      "evidence": ""
+    }
+  ]
+}
