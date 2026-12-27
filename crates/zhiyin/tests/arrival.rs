@@ -19,7 +19,7 @@ fn error(source: &str) -> (u32, String) {
 
 #[test]
 fn both_hands_grow_to_ff_and_start_again_at_p() {
-    let piano = "part pno piano\npno.rh: cresc { C5/2 D } ff | p E5/1\npno.lh: C3/2 D | E3/1\n";
+    let piano = "part pno piano\npno.rh: cresc { C5/2 D } ff | p E5/1\npno.lh: cresc { C3/2 D } ff | p E3/1\n";
     let both = [80, 96, 52, 80, 96, 52];
     let got: Vec<u8> = loudness(piano).iter().map(|n| n.1).collect();
     assert_eq!(got, both);
@@ -27,8 +27,8 @@ fn both_hands_grow_to_ff_and_start_again_at_p() {
 
 #[test]
 fn one_hand_may_stay_where_the_hairpin_arrived() {
-    // `p:rh` is for the right hand alone, so the left hand stays at `ff`.
-    let piano = "part pno piano\npno.rh: cresc { C5/2 D } ff | p:rh E5/1\npno.lh: C3/2 D | E3/1\n";
+    // A dynamic is for the hand that writes it (0.11, Q10), so the left hand stays at `ff`.
+    let piano = "part pno piano\npno.rh: cresc { C5/2 D } ff | p E5/1\npno.lh: cresc { C3/2 D } ff | E3/1\n";
     let got: Vec<u8> = loudness(piano).iter().map(|n| n.1).collect();
     assert_eq!(got, [80, 96, 52, 80, 96, 112]);
 }
@@ -52,10 +52,14 @@ fn the_next_hairpin_starts_from_the_second_dynamic() {
 }
 
 #[test]
-fn a_hairpin_for_both_hands_does_not_arrive_for_one() {
-    let piano = "part pno piano\npno.rh: cresc { C5/1 } ff:rh | p D5/1\npno.lh: C3/1 | D3/1\n";
-    let message = "this hairpin is for both hands, so it cannot arrive at `ff:rh`";
-    assert_eq!(error(piano), (24, message.into()));
+fn the_hand_may_be_said_or_not() {
+    // `p:rh` on the right hand's line says what `p` says there (0.11, Q10).
+    let piano = |p: &str, cresc: &str| {
+        loudness(&format!(
+            "part pno piano\npno.rh: {p} {cresc} {{ C5/2 D }} | E5/1\npno.lh: C3/2 D | E3/1\n"
+        ))
+    };
+    assert_eq!(piano("p", "cresc"), piano("p:rh", "cresc:rh"));
 }
 
 #[test]

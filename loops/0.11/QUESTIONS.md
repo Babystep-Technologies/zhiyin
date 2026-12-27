@@ -1,6 +1,6 @@
 # Questions for 0.11
 
-Q1 to Q8 answered on 2026-12-27. The contract follows each answer. (First drafted for 1.0. Its questions about the line `zhiyin 1.0`, the public opening and the ways to install went to the implementation plan, "1.0".)
+Q1 to Q10 answered on 2026-12-27. The contract follows each answer. (First drafted for 1.0. Its questions about the line `zhiyin 1.0`, the public opening and the ways to install went to the implementation plan, "1.0".)
 
 ## Q1 · 2026-12-27 · the edition of the two pieces
 
@@ -69,43 +69,45 @@ The contract does not say these. None of its examples depends on them, so F83 is
 2. A note that starts in one beat and ends in the next, as the second of `C/8. D/8.`. **Recommendation:** it belongs to the beat it starts in, so the two are joined.
 3. "Beats of nothing shorter or dotted" (rule 3): **Recommendation:** rests count too, so in `C/8 D E r/16 r/16` the E keeps its flag.
 
-**Answer:** open.
+**Answer:** Marshall, 2026-12-27: "approve the test changes and beam details, continue with F84". The recommendations.
 
 ## Q10 · 2026-12-27 · a dynamic belongs to the hand it is written in
 
-Marshall: "the `p` should only be for one hand, if I put `p` in `lh`, only `lh` should have the softer effect", then "and I should have the option to specify `p` in both hands too". This replaces Q1 and Q10 of 0.9 (D5 there, R26 and R27 in the spec), where a plain dynamic in either hand set both. The rule is decided. Its spelling for both hands and the changes to approved tests need approval.
+Marshall: "the `p` should only be for one hand, if I put `p` in `lh`, only `lh` should have the softer effect". Then, to a proposed `p:both`: "no, if I need p in both, I will right `p` separately in each of the lh, rh, but the compiler should be smart enough to handle the engraving for 3 different situations: `lh` only, `rh` only, and in both `lh` and `rh`, the engraving MUST follow the expectation of the musicians". This replaces Q1 and Q10 of 0.9 (D5 there), where a plain dynamic in either hand set both.
 
-**Recommendation:**
+**The rule** (R26 and R27 of the spec), for dynamics and hairpins:
 
-1. **One hand:** a plain `p` or `cresc { }` on the piano sets only the hand whose line it is in. It prints above the right hand's staff or below the left hand's, so the page shows whose it is.
-2. **Both hands:** `p:both` and `cresc:both { }`, in either line. It prints once, between the staves. The same plain dynamic in both lines at the same moment does the same, as today. `:both` is needed because the other hand may be holding a note where the dynamic starts, and then there is no place to write it there.
-3. `p:rh` and `p:lh` go on working and mean the same as `p` on that line.
-4. `p:both` on a part with one staff is E0219, as `p:rh` is.
+| Written in | Heard in | Printed |
+| --- | --- | --- |
+| the right hand | the right hand | above the upper staff |
+| the left hand | the left hand | below the lower staff |
+| both, the same at the same moment | both | once, between the staves |
+| both, different at the same moment | each its own | above, and below |
 
-The Core IR keeps its shape. A part with one staff does not change.
+`p:rh` and `p:lh` still work and mean the same as `p` on that line. The error "this hairpin is for both hands, so it cannot arrive at `ff:rh`" can no longer happen and is gone. The Core IR keeps its shape: `one_hand` is now true for every dynamic and hairpin on a piano. A part with one staff does not change.
 
-**Approved fixtures.** Seven use the old rule. Each gets `:both` where it means both hands, and **every expected note, loudness and sign stays as it is**:
+**Approved tests that change.** No expected note, loudness, sign or place changes, and no sound snapshot. What the texts said for both hands is now written in both:
 
-| Fixture | Becomes |
+| What | Change |
 | --- | --- |
-| 049d | `pno.rh: p:both C5/2 D` |
-| 049e | `pno.rh: f C5/2 mp:both D` |
-| 049i | `pno.lh: C3/2 f:both D` |
-| 050f | `pno.rh: p:both cresc:both { C5/2 D } \| f:both E5/1` |
-| 050g | `pno.rh: cresc:rh { C5/2 D } \| f:both E5/1` |
-| 051g | `cresc:both { A C6 }` |
-| 060c | `pno.rh: p:both C5/1` |
+| 049d, 060c | the left hand gains `p` |
+| 049e | the left hand gains `mp` before its second note |
+| 049i | the right hand gains `f` before its second note |
+| 050f | the left hand gains `p cresc { … } \| f` |
+| 050g | the left hand gains `f` before its second bar |
+| 051g | the left hand gains `cresc { [A3 C4] }` |
+| their Core IR snapshots, and 049h's | `one_hand`, the added dynamics, new source places |
+| the score snapshot of 049i | one `<direction>` stands earlier in the file, at the same place in the music |
+| `crates/zhiyin/tests/arrival.rs` | two texts write the hairpin in both hands; the test of the removed error is replaced by one that `p:rh` means `p` |
+| 067a, the Mozart | each dynamic and hairpin is written in both hands. Its sound and performance are the same to the byte, and its score too, but for the place of two `<direction>` lines in the file |
 
-The Mozart (067a) gets `:both` on each of its dynamics and hairpins, and sounds and prints as approved. Tests in `crates/` and `playground/tests/` that rely on the old rule change in the same way. The What's new text of 0.9 loses "for both hands of a piano"; 0.11 says the new rule.
-
-**New fixtures** (a new feature, F90, before F87), each after `part pno piano`:
+**New fixtures** (feature F90, before F84), each after `part pno piano`:
 
 | Fixture | Text | Expected |
 | --- | --- | --- |
 | 068a right hand only | `pno.rh: p C5/2 D` ⏎ `pno.lh: C3/1` | rh 52, 52; lh 80. `p` above |
 | 068b left hand only | `pno.rh: C5/1` ⏎ `pno.lh: p C3/2 D` | rh 80; lh 52, 52. `p` below the left hand |
-| 068c both, then one | `pno.rh: p:both C5/2 f D` ⏎ `pno.lh: C3/2 D` | rh 52, 96; lh 52, 52. `p` between, `f` above |
+| 068c both, then one | `pno.rh: p C5/2 f D` ⏎ `pno.lh: p C3/2 D` | rh 52, 96; lh 52, 52. One `p` between, `f` above |
 | 068d a hairpin in one hand | `pno.rh: C5/1 \| D5/1` ⏎ `pno.lh: p cresc { C3/2 D } \| f E3/1` | rh 80, 80; lh 52, 74, 96. All below the left hand |
-| 068-E0219-both | `melody: p:both C4/1` (no `part` line) | E0219 1:9 "`p:both` is for the two hands of a piano, and this line has no hands", help "write `p`" |
 
-**Answer:** open.
+**Answer:** the rule is Marshall's. The changes to approved tests: Marshall, 2026-12-27: "approve the test changes and beam details, continue with F84".

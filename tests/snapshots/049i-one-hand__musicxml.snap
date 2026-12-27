@@ -31,6 +31,7 @@ expression: xml
         <type>half</type>
         <staff>1</staff>
       </note>
+      <direction placement="below"><direction-type><dynamics><f/></dynamics></direction-type><staff>1</staff></direction>
       <note>
         <pitch><step>D</step><octave>5</octave></pitch>
         <duration>2</duration>
@@ -46,7 +47,6 @@ expression: xml
         <type>half</type>
         <staff>2</staff>
       </note>
-      <direction placement="below"><direction-type><dynamics><f/></dynamics></direction-type><staff>1</staff></direction>
       <note>
         <pitch><step>D</step><octave>3</octave></pitch>
         <duration>2</duration>

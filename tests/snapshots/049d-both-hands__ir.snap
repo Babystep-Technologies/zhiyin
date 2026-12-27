@@ -31,7 +31,8 @@ expression: ir.to_json()
           "dynamics": [
             {
               "at": "0",
-              "level": "p"
+              "level": "p",
+              "one_hand": true
             }
           ],
           "voices": [
@@ -102,6 +103,13 @@ expression: ir.to_json()
             }
           ],
           "keys": [],
+          "dynamics": [
+            {
+              "at": "0",
+              "level": "p",
+              "one_hand": true
+            }
+          ],
           "voices": [
             {
               "events": [
@@ -124,8 +132,8 @@ expression: ir.to_json()
                     }
                   },
                   "src": {
-                    "start": 40,
-                    "end": 44
+                    "start": 42,
+                    "end": 46
                   }
                 }
               ]

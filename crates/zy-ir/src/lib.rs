@@ -296,15 +296,15 @@ pub struct Staff {
     pub voices: Vec<Voice>,
 }
 
-/// How loud the music is from one place on (contract 0.9, D4, D5). On a part with two staves it
-/// sets both, unless the other staff has its own at the same moment.
+/// How loud the music is from one place on (contract 0.9, D4, D5). On a piano it is
+/// for the hand that writes it (contract 0.11, Q10), and `one_hand` says so.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Dynamic {
     /// Where an event of its staff starts, or a hairpin of its staff ends (Q14).
     #[serde(with = "time_serde")]
     pub at: Time,
     pub level: Level,
-    /// `p:rh`: for its own staff alone, on a part with two (Q10).
+    /// For its own staff alone, on a part with two: every dynamic that a `.zy` file writes there.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub one_hand: bool,
 }
@@ -351,7 +351,7 @@ impl Level {
 }
 
 /// `cresc { }` or `dim { }` (contract 0.9, D6): the music grows or fades from one place to another.
-/// On a part with two staves it is for both, unless the other staff has a hairpin that overlaps it.
+/// On a piano it is for the hand that writes it (contract 0.11, Q10), and `one_hand` says so.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Hairpin {
     #[serde(with = "time_serde")]
@@ -359,7 +359,7 @@ pub struct Hairpin {
     #[serde(with = "time_serde")]
     pub to: Time,
     pub kind: HairpinKind,
-    /// `cresc:rh { }`: for its own staff alone, on a part with two (Q10).
+    /// For its own staff alone, on a part with two: every hairpin that a `.zy` file writes there.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub one_hand: bool,
     /// `cresc { … } ff | p`: the dynamic it arrives at, when another one starts right where it ends

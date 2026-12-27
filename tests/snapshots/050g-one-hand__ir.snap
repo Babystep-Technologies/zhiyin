@@ -40,7 +40,8 @@ expression: ir.to_json()
           "dynamics": [
             {
               "at": "1",
-              "level": "f"
+              "level": "f",
+              "one_hand": true
             }
           ],
           "hairpins": [
@@ -151,6 +152,13 @@ expression: ir.to_json()
             }
           ],
           "keys": [],
+          "dynamics": [
+            {
+              "at": "1",
+              "level": "f",
+              "one_hand": true
+            }
+          ],
           "voices": [
             {
               "events": [
@@ -196,8 +204,8 @@ expression: ir.to_json()
                     }
                   },
                   "src": {
-                    "start": 67,
-                    "end": 71
+                    "start": 69,
+                    "end": 73
                   }
                 }
               ]

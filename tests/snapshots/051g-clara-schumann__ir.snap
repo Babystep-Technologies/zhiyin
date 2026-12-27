@@ -50,7 +50,8 @@ expression: ir.to_json()
             {
               "from": "5/4",
               "to": "11/8",
-              "kind": "cresc"
+              "kind": "cresc",
+              "one_hand": true
             }
           ],
           "slurs": [
@@ -520,6 +521,14 @@ expression: ir.to_json()
               }
             }
           ],
+          "hairpins": [
+            {
+              "from": "5/4",
+              "to": "11/8",
+              "kind": "cresc",
+              "one_hand": true
+            }
+          ],
           "voices": [
             {
               "events": [
@@ -893,8 +902,8 @@ expression: ir.to_json()
                     }
                   },
                   "src": {
-                    "start": 236,
-                    "end": 243
+                    "start": 244,
+                    "end": 251
                   }
                 },
                 {
@@ -927,8 +936,8 @@ expression: ir.to_json()
                     }
                   },
                   "src": {
-                    "start": 244,
-                    "end": 251
+                    "start": 254,
+                    "end": 261
                   }
                 }
               ]

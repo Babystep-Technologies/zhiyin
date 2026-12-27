@@ -15,7 +15,7 @@ export const WHATS_NEW = [
     version: "0.9",
     summary: "Expression: loud and soft, joined and short, faster and slower.",
     items: [
-      { topic: "dynamics", name: "Loud and soft", text: "p is soft and f is loud. A dynamic goes before a note and lasts until the next one, for both hands of a piano.", example: "melody: p C5/4 D E F | f G5/1" },
+      { topic: "dynamics", name: "Loud and soft", text: "p is soft and f is loud. A dynamic goes before a note and lasts until the next one. On a piano it is for the hand you write it in; write it in both for both.", example: "melody: p C5/4 D E F | f G5/1" },
       { topic: "hairpin", name: "Growing and fading", text: "cresc { } gets louder note by note, dim { } softer, up to the dynamic that follows.", example: "melody: p cresc { C5/4 D E F } | f G5/2 dim { F5/4 E } | p D5/1" },
       { topic: "slur", name: "Slur", text: "( ) joins notes in one breath. The last one lifts a little early.", example: "melody: (E5/4 D) (C5 B4) | (C5/8 D E F G5/2)" },
       { topic: "articulation", name: "Short, held, stressed", text: "' is staccato, - is tenuto, -' is portato and !accent stresses one note. They touch the note.", example: "melody: C5/4' D' E- F- | G5/4-' A-' G5/2!accent" },

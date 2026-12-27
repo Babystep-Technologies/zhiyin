@@ -2,6 +2,8 @@
 
 **Status: APPROVED at Gate A (2026-12-27).** Marshall: "approve both texts and 0.12 plan, start on the beams". Before that Marshall approved the recommendations of `QUESTIONS.md`, Q1 to Q7, and chose four pieces: "let's do Beethoven Fur Elise, Chopin Nocturne in Eb major, Bach Invention, and Mozart Sonata facil". Bach and Mozart are here. Für Elise and the Nocturne need notation planned for 0.12 and are the two pieces that version must deliver (Q8).
 
+**Revision 1 (2026-12-27), approved by Marshall:** "approve the test changes and beam details, continue with F84". (a) On a piano a dynamic or hairpin belongs to the hand that writes it, and the score shows whose it is (D8, new feature F90; the rule, its fixtures 068a to 068d and every changed test are in `QUESTIONS.md`, Q10). The Mozart text writes its dynamics in both hands. (b) Three details of the beam rules (Q9): `/32` and `/64` have beats as `/16` has; a note belongs to the beat it starts in; "nothing shorter or dotted" counts rests.
+
 **Renumbered on 2026-12-27.** This was first drafted as 1.0. Marshall: "change the version to 0.11 instead of 1.0 … all the known feature should be pre 1.0 (0.11, 0.12, etc.)". The planned versions 1.1 to 1.8 are now 0.12 to 0.19. What only makes sense at 1.0 left this contract: the line `zhiyin 1.0` and its promise, and the public release with its installing lines. Their design is kept in the implementation plan, "1.0".
 
 **Process:** the same loop as 0.1 to 0.10: a contract approved by Marshall (Gate A), one feature per session checked by `./verify`, an independent evaluation, then `VERIFY.md` and Gate B. Scope: "0.11" of the implementation plan. **Gate A approves F83 to F89 in full, the change to every approved score snapshot (D3), and the changes to tests and tools listed in section 6.**
@@ -35,6 +37,7 @@ Everything in the plan's 0.12 to 0.19, in particular two voices, tuplets, pedal 
 | D5 | The two pieces (Q1, Q2, Q4) | Section 6 has their text and where each comes from. The notes, lengths, ornaments and small notes are the printed edition's. The Mozart has the dynamics of its 1878 edition, all of them and no others: Marshall asked for "more dynamics in the piece". The Bach has none, as it has none in print. No slurs, staccato dots or fingers. Nothing is copied from an encoding with a licence of its own: such files were only compared with |
 | D6 | The errors | `spec/errors.md`: every code the compiler can give, with an example, its message and its help. A test fails if a code is missing or an example gives anything else. Marshall reads this list once, as the plan's "pass over error messages"; each wording they change is a revision of this contract. The texts in `spec/` are under CC BY 4.0, said in `spec/LICENSE`; the code and the fixtures stay MIT (Q5) |
 | D7 | Playground | The heading says 0.11; What's new gains a 0.11 section. Old versions stay at their addresses, and old share links open as before |
+| D8 | One hand or both (Q10) | A dynamic or hairpin is for the hand whose line it is in. In the right hand only, it prints above the upper staff; in the left hand only, below the lower staff; the same in both at one moment, once, between the staves |
 
 **The beam rules (D1).** They choose what most editions do and always let the reader see the beat.
 
@@ -55,6 +58,7 @@ Everything in the plan's 0.12 to 0.19, in particular two voices, tuplets, pedal 
 | F87 | Mozart, Sonata K. 545, first movement | `067a` | F84 |
 | F88 | Every error with an example (D6) | a test over `spec/errors.md` | F85 |
 | F89 | Playground for 0.11 (D7); `tools/verify.py` requires the new tests | P61 to P64 | F87 |
+| F90 | A dynamic belongs to the hand that writes it (D8); built after F83 | `068a` to `068d`, and the changed tests of Q10 | F83 |
 
 ## 6. Expected results (approved)
 
@@ -123,39 +127,39 @@ tempo 132
 part pno piano
 block 1..8 {
   pno.rh: p C5/2 E/4 G | B4/4. C5/16 D C/4 r | A5/2 G/4 C6 | G5 F/8!tr E/16 F E/4 r | A4/8 B/16 C5 D E F G A G F E D C B4 A | G/8 A/16 B C5 D E F G F E D C B4 A G | F/8 G/16 A B C5 D E F E D C B4 A G F | E/8 F/16 G A B C5 D E D C B4 A G F E
-  pno.lh: C4/8 G E G C G E G | D G F G C G E G | C A4 F A C4 G E G | B3 G4 D G C G E G | F/4 r r [F3 C4] | [E3 C4] r r [E3 C4] | [D3 C4] r r [D3 B3] | [C3 C4] r r [C3 E]
+  pno.lh: p C4/8 G E G C G E G | D G F G C G E G | C A4 F A C4 G E G | B3 G4 D G C G E G | F/4 r r [F3 C4] | [E3 C4] r r [E3 C4] | [D3 C4] r r [D3 B3] | [C3 C4] r r [C3 E]
 }
 block 9..16 {
-  pno.rh: cresc { D4/8 E/16 F G A B C#5 D A4 B C5 D E F G | A B C6 B5 A G F E F G A G F E D C } | f B4/8 G5 E C D G E C | D/4 [B4 D5 G] G4 r | r/1 | D6/8 B5 G/4. A/16 B A/8 G | G/8.!tr F#/16 F/4 r/2 | D6/8 B5 G/4. A/16 B A/8 G
-  pno.lh: [F3 A]/1 | F/4. G/8 A/4. F#/8 | G2/16 B D3 G G2 C3 E G G2 B D3 G G2 C3 E G | G2/4 G3 G2 r | p C#4/16 D C D C D C D C= D C D C D C D | B3 D4 B3 D4 B3 D4 B3 D4 B3 D4 B3 D4 B3 D4 B3 D4 | C D B3 D4 A3 D4 B3 D4 C D B3 D4 C D A3 D4 | B3 D4 B3 D4 B3 D4 B3 D4 B3 D4 B3 D4 B3 D4 B3 D4
+  pno.rh: cresc { D4/8 E/16 F G A B C#5 D A4 B C5 D E F G | A B C6 B5 A G F E F G A G F E D C } | f B4/8 G5 E C D G E C | D/4 [B4 D5 G] G4 r | p r/1 | D6/8 B5 G/4. A/16 B A/8 G | G/8.!tr F#/16 F/4 r/2 | D6/8 B5 G/4. A/16 B A/8 G
+  pno.lh: cresc { [F3 A]/1 | F/4. G/8 A/4. F#/8 } | f G2/16 B D3 G G2 C3 E G G2 B D3 G G2 C3 E G | G2/4 G3 G2 r | p C#4/16 D C D C D C D C= D C D C D C D | B3 D4 B3 D4 B3 D4 B3 D4 B3 D4 B3 D4 B3 D4 B3 D4 | C D B3 D4 A3 D4 B3 D4 C D B3 D4 C D A3 D4 | B3 D4 B3 D4 B3 D4 B3 D4 B3 D4 B3 D4 B3 D4 B3 D4
 }
 block 17..25 {
   pno.rh: G5/8.!tr F#/16 F/4 r/2 | D6/4 r/16 D B5 G E/4 r/16 E G E | C6/4 r/16 C A5 F# D/4 r/16 D F D | B5/4 r/16 B G E C/4 r/16 C E C | A5/4 r/16 A F# D B4/4 r/16 G5 D B4 | cresc { A/2 B/16 C5/8. D#/16 E/8. | G#/16 A/8.~ A/8 B/32 A G A C6/8 A5 C6 A5 | B G D6/2 C/16 B5 A G | A5/1!tr }
-  pno.lh: C4/16 D B3 D4 A3 D4 B3 D4 C D B3 D4 C D A3 D4 | r B3 D4 G B/4 r/16 C4 E G C5/4 | r/16 A3 C4 F# A/4 r/16 B3 D4 F B/4 | r/16 G3 B E4 G/4 r/16 A3 C4 E A/4 | r/16 F#3 A D4 F#/4 r/16 G3 B D4 G/4 | [C E]/8 [C E] [C E] [C E] [C E] [C E] [C E] [C E] | [C E] [C E] [C E] [C E] [C E] [C E] [C E] [C E] | D/16 B4 G B D4 B4 G B D4 B4 G B D4 B4 G B | D4/16 C5 F#4 C5 D4 C5 F4 C5 D4 C5 F4 C5 D4 C5 F4 C5
+  pno.lh: C4/16 D B3 D4 A3 D4 B3 D4 C D B3 D4 C D A3 D4 | r B3 D4 G B/4 r/16 C4 E G C5/4 | r/16 A3 C4 F# A/4 r/16 B3 D4 F B/4 | r/16 G3 B E4 G/4 r/16 A3 C4 E A/4 | r/16 F#3 A D4 F#/4 r/16 G3 B D4 G/4 | cresc { [C E]/8 [C E] [C E] [C E] [C E] [C E] [C E] [C E] | [C E] [C E] [C E] [C E] [C E] [C E] [C E] [C E] | D/16 B4 G B D4 B4 G B D4 B4 G B D4 B4 G B | D4/16 C5 F#4 C5 D4 C5 F4 C5 D4 C5 F4 C5 D4 C5 F4 C5 }
 }
 block 26..32 {
   pno.rh: f G5/4 G/16 D G B D6 B5 G B C6 A5 F# A | G/4 G4/16 D G B D5 B4 G B C5 A4 F# A | G/4 [D5 B5] [B4 G5] r | f G4 G5/16 D G Bb D6 B5 G B C6 A5 F# A | G/4 G4/16 D G Bb D5 B4 G B C5 A4 F# A | G/4 r r/16 G5 Bb A G F E D | C#/4 r r/16 C#6 E D C Bb5 A G
-  pno.lh: [G4 B]/4 r r [D4 A C5] | [G4 B] r r [D3 A C4] | [G3 B] [G2 G3] [G2 G3] r | [G2 G3] r r [D4 A C5] | [G4 Bb] r r [D3 A C4] | r/16 G2 A Bb C3 D E F# G/4 r | r/16 A2 B C#3 D E F# G# A/4 r
+  pno.lh: f [G4 B]/4 r r [D4 A C5] | [G4 B] r r [D3 A C4] | [G3 B] [G2 G3] [G2 G3] r | f [G2 G3] r r [D4 A C5] | [G4 Bb] r r [D3 A C4] | r/16 G2 A Bb C3 D E F# G/4 r | r/16 A2 B C#3 D E F# G# A/4 r
 }
 block 33..41 {
   pno.rh: F5/4 D/16 A4 D5 F A F D F G E C# E | D/4 D4/16 A3 D4 F A F D F G E C# E | r D E F G A B C#5 D/4 r | r/16 B4 C5 D E F# G# A B/4 r | r/16 A E6 D C B5 A G F/4 r | r/16 G D6 C B5 A G F E/4 r | r/16 F C6 B5 A G F E D/4 r | r/16 E B A G# F E D dim { C/4 r | r/16 Bb4 D5 C B4 A G F E F G A B C5 D E }
-  pno.lh: [D2 D3]/4 r r [A E4 G] | [D F] r r [A2 E3 G] | [D F] r r/16 D4 F E D C B3 A | G#/4 r r/16 G B A G F E D | C/4 r r/16 D4 A G F E D C | B3/4 r r/16 C4 G F E D C B3 | A/4 r r/16 B F4 E D C B3 A | G#/4 r r/16 A C4 B3 A G= F E | D3/2 [C G Bb]
+  pno.lh: [D2 D3]/4 r r [A E4 G] | [D F] r r [A2 E3 G] | [D F] r r/16 D4 F E D C B3 A | G#/4 r r/16 G B A G F E D | C/4 r r/16 D4 A G F E D C | B3/4 r r/16 C4 G F E D C B3 | A/4 r r/16 B F4 E D C B3 A | G#/4 r dim { r/16 A C4 B3 A G= F E | D3/2 [C G Bb] }
 }
 block 42..48 {
   pno.rh: p F5/2 A/4 C6 | E5/4. F/16 G F/4 r | D6/2 C/4 F | C Bb5/8!tr A/16 B A/4 r | D/8 E/16 F G A Bb C6 D C B5 A G F E D | C/8 D/16 E F G A Bb C6 B5 A G F E D C | Bb4/8 C5/16 D E F G A Bb A G F E D C B4
-  pno.lh: F4/8 C5 A4 C5 F4 C5 A4 C5 | G4 C5 Bb4 C5 F4 C5 A4 C5 | F4 D5 Bb4 D5 F4 C5 A4 C5 | E4 C5 G4 C5 F4 C5 A4 C5 | Bb4/4 r r [Bb3 F4] | [A3 F4] r r [A3 F4] | [G3 F4] r r [G3 E4]
+  pno.lh: p F4/8 C5 A4 C5 F4 C5 A4 C5 | G4 C5 Bb4 C5 F4 C5 A4 C5 | F4 D5 Bb4 D5 F4 C5 A4 C5 | E4 C5 G4 C5 F4 C5 A4 C5 | Bb4/4 r r [Bb3 F4] | [A3 F4] r r [A3 F4] | [G3 F4] r r [G3 E4]
 }
 block 49..56 {
   pno.rh: A4/8 Bb/16 C5 D E F G A G F E D C B4 A | A5/4 r r [C5 A5] | [C5 G] r r [C G] | [C F] r r [B4 F5] | [C E] r r [C E] | cresc { D/16 D4 E F G A B C#5 D A4 B C5 D E F G | A B C6 B5 A G F E F G A G F E D C } | f B4/8 G5 E C D G E C
-  pno.lh: [F3 F4]/4 r r/2 | F3/8 G/16 A Bb C4 D E F E D C B3 A G F | E/8 F/16 G A B C4 D E D C B3 A G F E | D/8 E/16 F G A B C4 D C B3 A G F E D | C/8 D/16 E F G A B C4 B3 A G F E D C | [F A]/1 | F/4. G/8 A/4. F#/8 | G2/16 B D3 G G2 C3 E G G2 B D3 G G2 C3 E G
+  pno.lh: [F3 F4]/4 r r/2 | F3/8 G/16 A Bb C4 D E F E D C B3 A G F | E/8 F/16 G A B C4 D E D C B3 A G F E | D/8 E/16 F G A B C4 D C B3 A G F E D | C/8 D/16 E F G A B C4 B3 A G F E D C | cresc { [F A]/1 | F/4. G/8 A/4. F#/8 } | f G2/16 B D3 G G2 C3 E G G2 B D3 G G2 C3 E G
 }
 block 57..64 {
-  pno.rh: D5/4 [B4 D5 G] G4 r | r/1 | G5/8 E C/4. D/16 E D/8 C | C/8.!tr B4/16 B/4 r/2 | G5/8 E C/4. D/16 E D/8 C | C/8.!tr B4/16 B/4 r/2 | G5/4 r/16 G E C A4/4 r/16 A C5 A4 | F5/4 r/16 F D B4 G/4 r/16 G5 B G
+  pno.rh: D5/4 [B4 D5 G] G4 r | p r/1 | G5/8 E C/4. D/16 E D/8 C | C/8.!tr B4/16 B/4 r/2 | G5/8 E C/4. D/16 E D/8 C | C/8.!tr B4/16 B/4 r/2 | G5/4 r/16 G E C A4/4 r/16 A C5 A4 | F5/4 r/16 F D B4 G/4 r/16 G5 B G
   pno.lh: G2/4 G3 G2 r | p F#4/16 G F G F G F G F= G F G F G F G | E G E G E G E G E G E G E G E G | F G E G D G E G F G E G F G D G | E G E G E G E G E G E G E G E G | F G E G D G E G F G E G F G D G | r E3 G C4 E/4 r/16 F3 A C4 F/4 | r/16 D3 F B D4/4 r/16 E3 G B E4/4
 }
 block 65..73 {
   pno.rh: E6/4 r/16 E C A5 F/4 r/16 F A F | D6/4 r/16 D B5 G E/4 r/16 C6 G5 E | D/2 cresc { C#/16 D/8. C/16 D/8. | A/2 G#/16 A/8. G/16 A/8. | G/8 A/16 B C6 D E D C B5 A G F E D C | D/1!tr } | f C/4 C/16 G4 C5 E G E C E F D B4 D5 | C/4 C4/16 G3 C4 E G E C E F D B3 D4 | C4/4 [E5 G C6] C5 r
-  pno.lh: r/16 C4 E A C5/4 r/16 D4 F A D5/4 | r/16 B3 D4 G B/4 r/16 C4 E G C5/4 | r/8 [F4 A] [F A] [F A] [F A] [F A] [F A] [F A] | r [F#3 C4 Eb] [F3 C4 E] [F3 C4 E] [F3 C4 E] [F3 C4 E] [F3 C4 E] [F3 C4 E] | G3/16 E4 C E G3 E4 C E G3 E4 C E G3 E4 C E | G3 F4 B3 F4 G3 F4 B3 F4 G3 F4 B3 F4 G3 F4 B3 F4 | [C E]/4 r r [G3 D4 F] | [C E] r r [G2 D3 F] | [C3 E]/4 [C C4] [C2 C3] r
+  pno.lh: r/16 C4 E A C5/4 r/16 D4 F A D5/4 | r/16 B3 D4 G B/4 r/16 C4 E G C5/4 | r/8 [F4 A] [F A] [F A] cresc { [F A] [F A] [F A] [F A] | r [F#3 C4 Eb] [F3 C4 E] [F3 C4 E] [F3 C4 E] [F3 C4 E] [F3 C4 E] [F3 C4 E] | G3/16 E4 C E G3 E4 C E G3 E4 C E G3 E4 C E | G3 F4 B3 F4 G3 F4 B3 F4 G3 F4 B3 F4 G3 F4 B3 F4 } | f [C E]/4 r r [G3 D4 F] | [C E] r r [G2 D3 F] | [C3 E]/4 [C C4] [C2 C3] r
 }
 ```
 
@@ -167,6 +171,7 @@ block 65..73 {
 | `003c`, `012-length-leading-zero`, `036-E0103-chord-length` and their snapshots | "tuplets arrive in 1.1" | "tuplets arrive in 0.12" |
 | `018-E0208-hidden`, `020-E0208-hidden-length` and their snapshots | "hidden rests arrive in 1.1" | "hidden rests arrive in 0.12" |
 | `046-E0325`, `056-E0325-finger` and their snapshots | "fingering for the violin comes after 1.0" (the guitar in 056) | "fingering for the violin comes in a later version" |
+| 049d, 049e, 049i, 050f, 050g, 051g, 060c, their snapshots, 049h's, `crates/zhiyin/tests/arrival.rs` | one dynamic for both hands | written in both hands (Q10). No expected note, loudness or sign changes |
 | `tools/oracle.py` | does not read beams or barlines | works out both by itself and compares; reads `expected.beams` |
 | `tools/verify.py` | browser tests to P60; 16 selftest checks | to P64; 17 checks |
 | `spec/grammar-and-core-ir.md`, `spec/cli.md` | up to 0.10 | D1, D2 and D4 |
@@ -186,4 +191,4 @@ What's new for 0.11, summary "Scores now have beams and a final barline, as in p
 
 ## 7. Done means
 
-F83 to F89 pass `./verify` with evidence; the evaluator's findings are fixed or accepted by Marshall; `VERIFY.md` is written; Marshall finds both scores right against the editions, apart from the differences listed in section 6, and the performances musical, and completes `VERIFY.md` at Gate B; the version is set to 0.11.0 in the same commit as their approval, the playground builds to `/v0.11/`, and the tag `v0.11.0` is made when Marshall asks.
+F83 to F90 pass `./verify` with evidence; the evaluator's findings are fixed or accepted by Marshall; `VERIFY.md` is written; Marshall finds both scores right against the editions, apart from the differences listed in section 6, and the performances musical, and completes `VERIFY.md` at Gate B; the version is set to 0.11.0 in the same commit as their approval, the playground builds to `/v0.11/`, and the tag `v0.11.0` is made when Marshall asks.

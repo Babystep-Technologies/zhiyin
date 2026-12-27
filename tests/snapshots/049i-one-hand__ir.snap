@@ -33,6 +33,11 @@ expression: ir.to_json()
               "at": "0",
               "level": "p",
               "one_hand": true
+            },
+            {
+              "at": "1/2",
+              "level": "f",
+              "one_hand": true
             }
           ],
           "voices": [
@@ -80,8 +85,8 @@ expression: ir.to_json()
                     }
                   },
                   "src": {
-                    "start": 33,
-                    "end": 34
+                    "start": 35,
+                    "end": 36
                   }
                 }
               ]
@@ -106,7 +111,8 @@ expression: ir.to_json()
           "dynamics": [
             {
               "at": "1/2",
-              "level": "f"
+              "level": "f",
+              "one_hand": true
             }
           ],
           "voices": [
@@ -131,8 +137,8 @@ expression: ir.to_json()
                     }
                   },
                   "src": {
-                    "start": 43,
-                    "end": 47
+                    "start": 45,
+                    "end": 49
                   }
                 },
                 {
@@ -154,8 +160,8 @@ expression: ir.to_json()
                     }
                   },
                   "src": {
-                    "start": 50,
-                    "end": 51
+                    "start": 52,
+                    "end": 53
                   }
                 }
               ]

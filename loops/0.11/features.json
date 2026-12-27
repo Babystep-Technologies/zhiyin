@@ -28,6 +28,21 @@
       "evidence": "verify PASS 7717/7717 at 9f5dfe6; selftest 17/17"
     },
     {
+      "id": "F90",
+      "title": "A dynamic belongs to the hand that writes it, and the score shows whose it is (D8)",
+      "fixtures": [
+        "068a",
+        "068b",
+        "068c",
+        "068d"
+      ],
+      "depends_on": [
+        "F83"
+      ],
+      "passes": false,
+      "evidence": ""
+    },
+    {
       "id": "F84",
       "title": "The final barline (D2); the oracle checks it on every fixture",
       "fixtures": [],

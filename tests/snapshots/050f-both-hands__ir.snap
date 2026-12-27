@@ -40,18 +40,21 @@ expression: ir.to_json()
           "dynamics": [
             {
               "at": "0",
-              "level": "p"
+              "level": "p",
+              "one_hand": true
             },
             {
               "at": "1",
-              "level": "f"
+              "level": "f",
+              "one_hand": true
             }
           ],
           "hairpins": [
             {
               "from": "0",
               "to": "1",
-              "kind": "cresc"
+              "kind": "cresc",
+              "one_hand": true
             }
           ],
           "voices": [
@@ -154,6 +157,26 @@ expression: ir.to_json()
             }
           ],
           "keys": [],
+          "dynamics": [
+            {
+              "at": "0",
+              "level": "p",
+              "one_hand": true
+            },
+            {
+              "at": "1",
+              "level": "f",
+              "one_hand": true
+            }
+          ],
+          "hairpins": [
+            {
+              "from": "0",
+              "to": "1",
+              "kind": "cresc",
+              "one_hand": true
+            }
+          ],
           "voices": [
             {
               "events": [
@@ -176,8 +199,8 @@ expression: ir.to_json()
                     }
                   },
                   "src": {
-                    "start": 59,
-                    "end": 63
+                    "start": 69,
+                    "end": 73
                   }
                 },
                 {
@@ -199,8 +222,8 @@ expression: ir.to_json()
                     }
                   },
                   "src": {
-                    "start": 64,
-                    "end": 65
+                    "start": 74,
+                    "end": 75
                   }
                 },
                 {
@@ -222,8 +245,8 @@ expression: ir.to_json()
                     }
                   },
                   "src": {
-                    "start": 66,
-                    "end": 67
+                    "start": 76,
+                    "end": 77
                   }
                 },
                 {
@@ -245,8 +268,8 @@ expression: ir.to_json()
                     }
                   },
                   "src": {
-                    "start": 68,
-                    "end": 69
+                    "start": 78,
+                    "end": 79
                   }
                 },
                 {
@@ -268,8 +291,8 @@ expression: ir.to_json()
                     }
                   },
                   "src": {
-                    "start": 72,
-                    "end": 76
+                    "start": 86,
+                    "end": 90
                   }
                 }
               ]

@@ -348,14 +348,13 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                                 dynamics[k].pop();
                                 let h = &mut hairpins[k][n];
                                 h.arrives = Some(end.level);
-                                diags.extend(other_hands(source, end, h));
                                 arrivals.push((k, n, end.span));
                             }
                         }
                         dynamics[k].push(Dynamic {
                             at: now,
                             level: d.level,
-                            one_hand: d.hand.is_some(),
+                            one_hand: parts[k].two_staff,
                         });
                     }
                     let (n, octave, (base, dots)) = match item {
@@ -874,13 +873,12 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                         from: first.1,
                         to: last.2,
                         kind: h.kind,
-                        one_hand: h.hand.is_some(),
+                        one_hand: parts[k].two_staff,
                         arrives: h.arrives.as_ref().map(|d| d.level),
                     };
                     if let Some(d) = &h.arrives {
                         let word = d.level.as_str();
-                        let wrong = wrong_hand(source, word, d.hand, d.span, &parts[k]);
-                        diags.extend(wrong.or_else(|| other_hands(source, d, &hairpin)));
+                        diags.extend(wrong_hand(source, word, d.hand, d.span, &parts[k]));
                         arrivals.push((k, hairpins[k].len(), d.span));
                     }
                     hairpins[k].push(hairpin);
@@ -896,7 +894,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                     dynamics[k].push(Dynamic {
                         at: last.2,
                         level: d.level,
-                        one_hand: d.hand.is_some(),
+                        one_hand: parts[k].two_staff,
                     });
                     line_ends[k] = Some(d);
                 }
@@ -1402,20 +1400,6 @@ fn wrong_hand(
         return None;
     };
     Some(error(source, "E0219", at, message, Some(help)))
-}
-
-/// E0219: `cresc { … } ff:rh | p`. The hairpin arrives there with every hand it is for; after
-/// `cresc:rh { … }` the hand may be said again or not (0.10, D3).
-fn other_hands(source: &str, d: &DynamicSyntax, hairpin: &Hairpin) -> Option<Diagnostic> {
-    let hand = d.hand.filter(|_| !hairpin.one_hand)?;
-    let word = d.level.as_str();
-    Some(error(
-        source,
-        "E0219",
-        d.span,
-        format!("this hairpin is for both hands, so it cannot arrive at `{word}:{hand}`"),
-        Some(format!("write `{word}`")),
-    ))
 }
 
 /// E0219: the first of two dynamics after hairpin `n` of a staff is not the way it goes (0.10, D3).
