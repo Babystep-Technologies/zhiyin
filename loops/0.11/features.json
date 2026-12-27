@@ -119,8 +119,8 @@
       "depends_on": [
         "F87"
       ],
-      "passes": false,
-      "evidence": ""
+      "passes": true,
+      "evidence": "verify PASS 8352/8352 at a95ad2b; selftest 17/17"
     }
   ]
 }
