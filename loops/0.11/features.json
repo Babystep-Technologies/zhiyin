@@ -79,30 +79,6 @@
     },
     {
       "id": "F88",
-      "title": "Beethoven, Ecossaise WoO 23, complete",
-      "fixtures": [
-        "068a"
-      ],
-      "depends_on": [
-        "F84"
-      ],
-      "passes": false,
-      "evidence": ""
-    },
-    {
-      "id": "F89",
-      "title": "Chopin, Prelude Op. 28 No. 5, complete",
-      "fixtures": [
-        "069a"
-      ],
-      "depends_on": [
-        "F84"
-      ],
-      "passes": false,
-      "evidence": ""
-    },
-    {
-      "id": "F90",
       "title": "Every error with an example (D6)",
       "fixtures": [],
       "depends_on": [
@@ -112,11 +88,11 @@
       "evidence": ""
     },
     {
-      "id": "F91",
+      "id": "F89",
       "title": "Playground for 0.11 (D7), browser tests P61 to P64; tools/verify.py requires them",
       "fixtures": [],
       "depends_on": [
-        "F89"
+        "F87"
       ],
       "passes": false,
       "evidence": ""

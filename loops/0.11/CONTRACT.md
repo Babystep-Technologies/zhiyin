@@ -1,28 +1,28 @@
-# Version 0.11 contract: beams, and four complete pieces
+# Version 0.11 contract: beams, and two complete pieces
 
-**Status: DRAFT for Gate A (2026-12-27).** Nothing here is built. Marshall approved the recommendations of `QUESTIONS.md`, Q1 to Q7, and asked for one free, complete piece each by Bach, Chopin, Mozart and Beethoven. Those four pieces and their text (section 6) are what is left to approve.
+**Status: DRAFT for Gate A (2026-12-27).** Nothing here is built. Marshall approved the recommendations of `QUESTIONS.md`, Q1 to Q7, and chose four pieces: "let's do Beethoven Fur Elise, Chopin Nocturne in Eb major, Bach Invention, and Mozart Sonata facil". Bach and Mozart are here. Für Elise and the Nocturne need notation planned for 0.12 and are proposed as that version's pieces (Q8). What is left to approve: the text of the two pieces (section 6), and Q8.
 
 **Renumbered on 2026-12-27.** This was first drafted as 1.0. Marshall: "change the version to 0.11 instead of 1.0 … all the known feature should be pre 1.0 (0.11, 0.12, etc.)". The planned versions 1.1 to 1.8 are now 0.12 to 0.19. What only makes sense at 1.0 left this contract: the line `zhiyin 1.0` and its promise, and the public release with its installing lines. Their design is kept in the implementation plan, "1.0".
 
-**Process:** the same loop as 0.1 to 0.10: a contract approved by Marshall (Gate A), one feature per session checked by `./verify`, an independent evaluation, then `VERIFY.md` and Gate B. Scope: "0.11" of the implementation plan. **Gate A approves F83 to F91 in full, the change to every approved score snapshot (D3), and the changes to tests and tools listed in section 6.**
+**Process:** the same loop as 0.1 to 0.10: a contract approved by Marshall (Gate A), one feature per session checked by `./verify`, an independent evaluation, then `VERIFY.md` and Gate B. Scope: "0.11" of the implementation plan. **Gate A approves F83 to F89 in full, the change to every approved score snapshot (D3), and the changes to tests and tools listed in section 6.**
 
 ## 1. Goal
 
-Four complete pieces, by Bach, Mozart, Beethoven and Chopin, look like a printed edition and sound played. Every error of the compiler is written down with an example.
+Two complete pieces, Bach's Invention No. 1 and the first movement of Mozart's Sonata K. 545, look like a printed edition and sound played. Every error of the compiler is written down with an example.
 
-**What a trial showed (December 27).** All four pieces already compile with 0.10, with no new syntax. Their scores do not look like an edition for one reason: **zhiyin draws no beams**, so every eighth and sixteenth has a flag of its own. The plan says zhiyin decides beaming; no version ever listed it. The last barline is also a plain one. With beams and a final barline added by a script, Verovio drew them close to the printed pages.
+**What a trial showed (December 27).** Both pieces already compile with 0.10, with no new syntax. Their scores do not look like an edition for one reason: **zhiyin draws no beams**, so every eighth and sixteenth has a flag of its own. The plan says zhiyin decides beaming; no version ever listed it. The last barline is also a plain one. With beams and a final barline added by a script, Verovio drew them close to the printed pages.
 
 ## 2. In scope
 
 - **Beams** (D1) and the **final barline** (D2).
 - **The new version numbers** in the compiler's messages (D4).
-- **The four pieces**, note for note against a free edition (D5).
+- **The two pieces**, note for note against a free edition (D5).
 - **Every error with an example** (D6).
 - **Playground** for 0.11 (D7).
 
 ## 3. Out of scope (later versions)
 
-Everything in the plan's 0.12 to 0.19, in particular two voices, tuplets and pedal (0.12), repeat signs (0.13, Q2), the formatter and click-to-source (0.16). The version line, the stability promise, the public release, the installing lines, the announcement, the language reference and the conformance suite (1.0, Q7). Also: clef changes (Q4); short first bars, the arpeggio sign and notes after a trill, which the pieces would use (section 6); a `composer` line; choosing beams by hand; beams across a barline or between staves; stem directions, which Verovio chooses; the tutorial and the website; the lossless syntax tree and lasting note IDs (Q6).
+Everything in the plan's 0.12 to 0.19, in particular two voices, tuplets, pedal and free bars, and with them Für Elise and the Nocturne in E flat (0.12, Q8), repeat signs (0.13, Q2), the formatter and click-to-source (0.16). The version line, the stability promise, the public release, the installing lines, the announcement, the language reference and the conformance suite (1.0, Q7). Also: clef changes (Q4); notes after a trill, which the Mozart would use (section 6); a `composer` line; choosing beams by hand; beams across a barline or between staves; stem directions, which Verovio chooses; the tutorial and the website; the lossless syntax tree and lasting note IDs (Q6).
 
 ## 4. Decisions
 
@@ -32,7 +32,7 @@ Everything in the plan's 0.12 to 0.19, in particular two voices, tuplets and ped
 | D2 | The final barline | The last bar of every piece ends with a thin and a thick line, on every part |
 | D3 | Approved scores change | D2 changes all 280 score snapshots, and D1 those with short notes that join (at most 42). A script compares each old and new snapshot: they may differ only by added `<beam>` and `<barline>` elements. Its result goes in the commit |
 | D4 | Version numbers in messages | Tuplets and hidden rests "arrive in 0.12" instead of 1.1. Fingering for other instruments has no version yet, so "comes after 1.0" becomes "comes in a later version". Nothing else in a message changes |
-| D5 | The four pieces (Q1, Q2, Q4) | Section 6 has their text and where each comes from. The notes, lengths, ornaments and small notes are the printed edition's. Beethoven also has the edition's slurs, dots and dynamics; the other three have none, because the sources differ or an editor added them. Nothing is copied from an encoding with a licence of its own: such files were only compared with |
+| D5 | The two pieces (Q1, Q2, Q4) | Section 6 has their text and where each comes from. The notes, lengths, ornaments and small notes are the printed edition's. No slurs, dynamics or fingers, because the sources differ or an editor added them. Nothing is copied from an encoding with a licence of its own: such files were only compared with |
 | D6 | The errors | `spec/errors.md`: every code the compiler can give, with an example, its message and its help. A test fails if a code is missing or an example gives anything else. Marshall reads this list once, as the plan's "pass over error messages"; each wording they change is a revision of this contract. The texts in `spec/` are under CC BY 4.0, said in `spec/LICENSE`; the code and the fixtures stay MIT (Q5) |
 | D7 | Playground | The heading says 0.11; What's new gains a 0.11 section. Old versions stay at their addresses, and old share links open as before |
 
@@ -53,10 +53,8 @@ Everything in the plan's 0.12 to 0.19, in particular two voices, tuplets and ped
 | F85 | Version numbers in messages (D4) | the seven changed fixtures of section 6 | none |
 | F86 | Bach, Invention No. 1 | `066a` | F84 |
 | F87 | Mozart, Sonata K. 545, first movement | `067a` | F84 |
-| F88 | Beethoven, Ecossaise WoO 23 | `068a` | F84 |
-| F89 | Chopin, Prelude Op. 28 No. 5 | `069a` | F84 |
-| F90 | Every error with an example (D6) | a test over `spec/errors.md` | F85 |
-| F91 | Playground for 0.11 (D7); `tools/verify.py` requires the new tests | P61 to P64 | F89 |
+| F88 | Every error with an example (D6) | a test over `spec/errors.md` | F85 |
+| F89 | Playground for 0.11 (D7); `tools/verify.py` requires the new tests | P61 to P64 | F87 |
 
 ## 6. Expected results (to be approved)
 
@@ -83,7 +81,7 @@ A new file, `expected.beams`, has one line for each bar and staff. Square bracke
 
 Selftest: `000-harness-broken-beams` is 065a with a beam across the middle of the bar. `./verify --selftest` must catch it (17 checks).
 
-### 066 to 069, the four pieces (F86 to F89)
+### 066 and 067, the two pieces (F86, F87)
 
 `expected.notes` is written from the editions below, not from the compiler's output. Each fixture also has `expected.beams`. Each half is written once, without repeat signs (Q2). Marshall compares each score with its edition at Gate B, and listens.
 
@@ -91,15 +89,11 @@ Selftest: `000-harness-broken-beams` is 065a with a beam across the middle of th
 | --- | --- | --- | --- |
 | 066a | Bach, Invention No. 1, BWV 772, 22 bars | Bach-Gesellschaft, through two encodings | All 458 notes agree with the Humdrum encoding in pitch, place and length. The ornaments are those of the Mutopia encoding |
 | 067a | Mozart, Sonata K. 545, first movement, 73 bars | Breitkopf & Härtel, *Mozarts Werke*, series 20 no. 15, 1878 | 1,277 of 1,278 notes agree with the Humdrum encoding; the other, G sharp in bar 23, is as the print has it. The small notes and bars 31 and 32, where the encodings differ, follow the print |
-| 068a | Beethoven, Ecossaise in G, WoO 23, 16 bars and the upbeat | Breitkopf & Härtel, *Beethovens Werke*, series 25 no. 306 | Typed from the scan, engraved and compared by eye. No second encoding was found |
-| 069a | Chopin, Prelude Op. 28 No. 5, 39 bars | Universal Edition 348, for the one note in doubt | All 458 notes agree with the Humdrum encoding. The Mutopia encoding has C where the print has B, in bar 21 |
 
 **Where the score will differ from the print, because the language cannot write it yet:**
 
-- **Beethoven:** the upbeat is a full bar that starts with rests, so his bar 1 is numbered 2. Wedges are dots. The original for military band is lost; this is the piano version the old complete edition prints.
 - **Mozart:** the left hand stays in the bass clef. The two small notes that end the trills of bars 25 and 70 are missing.
 - **Bach:** ledger lines instead of a change of clef.
-- **Chopin:** no pedal (0.12), no arpeggio sign on the chord of bar 38, and no second stems on the inner melody of the right hand. Its notes are all there.
 
 **066a**
 
@@ -169,54 +163,6 @@ block 73..73 {
 }
 ```
 
-**068a**
-
-```
-title "Ecossaise in G, WoO 23"
-time 2/4
-tempo "Allegro"
-key G major
-part pno piano
-block 1..9 {
-  pno.rh: p r/4. (B4/16 C5 | D5/8) B4' A' G' | F' (E5/4 D/8) | A4' B' C5' D' | A4 A#/4 (B/16 C5 | D/8') B4' A' G' | F' (E5/4 D/8) | A4' B' C5' D' | G4 r r f (A/16 B
-  pno.lh: r/2 | G3/8 [B3 D4] q q | D3 [A3 C4] q q | D3 [F3 C4] q q | G3 [C4 D4] q [B3 D4] | G3 [B3 D4] q q | D3 [A3 C4] q q | D3 [F3 C4] q q | [G3 B3] D3 G2 r
-}
-block 10..17 {
-  pno.rh: [A4 C5]/8) [A4 C5]' [A4 C5]' [A4 C5]' | ([A4 C5]/16 D5 C B4) A/8 A/16 B | [A4 C5]/8 q q q | ([A4 C5]/16 D5 C B4) A/8 A/16 B | [A4 C5]/8 dim { ([A4 C5]/4 [G4 B4]/8') } | [G4 E5] dim { ([G4 E5]/4 [G4 D5]/8') } | p A4' B' C5' D' | G4 r r r
-  pno.lh: D2/8' D3' F2' F3' | A2' A3' D3' D4' | D2' D3' F2' F3' | A2' A3' D3' D4' | [F3 D4] ([F3 D4]/4 [G3 D4]/8') | [C3 C4] [C3 C4]/4 [B2 B3]/8 | D3' [F3 C4]' D3' [F3 C4]' | [G3 B3] D3 G2 r
-}
-```
-
-**069a**
-
-```
-title "Prelude, Op. 28 No. 5"
-time 3/8
-tempo 104
-key D major
-part pno piano
-block 1..8 {
-  pno.rh: B4/16 A C4 B4 E5 A4 | C4 Bb4 E5 A4 C4 B=4 | E5 A4 C4 Bb4 E5 A4 | C4 B4 E5 A4 C4 F | D A3 A# B [C4 F] E | D D5 F4 A [G# C5] B4 | E A E# F [G# C5] B4 | A E5 E4 A [D# C=5] B4
-  pno.lh: r/8 G3/16 A2 G3 E4 | G3 A2 G3 E4 G3 A2 | G3 E4 G3 A2 G3 E4 | G3 A2 G3 E4 G3 A | D2 F3 G G2 A G3 | F B2 D4 F3 E D4 | C A3 D4 D3 E D4 | C C= F3 A2 B A3
-}
-block 9..16 {
-  pno.rh: B3/16 E4 C= E [D# G] F | E E5 G4 B [A# D5] C | B4 F G B [A# D5] C | B4 B5 G# D C B4 | A# F5 B4 G#5 E#4 A#5 | A#4 F5 B4 G#5 E#4 A#5 | A#4 F5 B4 G#5 E#4 A#5 | A#4 F5 B4 G#5 E#4 A5
-  pno.lh: G3/16 E2 A A3 B2 A3 | G E E4 G3 F E4 | D B2 E3 E4 F3 E4 | D E#3 B G#4 C D | C F3 D4 B2 C4 C3 | F2 C4 D B2 C4 C3 | F2 C4 D B2 C4 C3 | F2 C4 D B2 C4 C3
-}
-block 17..24 {
-  pno.rh: F5/16 F4 C B4 E5 A4 | C4 Bb4 E5 A4 C4 B=4 | E5 A4 C4 Bb4 E5 A4 | C4 B4 E5 A4 C4 F | D A3 A# B [C4 G] F | D D5 F4 A [G# C=5] B4 | E A F= A [G# C=5] B4 | A E5 E4 F [D# C=5] B4
-  pno.lh: F2/16 A3 G A2 G3 E4 | G3 A2 G3 E4 G3 A2 | G3 E4 G3 A2 G3 E4 | G3 A2 G3 E4 G3 A | D2 F3 G G2 A A3 | F B2 D4 F=3 E D4 | C= A3 D4 D3 E D4 | C C= F3 A2 B A3
-}
-block 25..32 {
-  pno.rh: B3/16 E4 C= E [D# G] F | E E5 G4 B [A# D5] C | B4 F G B [A# D5] C | B4 B5 G# D C B4 | A D5 G4 E5 C4 F5 | F4 D5 G4 E5 C4 F5 | F4 D5 G4 E5 C4 F5 | F4 D5 G4 E5 C4 F5
-  pno.lh: G3/16 E2 A A3 B2 A3 | G E E4 G3 F E4 | D B2 E3 E4 F3 E4 | D E#3 B G#4 C D | F3 D4 Bb3 G2 A3 A2 | D A3 Bb G2 A3 A2 | D A3 Bb G2 A3 A2 | D A3 Bb G2 A3 A2
-}
-block 33..39 {
-  pno.rh: F4/16 D5 D4 Bb4 D5 A4 | D G D5 F4 D Bb4 | D5 A4 D G D5 F4 | D Bb4 D5 A4 D D5 | F6/8 r r | [G4 E5 A] r r | [F4 D5 F] r r!fermata
-  pno.lh: D2/16 A A3 A2 D A | A3 A2 D A A3 A2 | D A A3 A2 D A | A3 A2 D A A3 A2 | D/8 r r | [A E3 C4] r r | acciaccatura { D2 } [D3 A D4] r r!fermata
-}
-```
-
 ### Changed expectations (approved by this contract)
 
 | What | Before | After |
@@ -231,7 +177,7 @@ block 33..39 {
 
 Every sound and Core IR snapshot, and every other diagnostics snapshot, stays as it is.
 
-### Playground browser tests (F91)
+### Playground browser tests (F89)
 
 | # | Steps | Expected |
 | --- | --- | --- |
@@ -244,4 +190,4 @@ What's new for 0.11, summary "Scores now have beams and a final barline, as in p
 
 ## 7. Done means
 
-F83 to F91 pass `./verify` with evidence; the evaluator's findings are fixed or accepted by Marshall; `VERIFY.md` is written; Marshall finds all four scores right against the editions, apart from the differences listed in section 6, and the performances musical, and completes `VERIFY.md` at Gate B; the version is set to 0.11.0 in the same commit as their approval, the playground builds to `/v0.11/`, and the tag `v0.11.0` is made when Marshall asks.
+F83 to F89 pass `./verify` with evidence; the evaluator's findings are fixed or accepted by Marshall; `VERIFY.md` is written; Marshall finds both scores right against the editions, apart from the differences listed in section 6, and the performances musical, and completes `VERIFY.md` at Gate B; the version is set to 0.11.0 in the same commit as their approval, the playground builds to `/v0.11/`, and the tag `v0.11.0` is made when Marshall asks.

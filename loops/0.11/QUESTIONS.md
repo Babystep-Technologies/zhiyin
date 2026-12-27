@@ -1,18 +1,18 @@
 # Questions for 0.11
 
-All answered on 2026-12-27. The draft contract follows each answer. (First drafted for 1.0. Its questions about the line `zhiyin 1.0`, the public opening and the ways to install went to the implementation plan, "1.0".)
+Q1 to Q7 answered on 2026-12-27; Q8 is open. The draft contract follows each answer. (First drafted for 1.0. Its questions about the line `zhiyin 1.0`, the public opening and the ways to install went to the implementation plan, "1.0".)
 
 ## Q1 · 2026-12-27 · the edition of the two pieces
 
 The plan asks that both "match the edition", and names none. The text in the draft was typed from memory. **Recommendation:** you name the edition you own or trust and check the two scores against it, and I correct the text before any feature is built. For Bach the Bach-Gesellschaft edition is old enough to be free to use. If you have no edition at hand, may I download one to compare with? The one encoding found so far (Mutopia) has a share-alike licence, so I would compare with it and copy nothing.
 
-**Answer:** Marshall, 2026-12-27: "approve all recommendations, find free full classical pieces - one from Bach, Chopin, Mozart, Beethoven". The pieces are now Bach's Invention No. 1, the first movement of Mozart's K. 545, Beethoven's Ecossaise WoO 23 and Chopin's Prelude Op. 28 No. 5, each checked against a free edition (contract, section 6). The Minuet in G, by Petzold, is no longer among them.
+**Answer:** Marshall, 2026-12-27: "approve all recommendations, find free full classical pieces - one from Bach, Chopin, Mozart, Beethoven". First answer: the Invention No. 1, K. 545 (first movement), Beethoven's Ecossaise WoO 23 and Chopin's Prelude Op. 28 No. 5. The same day Marshall chose better-known ones: "let's do Beethoven Fur Elise, Chopin Nocturne in Eb major, Bach Invention, and Mozart Sonata facil". The Minuet in G, by Petzold, is no longer among them.
 
 ## Q2 · 2026-12-27 · the Minuet's repeats
 
 Printed, each half of the Minuet is repeated, and repeat signs arrive in 0.13. **Recommendation:** 0.11 has the 32 bars, each half once, without the signs; 0.13 adds them. The other choice is to move plain repeat signs into 0.11.
 
-**Answer:** The recommendation. (For the four pieces it means each half once, without repeat signs, which come in 0.13.)
+**Answer:** The recommendation. (For the pieces it means each half once, without repeat signs, which come in 0.13.)
 
 ## Q3 · 2026-12-27 · how eighths are beamed
 
@@ -43,3 +43,20 @@ The plan's "Built to evolve" lists a lossless syntax tree and note IDs that last
 They were planned for a 1.0 that came next. Now eight versions of new syntax come before it, and each would have to update both. **Recommendation:** move F89 and F90 to 1.0, and keep F88 (every error with an example), which helps at once. The draft still has all three, because taking work out is your choice. The other choice is to keep them: tests would hold them in step with the compiler, at some cost in every version.
 
 **Answer:** The recommendation. (The reference and the conformance suite move to 1.0; every error with an example stays.)
+
+## Q8 · 2026-12-27 · when Für Elise and the Nocturne come
+
+Neither can be written completely today.
+
+| | Für Elise, WoO 59 | Nocturne in E flat, Op. 9 No. 2 |
+| --- | --- | --- |
+| Triplets and other tuplets | five bars of sixteenth triplets | bars 16, 18, 24 and 29 |
+| Two voices in one hand | no | the left hand of bars 31 and 33 |
+| A bar in free time | no | the cadenza, bar 32 |
+| Pedal | yes | in nearly every bar; it sounds dry without |
+
+All of this is what the plan already gives 0.12. Three things stay approximate even then: the upbeat is a full bar that starts with rests, the repeats of Für Elise come in 0.13, and small notes that end a trill have no version yet.
+
+**Recommendation:** 0.11 has Bach and Mozart; Für Elise and the Nocturne are the two pieces that 0.12 must deliver. The other choices: move only tuplets into 0.11, which brings Für Elise (without pedal) but not the Nocturne; or join 0.11 and 0.12, which brings all four at once, much later.
+
+**Answer:** open.
