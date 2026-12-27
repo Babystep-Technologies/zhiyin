@@ -177,3 +177,24 @@ start, velocity = open_notes[msg.note].pop(0)
 **No change recommended:** E10 (the slider at its very end leaves nothing to play). E11 (gaps in the tests) is closed by the new tests, except that no selftest breaks the final barline or the hand of a dynamic; adding two cases changes `tools/verify.py`. **Recommendation:** add them.
 
 **Answer (Marshall, 2026-12-27):** "approve all". Revision 4 of the contract. A click in the source and a scroll there are told apart by whether the box scrolls while the pointer is down.
+
+## Q16: `pp` sounds like another instrument
+
+**Marshall, at Gate B (2026-12-27),** with `pno.lh: pp C4/8 G E G C G E G`: "when I put `pp` the sound doesn't become softer, it just almost different instrument. Make sure that it's still the same instrument, but sound softer. The `p, pp, ppp` / `f, ff, fff` should have consistency".
+
+**Cause.** The piano of GeneralUser GS has a layer for each range of loudness. The softest, below 50, opens its filter wide, and a rule in the file (a modulator) closes it again the softer the note is. `rustysynth` leaves those rules out. So `pp` (40) and `ppp` (30) had the bright overtones of `fff`, and `p` (52) did not. In the bass, where a performance is softer, `p` had the fault too.
+
+**Change.** `crates/zy-synth/src/voicing.rs` writes that rule out as plain settings, one for each loudness, before `rustysynth` reads the file. The loudness numbers of R26, the MIDI files and the scores stay as they are, and there is no new dependency. The guitar, violin, cello and flute do not jump and do not change.
+
+**Measured** on that line: the overtones between 3.2 and 6.4 kHz, in dB against the whole sound.
+
+| | ppp | pp | p | mp | mf | f | ff | fff |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| before | -18 | -18 | -40 | -35 | -30 | -25 | -19 | -18 |
+| after | -48 | -45 | -40 | -35 | -30 | -25 | -19 | -18 |
+
+`crates/zy-synth/tests/dynamics.rs` checks five notes from C2 to C6 at all eight dynamics: each step is louder and never duller. It failed before the change.
+
+**Known limit.** Above C6 the soft notes of this sound file lose more than elsewhere: C7 in `ppp` is 20 dB below `mf`, where C4 is 16 below.
+
+**Answer:** waiting for Marshall's ear.

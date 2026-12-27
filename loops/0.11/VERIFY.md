@@ -30,6 +30,16 @@ pno.lh: p C3/2 D | mf C3/2!sfz D | E/1!sfz
 - [ ] Bar 2: one `sfz` between the staves with one `mf`, then one above the right hand
 - [ ] Bar 3: `sfz` below the left hand
 
+The eight dynamics, softest first (Q16). Each bar is louder than the one before, and all are the same piano.
+
+```
+part pno piano
+pno.rh: r/1 | r | r | r | r | r | r | r
+pno.lh: ppp C4/8 G E G C G E G | pp C G E G C G E G | p C G E G C G E G | mp C G E G C G E G | mf C G E G C G E G | f C G E G C G E G | ff C G E G C G E G | fff C G E G C G E G
+```
+
+- [ ] It is one instrument from `ppp` to `fff`
+
 ## 4. The two pieces
 
 Paste the text of `tests/fixtures/066a-bach-invention-1/input.zy`, then of `tests/fixtures/067a-mozart-k545/input.zy`. Compare each with your edition; the differences we know of are in section 6 of the contract. Listen to each to the end.

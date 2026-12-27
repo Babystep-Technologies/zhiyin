@@ -5,8 +5,10 @@
 //! WebAssembly, so a piece sounds the same in both (D20).
 
 use rustysynth::{MidiFile, MidiFileSequencer, SoundFont, Synthesizer, SynthesizerSettings};
-use std::io::Cursor;
+use std::io::{Cursor, Read};
 use std::sync::Arc;
+
+mod voicing;
 
 /// Samples per second, left and right.
 pub const RATE: u32 = 44_100;
@@ -23,7 +25,10 @@ pub struct Audio {
 
 /// Renders the MIDI file with the SoundFont: as long as the file plus the release tail.
 pub fn render(soundfont: &[u8], midi: &[u8]) -> Result<Audio, String> {
-    let font = SoundFont::new(&mut Cursor::new(soundfont))
+    // The same file, but for the presets whose loudness layers are written out.
+    let (old, new) = voicing::layers_written_out(soundfont).unwrap_or_default();
+    let (before, after) = (&soundfont[..old.start], &soundfont[old.end..]);
+    let font = SoundFont::new(&mut before.chain(&*new).chain(after))
         .map_err(|e| format!("the sound file is not a SoundFont: {e}"))?;
     let settings = SynthesizerSettings::new(RATE as i32);
     let synth = Synthesizer::new(&Arc::new(font), &settings)
