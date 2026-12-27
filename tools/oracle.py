@@ -30,6 +30,7 @@ import re
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
+from collections import Counter
 from fractions import Fraction
 from pathlib import Path
 
@@ -1226,15 +1227,21 @@ def check_reader(fixture: Path, out: Path) -> dict:
     if sound_ends != score_ends:
         problems.append(f"the MIDI file ends at {sound_ends} but the score ends at {score_ends}")
 
-    for r in exp_rests:
+    pools = {}
+    for staff in {r["staff"] for r in exp_rests}:
         # The sound has one track per part, so for a staff of a two-staff part, first take away
         # the notes the other staff of that part is expected to play (contract 0.5, D3).
-        pool = [n for n in midi if n["staff"] == part_of(r["staff"])]
-        for e in expected:
-            if part_of(e["staff"]) == part_of(r["staff"]) and e["staff"] != r["staff"]:
-                gone = {"staff": part_of(e["staff"]), "start": e["start"], "length": e["length"], "key": midi_of(*e["pitch"])}
-                if gone in pool:
-                    pool.remove(gone)
+        as_heard = lambda n: (n["start"], n["length"], n["key"])
+        others = Counter((e["start"], e["length"], midi_of(*e["pitch"])) for e in expected if part_of(e["staff"]) == part_of(staff) and e["staff"] != staff)
+        pools[staff] = []
+        for n in midi:
+            if n["staff"] == part_of(staff):
+                if others[as_heard(n)] > 0:
+                    others[as_heard(n)] -= 1
+                else:
+                    pools[staff].append(n)
+    for r in exp_rests:
+        pool = pools[r["staff"]]
         # Grace notes before the beat after a rest take their time from its end (contract 0.7, D6).
         borrowed = [g["start"] for g in got if g.get("before_beat") and g["staff"] == r["staff"] and r["start"] < g["start"] < r["start"] + r["length"]]
         silent_until = min(borrowed, default=r["start"] + r["length"])

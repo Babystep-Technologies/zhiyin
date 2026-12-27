@@ -30,6 +30,7 @@ from __future__ import annotations
 import contextlib
 import datetime as dt
 import filecmp
+import functools
 import io
 import json
 import multiprocessing
@@ -228,7 +229,7 @@ def check_sound_wav(d: Path, out: Path, wav: bytes) -> dict:
         tempos = oracle.performed_tempos(out / "score.musicxml", oracle.has_final_rit(d))
     except Exception as e:  # noqa: BLE001
         return {"layer": layer, "ok": False, "detail": f"cannot read the sound: {e}"}
-    seconds = lambda whole: oracle.seconds_at(tempos, whole)
+    seconds = functools.cache(lambda whole: oracle.seconds_at(tempos, whole))  # asked for every rest and note
     notes = oracle.load_expected(d / "expected.notes")
     rests = oracle.load_expected_rests(d / "expected.rests") if (d / "expected.rests").exists() else []
     # A note softer than `mf` (80) may be as much quieter as its loudness number says: a sound's
