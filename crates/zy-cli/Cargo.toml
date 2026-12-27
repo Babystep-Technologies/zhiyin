@@ -1,9 +1,10 @@
 [package]
-name = "zy-cli"
-description = "The zy command"
+name = "zhiyin"
+description = "A text language for music: one .zy file becomes a score and a performance"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
+license.workspace = true
 rust-version.workspace = true
 repository = "https://github.com/Babystep-Technologies/zhiyin"
 
@@ -12,7 +13,7 @@ name = "zy"
 path = "src/main.rs"
 
 [dependencies]
-zhiyin = { path = "../zhiyin" }
+zhiyin = { path = "../zhiyin", package = "zhiyin-compiler" }
 zy-synth = { path = "../zy-synth" }
 
 # The one program that is packaged for people to install (see dist-workspace.toml).

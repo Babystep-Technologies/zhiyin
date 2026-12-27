@@ -39,8 +39,8 @@ Write the question to `loops/<version>/QUESTIONS.md`, commit, push, and end the 
 | `crates/zy-ir` | Core IR types and invariants (`validate`) |
 | `crates/zy-musicxml` | Score reading: Core IR to MusicXML |
 | `crates/zy-midi` | Sound reading: Core IR to MIDI (960 ticks per quarter) |
-| `crates/zhiyin` | `compile(source)`, the public entry point; snapshot tests |
-| `crates/zy-cli` | `zy build <input> --out <dir>` |
+| `crates/zhiyin` | `compile(source)`, the public entry point; snapshot tests (package `zhiyin-compiler`, `zhiyin` in code) |
+| `crates/zy-cli` | The `zy` command (package `zhiyin`): `zy build <input> --out <dir>` and the others |
 | `tests/fixtures/` | One folder per fixture; `.selftest` marks deliberately broken ones |
 | `tests/snapshots/` | Approved snapshots |
 | `tools/` | `verify.py`, `oracle.py` (independent checks), `protect.py` (approvals) |

@@ -6,4 +6,8 @@ A text language for music. One `.zy` source file compiles to an engraved score (
 melody: C4/4 D E F
 ```
 
-Status: pre-release (0.x), private until 1.0. Work is organised in versions; each version's contract and progress live in `loops/<version>/`.
+Status: pre-release (0.x). Work is organised in versions; each version's contract and progress live in `loops/<version>/`.
+
+## Licence
+
+MIT, see [LICENSE](LICENSE). The libraries inside `zy` and their licences are in [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt), and the sounds in [NOTICE](NOTICE).

@@ -1,6 +1,6 @@
 [toolchain]
 # The sandbox cannot download toolchains, so this follows the installed stable.
-# Cargo.toml sets the minimum (rust-version = "1.97"); CI pins 1.97.0.
+# Cargo.toml sets the minimum (rust-version = "1.97"); CI uses stable too.
 channel = "stable"
 components = ["clippy", "rustfmt"]
 # The playground build of compile() (zy-wasm, F12).

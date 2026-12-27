@@ -286,6 +286,14 @@ dependencies = [
 name = "zhiyin"
 version = "0.10.0"
 dependencies = [
+ "zhiyin-compiler",
+ "zy-synth",
+]
+
+[[package]]
+name = "zhiyin-compiler"
+version = "0.10.0"
+dependencies = [
  "insta",
  "serde",
  "serde_json",
@@ -299,14 +307,6 @@ name = "zmij"
 version = "1.0.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b"
-
-[[package]]
-name = "zy-cli"
-version = "0.10.0"
-dependencies = [
- "zhiyin",
- "zy-synth",
-]
 
 [[package]]
 name = "zy-ir"
@@ -347,7 +347,7 @@ version = "0.10.0"
 dependencies = [
  "serde",
  "serde_json",
- "zhiyin",
+ "zhiyin-compiler",
  "zy-ir",
  "zy-midi",
 ]

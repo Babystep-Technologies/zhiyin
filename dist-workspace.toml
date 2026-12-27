@@ -20,5 +20,7 @@ install-updater = false
 dispatch-releases = true
 # Pull requests do not run it.
 pr-run-mode = "skip"
-# The credits for the sounds and the synthesizer go in every package.
-include = ["NOTICE"]
+# The licences and credits go in every package (LICENSE and README.md go by themselves).
+include = ["NOTICE", "THIRD-PARTY-LICENSES.txt"]
+# A package is released only when these tests pass.
+global-artifacts-jobs = ["./test-packages"]

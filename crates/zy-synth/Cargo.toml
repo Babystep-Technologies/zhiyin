@@ -4,6 +4,7 @@ description = "MIDI and a SoundFont to sound: samples, WAV files, and the browse
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
+license.workspace = true
 rust-version.workspace = true
 
 [lib]

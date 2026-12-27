@@ -1,0 +1,100 @@
+# Part of the Release workflow: installs the Windows package on a Windows machine and checks that
+# it makes the same files as the Linux package from every fixture (0.10, Q23). A real release is
+# published only when this passes.
+name: test-packages
+
+on:
+  workflow_call:
+    inputs:
+      plan:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: The licence texts are up to date
+        run: python3 tools/licences.py --check
+      - uses: actions/download-artifact@v8
+        with:
+          name: cargo-dist-cache
+          path: ~/.cargo/bin/
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: artifacts-*
+          path: target/distrib/
+          merge-multiple: true
+      - name: Make the installers
+        run: |
+          chmod +x ~/.cargo/bin/dist
+          dist build --artifacts=global
+      - name: Build every fixture with the Linux package
+        run: |
+          mkdir linux
+          tar xf target/distrib/zhiyin-x86_64-unknown-linux-gnu.tar.xz -C linux --strip-components 1
+          test -s linux/LICENSE && test -s linux/NOTICE && test -s linux/THIRD-PARTY-LICENSES.txt
+          python3 tools/package_outputs.py run linux/zy expected
+      - uses: actions/upload-artifact@v7
+        with:
+          name: test-expected
+          path: expected/
+      - uses: actions/upload-artifact@v7
+        with:
+          name: test-installers
+          path: |
+            target/distrib/*-installer.ps1
+            target/distrib/*windows*.zip
+
+  windows:
+    needs: linux
+    runs-on: windows-latest
+    steps:
+      - name: Keep the line endings of the fixtures
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: test-installers
+          path: serve
+      - uses: actions/download-artifact@v8
+        with:
+          name: test-expected
+          path: expected
+      - name: Install with the PowerShell installer
+        shell: pwsh
+        run: |
+          $server = Start-Process python -ArgumentList '-m','http.server','4391','--bind','127.0.0.1','--directory','serve' -PassThru
+          Start-Sleep 3
+          $env:ZHIYIN_DOWNLOAD_URL = 'http://127.0.0.1:4391'
+          # Windows PowerShell, which every Windows computer has.
+          powershell -NoProfile -ExecutionPolicy Bypass -File serve/zhiyin-installer.ps1
+          $code = $LASTEXITCODE
+          Stop-Process $server
+          if ($code -ne 0) { exit $code }
+      - name: The installed program runs
+        shell: pwsh
+        run: |
+          $zy = "$HOME/.cargo/bin/zy.exe"
+          & $zy --version
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          # Notepad ends its lines with CR LF.
+          [IO.File]::WriteAllText("$PWD/piece.zy", "tempo 90`r`nmelody: C4/4 D E F`r`n")
+          & $zy piece.zy
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          if (-not ((Test-Path piece.mid) -and (Test-Path piece.musicxml))) { exit 1 }
+      - name: The same files as the Linux package
+        shell: pwsh
+        run: |
+          python tools/package_outputs.py run "$HOME/.cargo/bin/zy.exe" actual
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          python tools/package_outputs.py compare expected actual
+          exit $LASTEXITCODE
