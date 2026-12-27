@@ -37,3 +37,7 @@
 (2026-12-27) The independent evaluation: no blocker, 3 major and 4 minor findings and 4 notes, all of the major ones in the player (`EVALUATION.md`). Fixed at ccefa38: E01, E02, E03, E05 and E06. Marshall approved all of Q14 and Q15 (Revision 4), done at c7d39db: one `sfz` between the staves when both hands have it (069a to 069c), E04, E07, E08, E09 and two selftest cases. E10 stays as it is. Evidence: verify PASS 8418/8418 at c7d39db, selftest 19/19. Surprising: with the lid closed on battery the Mac sleeps in the middle of a run, and browser tests time out. Next: `VERIFY.md` and Gate B.
 
 (2026-12-27) Gate B, found by Marshall: `pp` and `ppp` on the piano sounded like another instrument. `rustysynth` leaves out the SoundFont's modulators, so the softest layer kept the overtones of `fff`. `crates/zy-synth/src/voicing.rs` writes them out as plain settings (Q16). Evidence: verify PASS 8418/8418, and `crates/zy-synth/tests/dynamics.rs`, which failed before. Surprising: a first measure, the middle of the partials, showed almost no difference; only the bands above 1.6 kHz did. Waiting for Marshall's ear.
+
+## Gate B · 2026-12-27 · Marshall approved 0.11
+
+"yes it sounds like one piano now, approve 0.11". The version is 0.11.0 and the playground builds to `/v0.11/`. The tag `v0.11.0`, which publishes it, waits for Marshall.

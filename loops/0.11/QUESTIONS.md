@@ -197,4 +197,4 @@ start, velocity = open_notes[msg.note].pop(0)
 
 **Known limit.** Above C6 the soft notes of this sound file lose more than elsewhere: C7 in `ppp` is 20 dB below `mf`, where C4 is 16 below.
 
-**Answer:** waiting for Marshall's ear.
+**Answer (Marshall, 2026-12-27):** "yes it sounds like one piano now, approve 0.11". Revision 5 of the contract.
