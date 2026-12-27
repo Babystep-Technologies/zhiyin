@@ -75,8 +75,8 @@
         "056-E0325-finger"
       ],
       "depends_on": [],
-      "passes": false,
-      "evidence": ""
+      "passes": true,
+      "evidence": "verify PASS 8313/8313 at 0922b6a; selftest 17/17"
     },
     {
       "id": "F86",
