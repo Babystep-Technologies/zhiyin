@@ -183,6 +183,8 @@ main {
 /* The source stays in view while a long score scrolls. */
 @media (min-width: 761px) {
   .editor { align-self: start; position: sticky; top: 3.5rem; }
+  /* As tall as the window allows, with the first problems still in view above the player. */
+  .editor textarea { height: calc(100dvh - 24rem); }
 }
 @media (max-width: 760px) {
   main { grid-template-columns: 1fr; padding: 0.5rem 1rem 1rem; }
