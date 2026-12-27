@@ -1,6 +1,6 @@
-# Version 0.11 contract: beams, and two complete pieces
+# Version 0.11 contract: beams, and four complete pieces
 
-**Status: DRAFT for Gate A (2026-12-27).** Nothing here is approved or built. The open choices are in `QUESTIONS.md`, Q1 to Q7; this draft follows the recommendation of each, except Q7.
+**Status: DRAFT for Gate A (2026-12-27).** Nothing here is built. Marshall approved the recommendations of `QUESTIONS.md`, Q1 to Q7, and asked for one free, complete piece each by Bach, Chopin, Mozart and Beethoven. Those four pieces and their text (section 6) are what is left to approve.
 
 **Renumbered on 2026-12-27.** This was first drafted as 1.0. Marshall: "change the version to 0.11 instead of 1.0 … all the known feature should be pre 1.0 (0.11, 0.12, etc.)". The planned versions 1.1 to 1.8 are now 0.12 to 0.19. What only makes sense at 1.0 left this contract: the line `zhiyin 1.0` and its promise, and the public release with its installing lines. Their design is kept in the implementation plan, "1.0".
 
@@ -8,23 +8,23 @@
 
 ## 1. Goal
 
-Two pieces, complete, look like a printed edition and sound played: the Minuet in G and Bach's Invention No. 1. The language as it stands is written down in full, and anyone can test a compiler against it.
+Four complete pieces, by Bach, Mozart, Beethoven and Chopin, look like a printed edition and sound played. Every error of the compiler is written down with an example.
 
-**What a trial showed (December 27).** Both pieces already compile with 0.10, with no new syntax. Their scores do not look like an edition for one reason: **zhiyin draws no beams**, so every eighth and sixteenth has a flag of its own. The plan says zhiyin decides beaming; no version ever listed it. The last barline is also a plain one. With the rules of D1 and D2 tried by a script on both pieces, Verovio drew them as an edition does.
+**What a trial showed (December 27).** All four pieces already compile with 0.10, with no new syntax. Their scores do not look like an edition for one reason: **zhiyin draws no beams**, so every eighth and sixteenth has a flag of its own. The plan says zhiyin decides beaming; no version ever listed it. The last barline is also a plain one. With beams and a final barline added by a script, Verovio drew them close to the printed pages.
 
 ## 2. In scope
 
 - **Beams** (D1) and the **final barline** (D2).
 - **The new version numbers** in the compiler's messages (D4).
-- **The two pieces**, note for note against an edition (D5).
-- **The language written down**: every error with an example (D6), the reference (D7), the conformance suite (D8).
-- **Playground** for 0.11 (D9).
+- **The four pieces**, note for note against a free edition (D5).
+- **Every error with an example** (D6).
+- **Playground** for 0.11 (D7).
 
 ## 3. Out of scope (later versions)
 
-Everything in the plan's 0.12 to 0.19, in particular two voices, tuplets and pedal (0.12), repeat signs (0.13, Q2), the formatter and click-to-source (0.16). The version line, the stability promise, the public release, the installing lines and the announcement (1.0). Also: clef changes (Q4); a `composer` line; choosing beams by hand; beams across a barline or between staves; stem directions, which Verovio chooses; the tutorial and the website; the lossless syntax tree and lasting note IDs (Q6).
+Everything in the plan's 0.12 to 0.19, in particular two voices, tuplets and pedal (0.12), repeat signs (0.13, Q2), the formatter and click-to-source (0.16). The version line, the stability promise, the public release, the installing lines, the announcement, the language reference and the conformance suite (1.0, Q7). Also: clef changes (Q4); short first bars, the arpeggio sign and notes after a trill, which the pieces would use (section 6); a `composer` line; choosing beams by hand; beams across a barline or between staves; stem directions, which Verovio chooses; the tutorial and the website; the lossless syntax tree and lasting note IDs (Q6).
 
-## 4. Decisions (proposed)
+## 4. Decisions
 
 | # | Decision | Proposal |
 | --- | --- | --- |
@@ -32,11 +32,9 @@ Everything in the plan's 0.12 to 0.19, in particular two voices, tuplets and ped
 | D2 | The final barline | The last bar of every piece ends with a thin and a thick line, on every part |
 | D3 | Approved scores change | D2 changes all 280 score snapshots, and D1 those with short notes that join (at most 42). A script compares each old and new snapshot: they may differ only by added `<beam>` and `<barline>` elements. Its result goes in the commit |
 | D4 | Version numbers in messages | Tuplets and hidden rests "arrive in 0.12" instead of 1.1. Fingering for other instruments has no version yet, so "comes after 1.0" becomes "comes in a later version". Nothing else in a message changes |
-| D5 | The two pieces (Q1, Q2, Q4) | Section 6 has their text. **It was typed from memory and has not been checked.** Before Gate A is complete, Marshall names the edition and the notes, ornaments and signs are corrected to it. No fingers, slurs or dynamics that are an editor's and not the composer's |
-| D6 | The errors | `spec/errors.md`: every code the compiler can give, with an example, its message and its help. A test fails if a code is missing or an example gives anything else. Marshall reads this list once, as the plan's "pass over error messages"; each wording they change is a revision of this contract |
-| D7 | The reference (Q5, Q7) | `spec/language.md`: the grammar, every rule and both readings, as they are in 0.11, with no history. Later versions update it. `spec/grammar-and-core-ir.md` stays as the design record. A test compiles every example in it |
-| D8 | The conformance suite (Q7) | The fixtures are the suite. `spec/conformance.md` explains the folders, and `tools/conformance.py <program>` tests any program that has zhiyin's `build <input> --out <dir>`: its diagnostics, and its notes read independently from its score and its sound |
-| D9 | Playground | The heading says 0.11; What's new gains a 0.11 section. Old versions stay at their addresses, and old share links open as before |
+| D5 | The four pieces (Q1, Q2, Q4) | Section 6 has their text and where each comes from. The notes, lengths, ornaments and small notes are the printed edition's. Beethoven also has the edition's slurs, dots and dynamics; the other three have none, because the sources differ or an editor added them. Nothing is copied from an encoding with a licence of its own: such files were only compared with |
+| D6 | The errors | `spec/errors.md`: every code the compiler can give, with an example, its message and its help. A test fails if a code is missing or an example gives anything else. Marshall reads this list once, as the plan's "pass over error messages"; each wording they change is a revision of this contract. The texts in `spec/` are under CC BY 4.0, said in `spec/LICENSE`; the code and the fixtures stay MIT (Q5) |
+| D7 | Playground | The heading says 0.11; What's new gains a 0.11 section. Old versions stay at their addresses, and old share links open as before |
 
 **The beam rules (D1).** They choose what most editions do and always let the reader see the beat.
 
@@ -53,12 +51,12 @@ Everything in the plan's 0.12 to 0.19, in particular two voices, tuplets and ped
 | F83 | Beams (D1); the oracle works out the beams of every fixture by itself; one selftest case | `065a` to `065n`, selftest `000-harness-broken-beams` | none |
 | F84 | The final barline (D2); the oracle checks it on every fixture | every fixture | F83 |
 | F85 | Version numbers in messages (D4) | the seven changed fixtures of section 6 | none |
-| F86 | The Minuet in G, complete | `066a` | F84 |
-| F87 | Invention No. 1, complete | `067a` | F84 |
-| F88 | Every error with an example (D6) | a test over `spec/errors.md` | F85 |
-| F89 | The language reference (D7) | a test over `spec/language.md` | F88 |
-| F90 | The conformance suite (D8) | `tools/conformance.py` passes `zy` and catches the selftest fixtures | F89 |
-| F91 | Playground for 0.11 (D9); `tools/verify.py` requires the new tests | P61 to P64 | F87 |
+| F86 | Bach, Invention No. 1 | `066a` | F84 |
+| F87 | Mozart, Sonata K. 545, first movement | `067a` | F84 |
+| F88 | Beethoven, Ecossaise WoO 23 | `068a` | F84 |
+| F89 | Chopin, Prelude Op. 28 No. 5 | `069a` | F84 |
+| F90 | Every error with an example (D6) | a test over `spec/errors.md` | F85 |
+| F91 | Playground for 0.11 (D7); `tools/verify.py` requires the new tests | P61 to P64 | F89 |
 
 ## 6. Expected results (to be approved)
 
@@ -85,51 +83,37 @@ A new file, `expected.beams`, has one line for each bar and staff. Square bracke
 
 Selftest: `000-harness-broken-beams` is 065a with a beam across the middle of the bar. `./verify --selftest` must catch it (17 checks).
 
-### 066 and 067, the two pieces (F86, F87)
+### 066 to 069, the four pieces (F86 to F89)
 
-**Unchecked: typed from memory.** `expected.notes` will be the corrected text, note by note, written from the edition and not from the compiler's output. Least sure: the left hand of the Minuet's bars 25 to 29; in the Invention, the right hand of bars 11 and 12, and which notes have ornaments.
+`expected.notes` is written from the editions below, not from the compiler's output. Each fixture also has `expected.beams`. Each half is written once, without repeat signs (Q2). Marshall compares each score with its edition at Gate B, and listens.
 
-**066a**, Minuet in G (Petzold, long given to Bach), 32 bars, each half once (Q2):
+| Fixture | Piece | Edition followed | How the text was checked |
+| --- | --- | --- | --- |
+| 066a | Bach, Invention No. 1, BWV 772, 22 bars | Bach-Gesellschaft, through two encodings | All 458 notes agree with the Humdrum encoding in pitch, place and length. The ornaments are those of the Mutopia encoding |
+| 067a | Mozart, Sonata K. 545, first movement, 73 bars | Breitkopf & Härtel, *Mozarts Werke*, series 20 no. 15, 1878 | 1,277 of 1,278 notes agree with the Humdrum encoding; the other, G sharp in bar 23, is as the print has it. The small notes and bars 31 and 32, where the encodings differ, follow the print |
+| 068a | Beethoven, Ecossaise in G, WoO 23, 16 bars and the upbeat | Breitkopf & Härtel, *Beethovens Werke*, series 25 no. 306 | Typed from the scan, engraved and compared by eye. No second encoding was found |
+| 069a | Chopin, Prelude Op. 28 No. 5, 39 bars | Universal Edition 348, for the one note in doubt | All 458 notes agree with the Humdrum encoding. The Mutopia encoding has C where the print has B, in bar 21 |
 
-```
-title "Minuet in G"
-time 3/4
-tempo 112
-key G major
-final-rit on
-part pno piano
-block 1..8 {
-  pno.rh: D5/4 G4/8 A B C5 | D5/4 G4 G4 | E5/4 C5/8 D E F | G5/4 G4 G4 | C5/4 D/8 C B4 A | B4/4 C5/8 B4 A G | F4/4 G/8 A B G | A4/2.
-  pno.lh: [G3 B3 D4]/2 A3/4 | B3/2. | C4/2. | B3/2. | A3/2. | G3/2. | D4/4 B3 G3 | D4/4 D3/8 C4 B3 A3
-}
-block 9..16 {
-  pno.rh: D5/4 G4/8 A B C5 | D5/4 G4 G4 | E5/4 C5/8 D E F | G5/4 G4 G4 | C5/4 D/8 C B4 A | B4/4 C5/8 B4 A G | A4/4 B/8 A G F | G4/2.
-  pno.lh: B3/2 A3/4 | G3/4 B3 G3 | C4/2. | B3/4 C4/8 B3 A3 G3 | A3/2 F3/4 | G3/2 B3/4 | C4/4 D4 D3 | G3/2 G2/4
-}
-block 17..24 {
-  pno.rh: B5/4 G/8 A B G | A5/4 D/8 E F D | G5/4 E/8 F G D | C#5/4 B4/8 C#5 A4/4 | A4/8 B C#5 D E F | G5/4 F E | F5/4 A4 C#5 | D5/2.
-  pno.lh: G3/2. | F3/2. | E3/4 G E | A3/2 A2/4 | A3/2. | B3/4 D4 C#4 | D4/4 F3 A3 | D4/4 D3 C4
-}
-block 25..32 {
-  pno.rh: D5/4 G4/8 F G/4 | E5/4 G4/8 F G/4 | D5/4 C B4 | A4/8 G F G A/4 | D4/8 E F G A B | C5/4 B4 A | B4/8 D5 G4/4 F | G4/2.
-  pno.lh: B3/4 D4 B3 | C4/4 E C | B3/4 A G | D4/2 r/4 | D3/2 F/4 | E3/4 G F | G3/4 B2 D3 | G3/4 D G2
-}
-```
+**Where the score will differ from the print, because the language cannot write it yet:**
 
-**067a**, Bach, Two-Part Invention No. 1, BWV 772, 22 bars, in the version without triplets:
+- **Beethoven:** the upbeat is a full bar that starts with rests, so his bar 1 is numbered 2. Wedges are dots. The original for military band is lost; this is the piano version the old complete edition prints.
+- **Mozart:** the left hand stays in the bass clef. The two small notes that end the trills of bars 25 and 70 are missing.
+- **Bach:** ledger lines instead of a change of clef.
+- **Chopin:** no pedal (0.12), no arpeggio sign on the chord of bar 38, and no second stems on the inner melody of the right hand. Its notes are all there.
+
+**066a**
 
 ```
 title "Invention No. 1"
 tempo 72
-final-rit on
 part pno piano
 block 1..6 {
-  pno.rh: r/16 C4 D E F D E C G4/8 C5 B4!mordent C5 | D5/16 G4 A B C5 A4 B G D5/8 G F!mordent G | E5/16 A G F E G F A G F E D C E D F | E5/16 D C B4 A C5 B4 D5 C B4 A G F# A G B | A4/8 D C5/8.!mordent D/16 B4 A G F# E G F# A | G4/16 B A C5 B4 D5 C E D B4/32 C5 D/16 G B4/8!mordent A/16 G
+  pno.rh: r/16 C4 D E F D E C G4/8 C5 B4!prall C5 | D5/16 G4 A B C5 A4 B G D5/8 G F!prall G | E5/16 A G F E G F A G F E D C E D F | E5/16 D C B4 A C5 B4 D5 C B4 A G F# A G B | A4/8 D C5/8.!mordent D/16 B4 A G F# E G F# A | G4/16 B A C5 B4 D5 C E D B4/32 C5 D/16 G B4/8!prall A/16 G
   pno.lh: r/2 r/16 C3 D E F D E C | G3/8 G2 r/4 r/16 G3 A B C4 A3 B G | C4/8 B3 C4 D E G3 A B | C4/8 E3 F# G A B C4/4~ | C4/16 D3 E F# G E F# D G3/8 B2 C3 D | E3/8 F# G E B2/8. C3/16 D/8 D2
 }
 block 7..14 {
-  pno.rh: G4/8 r r/4 r/16 G4 A B C5 A4 B G | F#4/8 r r/4 r/16 A4 B C5 D B4 C5 A4 | B4/8 r r/4 r/16 D5 C B4 A C5 B4 D5 | C5/8 r r/4 r/16 E5 D C B4 D5 C# E | D5/8 C# D E F A4 B C#5 | D5/8 F#4 G# A B C5 D/4~ | D5/16 E4 F# G# A F# G# E E5 D C E D C B4 D5 | C5/16 A5 G# B A E F D G#4 F5 E D C/8 B4/16 A
-  pno.lh: r/16 G2 A B C3 A2 B G D3/8 G F# G | A3/16 D E F# G E F# D A3/8 D4 C D | G3/16 G4 F E D F E G F4/8 E F D | E4/16 A G F E G F A G4/8 F G E | F4/16 Bb A G F A G Bb A G F E D F E G | F4/16 E D C B3 D4 C E D C B3 A G# B A C4 | B3/8 E D4/8. E/16 C B3 A G F# A G# B | A3/16 C4 B3 D4 C E D F E/8 A3 E4 E3
+  pno.rh: G4/8 r r/4 r/16 G4 A B C5 A4 B G | F#4/8!prall r r/4 r/16 A4 B C5 D B4 C5 A4 | B4/8 r r/4 r/16 D5 C B4 A C5 B4 D5 | C5/8 r r/4 r/16 E5 D C B4 D5 C# E | D5/8 C# D E F A4 B C#5 | D5/8 F#4 G# A B C5 D/4~ | D5/16 E4 F# G# A F# G# E E5 D C E D C B4 D5 | C5/16 A5 G# B A E F D G#4 F5 E D C/8 B4/16 A
+  pno.lh: r/16 G2 A B C3 A2 B G D3/8 G F# G | A3/16 D E F# G E F# D A3/8 D4 C D | G3/16 G4 F E D F E G F4/8 E F D | E4/16 A G F E G F A G4/8 F G E | F4/16 Bb A G F A G Bb A G F E D F E G | F4/16 E D C B3 D4 C E D C B3 A G# B A C4 | B3/8 E D4/8.!mordent E/16 C B3 A G F# A G# B | A3/16 C4 B3 D4 C E D F E/8 A3 E4 E3
 }
 block 15..22 {
   pno.rh: A4/16 A5 G F E G F A G/2~ | G5/16 E F G A F G E F/2~ | F5/16 G F E D F E G F/2~ | F5/16 D E F G E F D E/2~ | E5/16 C D E F D E C D E F G A F G E | F5/16 G A B C6 A5 B G C6/8 G5 E D/16 C | C5/16 Bb4 A G F A G Bb A B= C5 E4 D C5 F4 B | [E4 G4 C5]/1!fermata
@@ -137,7 +121,101 @@ block 15..22 {
 }
 ```
 
-Both also have `expected.beams`. Marshall compares the two scores with the edition at Gate B, and listens to both.
+**067a**
+
+```
+title "Sonata in C, K. 545, first movement"
+tempo 132
+part pno piano
+block 1..8 {
+  pno.rh: C5/2 E/4 G | B4/4. C5/16 D C/4 r | A5/2 G/4 C6 | G5 F/8!tr E/16 F E/4 r | A4/8 B/16 C5 D E F G A G F E D C B4 A | G/8 A/16 B C5 D E F G F E D C B4 A G | F/8 G/16 A B C5 D E F E D C B4 A G F | E/8 F/16 G A B C5 D E D C B4 A G F E
+  pno.lh: C4/8 G E G C G E G | D G F G C G E G | C A4 F A C4 G E G | B3 G4 D G C G E G | F/4 r r [F3 C4] | [E3 C4] r r [E3 C4] | [D3 C4] r r [D3 B3] | [C3 C4] r r [C3 E]
+}
+block 9..16 {
+  pno.rh: D4/8 E/16 F G A B C#5 D A4 B C5 D E F G | A B C6 B5 A G F E F G A G F E D C | B4/8 G5 E C D G E C | D/4 [B4 D5 G] G4 r | r/1 | D6/8 B5 G/4. A/16 B A/8 G | G/8.!tr F#/16 F/4 r/2 | D6/8 B5 G/4. A/16 B A/8 G
+  pno.lh: [F3 A]/1 | F/4. G/8 A/4. F#/8 | G2/16 B D3 G G2 C3 E G G2 B D3 G G2 C3 E G | G2/4 G3 G2 r | C#4/16 D C D C D C D C= D C D C D C D | B3 D4 B3 D4 B3 D4 B3 D4 B3 D4 B3 D4 B3 D4 B3 D4 | C D B3 D4 A3 D4 B3 D4 C D B3 D4 C D A3 D4 | B3 D4 B3 D4 B3 D4 B3 D4 B3 D4 B3 D4 B3 D4 B3 D4
+}
+block 17..24 {
+  pno.rh: G5/8.!tr F#/16 F/4 r/2 | D6/4 r/16 D B5 G E/4 r/16 E G E | C6/4 r/16 C A5 F# D/4 r/16 D F D | B5/4 r/16 B G E C/4 r/16 C E C | A5/4 r/16 A F# D B4/4 r/16 G5 D B4 | A/2 B/16 C5/8. D#/16 E/8. | G#/16 A/8.~ A/8 B/32 A G A C6/8 A5 C6 A5 | B G D6/2 C/16 B5 A G
+  pno.lh: C4/16 D B3 D4 A3 D4 B3 D4 C D B3 D4 C D A3 D4 | r B3 D4 G B/4 r/16 C4 E G C5/4 | r/16 A3 C4 F# A/4 r/16 B3 D4 F B/4 | r/16 G3 B E4 G/4 r/16 A3 C4 E A/4 | r/16 F#3 A D4 F#/4 r/16 G3 B D4 G/4 | [C E]/8 [C E] [C E] [C E] [C E] [C E] [C E] [C E] | [C E] [C E] [C E] [C E] [C E] [C E] [C E] [C E] | D/16 B4 G B D4 B4 G B D4 B4 G B D4 B4 G B
+}
+block 25..32 {
+  pno.rh: A5/1!tr | G/4 G/16 D G B D6 B5 G B C6 A5 F# A | G/4 G4/16 D G B D5 B4 G B C5 A4 F# A | G/4 [D5 B5] [B4 G5] r | G4 G5/16 D G Bb D6 B5 G B C6 A5 F# A | G/4 G4/16 D G Bb D5 B4 G B C5 A4 F# A | G/4 r r/16 G5 Bb A G F E D | C#/4 r r/16 C#6 E D C Bb5 A G
+  pno.lh: D4/16 C5 F#4 C5 D4 C5 F4 C5 D4 C5 F4 C5 D4 C5 F4 C5 | [G4 B]/4 r r [D4 A C5] | [G4 B] r r [D3 A C4] | [G3 B] [G2 G3] [G2 G3] r | [G2 G3] r r [D4 A C5] | [G4 Bb] r r [D3 A C4] | r/16 G2 A Bb C3 D E F# G/4 r | r/16 A2 B C#3 D E F# G# A/4 r
+}
+block 33..40 {
+  pno.rh: F5/4 D/16 A4 D5 F A F D F G E C# E | D/4 D4/16 A3 D4 F A F D F G E C# E | r D E F G A B C#5 D/4 r | r/16 B4 C5 D E F# G# A B/4 r | r/16 A E6 D C B5 A G F/4 r | r/16 G D6 C B5 A G F E/4 r | r/16 F C6 B5 A G F E D/4 r | r/16 E B A G# F E D C/4 r
+  pno.lh: [D2 D3]/4 r r [A E4 G] | [D F] r r [A2 E3 G] | [D F] r r/16 D4 F E D C B3 A | G#/4 r r/16 G B A G F E D | C/4 r r/16 D4 A G F E D C | B3/4 r r/16 C4 G F E D C B3 | A/4 r r/16 B F4 E D C B3 A | G#/4 r r/16 A C4 B3 A G= F E
+}
+block 41..48 {
+  pno.rh: r/16 Bb4 D5 C B4 A G F E F G A B C5 D E | F/2 A/4 C6 | E5/4. F/16 G F/4 r | D6/2 C/4 F | C Bb5/8!tr A/16 B A/4 r | D/8 E/16 F G A Bb C6 D C B5 A G F E D | C/8 D/16 E F G A Bb C6 B5 A G F E D C | Bb4/8 C5/16 D E F G A Bb A G F E D C B4
+  pno.lh: D3/2 [C G Bb] | F4/8 C5 A4 C5 F4 C5 A4 C5 | G4 C5 Bb4 C5 F4 C5 A4 C5 | F4 D5 Bb4 D5 F4 C5 A4 C5 | E4 C5 G4 C5 F4 C5 A4 C5 | Bb4/4 r r [Bb3 F4] | [A3 F4] r r [A3 F4] | [G3 F4] r r [G3 E4]
+}
+block 49..56 {
+  pno.rh: A4/8 Bb/16 C5 D E F G A G F E D C B4 A | A5/4 r r [C5 A5] | [C5 G] r r [C G] | [C F] r r [B4 F5] | [C E] r r [C E] | D/16 D4 E F G A B C#5 D A4 B C5 D E F G | A B C6 B5 A G F E F G A G F E D C | B4/8 G5 E C D G E C
+  pno.lh: [F3 F4]/4 r r/2 | F3/8 G/16 A Bb C4 D E F E D C B3 A G F | E/8 F/16 G A B C4 D E D C B3 A G F E | D/8 E/16 F G A B C4 D C B3 A G F E D | C/8 D/16 E F G A B C4 B3 A G F E D C | [F A]/1 | F/4. G/8 A/4. F#/8 | G2/16 B D3 G G2 C3 E G G2 B D3 G G2 C3 E G
+}
+block 57..64 {
+  pno.rh: D5/4 [B4 D5 G] G4 r | r/1 | G5/8 E C/4. D/16 E D/8 C | C/8.!tr B4/16 B/4 r/2 | G5/8 E C/4. D/16 E D/8 C | C/8.!tr B4/16 B/4 r/2 | G5/4 r/16 G E C A4/4 r/16 A C5 A4 | F5/4 r/16 F D B4 G/4 r/16 G5 B G
+  pno.lh: G2/4 G3 G2 r | F#4/16 G F G F G F G F= G F G F G F G | E G E G E G E G E G E G E G E G | F G E G D G E G F G E G F G D G | E G E G E G E G E G E G E G E G | F G E G D G E G F G E G F G D G | r E3 G C4 E/4 r/16 F3 A C4 F/4 | r/16 D3 F B D4/4 r/16 E3 G B E4/4
+}
+block 65..72 {
+  pno.rh: E6/4 r/16 E C A5 F/4 r/16 F A F | D6/4 r/16 D B5 G E/4 r/16 C6 G5 E | D/2 C#/16 D/8. C/16 D/8. | A/2 G#/16 A/8. G/16 A/8. | G/8 A/16 B C6 D E D C B5 A G F E D C | D/1!tr | C/4 C/16 G4 C5 E G E C E F D B4 D5 | C/4 C4/16 G3 C4 E G E C E F D B3 D4
+  pno.lh: r/16 C4 E A C5/4 r/16 D4 F A D5/4 | r/16 B3 D4 G B/4 r/16 C4 E G C5/4 | r/8 [F4 A] [F A] [F A] [F A] [F A] [F A] [F A] | r [F#3 C4 Eb] [F3 C4 E] [F3 C4 E] [F3 C4 E] [F3 C4 E] [F3 C4 E] [F3 C4 E] | G3/16 E4 C E G3 E4 C E G3 E4 C E G3 E4 C E | G3 F4 B3 F4 G3 F4 B3 F4 G3 F4 B3 F4 G3 F4 B3 F4 | [C E]/4 r r [G3 D4 F] | [C E] r r [G2 D3 F]
+}
+block 73..73 {
+  pno.rh: C4/4 [E5 G C6] C5 r
+  pno.lh: [C3 E]/4 [C C4] [C2 C3] r
+}
+```
+
+**068a**
+
+```
+title "Ecossaise in G, WoO 23"
+time 2/4
+tempo "Allegro"
+key G major
+part pno piano
+block 1..9 {
+  pno.rh: p r/4. (B4/16 C5 | D5/8) B4' A' G' | F' (E5/4 D/8) | A4' B' C5' D' | A4 A#/4 (B/16 C5 | D/8') B4' A' G' | F' (E5/4 D/8) | A4' B' C5' D' | G4 r r f (A/16 B
+  pno.lh: r/2 | G3/8 [B3 D4] q q | D3 [A3 C4] q q | D3 [F3 C4] q q | G3 [C4 D4] q [B3 D4] | G3 [B3 D4] q q | D3 [A3 C4] q q | D3 [F3 C4] q q | [G3 B3] D3 G2 r
+}
+block 10..17 {
+  pno.rh: [A4 C5]/8) [A4 C5]' [A4 C5]' [A4 C5]' | ([A4 C5]/16 D5 C B4) A/8 A/16 B | [A4 C5]/8 q q q | ([A4 C5]/16 D5 C B4) A/8 A/16 B | [A4 C5]/8 dim { ([A4 C5]/4 [G4 B4]/8') } | [G4 E5] dim { ([G4 E5]/4 [G4 D5]/8') } | p A4' B' C5' D' | G4 r r r
+  pno.lh: D2/8' D3' F2' F3' | A2' A3' D3' D4' | D2' D3' F2' F3' | A2' A3' D3' D4' | [F3 D4] ([F3 D4]/4 [G3 D4]/8') | [C3 C4] [C3 C4]/4 [B2 B3]/8 | D3' [F3 C4]' D3' [F3 C4]' | [G3 B3] D3 G2 r
+}
+```
+
+**069a**
+
+```
+title "Prelude, Op. 28 No. 5"
+time 3/8
+tempo 104
+key D major
+part pno piano
+block 1..8 {
+  pno.rh: B4/16 A C4 B4 E5 A4 | C4 Bb4 E5 A4 C4 B=4 | E5 A4 C4 Bb4 E5 A4 | C4 B4 E5 A4 C4 F | D A3 A# B [C4 F] E | D D5 F4 A [G# C5] B4 | E A E# F [G# C5] B4 | A E5 E4 A [D# C=5] B4
+  pno.lh: r/8 G3/16 A2 G3 E4 | G3 A2 G3 E4 G3 A2 | G3 E4 G3 A2 G3 E4 | G3 A2 G3 E4 G3 A | D2 F3 G G2 A G3 | F B2 D4 F3 E D4 | C A3 D4 D3 E D4 | C C= F3 A2 B A3
+}
+block 9..16 {
+  pno.rh: B3/16 E4 C= E [D# G] F | E E5 G4 B [A# D5] C | B4 F G B [A# D5] C | B4 B5 G# D C B4 | A# F5 B4 G#5 E#4 A#5 | A#4 F5 B4 G#5 E#4 A#5 | A#4 F5 B4 G#5 E#4 A#5 | A#4 F5 B4 G#5 E#4 A5
+  pno.lh: G3/16 E2 A A3 B2 A3 | G E E4 G3 F E4 | D B2 E3 E4 F3 E4 | D E#3 B G#4 C D | C F3 D4 B2 C4 C3 | F2 C4 D B2 C4 C3 | F2 C4 D B2 C4 C3 | F2 C4 D B2 C4 C3
+}
+block 17..24 {
+  pno.rh: F5/16 F4 C B4 E5 A4 | C4 Bb4 E5 A4 C4 B=4 | E5 A4 C4 Bb4 E5 A4 | C4 B4 E5 A4 C4 F | D A3 A# B [C4 G] F | D D5 F4 A [G# C=5] B4 | E A F= A [G# C=5] B4 | A E5 E4 F [D# C=5] B4
+  pno.lh: F2/16 A3 G A2 G3 E4 | G3 A2 G3 E4 G3 A2 | G3 E4 G3 A2 G3 E4 | G3 A2 G3 E4 G3 A | D2 F3 G G2 A A3 | F B2 D4 F=3 E D4 | C= A3 D4 D3 E D4 | C C= F3 A2 B A3
+}
+block 25..32 {
+  pno.rh: B3/16 E4 C= E [D# G] F | E E5 G4 B [A# D5] C | B4 F G B [A# D5] C | B4 B5 G# D C B4 | A D5 G4 E5 C4 F5 | F4 D5 G4 E5 C4 F5 | F4 D5 G4 E5 C4 F5 | F4 D5 G4 E5 C4 F5
+  pno.lh: G3/16 E2 A A3 B2 A3 | G E E4 G3 F E4 | D B2 E3 E4 F3 E4 | D E#3 B G#4 C D | F3 D4 Bb3 G2 A3 A2 | D A3 Bb G2 A3 A2 | D A3 Bb G2 A3 A2 | D A3 Bb G2 A3 A2
+}
+block 33..39 {
+  pno.rh: F4/16 D5 D4 Bb4 D5 A4 | D G D5 F4 D Bb4 | D5 A4 D G D5 F4 | D Bb4 D5 A4 D D5 | F6/8 r r | [G4 E5 A] r r | [F4 D5 F] r r!fermata
+  pno.lh: D2/16 A A3 A2 D A | A3 A2 D A A3 A2 | D A A3 A2 D A | A3 A2 D A A3 A2 | D/8 r r | [A E3 C4] r r | acciaccatura { D2 } [D3 A D4] r r!fermata
+}
+```
 
 ### Changed expectations (approved by this contract)
 
@@ -158,7 +236,7 @@ Every sound and Core IR snapshot, and every other diagnostics snapshot, stays as
 | # | Steps | Expected |
 | --- | --- | --- |
 | P61 | Open All syntax | A 0.11 section above 0.10 with the item `beams`; its example compiles with no errors |
-| P62 | Type the 067a text | No errors; two staves, beams, a final barline; Play sounds |
+| P62 | Type the 066a text | No errors; two staves, beams, a final barline; Play sounds |
 | P63 | Highlight: select a note under a beam in the source, then click another in the score | The right note lights each time |
 | P64 | Play 065a with Spotlight on | Each note under a beam lights in its turn |
 
@@ -166,4 +244,4 @@ What's new for 0.11, summary "Scores now have beams and a final barline, as in p
 
 ## 7. Done means
 
-F83 to F91 pass `./verify` with evidence; the evaluator's findings are fixed or accepted by Marshall; `VERIFY.md` is written; Marshall finds both scores right against the edition and both performances musical, and completes `VERIFY.md` at Gate B; the version is set to 0.11.0 in the same commit as their approval, the playground builds to `/v0.11/`, and the tag `v0.11.0` is made when Marshall asks.
+F83 to F91 pass `./verify` with evidence; the evaluator's findings are fixed or accepted by Marshall; `VERIFY.md` is written; Marshall finds all four scores right against the editions, apart from the differences listed in section 6, and the performances musical, and completes `VERIFY.md` at Gate B; the version is set to 0.11.0 in the same commit as their approval, the playground builds to `/v0.11/`, and the tag `v0.11.0` is made when Marshall asks.

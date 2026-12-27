@@ -55,7 +55,7 @@
     },
     {
       "id": "F86",
-      "title": "The Minuet in G, complete",
+      "title": "Bach, Invention No. 1, complete",
       "fixtures": [
         "066a"
       ],
@@ -67,7 +67,7 @@
     },
     {
       "id": "F87",
-      "title": "Invention No. 1, complete",
+      "title": "Mozart, Sonata K. 545, first movement, complete",
       "fixtures": [
         "067a"
       ],
@@ -79,6 +79,30 @@
     },
     {
       "id": "F88",
+      "title": "Beethoven, Ecossaise WoO 23, complete",
+      "fixtures": [
+        "068a"
+      ],
+      "depends_on": [
+        "F84"
+      ],
+      "passes": false,
+      "evidence": ""
+    },
+    {
+      "id": "F89",
+      "title": "Chopin, Prelude Op. 28 No. 5, complete",
+      "fixtures": [
+        "069a"
+      ],
+      "depends_on": [
+        "F84"
+      ],
+      "passes": false,
+      "evidence": ""
+    },
+    {
+      "id": "F90",
       "title": "Every error with an example (D6)",
       "fixtures": [],
       "depends_on": [
@@ -88,31 +112,11 @@
       "evidence": ""
     },
     {
-      "id": "F89",
-      "title": "The language reference (D7)",
-      "fixtures": [],
-      "depends_on": [
-        "F88"
-      ],
-      "passes": false,
-      "evidence": ""
-    },
-    {
-      "id": "F90",
-      "title": "The conformance suite (D8)",
+      "id": "F91",
+      "title": "Playground for 0.11 (D7), browser tests P61 to P64; tools/verify.py requires them",
       "fixtures": [],
       "depends_on": [
         "F89"
-      ],
-      "passes": false,
-      "evidence": ""
-    },
-    {
-      "id": "F91",
-      "title": "Playground for 0.11 (D9), browser tests P61 to P64; tools/verify.py requires them",
-      "fixtures": [],
-      "depends_on": [
-        "F87"
       ],
       "passes": false,
       "evidence": ""
