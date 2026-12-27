@@ -112,7 +112,7 @@ Marshall: "the `p` should only be for one hand, if I put `p` in `lh`, only `lh` 
 
 **Answer:** the rule is Marshall's. The changes to approved tests: Marshall, 2026-12-27: "approve the test changes and beam details, continue with F84".
 
-## Q11: the checker cannot read one key struck by both hands (F86), open
+## Q11: the checker cannot read one key struck by both hands (F86)
 
 **Where.** The Bach, bar 13: the last sixteenth of beat 2 is E4 in both hands, struck and released together. The text is right (all 458 notes agree with the Humdrum encoding), and so is the MIDI file: two note-ons, two note-offs. But `notes_from_midi` in `tools/oracle.py` remembers one note for each key, so the second note-off stops it with `KeyError: 64`. No earlier fixture has such a place. The Mozart has none.
 
@@ -127,4 +127,4 @@ start, velocity = open_notes[msg.note].pop(0)
 
 **What stays as it is.** The compiler and the sound do not change. The known limit of 0.8 holds: when the hands release a shared key at different times, the first to let go ends the sound.
 
-**Needs Marshall's approval**, because it changes a verification tool.
+**Answer (Marshall, 2026-12-27):** "approve the oracle change, finish F86".
