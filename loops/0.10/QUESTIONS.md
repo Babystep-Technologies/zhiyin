@@ -150,3 +150,27 @@ Q14 said that after a sixteenth or longer the two dynamics are apart. That is wr
 **Recommendation:** at least 1/8 of a whole note, and at most a dotted eighth as before. Then no pair overlaps. The approved example `057c` moves from 29/32 to 7/8, and `057d` from 61/64 to 7/8. Only the printed place changes.
 
 **Answer (Marshall, 2026-12-25):** "approve Q19".
+
+## Q20 · 2026-12-26 · release dry run · the licence
+
+The repository has no licence, so nobody has permission to reuse the code, and the packages carry none. The plan says "MIT or Apache-2.0" and to choose. RustySynth and other libraries inside `zy` are MIT, which also asks that their licence text travels with the program; `NOTICE` names RustySynth but does not hold the text. **Recommendation:** MIT OR Apache-2.0, the usual pair for Rust, and a file with the libraries' licence texts in every package.
+
+**Answer:** open.
+
+## Q21 · 2026-12-26 · release dry run · the package name
+
+The files are called `zy-cli-installer.sh` and so on, and Homebrew would say `zy-cli`, because `dist` uses the name of the crate. The plan says `zhiyin`, which today is the name of the compiler library's crate. **Recommendation:** give the name `zhiyin` to the command's crate and rename the library's crate, keeping `zhiyin::compile` as it is in the code.
+
+**Answer:** open.
+
+## Q22 · 2026-12-26 · release dry run · commands missing before 1.0
+
+`zy --version`, `zy help` and `zy check piece.zy` are in `spec/cli.md` for 0.x and do not exist. **Recommendation:** build these three before 1.0; people who install a program need the first two.
+
+**Answer:** open.
+
+## Q23 · 2026-12-26 · release dry run · testing Windows
+
+The Windows program was built but never run. **Recommendation:** a step in the dry run that runs the installer and the fixtures on GitHub's Windows machine. It changes a workflow file, so it needs approval.
+
+**Answer:** open.

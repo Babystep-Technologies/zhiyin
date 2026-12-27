@@ -132,3 +132,13 @@ After Gate B and before publishing, Marshall decided: "final-rit should be off b
 ## Published · 2026-12-26 · v0.10.0
 
 "yes, tag v0.10.0 and publish it". The tag is on 27757d7 (CI green, 7001/7001). https://playground.zhiyin-lang.org opens `/v0.10/`; the older versions stay at their own addresses.
+
+## Release dry run · 2026-12-26 · after 0.10
+
+"switch deploy to `stable`, then start the release dry run". Not a feature of 0.10; its own step before 1.0 (Q9).
+
+- `dist` 0.34.0 packages `zy` for macOS (Apple silicon, Intel), Linux (x86-64, ARM) and Windows (x86-64), and writes the shell and PowerShell installers and a Homebrew formula. Settings: `dist-workspace.toml`.
+- The workflow `Release` starts by hand only, never from a version tag. Its default input, `dry-run`, builds and publishes nothing; a real tag typed there makes a public GitHub Release.
+- **Evidence:** local `./verify` 7001/7001 and selftest 16/16 at 169cd4f, CI green; dry run 52036229673 green on all five platforms; no GitHub Release exists. The packaged Mac (both) and Linux (both, in Ubuntu 22.04) programs give the same files and exit codes as the development build on all 517 fixtures. The shell installer works into an empty home folder on a Mac.
+- **Not tested:** the Windows program and its installer were built but never run. The Homebrew formula was not installed.
+- **Found:** Alpine Linux is refused, with a clear message (no musl build). The Mac programs are not signed by Apple; installed with the script they run, but one downloaded in a browser would probably be blocked at first. On a Mac without `sha256sum` the installer skips its checksum check and says so. `zy --version` prints the usage text. Q20 to Q23 are open.
