@@ -45,7 +45,7 @@ let lastTimeline = null;
 const player = new Player();
 const lineNumbers = new LineNumbers({ source, layer: document.getElementById("source-lines") });
 const highlighter = new Highlighter({ source, layer: document.getElementById("source-highlight") });
-const follow = new Follow({ source });
+const follow = new Follow({ source, player });
 const spotlight = new Spotlight({ source, marks: document.getElementById("source-marks"), score, toolkit, player, follow });
 
 indentWithTab(source);

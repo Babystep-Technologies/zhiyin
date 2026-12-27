@@ -1,6 +1,6 @@
 // Follow: while the music plays, the page and the source box scroll to where it is. The person's
-// own scrolling or typing puts it aside, and the switch shows that; it comes back with the switch or
-// the next Play.
+// own scrolling or typing puts it aside, and the switch shows that; it comes back with the switch, or
+// when the music stops or starts again.
 const SCROLL_KEYS = ["PageUp", "PageDown", "Home", "End", "ArrowUp", "ArrowDown", " "];
 const HEAD_ROOM = 24; // pixels kept above a line of the score that is scrolled to
 
@@ -24,9 +24,10 @@ export class Follow {
   #aside = false; // put aside by their own scrolling, until the next Play
   #onChange = () => {};
 
-  constructor({ source }) {
+  constructor({ source, player }) {
     this.#source = source;
     const aside = (e) => {
+      if (!player.playing) return; // nothing is followed now, so there is nothing to put aside
       if (e.target.closest?.("#player")) return;
       // A click or a key elsewhere, such as on a note, is no wish to look somewhere else.
       const scrolls = e.type === "keydown" && e.target === document.body && SCROLL_KEYS.includes(e.key);
@@ -52,7 +53,7 @@ export class Follow {
     this.#set(false);
   }
 
-  /** The music starts: the person's choice counts again. */
+  /** The music starts or stops: the person's choice counts again. */
   begin() {
     this.#set(false);
   }

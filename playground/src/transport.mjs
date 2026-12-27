@@ -246,6 +246,7 @@ export class Transport {
 
   #played() {
     if (this.#player.playing) this.run();
+    else this.#follow.begin();
     this.onChange();
     this.show();
   }
