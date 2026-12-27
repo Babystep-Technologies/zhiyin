@@ -3,6 +3,13 @@
 
 export const WHATS_NEW = [
   {
+    version: "0.11",
+    summary: "Scores now have beams and a final barline, as in print.",
+    items: [
+      { topic: "beams", name: "Beams", text: "Eighths and shorter notes are joined, beat by beat. There is nothing to write.", example: "melody: C5/8 D E F G/16 F E D C/4" },
+    ],
+  },
+  {
     version: "0.10",
     summary: "Every piece is now played with small gaps and a softer left hand, and can end more slowly. And there is a guitar.",
     items: [
