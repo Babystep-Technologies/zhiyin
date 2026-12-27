@@ -40,7 +40,7 @@
         "F83"
       ],
       "passes": true,
-      "evidence": "verify PASS 7777/7777 at 297a509; selftest 17/17"
+      "evidence": "verify PASS 8418/8418 at c7d39db; selftest 19/19"
     },
     {
       "id": "F84",
@@ -60,7 +60,7 @@
         "F84"
       ],
       "passes": true,
-      "evidence": "verify PASS 8313/8313 at 701ac3f; selftest 17/17 at dcd5b2c"
+      "evidence": "verify PASS 8418/8418 at c7d39db; selftest 19/19"
     },
     {
       "id": "F85",
