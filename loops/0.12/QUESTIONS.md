@@ -1,6 +1,6 @@
 # Questions for 0.12
 
-**Status:** Q1 to Q11 answered, Q12 to Q14 open.
+**Status:** all answered.
 
 **Already decided.** Repeats, and the upbeat with them, stay in 0.13 (Marshall, 2026-12-27: "keep it in 0.13").
 
@@ -82,16 +82,16 @@ The score of K. 545 in 0.11 lacks the two small notes that end the trills of bar
 
 Marshall, 2026-12-27: "have a full piece cello or violin piece like Bach for testing too". **Recommendation:** the Prelude of the first cello suite, 42 bars. The slurs differ from edition to edition, because Bach's own manuscript is lost; we take those of Schirmer, 1916.
 
-**Answer:**
+**Answer:** the Bach Prelude (Marshall, 2026-12-27: "bach prelude is the right place").
 
 ## Q13 · a complete piece for guitar
 
 Marshall, 2026-12-27: "a full piece for guitar too, maybe a popular mexican folk song for guitar?" **Recommendation:** *La Cucaracha*. It is traditional, with no known composer, and printed in 1927. *Cielito Lindo* has a known composer, who died in 1957, so it is still protected in some countries. The tune is as printed; the accompaniment is mine, in two voices, which also tests that feature on a one-staff instrument. You play no guitar, so a guitarist should look at it one day; a script found a fingering within the first five frets for every moment.
 
-**Answer:**
+**Answer:** *La Cucaracha* (Marshall, 2026-12-27: "Actually, Cucaracha sounds good", after looking at *La Adelita* as another choice).
 
 ## Q14 · two places where the Nocturne's print cannot be right
 
 Bar 24 of the edition has one 32nd too many, in the first edition as well. And the last left-hand chord of bar 30 lacks a natural, so it would clash with the right hand. **Recommendation:** the last three notes of the run as 64ths, and C natural. Section 6 lists both.
 
-**Answer:**
+**Answer:** both corrections (Marshall, 2026-12-27: "sounds good").

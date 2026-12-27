@@ -1,6 +1,6 @@
 # Version 0.12 contract: Für Elise, the Nocturne in E flat, and a piece each for cello and guitar
 
-**Status: DRAFT 2 of 2026-12-27, complete, waiting for Gate A.** Marshall answered Q1 to Q11 on December 27, "approve all recommendations, write the full texts of both pieces", and asked for a complete piece for cello and one for guitar. All four texts are in section 6. The choices made while writing them are Q12 to Q14.
+**Status: DRAFT 2 of 2026-12-27, complete, waiting for Gate A.** Marshall answered Q1 to Q11 on December 27, "approve all recommendations, write the full texts of both pieces", and asked for a complete piece for cello and one for guitar. All four texts are in section 6. The choices made while writing them, Q12 to Q14, were answered the same day.
 
 **Process:** the same loop as 0.1 to 0.11: a contract approved by Marshall (Gate A), one feature per session checked by `./verify`, an independent evaluation, then `VERIFY.md` and Gate B. Scope: "0.12" of the implementation plan.
 
