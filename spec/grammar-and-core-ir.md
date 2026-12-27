@@ -107,7 +107,7 @@ error: `H` is not a note letter
    = help: in German notation H means B; zhiyin uses A to G
 
 error: `/3` is not a note length
-   = help: lengths are 1, 2, 4, 8, 16, 32 or 64; tuplets arrive in 1.1
+   = help: lengths are 1, 2, 4, 8, 16, 32 or 64; tuplets arrive in 0.12
 ```
 
 One decision here departs from earlier examples, which used `#` for comments: `#` is the sharp sign, so comments use `//` (open question 1).

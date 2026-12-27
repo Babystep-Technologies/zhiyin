@@ -3130,7 +3130,7 @@ fn grace(source: &str, toks: &[(Tok, Span)], i: &mut usize, long: bool) -> Grace
                 None,
             ));
         }
-        // A longer run is not an ornament but a small cadenza, which `run` will write (1.1).
+        // A longer run is not an ornament but a small cadenza, which `run` will write (0.12).
         if notes.len() == MAX_ACCIACCATURAS {
             return Grace::Inside(err(
                 source,
@@ -3538,8 +3538,8 @@ fn later(source: &str, span: Span, message: &str, help: Option<&str>) -> Diagnos
 /// The version in which each construct that is not built yet arrives. Every "arrives in"
 /// message takes its version from here, so the numbers are changed in one place.
 const ARRIVES: &[(&str, &str)] = &[
-    ("hidden rests", "1.1"),
-    ("tuplets", "1.1"),
+    ("hidden rests", "0.12"),
+    ("tuplets", "0.12"),
     ("ornaments", "0.8"),
     ("marks and slurs", "0.9"),
 ];
@@ -5274,7 +5274,7 @@ fn note(word: &str, span: Span) -> Result<NoteSyntax, NoteError> {
                 _ => {
                     return Err(NoteError::Length {
                         at,
-                        help: "lengths are 1, 2, 4, 8, 16, 32 or 64; tuplets arrive in 1.1",
+                        help: "lengths are 1, 2, 4, 8, 16, 32 or 64; tuplets arrive in 0.12",
                     });
                 }
             };

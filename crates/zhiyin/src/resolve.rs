@@ -1519,7 +1519,7 @@ fn held_finger(source: &str, n: &NoteSyntax, held: bool) -> Option<Diagnostic> {
     ))
 }
 
-/// E0325: fingering is for the piano, and for the default part, which plays as one, until after 1.0
+/// E0325: fingering is for the piano, and for the default part, which plays as one
 /// (contract 0.8, D8). Said once for a staff line, at its first finger.
 fn no_fingering(source: &str, line: &StaffLine, part: &PartInfo) -> Option<Diagnostic> {
     if part.instrument.midi_program == 1 {
@@ -1535,7 +1535,10 @@ fn no_fingering(source: &str, line: &StaffLine, part: &PartInfo) -> Option<Diagn
         source,
         "E0325",
         at,
-        format!("fingering for the {} comes after 1.0", part.written),
+        format!(
+            "fingering for the {} comes in a later version",
+            part.written
+        ),
         Some("`^` works for the piano".into()),
     ))
 }

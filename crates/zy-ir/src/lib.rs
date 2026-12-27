@@ -292,7 +292,7 @@ pub struct Staff {
     /// The slurs written on this staff, in order (contract 0.9, D13).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub slurs: Vec<Slur>,
-    /// Exactly one voice per staff until 1.1.
+    /// Exactly one voice per staff until 0.12.
     pub voices: Vec<Voice>,
 }
 
