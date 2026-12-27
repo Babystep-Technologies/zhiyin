@@ -70,3 +70,42 @@ The contract does not say these. None of its examples depends on them, so F83 is
 3. "Beats of nothing shorter or dotted" (rule 3): **Recommendation:** rests count too, so in `C/8 D E r/16 r/16` the E keeps its flag.
 
 **Answer:** open.
+
+## Q10 · 2026-12-27 · a dynamic belongs to the hand it is written in
+
+Marshall: "the `p` should only be for one hand, if I put `p` in `lh`, only `lh` should have the softer effect", then "and I should have the option to specify `p` in both hands too". This replaces Q1 and Q10 of 0.9 (D5 there, R26 and R27 in the spec), where a plain dynamic in either hand set both. The rule is decided. Its spelling for both hands and the changes to approved tests need approval.
+
+**Recommendation:**
+
+1. **One hand:** a plain `p` or `cresc { }` on the piano sets only the hand whose line it is in. It prints above the right hand's staff or below the left hand's, so the page shows whose it is.
+2. **Both hands:** `p:both` and `cresc:both { }`, in either line. It prints once, between the staves. The same plain dynamic in both lines at the same moment does the same, as today. `:both` is needed because the other hand may be holding a note where the dynamic starts, and then there is no place to write it there.
+3. `p:rh` and `p:lh` go on working and mean the same as `p` on that line.
+4. `p:both` on a part with one staff is E0219, as `p:rh` is.
+
+The Core IR keeps its shape. A part with one staff does not change.
+
+**Approved fixtures.** Seven use the old rule. Each gets `:both` where it means both hands, and **every expected note, loudness and sign stays as it is**:
+
+| Fixture | Becomes |
+| --- | --- |
+| 049d | `pno.rh: p:both C5/2 D` |
+| 049e | `pno.rh: f C5/2 mp:both D` |
+| 049i | `pno.lh: C3/2 f:both D` |
+| 050f | `pno.rh: p:both cresc:both { C5/2 D } \| f:both E5/1` |
+| 050g | `pno.rh: cresc:rh { C5/2 D } \| f:both E5/1` |
+| 051g | `cresc:both { A C6 }` |
+| 060c | `pno.rh: p:both C5/1` |
+
+The Mozart (067a) gets `:both` on each of its dynamics and hairpins, and sounds and prints as approved. Tests in `crates/` and `playground/tests/` that rely on the old rule change in the same way. The What's new text of 0.9 loses "for both hands of a piano"; 0.11 says the new rule.
+
+**New fixtures** (a new feature, F90, before F87), each after `part pno piano`:
+
+| Fixture | Text | Expected |
+| --- | --- | --- |
+| 068a right hand only | `pno.rh: p C5/2 D` ⏎ `pno.lh: C3/1` | rh 52, 52; lh 80. `p` above |
+| 068b left hand only | `pno.rh: C5/1` ⏎ `pno.lh: p C3/2 D` | rh 80; lh 52, 52. `p` below the left hand |
+| 068c both, then one | `pno.rh: p:both C5/2 f D` ⏎ `pno.lh: C3/2 D` | rh 52, 96; lh 52, 52. `p` between, `f` above |
+| 068d a hairpin in one hand | `pno.rh: C5/1 \| D5/1` ⏎ `pno.lh: p cresc { C3/2 D } \| f E3/1` | rh 80, 80; lh 52, 74, 96. All below the left hand |
+| 068-E0219-both | `melody: p:both C4/1` (no `part` line) | E0219 1:9 "`p:both` is for the two hands of a piano, and this line has no hands", help "write `p`" |
+
+**Answer:** open.
