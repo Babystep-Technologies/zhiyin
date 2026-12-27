@@ -1,5 +1,7 @@
 # Questions for 0.12
 
+**Status:** Q1 to Q11 answered, Q12 to Q14 open.
+
 **Already decided.** Repeats, and the upbeat with them, stay in 0.13 (Marshall, 2026-12-27: "keep it in 0.13").
 
 ## Q1 · how a triplet is written
@@ -10,13 +12,13 @@
 
 **Recommendation:** A. It is the word a musician uses, and it reads like `cresc { }`. In *Für Elise* one `triplet { }` holds a whole bar of nine notes.
 
-**Answer:**
+**Answer:** the recommendation (Marshall, 2026-12-27: "approve all recommendations").
 
 ## Q2 · runs
 
 `run 3/8 { … }` has been in the plan from the start. Neither piece needs it: Chopin's figures here have plain numbers. **Recommendation:** keep it in 0.12, since it is small once tuplets exist and it is the home of runs longer than eight grace notes. The other choice is a later version.
 
-**Answer:**
+**Answer:** the recommendation (Marshall, 2026-12-27: "approve all recommendations").
 
 ## Q3 · two voices in one hand
 
@@ -24,37 +26,37 @@
 
 **b. Accidentals.** Rule A5, decided on 2026-11-29, says a sharp written in one voice holds for the other voice too, as on paper. In text that is a trap: `F` on line 1 would become F sharp because of a sign on line 2 that the writer may not see. **Recommendation:** each line reads by itself, and the score prints whatever signs the reader needs, so the page still follows the rule on paper.
 
-**Answer:**
+**Answer:** the recommendation (Marshall, 2026-12-27: "approve all recommendations").
 
 ## Q4 · pedal
 
 **Recommendation:** `ped` and `*`, the two signs on the page: `ped Eb2/8 [G3 Eb4] * [Bb3 Eb4 G4]`. In the Schirmer edition of the Nocturne, as encoded, the star stands under the third eighth, as here, so the bass stops when that chord is played. The other choice, `ped { … }`, is like `cresc { }`, but a pedal often starts inside a hairpin and ends after it, and braces cannot overlap.
 
-**Answer:**
+**Answer:** the recommendation (Marshall, 2026-12-27: "approve all recommendations").
 
 ## Q5 · the free bar of the Nocturne, and small notes
 
 In bar 32 the right hand plays 64 small notes in free time (*senza tempo*). **Recommendation:** `block 32 free { … }` for the bar and `small { … }` for the notes, so that it looks like the print. Without `small` the notes are right but full size.
 
-**Answer:**
+**Answer:** the recommendation (Marshall, 2026-12-27: "approve all recommendations").
 
 ## Q6 · `8va` and clefs, which no version had listed
 
 Without them the top of the arpeggios and the left hand's E5 stand on many ledger lines. **Recommendation:** add `8va { … }`, and `clef treble` and `clef bass`. The text always names the notes that sound, so `8va { E7 }` is E7. (In 0.11 you accepted ledger lines for the Bach and the Mozart, with "a `clef` word comes later".)
 
-**Answer:**
+**Answer:** the recommendation (Marshall, 2026-12-27: "approve all recommendations").
 
 ## Q7 · the two small notes that end a trill
 
 Musicians call it a *Nachschlag*, or a termination. Is `trill-end { E5 F }` clear to you? **Recommendation:** yes, `trill-end`. The other names I considered are `nachschlag { }` and `after { }`.
 
-**Answer:**
+**Answer:** the recommendation (Marshall, 2026-12-27: "approve all recommendations").
 
 ## Q8 · a turn with its own accidentals
 
 **Recommendation:** `!turn[Db B=]`, the note above and then the note below. The other choice is to write the turn out as notes, which prints differently from the page.
 
-**Answer:**
+**Answer:** the recommendation (Marshall, 2026-12-27: "approve all recommendations").
 
 ## Q9 · the editions
 
@@ -62,16 +64,34 @@ Musicians call it a *Nachschlag*, or a termination. Is `trill-end { E5 F }` clea
 
 The Nocturne also has two signs zhiyin lacks, in a few places: the marcato wedge and the staccatissimo stroke. **Recommendation:** write them as `>` and `'` and list them as differences.
 
-**Answer:**
+**Answer:** the recommendation (Marshall, 2026-12-27: "approve all recommendations").
 
 ## Q10 · the wavy line of a long trill
 
 The plan puts long trills here. A trill already sounds for the whole of a tied note; only the wavy line is missing, and neither piece needs it. **Recommendation:** move the line to 0.13 and keep 0.12 smaller.
 
-**Answer:**
+**Answer:** the recommendation (Marshall, 2026-12-27: "approve all recommendations").
 
 ## Q11 · the Mozart's two missing trill endings
 
 The score of K. 545 in 0.11 lacks the two small notes that end the trills of bars 25 and 70, because they could not be written. With Q7 they can. **Recommendation:** add them, which changes the approved fixture 067a and its snapshots in those two bars only.
+
+**Answer:** the recommendation (Marshall, 2026-12-27: "approve all recommendations").
+
+## Q12 · a complete piece for cello
+
+Marshall, 2026-12-27: "have a full piece cello or violin piece like Bach for testing too". **Recommendation:** the Prelude of the first cello suite, 42 bars. The slurs differ from edition to edition, because Bach's own manuscript is lost; we take those of Schirmer, 1916.
+
+**Answer:**
+
+## Q13 · a complete piece for guitar
+
+Marshall, 2026-12-27: "a full piece for guitar too, maybe a popular mexican folk song for guitar?" **Recommendation:** *La Cucaracha*. It is traditional, with no known composer, and printed in 1927. *Cielito Lindo* has a known composer, who died in 1957, so it is still protected in some countries. The tune is as printed; the accompaniment is mine, in two voices, which also tests that feature on a one-staff instrument. You play no guitar, so a guitarist should look at it one day; a script found a fingering within the first five frets for every moment.
+
+**Answer:**
+
+## Q14 · two places where the Nocturne's print cannot be right
+
+Bar 24 of the edition has one 32nd too many, in the first edition as well. And the last left-hand chord of bar 30 lacks a natural, so it would clash with the right hand. **Recommendation:** the last three notes of the run as 64ths, and C natural. Section 6 lists both.
 
 **Answer:**

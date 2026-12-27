@@ -147,13 +147,13 @@
     },
     {
       "id": "F102",
-      "title": "The Nocturne in E flat (D12)",
+      "title": "The Nocturne in E flat (D12); the two trill endings of the Mozart (Q11)",
       "fixtures": [
-        "080a"
+        "080a",
+        "067a"
       ],
       "depends_on": [
         "F92",
-        "F93",
         "F94",
         "F95",
         "F96",
@@ -167,11 +167,35 @@
     },
     {
       "id": "F103",
+      "title": "Bach, Cello Suite No. 1, Prelude (D12)",
+      "fixtures": [
+        "081a"
+      ],
+      "depends_on": [],
+      "passes": false,
+      "evidence": null
+    },
+    {
+      "id": "F104",
+      "title": "La Cucaracha, for guitar (D12)",
+      "fixtures": [
+        "082a"
+      ],
+      "depends_on": [
+        "F94"
+      ],
+      "passes": false,
+      "evidence": null
+    },
+    {
+      "id": "F105",
       "title": "Every new code in spec/errors.md; the playground for 0.12 (D13), P73 to P80",
       "fixtures": [],
       "depends_on": [
         "F101",
-        "F102"
+        "F102",
+        "F103",
+        "F104"
       ],
       "passes": false,
       "evidence": null
