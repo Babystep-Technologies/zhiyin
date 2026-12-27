@@ -128,3 +128,7 @@ After Gate B and before publishing, Marshall decided: "final-rit should be off b
 "remove the 8-bar limit": `final-rit on` works for a piece of two bars or more, since the writer now asks for it. New fixtures `062g`, `062h`, `062i`; `062b` changes. In a piece of two bars the tempo printed at the start stands inside "the last two bars"; the compiler already took it for the piece's tempo, and the oracle now does too (`062i`).
 
 450 random pieces of 1 to 12 bars with `final-rit on`: the 422 valid ones agree with the oracle to 0.02 ms, and 28 were refused with a right error.
+
+## Published · 2026-12-26 · v0.10.0
+
+"yes, tag v0.10.0 and publish it". The tag is on 27757d7 (CI green, 7001/7001). https://playground.zhiyin-lang.org opens `/v0.10/`; the older versions stay at their own addresses.
