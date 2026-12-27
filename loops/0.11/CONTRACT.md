@@ -32,7 +32,7 @@ Everything in the plan's 0.12 to 0.19, in particular two voices, tuplets, pedal 
 | D2 | The final barline | The last bar of every piece ends with a thin and a thick line, on every part |
 | D3 | Approved scores change | D2 changes all 280 score snapshots, and D1 those with short notes that join (at most 42). A script compares each old and new snapshot: they may differ only by added `<beam>` and `<barline>` elements. Its result goes in the commit |
 | D4 | Version numbers in messages | Tuplets and hidden rests "arrive in 0.12" instead of 1.1. Fingering for other instruments has no version yet, so "comes after 1.0" becomes "comes in a later version". Nothing else in a message changes |
-| D5 | The two pieces (Q1, Q2, Q4) | Section 6 has their text and where each comes from. The notes, lengths, ornaments and small notes are the printed edition's. No slurs, dynamics or fingers, because the sources differ or an editor added them. Nothing is copied from an encoding with a licence of its own: such files were only compared with |
+| D5 | The two pieces (Q1, Q2, Q4) | Section 6 has their text and where each comes from. The notes, lengths, ornaments and small notes are the printed edition's. The Mozart has the dynamics of its 1878 edition, all of them and no others: Marshall asked for "more dynamics in the piece". The Bach has none, as it has none in print. No slurs, staccato dots or fingers. Nothing is copied from an encoding with a licence of its own: such files were only compared with |
 | D6 | The errors | `spec/errors.md`: every code the compiler can give, with an example, its message and its help. A test fails if a code is missing or an example gives anything else. Marshall reads this list once, as the plan's "pass over error messages"; each wording they change is a revision of this contract. The texts in `spec/` are under CC BY 4.0, said in `spec/LICENSE`; the code and the fixtures stay MIT (Q5) |
 | D7 | Playground | The heading says 0.11; What's new gains a 0.11 section. Old versions stay at their addresses, and old share links open as before |
 
@@ -92,7 +92,7 @@ Selftest: `000-harness-broken-beams` is 065a with a beam across the middle of th
 
 **Where the score will differ from the print, because the language cannot write it yet:**
 
-- **Mozart:** the left hand stays in the bass clef. The two small notes that end the trills of bars 25 and 70 are missing.
+- **Mozart:** *cresc.* and *decresc.* are drawn as hairpins, not as words with dashes. The left hand stays in the bass clef. The two small notes that end the trills of bars 25 and 70 are missing.
 - **Bach:** ledger lines instead of a change of clef.
 
 **066a**
@@ -122,44 +122,40 @@ title "Sonata in C, K. 545, first movement"
 tempo 132
 part pno piano
 block 1..8 {
-  pno.rh: C5/2 E/4 G | B4/4. C5/16 D C/4 r | A5/2 G/4 C6 | G5 F/8!tr E/16 F E/4 r | A4/8 B/16 C5 D E F G A G F E D C B4 A | G/8 A/16 B C5 D E F G F E D C B4 A G | F/8 G/16 A B C5 D E F E D C B4 A G F | E/8 F/16 G A B C5 D E D C B4 A G F E
+  pno.rh: p C5/2 E/4 G | B4/4. C5/16 D C/4 r | A5/2 G/4 C6 | G5 F/8!tr E/16 F E/4 r | A4/8 B/16 C5 D E F G A G F E D C B4 A | G/8 A/16 B C5 D E F G F E D C B4 A G | F/8 G/16 A B C5 D E F E D C B4 A G F | E/8 F/16 G A B C5 D E D C B4 A G F E
   pno.lh: C4/8 G E G C G E G | D G F G C G E G | C A4 F A C4 G E G | B3 G4 D G C G E G | F/4 r r [F3 C4] | [E3 C4] r r [E3 C4] | [D3 C4] r r [D3 B3] | [C3 C4] r r [C3 E]
 }
 block 9..16 {
-  pno.rh: D4/8 E/16 F G A B C#5 D A4 B C5 D E F G | A B C6 B5 A G F E F G A G F E D C | B4/8 G5 E C D G E C | D/4 [B4 D5 G] G4 r | r/1 | D6/8 B5 G/4. A/16 B A/8 G | G/8.!tr F#/16 F/4 r/2 | D6/8 B5 G/4. A/16 B A/8 G
-  pno.lh: [F3 A]/1 | F/4. G/8 A/4. F#/8 | G2/16 B D3 G G2 C3 E G G2 B D3 G G2 C3 E G | G2/4 G3 G2 r | C#4/16 D C D C D C D C= D C D C D C D | B3 D4 B3 D4 B3 D4 B3 D4 B3 D4 B3 D4 B3 D4 B3 D4 | C D B3 D4 A3 D4 B3 D4 C D B3 D4 C D A3 D4 | B3 D4 B3 D4 B3 D4 B3 D4 B3 D4 B3 D4 B3 D4 B3 D4
+  pno.rh: cresc { D4/8 E/16 F G A B C#5 D A4 B C5 D E F G | A B C6 B5 A G F E F G A G F E D C } | f B4/8 G5 E C D G E C | D/4 [B4 D5 G] G4 r | r/1 | D6/8 B5 G/4. A/16 B A/8 G | G/8.!tr F#/16 F/4 r/2 | D6/8 B5 G/4. A/16 B A/8 G
+  pno.lh: [F3 A]/1 | F/4. G/8 A/4. F#/8 | G2/16 B D3 G G2 C3 E G G2 B D3 G G2 C3 E G | G2/4 G3 G2 r | p C#4/16 D C D C D C D C= D C D C D C D | B3 D4 B3 D4 B3 D4 B3 D4 B3 D4 B3 D4 B3 D4 B3 D4 | C D B3 D4 A3 D4 B3 D4 C D B3 D4 C D A3 D4 | B3 D4 B3 D4 B3 D4 B3 D4 B3 D4 B3 D4 B3 D4 B3 D4
 }
-block 17..24 {
-  pno.rh: G5/8.!tr F#/16 F/4 r/2 | D6/4 r/16 D B5 G E/4 r/16 E G E | C6/4 r/16 C A5 F# D/4 r/16 D F D | B5/4 r/16 B G E C/4 r/16 C E C | A5/4 r/16 A F# D B4/4 r/16 G5 D B4 | A/2 B/16 C5/8. D#/16 E/8. | G#/16 A/8.~ A/8 B/32 A G A C6/8 A5 C6 A5 | B G D6/2 C/16 B5 A G
-  pno.lh: C4/16 D B3 D4 A3 D4 B3 D4 C D B3 D4 C D A3 D4 | r B3 D4 G B/4 r/16 C4 E G C5/4 | r/16 A3 C4 F# A/4 r/16 B3 D4 F B/4 | r/16 G3 B E4 G/4 r/16 A3 C4 E A/4 | r/16 F#3 A D4 F#/4 r/16 G3 B D4 G/4 | [C E]/8 [C E] [C E] [C E] [C E] [C E] [C E] [C E] | [C E] [C E] [C E] [C E] [C E] [C E] [C E] [C E] | D/16 B4 G B D4 B4 G B D4 B4 G B D4 B4 G B
+block 17..25 {
+  pno.rh: G5/8.!tr F#/16 F/4 r/2 | D6/4 r/16 D B5 G E/4 r/16 E G E | C6/4 r/16 C A5 F# D/4 r/16 D F D | B5/4 r/16 B G E C/4 r/16 C E C | A5/4 r/16 A F# D B4/4 r/16 G5 D B4 | cresc { A/2 B/16 C5/8. D#/16 E/8. | G#/16 A/8.~ A/8 B/32 A G A C6/8 A5 C6 A5 | B G D6/2 C/16 B5 A G | A5/1!tr }
+  pno.lh: C4/16 D B3 D4 A3 D4 B3 D4 C D B3 D4 C D A3 D4 | r B3 D4 G B/4 r/16 C4 E G C5/4 | r/16 A3 C4 F# A/4 r/16 B3 D4 F B/4 | r/16 G3 B E4 G/4 r/16 A3 C4 E A/4 | r/16 F#3 A D4 F#/4 r/16 G3 B D4 G/4 | [C E]/8 [C E] [C E] [C E] [C E] [C E] [C E] [C E] | [C E] [C E] [C E] [C E] [C E] [C E] [C E] [C E] | D/16 B4 G B D4 B4 G B D4 B4 G B D4 B4 G B | D4/16 C5 F#4 C5 D4 C5 F4 C5 D4 C5 F4 C5 D4 C5 F4 C5
 }
-block 25..32 {
-  pno.rh: A5/1!tr | G/4 G/16 D G B D6 B5 G B C6 A5 F# A | G/4 G4/16 D G B D5 B4 G B C5 A4 F# A | G/4 [D5 B5] [B4 G5] r | G4 G5/16 D G Bb D6 B5 G B C6 A5 F# A | G/4 G4/16 D G Bb D5 B4 G B C5 A4 F# A | G/4 r r/16 G5 Bb A G F E D | C#/4 r r/16 C#6 E D C Bb5 A G
-  pno.lh: D4/16 C5 F#4 C5 D4 C5 F4 C5 D4 C5 F4 C5 D4 C5 F4 C5 | [G4 B]/4 r r [D4 A C5] | [G4 B] r r [D3 A C4] | [G3 B] [G2 G3] [G2 G3] r | [G2 G3] r r [D4 A C5] | [G4 Bb] r r [D3 A C4] | r/16 G2 A Bb C3 D E F# G/4 r | r/16 A2 B C#3 D E F# G# A/4 r
+block 26..32 {
+  pno.rh: f G5/4 G/16 D G B D6 B5 G B C6 A5 F# A | G/4 G4/16 D G B D5 B4 G B C5 A4 F# A | G/4 [D5 B5] [B4 G5] r | f G4 G5/16 D G Bb D6 B5 G B C6 A5 F# A | G/4 G4/16 D G Bb D5 B4 G B C5 A4 F# A | G/4 r r/16 G5 Bb A G F E D | C#/4 r r/16 C#6 E D C Bb5 A G
+  pno.lh: [G4 B]/4 r r [D4 A C5] | [G4 B] r r [D3 A C4] | [G3 B] [G2 G3] [G2 G3] r | [G2 G3] r r [D4 A C5] | [G4 Bb] r r [D3 A C4] | r/16 G2 A Bb C3 D E F# G/4 r | r/16 A2 B C#3 D E F# G# A/4 r
 }
-block 33..40 {
-  pno.rh: F5/4 D/16 A4 D5 F A F D F G E C# E | D/4 D4/16 A3 D4 F A F D F G E C# E | r D E F G A B C#5 D/4 r | r/16 B4 C5 D E F# G# A B/4 r | r/16 A E6 D C B5 A G F/4 r | r/16 G D6 C B5 A G F E/4 r | r/16 F C6 B5 A G F E D/4 r | r/16 E B A G# F E D C/4 r
-  pno.lh: [D2 D3]/4 r r [A E4 G] | [D F] r r [A2 E3 G] | [D F] r r/16 D4 F E D C B3 A | G#/4 r r/16 G B A G F E D | C/4 r r/16 D4 A G F E D C | B3/4 r r/16 C4 G F E D C B3 | A/4 r r/16 B F4 E D C B3 A | G#/4 r r/16 A C4 B3 A G= F E
+block 33..41 {
+  pno.rh: F5/4 D/16 A4 D5 F A F D F G E C# E | D/4 D4/16 A3 D4 F A F D F G E C# E | r D E F G A B C#5 D/4 r | r/16 B4 C5 D E F# G# A B/4 r | r/16 A E6 D C B5 A G F/4 r | r/16 G D6 C B5 A G F E/4 r | r/16 F C6 B5 A G F E D/4 r | r/16 E B A G# F E D dim { C/4 r | r/16 Bb4 D5 C B4 A G F E F G A B C5 D E }
+  pno.lh: [D2 D3]/4 r r [A E4 G] | [D F] r r [A2 E3 G] | [D F] r r/16 D4 F E D C B3 A | G#/4 r r/16 G B A G F E D | C/4 r r/16 D4 A G F E D C | B3/4 r r/16 C4 G F E D C B3 | A/4 r r/16 B F4 E D C B3 A | G#/4 r r/16 A C4 B3 A G= F E | D3/2 [C G Bb]
 }
-block 41..48 {
-  pno.rh: r/16 Bb4 D5 C B4 A G F E F G A B C5 D E | F/2 A/4 C6 | E5/4. F/16 G F/4 r | D6/2 C/4 F | C Bb5/8!tr A/16 B A/4 r | D/8 E/16 F G A Bb C6 D C B5 A G F E D | C/8 D/16 E F G A Bb C6 B5 A G F E D C | Bb4/8 C5/16 D E F G A Bb A G F E D C B4
-  pno.lh: D3/2 [C G Bb] | F4/8 C5 A4 C5 F4 C5 A4 C5 | G4 C5 Bb4 C5 F4 C5 A4 C5 | F4 D5 Bb4 D5 F4 C5 A4 C5 | E4 C5 G4 C5 F4 C5 A4 C5 | Bb4/4 r r [Bb3 F4] | [A3 F4] r r [A3 F4] | [G3 F4] r r [G3 E4]
+block 42..48 {
+  pno.rh: p F5/2 A/4 C6 | E5/4. F/16 G F/4 r | D6/2 C/4 F | C Bb5/8!tr A/16 B A/4 r | D/8 E/16 F G A Bb C6 D C B5 A G F E D | C/8 D/16 E F G A Bb C6 B5 A G F E D C | Bb4/8 C5/16 D E F G A Bb A G F E D C B4
+  pno.lh: F4/8 C5 A4 C5 F4 C5 A4 C5 | G4 C5 Bb4 C5 F4 C5 A4 C5 | F4 D5 Bb4 D5 F4 C5 A4 C5 | E4 C5 G4 C5 F4 C5 A4 C5 | Bb4/4 r r [Bb3 F4] | [A3 F4] r r [A3 F4] | [G3 F4] r r [G3 E4]
 }
 block 49..56 {
-  pno.rh: A4/8 Bb/16 C5 D E F G A G F E D C B4 A | A5/4 r r [C5 A5] | [C5 G] r r [C G] | [C F] r r [B4 F5] | [C E] r r [C E] | D/16 D4 E F G A B C#5 D A4 B C5 D E F G | A B C6 B5 A G F E F G A G F E D C | B4/8 G5 E C D G E C
+  pno.rh: A4/8 Bb/16 C5 D E F G A G F E D C B4 A | A5/4 r r [C5 A5] | [C5 G] r r [C G] | [C F] r r [B4 F5] | [C E] r r [C E] | cresc { D/16 D4 E F G A B C#5 D A4 B C5 D E F G | A B C6 B5 A G F E F G A G F E D C } | f B4/8 G5 E C D G E C
   pno.lh: [F3 F4]/4 r r/2 | F3/8 G/16 A Bb C4 D E F E D C B3 A G F | E/8 F/16 G A B C4 D E D C B3 A G F E | D/8 E/16 F G A B C4 D C B3 A G F E D | C/8 D/16 E F G A B C4 B3 A G F E D C | [F A]/1 | F/4. G/8 A/4. F#/8 | G2/16 B D3 G G2 C3 E G G2 B D3 G G2 C3 E G
 }
 block 57..64 {
   pno.rh: D5/4 [B4 D5 G] G4 r | r/1 | G5/8 E C/4. D/16 E D/8 C | C/8.!tr B4/16 B/4 r/2 | G5/8 E C/4. D/16 E D/8 C | C/8.!tr B4/16 B/4 r/2 | G5/4 r/16 G E C A4/4 r/16 A C5 A4 | F5/4 r/16 F D B4 G/4 r/16 G5 B G
-  pno.lh: G2/4 G3 G2 r | F#4/16 G F G F G F G F= G F G F G F G | E G E G E G E G E G E G E G E G | F G E G D G E G F G E G F G D G | E G E G E G E G E G E G E G E G | F G E G D G E G F G E G F G D G | r E3 G C4 E/4 r/16 F3 A C4 F/4 | r/16 D3 F B D4/4 r/16 E3 G B E4/4
+  pno.lh: G2/4 G3 G2 r | p F#4/16 G F G F G F G F= G F G F G F G | E G E G E G E G E G E G E G E G | F G E G D G E G F G E G F G D G | E G E G E G E G E G E G E G E G | F G E G D G E G F G E G F G D G | r E3 G C4 E/4 r/16 F3 A C4 F/4 | r/16 D3 F B D4/4 r/16 E3 G B E4/4
 }
-block 65..72 {
-  pno.rh: E6/4 r/16 E C A5 F/4 r/16 F A F | D6/4 r/16 D B5 G E/4 r/16 C6 G5 E | D/2 C#/16 D/8. C/16 D/8. | A/2 G#/16 A/8. G/16 A/8. | G/8 A/16 B C6 D E D C B5 A G F E D C | D/1!tr | C/4 C/16 G4 C5 E G E C E F D B4 D5 | C/4 C4/16 G3 C4 E G E C E F D B3 D4
-  pno.lh: r/16 C4 E A C5/4 r/16 D4 F A D5/4 | r/16 B3 D4 G B/4 r/16 C4 E G C5/4 | r/8 [F4 A] [F A] [F A] [F A] [F A] [F A] [F A] | r [F#3 C4 Eb] [F3 C4 E] [F3 C4 E] [F3 C4 E] [F3 C4 E] [F3 C4 E] [F3 C4 E] | G3/16 E4 C E G3 E4 C E G3 E4 C E G3 E4 C E | G3 F4 B3 F4 G3 F4 B3 F4 G3 F4 B3 F4 G3 F4 B3 F4 | [C E]/4 r r [G3 D4 F] | [C E] r r [G2 D3 F]
-}
-block 73..73 {
-  pno.rh: C4/4 [E5 G C6] C5 r
-  pno.lh: [C3 E]/4 [C C4] [C2 C3] r
+block 65..73 {
+  pno.rh: E6/4 r/16 E C A5 F/4 r/16 F A F | D6/4 r/16 D B5 G E/4 r/16 C6 G5 E | D/2 cresc { C#/16 D/8. C/16 D/8. | A/2 G#/16 A/8. G/16 A/8. | G/8 A/16 B C6 D E D C B5 A G F E D C | D/1!tr } | f C/4 C/16 G4 C5 E G E C E F D B4 D5 | C/4 C4/16 G3 C4 E G E C E F D B3 D4 | C4/4 [E5 G C6] C5 r
+  pno.lh: r/16 C4 E A C5/4 r/16 D4 F A D5/4 | r/16 B3 D4 G B/4 r/16 C4 E G C5/4 | r/8 [F4 A] [F A] [F A] [F A] [F A] [F A] [F A] | r [F#3 C4 Eb] [F3 C4 E] [F3 C4 E] [F3 C4 E] [F3 C4 E] [F3 C4 E] [F3 C4 E] | G3/16 E4 C E G3 E4 C E G3 E4 C E G3 E4 C E | G3 F4 B3 F4 G3 F4 B3 F4 G3 F4 B3 F4 G3 F4 B3 F4 | [C E]/4 r r [G3 D4 F] | [C E] r r [G2 D3 F] | [C3 E]/4 [C C4] [C2 C3] r
 }
 ```
 
