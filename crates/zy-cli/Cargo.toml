@@ -5,6 +5,7 @@ version.workspace = true
 edition.workspace = true
 publish.workspace = true
 rust-version.workspace = true
+repository = "https://github.com/Babystep-Technologies/zhiyin"
 
 [[bin]]
 name = "zy"
@@ -13,3 +14,7 @@ path = "src/main.rs"
 [dependencies]
 zhiyin = { path = "../zhiyin" }
 zy-synth = { path = "../zy-synth" }
+
+# The one program that is packaged for people to install (see dist-workspace.toml).
+[package.metadata.dist]
+dist = true
