@@ -148,3 +148,32 @@ start, velocity = open_notes[msg.note].pop(0)
 3. **E0320 says "a grace needs a note after it in the bar".** The others say "grace notes". **Recommendation:** "grace notes need a note after them in the bar".
 
 **Answer (Marshall, 2026-12-27):** "approve all three message changes, continue with F89". Revision 3 of the contract.
+
+## Q14: one `sfz` when both hands have it
+
+**What.** With `!sfz` in both hands of a piano at one moment, the score prints two, one under each staff. `p` and `f` print once, between the staves (D8).
+
+**Decision (Marshall, 2026-12-27):** "yes, print `sfz` once when both hands have it".
+
+**What follows from it.** An `sfz` in the right hand alone prints between the staves today, where the shared one now goes, so the page could not say which it is. **Recommendation:** place it as D8 places a dynamic: the right hand's own above its staff, the left hand's own below. An `sfz` and a dynamic are written side by side only when both are for the same hand or hands.
+
+**What changes.** The score only, not the sound. New fixtures 069a (both hands), 069b (one hand) and 069c (with a dynamic); no approved fixture or snapshot changes, since none has an `sfz` on a piano. `tools/oracle.py` works out the loudness from the page, so it must read an `sfz` between the staves as one for both hands: `printed_touches` gives it to the left hand's note there too, and `marks_from_musicxml` lists the sign once.
+
+**Answer:** waiting for Marshall, on the right hand's own `sfz` and the change to `tools/oracle.py`.
+
+## Q15: the evaluation of 0.11
+
+`EVALUATION.md` has 11 findings, none a blocker. F83 to F90 hold.
+
+**Fixed without a question,** because the contract already says what should happen, or it is a plain bug: E01 (the first half of a tied note is cut), E02 (the line is late after small notes), E03 (Escape and a part selected in the source), E05 (Page Down after a click on Play), E06 (the next tune while the sounds load). Each gets a browser test in a new file; no approved test changes.
+
+**For Marshall:**
+
+1. **E04, the player while the text has an error.** Resume, a chosen place and the slider all play from the beginning, although the player shows another place. **Recommendation:** what rules 2 and 4 say, at once and not only when the text compiles again: the first keystroke forgets the place, the part and the pause, so the button says "Play". The last good score can still be played, and the slider moves in it.
+2. **E07, two explanations in `spec/errors.md`.** **Recommendation:** E0102: "A letter that is not a note, such as `H`, the German name of B." E0303: "The bars do not match: the lines have different numbers of bars, or the bar numbers of the block are wrong."
+3. **E08, a rectangle in the score with Highlight off** does nothing. **Recommendation:** it chooses a part all the same; Highlight only decides about the colours.
+4. **E09, a click on a word in the source** puts Follow aside. **Recommendation:** it leaves Follow on, as a click on a note in the score does; scrolling or typing in the source still puts it aside.
+
+**No change recommended:** E10 (the slider at its very end leaves nothing to play). E11 (gaps in the tests) is closed by the new tests, except that no selftest breaks the final barline or the hand of a dynamic; adding two cases changes `tools/verify.py`. **Recommendation:** add them.
+
+**Answer:** waiting for Marshall.
