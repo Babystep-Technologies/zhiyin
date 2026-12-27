@@ -157,9 +157,9 @@ start, velocity = open_notes[msg.note].pop(0)
 
 **What follows from it.** An `sfz` in the right hand alone prints between the staves today, where the shared one now goes, so the page could not say which it is. **Recommendation:** place it as D8 places a dynamic: the right hand's own above its staff, the left hand's own below. An `sfz` and a dynamic are written side by side only when both are for the same hand or hands.
 
-**What changes.** The score only, not the sound. New fixtures 069a (both hands), 069b (one hand) and 069c (with a dynamic); no approved fixture or snapshot changes, since none has an `sfz` on a piano. `tools/oracle.py` works out the loudness from the page, so it must read an `sfz` between the staves as one for both hands: `printed_touches` gives it to the left hand's note there too, and `marks_from_musicxml` lists the sign once.
+**What changes.** The score only, not the sound. New fixtures 069a (both hands), 069b (one hand) and 069c (with a dynamic); no approved fixture or snapshot changes, since none has an `sfz` on a piano. One approved browser test does change: in `playground/tests/evaluation-0-9.spec.mjs`, "a dynamic and an sfz on one note stand side by side", two piano texts have `!sfz` in both hands. They now print 2 signs instead of 5, and 3 instead of 6, because the `sfz` is there once and the `f` of the left hand stands alone below. `tools/oracle.py` works out the loudness from the page, so it must read an `sfz` between the staves as one for both hands: `printed_touches` gives it to the left hand's note there too, and `marks_from_musicxml` lists the sign once.
 
-**Answer:** waiting for Marshall, on the right hand's own `sfz` and the change to `tools/oracle.py`.
+**Answer:** waiting for Marshall, on the right hand's own `sfz`, the change to `tools/oracle.py` and the two numbers in the browser test.
 
 ## Q15: the evaluation of 0.11
 
