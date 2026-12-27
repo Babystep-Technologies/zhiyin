@@ -90,7 +90,9 @@ export class Player {
       source.connect(ctx.destination);
     } else {
       // It may begin or end in the middle of a note: a short fade, so that nothing clicks.
-      const { gain } = source.connect(new GainNode(ctx));
+      const fade = new GainNode(ctx);
+      source.connect(fade).connect(ctx.destination);
+      const { gain } = fade;
       const { currentTime } = ctx;
       gain.setValueAtTime(from === 0 ? 1 : 0, currentTime);
       gain.setValueAtTime(from === 0 ? 1 : 0, this.#startedAt);
