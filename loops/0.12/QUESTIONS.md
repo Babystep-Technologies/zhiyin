@@ -1,0 +1,77 @@
+# Questions for 0.12
+
+**Already decided.** Repeats, and the upbeat with them, stay in 0.13 (Marshall, 2026-12-27: "keep it in 0.13").
+
+## Q1 · how a triplet is written
+
+- **A.** `triplet { C5/8 D E }`, and `tuplet 5:4 { … }` for the others.
+- **B.** Numbers only: `3:2 { C5/8 D E }`.
+- **C.** By the time it fills: `run 1/4 { C5 D E }` for everything.
+
+**Recommendation:** A. It is the word a musician uses, and it reads like `cresc { }`. In *Für Elise* one `triplet { }` holds a whole bar of nine notes.
+
+**Answer:**
+
+## Q2 · runs
+
+`run 3/8 { … }` has been in the plan from the start. Neither piece needs it: Chopin's figures here have plain numbers. **Recommendation:** keep it in 0.12, since it is small once tuplets exist and it is the home of runs longer than eight grace notes. The other choice is a later version.
+
+**Answer:**
+
+## Q3 · two voices in one hand
+
+**a. Spelling.** **Recommendation:** two lines, `pno.lh.1:` for the upper voice and `pno.lh.2:` for the lower, as each hand has its line today. The other choice is both in one line, `{ … // … }`, which is shorter for a single bar but hides how the voices line up.
+
+**b. Accidentals.** Rule A5, decided on 2026-11-29, says a sharp written in one voice holds for the other voice too, as on paper. In text that is a trap: `F` on line 1 would become F sharp because of a sign on line 2 that the writer may not see. **Recommendation:** each line reads by itself, and the score prints whatever signs the reader needs, so the page still follows the rule on paper.
+
+**Answer:**
+
+## Q4 · pedal
+
+**Recommendation:** `ped` and `*`, the two signs on the page: `ped Eb2/8 [G3 Eb4] * [Bb3 Eb4 G4]`. In the Schirmer edition of the Nocturne, as encoded, the star stands under the third eighth, as here, so the bass stops when that chord is played. The other choice, `ped { … }`, is like `cresc { }`, but a pedal often starts inside a hairpin and ends after it, and braces cannot overlap.
+
+**Answer:**
+
+## Q5 · the free bar of the Nocturne, and small notes
+
+In bar 32 the right hand plays 64 small notes in free time (*senza tempo*). **Recommendation:** `block 32 free { … }` for the bar and `small { … }` for the notes, so that it looks like the print. Without `small` the notes are right but full size.
+
+**Answer:**
+
+## Q6 · `8va` and clefs, which no version had listed
+
+Without them the top of the arpeggios and the left hand's E5 stand on many ledger lines. **Recommendation:** add `8va { … }`, and `clef treble` and `clef bass`. The text always names the notes that sound, so `8va { E7 }` is E7. (In 0.11 you accepted ledger lines for the Bach and the Mozart, with "a `clef` word comes later".)
+
+**Answer:**
+
+## Q7 · the two small notes that end a trill
+
+Musicians call it a *Nachschlag*, or a termination. Is `trill-end { E5 F }` clear to you? **Recommendation:** yes, `trill-end`. The other names I considered are `nachschlag { }` and `after { }`.
+
+**Answer:**
+
+## Q8 · a turn with its own accidentals
+
+**Recommendation:** `!turn[Db B=]`, the note above and then the note below. The other choice is to write the turn out as notes, which prints differently from the page.
+
+**Answer:**
+
+## Q9 · the editions
+
+**Recommendation:** *Für Elise* after Breitkopf & Härtel, 1888, and the Nocturne after Schirmer, New York, 1881. Both are old enough to be free, and an encoding of each exists to compare with. The one of *Für Elise* is in the public domain; the one of the Nocturne has a share-alike licence, so I compare with it and copy nothing. If you own other editions, name them: pedal, slurs and dynamics differ between editions, mostly in the Chopin.
+
+The Nocturne also has two signs zhiyin lacks, in a few places: the marcato wedge and the staccatissimo stroke. **Recommendation:** write them as `>` and `'` and list them as differences.
+
+**Answer:**
+
+## Q10 · the wavy line of a long trill
+
+The plan puts long trills here. A trill already sounds for the whole of a tied note; only the wavy line is missing, and neither piece needs it. **Recommendation:** move the line to 0.13 and keep 0.12 smaller.
+
+**Answer:**
+
+## Q11 · the Mozart's two missing trill endings
+
+The score of K. 545 in 0.11 lacks the two small notes that end the trills of bars 25 and 70, because they could not be written. With Q7 they can. **Recommendation:** add them, which changes the approved fixture 067a and its snapshots in those two bars only.
+
+**Answer:**

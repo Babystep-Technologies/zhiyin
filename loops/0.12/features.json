@@ -1,0 +1,180 @@
+{
+  "version": "0.12",
+  "status": "draft, waiting for Gate A",
+  "rules": "Agents may change only `passes` and `evidence`. Everything else changes only in a commit marked approved-by: Marshall.",
+  "features": [
+    {
+      "id": "F92",
+      "title": "Tuplets (D1); the oracle reads them by itself; one selftest case",
+      "fixtures": [
+        "070a",
+        "070b",
+        "070c",
+        "070d",
+        "070e",
+        "070f",
+        "070g",
+        "070h"
+      ],
+      "depends_on": [],
+      "passes": false,
+      "evidence": null
+    },
+    {
+      "id": "F93",
+      "title": "Runs (D2)",
+      "fixtures": [
+        "071a",
+        "071b",
+        "071c"
+      ],
+      "depends_on": [
+        "F92"
+      ],
+      "passes": false,
+      "evidence": null
+    },
+    {
+      "id": "F94",
+      "title": "Two voices and hidden rests (D3, D4); one selftest case",
+      "fixtures": [
+        "072a",
+        "072b",
+        "072c",
+        "072d",
+        "072e",
+        "072f",
+        "072g",
+        "072h"
+      ],
+      "depends_on": [],
+      "passes": false,
+      "evidence": null
+    },
+    {
+      "id": "F95",
+      "title": "Pedal (D5); the listening check knows it; one selftest case",
+      "fixtures": [
+        "073a",
+        "073b",
+        "073c",
+        "073d",
+        "073e"
+      ],
+      "depends_on": [],
+      "passes": false,
+      "evidence": null
+    },
+    {
+      "id": "F96",
+      "title": "Free bars (D6)",
+      "fixtures": [
+        "074a",
+        "074b",
+        "074c"
+      ],
+      "depends_on": [
+        "F94"
+      ],
+      "passes": false,
+      "evidence": null
+    },
+    {
+      "id": "F97",
+      "title": "Small notes (D7)",
+      "fixtures": [
+        "075a",
+        "075b"
+      ],
+      "depends_on": [
+        "F96"
+      ],
+      "passes": false,
+      "evidence": null
+    },
+    {
+      "id": "F98",
+      "title": "8va and clefs (D8, D9)",
+      "fixtures": [
+        "076a",
+        "076b",
+        "076c",
+        "076d",
+        "076e"
+      ],
+      "depends_on": [],
+      "passes": false,
+      "evidence": null
+    },
+    {
+      "id": "F99",
+      "title": "The end of a trill (D10)",
+      "fixtures": [
+        "077a",
+        "077b",
+        "077c"
+      ],
+      "depends_on": [],
+      "passes": false,
+      "evidence": null
+    },
+    {
+      "id": "F100",
+      "title": "Ornaments with accidentals (D11)",
+      "fixtures": [
+        "078a",
+        "078b",
+        "078c",
+        "078d"
+      ],
+      "depends_on": [],
+      "passes": false,
+      "evidence": null
+    },
+    {
+      "id": "F101",
+      "title": "Für Elise (D12)",
+      "fixtures": [
+        "079a"
+      ],
+      "depends_on": [
+        "F92",
+        "F95",
+        "F98"
+      ],
+      "passes": false,
+      "evidence": null
+    },
+    {
+      "id": "F102",
+      "title": "The Nocturne in E flat (D12)",
+      "fixtures": [
+        "080a"
+      ],
+      "depends_on": [
+        "F92",
+        "F93",
+        "F94",
+        "F95",
+        "F96",
+        "F97",
+        "F98",
+        "F99",
+        "F100"
+      ],
+      "passes": false,
+      "evidence": null
+    },
+    {
+      "id": "F103",
+      "title": "Every new code in spec/errors.md; the playground for 0.12 (D13), P73 to P80",
+      "fixtures": [],
+      "depends_on": [
+        "F101",
+        "F102"
+      ],
+      "passes": false,
+      "evidence": null
+    }
+  ]
+}

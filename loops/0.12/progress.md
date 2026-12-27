@@ -1,0 +1,3 @@
+# Progress of 0.12
+
+(2026-12-27) Contract drafted at Marshall's request: "start drafting the 0.12 contract". Both scores were read for the notation they need; a MusicXML file made by hand with all of it is drawn correctly by Verovio 6.4.1, and `rustysynth` follows the pedal message. Four things were in neither the plan nor the draft of 0.11's Q8: `8va`, clef changes, small notes that end a trill, and accidentals on a turn. Repeats and the upbeat stay in 0.13: "keep it in 0.13". Q1 to Q11 are open; the full texts of the two pieces follow the answers, because they depend on the spelling. The samples were checked against the two encodings; the encoding of the Nocturne is for comparing only.
