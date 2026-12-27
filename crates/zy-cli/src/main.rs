@@ -4,6 +4,9 @@
 //!     Writes piece.musicxml and piece.mid beside the source. The MIDI file is the performance, or
 //!     with --written exactly what is written, for other music software. Writes nothing and exits 1
 //!     when there are errors.
+//! zy check <piece.zy>
+//!     Prints the errors, warnings and hints, and writes nothing. Exits 1 when there are errors.
+//! zy help [command], zy --version
 //! zy build <input.zy | input.ir.json> --out <dir>
 //!     Writes score.musicxml, score.mid (as written), performance.mid, ir.json and
 //!     diagnostics.json into <dir>.
@@ -16,6 +19,7 @@
 //!     later pages. Writes nothing and exits 1 when there are errors; exits 2 when the
 //!     `verovio` program is missing.
 
+mod help;
 mod play;
 
 use std::path::PathBuf;
@@ -28,6 +32,13 @@ fn main() -> ExitCode {
         [input, flag] if input.ends_with(".zy") && flag == "--written" => {
             beside(PathBuf::from(input), true)
         }
+        [cmd, input] if cmd == "check" => check(PathBuf::from(input)),
+        [flag] if flag == "--version" || flag == "-V" => {
+            println!("zy {}", env!("CARGO_PKG_VERSION"));
+            ExitCode::SUCCESS
+        }
+        [cmd] if cmd == "help" || cmd == "--help" || cmd == "-h" => help(None),
+        [cmd, command] if cmd == "help" => help(Some(command)),
         [cmd, input, flag, out] if cmd == "build" && flag == "--out" => {
             build(PathBuf::from(input), PathBuf::from(out))
         }
@@ -39,12 +50,48 @@ fn main() -> ExitCode {
         }
         _ => {
             eprintln!("usage: zy <piece.zy> [--written]");
+            eprintln!("       zy check <piece.zy>");
             eprintln!("       zy build <input.zy | input.ir.json> --out <dir>");
             eprintln!("       zy render <input.zy> --out <dir>");
             eprintln!("       zy play <input.zy> [--soundfont <file.sf2>] [--out <file.wav>]");
+            eprintln!("       zy help [command]");
+            eprintln!("       zy --version");
             ExitCode::from(2)
         }
     }
+}
+
+fn help(command: Option<&str>) -> ExitCode {
+    match help::text(command) {
+        Some(text) => {
+            println!("{text}");
+            ExitCode::SUCCESS
+        }
+        None => {
+            eprintln!(
+                "zy has no command `{}`; `zy help` lists them",
+                command.unwrap_or_default()
+            );
+            ExitCode::from(2)
+        }
+    }
+}
+
+/// `zy check`: the diagnostics alone.
+fn check(input: PathBuf) -> ExitCode {
+    let output = match zhiyin::build_file(&input) {
+        Ok(o) => o,
+        Err(e) => {
+            eprintln!("cannot read {}: {e}", input.display());
+            return ExitCode::from(2);
+        }
+    };
+    report(&output);
+    if has_errors(&output) {
+        return ExitCode::from(1);
+    }
+    eprintln!("{}: no errors", input.display());
+    ExitCode::SUCCESS
 }
 
 /// `zy piece.zy`: the score and the sound beside the source, named after it (contract 0.10, D4).
