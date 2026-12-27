@@ -32,6 +32,7 @@ expression: xml
         <voice>1</voice>
         <type>whole</type>
       </note>
+      <barline location="right"><bar-style>light-heavy</bar-style></barline>
     </measure>
   </part>
   <part id="gt">
@@ -49,6 +50,7 @@ expression: xml
         <voice>1</voice>
         <type>whole</type>
       </note>
+      <barline location="right"><bar-style>light-heavy</bar-style></barline>
     </measure>
   </part>
 </score-partwise>

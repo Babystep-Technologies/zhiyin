@@ -73,6 +73,7 @@ expression: xml
         <type>half</type>
         <notations><tied type="stop"/></notations>
       </note>
+      <barline location="right"><bar-style>light-heavy</bar-style></barline>
     </measure>
   </part>
 </score-partwise>

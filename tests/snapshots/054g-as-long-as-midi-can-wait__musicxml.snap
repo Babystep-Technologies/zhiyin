@@ -89,6 +89,7 @@ expression: xml
         <beam number="3">end</beam>
         <beam number="4">end</beam>
       </note>
+      <barline location="right"><bar-style>light-heavy</bar-style></barline>
     </measure>
   </part>
 </score-partwise>

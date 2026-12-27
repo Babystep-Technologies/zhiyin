@@ -34,6 +34,7 @@ expression: xml
         <type>whole</type>
         <notations><technical><fingering placement="above">3</fingering></technical></notations>
       </note>
+      <barline location="right"><bar-style>light-heavy</bar-style></barline>
     </measure>
   </part>
 </score-partwise>

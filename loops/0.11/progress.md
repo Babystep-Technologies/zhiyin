@@ -13,3 +13,5 @@
 (2026-12-27) Gate A: Marshall approved the contract, with both texts and Q8 ("approve both texts and 0.12 plan, start on the beams").
 
 (2026-12-27) F83 done: beams, in `crates/zy-musicxml/src/beams.rs`, and rule R33 in the spec. Evidence: verify PASS 7717/7717 at 9f5dfe6, selftest 17/17. The oracle works out the beams its own way; both agreed on 4,050 random pieces in 27 time signatures. 31 approved scores changed, only by beams. Surprising: the contract names no beat for `/32` and `/64` times, and two more details are open (Q9). The first page of the Mozart is grouped as in the 1878 print. Next: F84, the final barline.
+
+(2026-12-27) F90 done, added at Marshall's request while F83 was built: a dynamic or hairpin on a piano is for the hand that writes it. Evidence: verify PASS 7777/7777 at 297a509, selftest 17/17; in 1,500 random piano pieces neither hand changed the other and the loudness read from the page equals the sound. Only the resolver changed: the score writer already knew the three placements. Q9 and Q10 answered.

@@ -13,6 +13,7 @@ None of these checks use zhiyin's own code to read the outputs:
                 lists its notes and expected.performance-tempo when they start, in seconds;
                 every beam is worked out here from the printed notes by the rules of contract 0.11,
                 and expected.beams lists which notes are under one;
+                every part ends with a final barline and has no other;
                 a guitar, and nothing else, has a treble clef with an 8 below
   6. diagnostics diagnostics.json must equal expected.diagnostics (error fixtures)
   7. render     Verovio renders the MusicXML to SVG without errors
@@ -1621,6 +1622,23 @@ def check_beams(fixture: Path, out: Path) -> dict:
     return result("5-beams", not problems, "\n".join(problems[:10]))
 
 
+def check_final_barline(out: Path) -> dict:
+    """The last bar of every part ends with a thin and a thick line, and no other barline is written
+    (contract 0.11, D2)."""
+    xml = out / "score.musicxml"
+    if not xml.exists():
+        return result("5-barline", True, "skipped: no score")
+    problems = []
+    for part in ET.parse(xml).getroot().iter("part"):
+        measures = part.findall("measure")
+        for measure in measures:
+            got = [(b.get("location"), b.findtext("bar-style"), len(b)) for b in measure.findall("barline")]
+            want = [("right", "light-heavy", 1)] if measure is measures[-1] else []
+            if got != want or want and measure[-1].tag != "barline":
+                problems.append(f"{part.get('id')} bar {measure.get('number')}: barlines {got}, expected {want} at its end")
+    return result("5-barline", not problems, "\n".join(problems[:10]))
+
+
 def check_diagnostics(fixture: Path, out: Path) -> dict:
     got = json.loads((out / "diagnostics.json").read_text())
     expected_path = fixture / "expected.diagnostics"
@@ -1670,6 +1688,7 @@ def main() -> int:
     results.append(check_directions(fixture, out))
     results.append(check_tempo(fixture, out))
     results.append(check_beams(fixture, out))
+    results.append(check_final_barline(out))
     results.append(check_diagnostics(fixture, out))
     if render:
         results.append(check_render(out))

@@ -40,6 +40,7 @@ expression: xml
         <staff>2</staff>
         <notations><technical><fingering placement="below">4-5</fingering></technical></notations>
       </note>
+      <barline location="right"><bar-style>light-heavy</bar-style></barline>
     </measure>
   </part>
 </score-partwise>

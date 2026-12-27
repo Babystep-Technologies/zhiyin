@@ -35,6 +35,7 @@ expression: xml
         <type>half</type>
         <notations><ornaments><trill-mark placement="above"/></ornaments><technical><fingering placement="above">2-3</fingering></technical></notations>
       </note>
+      <barline location="right"><bar-style>light-heavy</bar-style></barline>
     </measure>
   </part>
 </score-partwise>

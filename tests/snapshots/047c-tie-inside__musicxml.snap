@@ -53,6 +53,7 @@ expression: xml
         <type>half</type>
         <notations><technical><fingering placement="above">4</fingering></technical></notations>
       </note>
+      <barline location="right"><bar-style>light-heavy</bar-style></barline>
     </measure>
   </part>
 </score-partwise>

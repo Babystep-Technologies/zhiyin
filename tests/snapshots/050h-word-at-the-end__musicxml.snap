@@ -49,6 +49,7 @@ expression: xml
       </note>
       <direction placement="below"><direction-type><wedge type="stop" number="1"/></direction-type><offset>-1</offset></direction>
       <direction placement="below"><direction-type><dynamics><pp/></dynamics></direction-type><offset>-1</offset></direction>
+      <barline location="right"><bar-style>light-heavy</bar-style></barline>
     </measure>
   </part>
 </score-partwise>

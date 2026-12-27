@@ -48,6 +48,7 @@ expression: xml
         <type>quarter</type>
         <accidental>natural</accidental>
       </note>
+      <barline location="right"><bar-style>light-heavy</bar-style></barline>
     </measure>
   </part>
 </score-partwise>

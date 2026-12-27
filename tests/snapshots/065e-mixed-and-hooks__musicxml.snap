@@ -106,6 +106,7 @@ expression: xml
         <beam number="1">end</beam>
         <beam number="2">backward hook</beam>
       </note>
+      <barline location="right"><bar-style>light-heavy</bar-style></barline>
     </measure>
   </part>
 </score-partwise>

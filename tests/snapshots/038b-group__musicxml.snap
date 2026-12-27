@@ -1,6 +1,5 @@
 ---
 source: crates/zhiyin/tests/fixtures.rs
-assertion_line: 44
 expression: xml
 ---
 <?xml version="1.0" encoding="UTF-8" standalone="no"?>
@@ -50,6 +49,7 @@ expression: xml
         <voice>1</voice>
         <type>half</type>
       </note>
+      <barline location="right"><bar-style>light-heavy</bar-style></barline>
     </measure>
   </part>
 </score-partwise>

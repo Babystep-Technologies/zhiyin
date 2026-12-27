@@ -49,6 +49,7 @@ expression: xml
         <type>half</type>
         <notations><slur type="stop" number="1"/></notations>
       </note>
+      <barline location="right"><bar-style>light-heavy</bar-style></barline>
     </measure>
   </part>
 </score-partwise>

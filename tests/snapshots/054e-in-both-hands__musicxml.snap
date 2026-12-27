@@ -40,6 +40,7 @@ expression: xml
         <staff>2</staff>
         <notations><fermata/></notations>
       </note>
+      <barline location="right"><bar-style>light-heavy</bar-style></barline>
     </measure>
   </part>
 </score-partwise>

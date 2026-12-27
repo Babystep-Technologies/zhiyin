@@ -40,6 +40,7 @@ expression: xml
         <voice>1</voice>
         <type>whole</type>
       </note>
+      <barline location="right"><bar-style>light-heavy</bar-style></barline>
     </measure>
   </part>
   <part id="vc">
@@ -63,6 +64,7 @@ expression: xml
         <duration>4</duration>
         <voice>1</voice>
       </note>
+      <barline location="right"><bar-style>light-heavy</bar-style></barline>
     </measure>
   </part>
 </score-partwise>

@@ -49,6 +49,7 @@ expression: xml
         <type>quarter</type>
         <notations><technical><fingering placement="above">1</fingering></technical></notations>
       </note>
+      <barline location="right"><bar-style>light-heavy</bar-style></barline>
     </measure>
   </part>
 </score-partwise>

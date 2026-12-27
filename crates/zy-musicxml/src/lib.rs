@@ -355,6 +355,10 @@ pub fn write(piece: &Piece) -> String {
                     .chain(carried)
                     .collect();
             }
+            // The piece ends with a thin and a thick line, on every part (contract 0.11, D2).
+            if staff.bars.last().is_some_and(|b| b.number == bar.number) {
+                out.push_str("      <barline location=\"right\"><bar-style>light-heavy</bar-style></barline>\n");
+            }
             out.push_str("    </measure>\n");
         }
         out.push_str("  </part>\n");

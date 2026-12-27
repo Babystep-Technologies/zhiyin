@@ -28,6 +28,7 @@ expression: xml
         <type>whole</type>
         <notations><ornaments><trill-mark placement="above"/></ornaments></notations>
       </note>
+      <barline location="right"><bar-style>light-heavy</bar-style></barline>
     </measure>
   </part>
 </score-partwise>
