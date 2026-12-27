@@ -59,8 +59,8 @@
       "depends_on": [
         "F84"
       ],
-      "passes": false,
-      "evidence": ""
+      "passes": true,
+      "evidence": "verify PASS 8312/8312 at dcd5b2c; selftest 17/17"
     },
     {
       "id": "F85",
