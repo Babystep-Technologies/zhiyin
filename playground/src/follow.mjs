@@ -4,6 +4,12 @@
 const SCROLL_KEYS = ["PageUp", "PageDown", "Home", "End", "ArrowUp", "ArrowDown", " "];
 const HEAD_ROOM = 24; // pixels kept above a line of the score that is scrolled to
 
+/** Whether this key scrolls the page: not on the slider, and a space on a button presses it. */
+function scrollsPage({ key, target }) {
+  if (!SCROLL_KEYS.includes(key) || target.closest?.("input, select, textarea, dialog")) return false;
+  return key !== " " || target === document.body;
+}
+
 /** The part of the window that nothing covers: below the alpha bar, above the player. */
 export function clearView() {
   const top = document.querySelector(".alpha")?.offsetHeight ?? 0;
@@ -28,9 +34,9 @@ export class Follow {
     this.#source = source;
     const aside = (e) => {
       if (!player.playing) return; // nothing is followed now, so there is nothing to put aside
-      if (e.target.closest?.("#player")) return;
+      const scrolls = e.type === "keydown" && scrollsPage(e);
+      if (e.target.closest?.("#player") && !scrolls) return;
       // A click or a key elsewhere, such as on a note, is no wish to look somewhere else.
-      const scrolls = e.type === "keydown" && e.target === document.body && SCROLL_KEYS.includes(e.key);
       if ((e.type === "pointerdown" || e.type === "keydown") && e.target !== source && !scrolls) return;
       this.#set(true);
     };

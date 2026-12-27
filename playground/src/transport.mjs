@@ -4,6 +4,7 @@
 // Every place here is in quarter notes from the start, as written. The compiler's tempo list turns it
 // into seconds of the performance and back, so a rit. or a fermata moves the line as it is heard.
 import { onlyNotes } from "./midi.mjs";
+import { printedNotes } from "./spotlight.mjs";
 
 const EPS = 1e-6; // quarter notes
 const TICKS = 960; // of the MIDI file, in a quarter note
@@ -71,6 +72,11 @@ export class Transport {
     source.addEventListener("select", () => this.#readSelection());
     // A click selects nothing: it says where to start. The browser moves the cursor before `click`.
     source.addEventListener("click", () => setTimeout(() => this.#readClick()));
+
+    // A rectangle in the score hears Escape itself (link.mjs).
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && this.#part?.side === "source" && !document.querySelector("dialog[open]")) this.#dropPart();
+    });
 
     ui.start.addEventListener("click", () => this.#toStart());
     ui.clear.addEventListener("click", () => this.#dropPart());
@@ -168,9 +174,17 @@ export class Transport {
       words,
       side,
       from: Math.min(...notes.map((n) => n.start)),
-      to: Math.max(...notes.map((n) => n.end)),
+      to: this.#endOf(words),
     };
     this.#newPlan();
+  }
+
+  /** Where the last of these words ends: a tied note sounds to the end of its last word. */
+  #endOf(words) {
+    const { notes, struck } = this.#timeline;
+    const chosen = new Set(words);
+    const sounding = struck.filter((n) => n.words.some((w) => chosen.has(w))).flatMap((n) => n.words);
+    return Math.max(...[...words, ...sounding].map((w) => notes[w].end));
   }
 
   /** What plays now goes on; the next Play starts from what was chosen. */
@@ -353,12 +367,22 @@ export class Transport {
       }
       return lines.get(system);
     };
+    const times = []; // { at, ids, bar }: what starts at each time
+    const timeOf = (at) => {
+      let time = times.find((t) => Math.abs(t.at - at) < EPS);
+      if (!time) times.push((time = { at, ids: [], bar: null }));
+      return time;
+    };
+    for (const { qstamp, restsOn = [], measureOn } of this.#toolkit.renderToTimemap({ includeMeasures: true, includeRests: true })) {
+      if (restsOn.length > 0) timeOf(qstamp).ids.push(...restsOn);
+      if (measureOn) timeOf(qstamp).bar = measureOn;
+    }
+    // Verovio's own time for a note after small notes is late, and a small note has no place in time.
+    for (const n of printedNotes(this.#toolkit, this.#timeline)) if (!n.grace) timeOf(n.start).ids.push(n.id);
     const points = [];
-    for (const { qstamp: at, on = [], restsOn = [], measureOn } of this.#toolkit.renderToTimemap({ includeMeasures: true, includeRests: true })) {
-      const drawn = [...on, ...restsOn]
-        .map((id) => document.getElementById(id))
-        // A rest for the whole bar stands in its middle, and a grace note has no time of its own.
-        .filter((el) => el && !el.matches(".mRest") && !el.closest(".graceGrp") && !this.#toolkit.getElementAttr(el.id).grace);
+    for (const { at, ids, bar: measureOn } of times.sort((a, b) => a.at - b.at)) {
+      // A rest for the whole bar stands in its middle.
+      const drawn = ids.map((id) => document.getElementById(id)).filter((el) => el && !el.matches(".mRest"));
       const boxes = drawn.map((el) => (el.querySelector(".notehead") ?? el).getBoundingClientRect());
       const bar = measureOn && document.getElementById(measureOn);
       const el = drawn[0] ?? bar;

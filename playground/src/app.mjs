@@ -343,7 +343,7 @@ function showTune() {
 }
 
 function replaceText(text) {
-  if (player.playing) player.stop();
+  player.stop(); // also while the sounds load, or the sound is made
   source.value = text;
   source.scrollTop = 0;
   showTune();
