@@ -7,14 +7,14 @@ zhiyin ships as one binary named `zy`. Where a package registry needs a name, th
 | Command | Does | Arrives |
 | --- | --- | --- |
 | `zy piece.zy [--written]` | Writes `piece.musicxml` and `piece.mid` next to the source. `piece.mid` is the performance; with `--written` it is exactly what the text says, for other music software | 0.10 |
-| `zy build piece.zy` | Same as `zy piece.zy` | 1.3 |
-| `zy build` (no file) | Builds the project's entry file, named in the Baofile (`main.zy` by default); every file of a project still builds alone | 1.3 |
+| `zy build piece.zy` | Same as `zy piece.zy` | 0.14 |
+| `zy build` (no file) | Builds the project's entry file, named in the Baofile (`main.zy` by default); every file of a project still builds alone | 0.14 |
 | `zy build piece.zy --score` | MusicXML only | 0.x |
 | `zy build piece.zy --sound` | MIDI only | 0.x |
 | `zy build piece.zy -o <dir>` | Writes the outputs into `<dir>` | 0.x |
-| `zy check piece.zy` | Prints errors, warnings and hints, then `piece.zy: no errors` when there are none; writes nothing | 1.0 |
-| `zy --version`, `zy help [command]` | Version and help | 1.0 |
-| `zy fmt`, `zy import song.musicxml` | Formatter; MusicXML import | 1.5 |
+| `zy check piece.zy` | Prints errors, warnings and hints, then `piece.zy: no errors` when there are none; writes nothing | 0.11 |
+| `zy --version`, `zy help [command]` | Version and help | 0.11 |
+| `zy fmt`, `zy import song.musicxml` | Formatter; MusicXML import | 0.16 |
 | `zy init`, `zy add`, `zy install`, `zy update`, `zy vendor`, `zy bao build`, `zy bao push` | Baos (packages) | First bao release |
 | `zy render piece.zy --out dir` | Draws the score as SVG with the `verovio` program (found on the PATH): `score.svg`, then `score-2.svg` and so on for more pages. Prints the diagnostics as `zy build` does; with an error it writes nothing and exits 1; without `verovio` it says so and exits 2. SVG ids are fixed by the score, so one score gives one file | 0.4 |
 | `zy render piece.zy --pdf` | PDF output | later |

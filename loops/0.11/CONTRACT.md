@@ -1,43 +1,42 @@
-# Version 1.0 contract: two complete pieces, and a promise
+# Version 0.11 contract: beams, and two complete pieces
 
-**Status: DRAFT for Gate A (2026-12-27).** Nothing here is approved or built. The open choices are in `QUESTIONS.md`, Q1 to Q9; this draft follows the recommendation of each.
+**Status: DRAFT for Gate A (2026-12-27).** Nothing here is approved or built. The open choices are in `QUESTIONS.md`, Q1 to Q7; this draft follows the recommendation of each, except Q7.
 
-**Process:** the same loop as 0.1 to 0.10: a contract approved by Marshall (Gate A), one feature per session checked by `./verify`, an independent evaluation, then `VERIFY.md` and Gate B. Scope: "1.0" of the implementation plan and its slice S5. **Gate A approves F83 to F92 in full, the change to every approved score snapshot (D3), and the changes to tests and tools listed in section 6.**
+**Renumbered on 2026-12-27.** This was first drafted as 1.0. Marshall: "change the version to 0.11 instead of 1.0 … all the known feature should be pre 1.0 (0.11, 0.12, etc.)". The planned versions 1.1 to 1.8 are now 0.12 to 0.19. What only makes sense at 1.0 left this contract: the line `zhiyin 1.0` and its promise, and the public release with its installing lines. Their design is kept in the implementation plan, "1.0".
+
+**Process:** the same loop as 0.1 to 0.10: a contract approved by Marshall (Gate A), one feature per session checked by `./verify`, an independent evaluation, then `VERIFY.md` and Gate B. Scope: "0.11" of the implementation plan. **Gate A approves F83 to F91 in full, the change to every approved score snapshot (D3), and the changes to tests and tools listed in section 6.**
 
 ## 1. Goal
 
-Two pieces, complete, look like a printed edition and sound played: the Minuet in G and Bach's Invention No. 1. The language is written down in full, anyone can test a compiler against it, and a file that starts `zhiyin 1.0` keeps its meaning in every later 1.x. People can install `zy` with one line.
+Two pieces, complete, look like a printed edition and sound played: the Minuet in G and Bach's Invention No. 1. The language as it stands is written down in full, and anyone can test a compiler against it.
 
 **What a trial showed (December 27).** Both pieces already compile with 0.10, with no new syntax. Their scores do not look like an edition for one reason: **zhiyin draws no beams**, so every eighth and sixteenth has a flag of its own. The plan says zhiyin decides beaming; no version ever listed it. The last barline is also a plain one. With the rules of D1 and D2 tried by a script on both pieces, Verovio drew them as an edition does.
 
 ## 2. In scope
 
 - **Beams** (D1) and the **final barline** (D2).
-- **The version line** `zhiyin 1.0` (D4) and what it promises (D5).
-- **The two pieces**, note for note against an edition (D6).
-- **The language written down**: the reference (D7), every error with an example (D8), the conformance suite (D9).
-- **Playground** for 1.0 (D10) and **release** (D11).
+- **The new version numbers** in the compiler's messages (D4).
+- **The two pieces**, note for note against an edition (D5).
+- **The language written down**: every error with an example (D6), the reference (D7), the conformance suite (D8).
+- **Playground** for 0.11 (D9).
 
 ## 3. Out of scope (later versions)
 
-Everything in the plan's 1.1 to 1.8, in particular two voices, tuplets and pedal (1.1), repeat signs (1.2, Q2), the formatter and click-to-source (1.5). Also: clef changes (Q5); a `composer` line; choosing beams by hand; beams across a barline or between staves; stem directions, which Verovio chooses; the tutorial, the website and the public announcement (Q6); Homebrew, crates.io and Apple's signature (Q8); the lossless syntax tree and lasting note IDs (Q9).
+Everything in the plan's 0.12 to 0.19, in particular two voices, tuplets and pedal (0.12), repeat signs (0.13, Q2), the formatter and click-to-source (0.16). The version line, the stability promise, the public release, the installing lines and the announcement (1.0). Also: clef changes (Q4); a `composer` line; choosing beams by hand; beams across a barline or between staves; stem directions, which Verovio chooses; the tutorial and the website; the lossless syntax tree and lasting note IDs (Q6).
 
 ## 4. Decisions (proposed)
 
 | # | Decision | Proposal |
 | --- | --- | --- |
-| D1 | Beams (Q4) | The rules below. The score alone changes; the sound, the Core IR and the text do not |
+| D1 | Beams (Q3) | The rules below. The score alone changes; the sound, the Core IR and the text do not |
 | D2 | The final barline | The last bar of every piece ends with a thin and a thick line, on every part |
 | D3 | Approved scores change | D2 changes all 280 score snapshots, and D1 those with short notes that join (at most 42). A script compares each old and new snapshot: they may differ only by added `<beam>` and `<barline>` elements. Its result goes in the commit |
-| D4 | The version line (Q3) | `zhiyin 1.0`, the first line of a file (comments and empty lines may come before). It is optional: a file without it follows the rules of the program that reads it, so `melody: C4/4 D E F` stays a whole piece. A number newer than the program is an error, E0122. It prints nothing, sounds nothing and is not in the Core IR. `zhiyin` stays free as a name for a part or a `let` |
-| D5 | The promise | A file that starts `zhiyin 1.0` and compiles keeps the same notes, lengths and marks in every 1.x. How they are drawn and how loud, long or fast they are played may improve. A change that breaks old files waits for `zhiyin 2.0`. Error texts may improve; error codes keep their meaning |
-| D6 | The two pieces (Q1, Q2, Q5) | Section 6 has their text. **It was typed from memory and has not been checked.** Before Gate A is complete, Marshall names the edition and the notes, ornaments and signs are corrected to it. No fingers, slurs or dynamics that are an editor's and not the composer's |
-| D7 | The reference | `spec/language.md`: the grammar, every rule and both readings, for 1.0 only, with no history. `spec/grammar-and-core-ir.md` stays as the design record. A test compiles every example in it |
-| D8 | The errors | `spec/errors.md`: every code the compiler can give, with an example, its message and its help. A test fails if a code is missing or an example gives anything else. Marshall reads this list once, as the plan's "pass over error messages"; each wording they change is a revision of this contract |
-| D9 | The conformance suite | The fixtures are the suite. `spec/conformance.md` explains the folders, and `tools/conformance.py <program>` tests any program that has zhiyin's `build <input> --out <dir>`: its diagnostics, and its notes read independently from its score and its sound |
-| D10 | Playground | The heading says 1.0; What's new gains a 1.0 section. Old versions stay at their addresses, and old share links open as before |
-| D11 | Release (Q6, Q8) | `README.md` says how to install: one line for macOS and Linux, one for Windows, both from the GitHub Release. The tag `v1.0.0` publishes the playground, as always; the release of the programs is started by hand. Both only when Marshall asks |
-| D12 | Errors | New: **E0122**, a wrong version line. Wider: **E0203** when it is written twice, **E0201** when it comes after the music |
+| D4 | Version numbers in messages | Tuplets and hidden rests "arrive in 0.12" instead of 1.1. Fingering for other instruments has no version yet, so "comes after 1.0" becomes "comes in a later version". Nothing else in a message changes |
+| D5 | The two pieces (Q1, Q2, Q4) | Section 6 has their text. **It was typed from memory and has not been checked.** Before Gate A is complete, Marshall names the edition and the notes, ornaments and signs are corrected to it. No fingers, slurs or dynamics that are an editor's and not the composer's |
+| D6 | The errors | `spec/errors.md`: every code the compiler can give, with an example, its message and its help. A test fails if a code is missing or an example gives anything else. Marshall reads this list once, as the plan's "pass over error messages"; each wording they change is a revision of this contract |
+| D7 | The reference (Q5, Q7) | `spec/language.md`: the grammar, every rule and both readings, as they are in 0.11, with no history. Later versions update it. `spec/grammar-and-core-ir.md` stays as the design record. A test compiles every example in it |
+| D8 | The conformance suite (Q7) | The fixtures are the suite. `spec/conformance.md` explains the folders, and `tools/conformance.py <program>` tests any program that has zhiyin's `build <input> --out <dir>`: its diagnostics, and its notes read independently from its score and its sound |
+| D9 | Playground | The heading says 0.11; What's new gains a 0.11 section. Old versions stay at their addresses, and old share links open as before |
 
 **The beam rules (D1).** They choose what most editions do and always let the reader see the beat.
 
@@ -53,14 +52,13 @@ Everything in the plan's 1.1 to 1.8, in particular two voices, tuplets and pedal
 | --- | --- | --- | --- |
 | F83 | Beams (D1); the oracle works out the beams of every fixture by itself; one selftest case | `065a` to `065n`, selftest `000-harness-broken-beams` | none |
 | F84 | The final barline (D2); the oracle checks it on every fixture | every fixture | F83 |
-| F85 | The version line (D4) | `066a` to `066c`, all `066-E…` | none |
-| F86 | The Minuet in G, complete | `067a` | F84 |
-| F87 | Invention No. 1, complete | `068a` | F84 |
-| F88 | Every error with an example (D8) | a test over `spec/errors.md` | F85 |
-| F89 | The language reference (D5, D7) | a test over `spec/language.md` | F88 |
-| F90 | The conformance suite (D9) | `tools/conformance.py` passes `zy` and catches the selftest fixtures | F89 |
-| F91 | Playground for 1.0 (D10); `tools/verify.py` requires the new tests | P61 to P64 | F87 |
-| F92 | Release (D11): README, versions, and a dry run that is green on all five platforms | the dry run | F90, F91 |
+| F85 | Version numbers in messages (D4) | the seven changed fixtures of section 6 | none |
+| F86 | The Minuet in G, complete | `066a` | F84 |
+| F87 | Invention No. 1, complete | `067a` | F84 |
+| F88 | Every error with an example (D6) | a test over `spec/errors.md` | F85 |
+| F89 | The language reference (D7) | a test over `spec/language.md` | F88 |
+| F90 | The conformance suite (D8) | `tools/conformance.py` passes `zy` and catches the selftest fixtures | F89 |
+| F91 | Playground for 0.11 (D9); `tools/verify.py` requires the new tests | P61 to P64 | F87 |
 
 ## 6. Expected results (to be approved)
 
@@ -87,28 +85,11 @@ A new file, `expected.beams`, has one line for each bar and staff. Square bracke
 
 Selftest: `000-harness-broken-beams` is 065a with a beam across the middle of the bar. `./verify --selftest` must catch it (17 checks).
 
-### 066 the version line (F85)
-
-| Fixture | Input | Result |
-| --- | --- | --- |
-| 066a | `zhiyin 1.0` ⏎ `melody: C4/4 D E F` | the same score, sounds and Core IR as without the line |
-| 066b | `// my tune` ⏎ ⏎ `zhiyin 1.0` ⏎ `title "Tune"` ⏎ `melody: C4/1` | no diagnostics |
-| 066c a part of that name | `part zhiyin violin` ⏎ `zhiyin: C5/1` | no diagnostics |
-
-| Fixture | Input | Diagnostics |
-| --- | --- | --- |
-| 066-E0122-newer | `zhiyin 1.7` ⏎ `melody: C4/1` | E0122 1:8 "this piece is for zhiyin 1.7, and this is zhiyin 1.0", help "use a newer zhiyin; or write `zhiyin 1.0`, if the piece uses nothing newer" |
-| 066-E0122-older | `zhiyin 0.9` ⏎ `melody: C4/1` | E0122 1:8 "the first version a file can name is 1.0", help "write `zhiyin 1.0`" |
-| 066-E0122-number | `zhiyin one` ⏎ `melody: C4/1` | E0122 1:8 "`zhiyin` needs a version number", help "write `zhiyin 1.0`" |
-| 066-E0122-first | `title "Tune"` ⏎ `zhiyin 1.0` ⏎ `melody: C4/1` | E0122 2:1 "`zhiyin 1.0` goes on the first line", help "move it above `title`" |
-| 066-E0203 | `zhiyin 1.0` ⏎ `zhiyin 1.0` ⏎ `melody: C4/1` | E0203 2:1 "`zhiyin` is already set" |
-| 066-E0201 | `melody: C4/1` ⏎ `zhiyin 1.0` | E0201 2:1, as for every header line |
-
-### 067 and 068, the two pieces (F86, F87)
+### 066 and 067, the two pieces (F86, F87)
 
 **Unchecked: typed from memory.** `expected.notes` will be the corrected text, note by note, written from the edition and not from the compiler's output. Least sure: the left hand of the Minuet's bars 25 to 29; in the Invention, the right hand of bars 11 and 12, and which notes have ornaments.
 
-**067a**, Minuet in G (Petzold, long given to Bach), 32 bars, each half once (Q2):
+**066a**, Minuet in G (Petzold, long given to Bach), 32 bars, each half once (Q2):
 
 ```
 title "Minuet in G"
@@ -135,7 +116,7 @@ block 25..32 {
 }
 ```
 
-**068a**, Bach, Two-Part Invention No. 1, BWV 772, 22 bars, in the version without triplets:
+**067a**, Bach, Two-Part Invention No. 1, BWV 772, 22 bars, in the version without triplets:
 
 ```
 title "Invention No. 1"
@@ -163,23 +144,26 @@ Both also have `expected.beams`. Marshall compares the two scores with the editi
 | What | Before | After |
 | --- | --- | --- |
 | Every score snapshot | flags, a plain last barline | D1 to D3 |
+| `003c`, `012-length-leading-zero`, `036-E0103-chord-length` and their snapshots | "tuplets arrive in 1.1" | "tuplets arrive in 0.12" |
+| `018-E0208-hidden`, `020-E0208-hidden-length` and their snapshots | "hidden rests arrive in 1.1" | "hidden rests arrive in 0.12" |
+| `046-E0325`, `056-E0325-finger` and their snapshots | "fingering for the violin comes after 1.0" (the guitar in 056) | "fingering for the violin comes in a later version" |
 | `tools/oracle.py` | does not read beams or barlines | works out both by itself and compares; reads `expected.beams` |
 | `tools/verify.py` | browser tests to P60; 16 selftest checks | to P64; 17 checks |
-| `spec/grammar-and-core-ir.md`, `spec/cli.md` | up to 0.10 | D1 to D5; the installing lines |
+| `spec/grammar-and-core-ir.md`, `spec/cli.md` | up to 0.10 | D1, D2 and D4 |
 
-Every sound, Core IR and diagnostics snapshot stays as it is.
+Every sound and Core IR snapshot, and every other diagnostics snapshot, stays as it is.
 
 ### Playground browser tests (F91)
 
 | # | Steps | Expected |
 | --- | --- | --- |
-| P61 | Open All syntax | A 1.0 section above 0.10 with items `beams` and `version`; each example compiles with no errors |
-| P62 | Type the 068a text | No errors; two staves, beams, a final barline; Play sounds |
+| P61 | Open All syntax | A 0.11 section above 0.10 with the item `beams`; its example compiles with no errors |
+| P62 | Type the 067a text | No errors; two staves, beams, a final barline; Play sounds |
 | P63 | Highlight: select a note under a beam in the source, then click another in the score | The right note lights each time |
 | P64 | Play 065a with Spotlight on | Each note under a beam lights in its turn |
 
-What's new for 1.0, summary "Scores now have beams and a final barline, and a piece can say which zhiyin it is written for.": `beams` ("Beams": "Eighths and shorter notes are joined, beat by beat. There is nothing to write.", example `melody: C5/8 D E F G/16 F E D C/4`); `version` ("Version line": "Put it first, and the piece keeps its notes in every later 1.x.", example `zhiyin 1.0` ⏎ `melody: C4/4 D E F`).
+What's new for 0.11, summary "Scores now have beams and a final barline, as in print.": `beams` ("Beams": "Eighths and shorter notes are joined, beat by beat. There is nothing to write.", example `melody: C5/8 D E F G/16 F E D C/4`).
 
 ## 7. Done means
 
-F83 to F92 pass `./verify` with evidence; the evaluator's findings are fixed or accepted by Marshall; `VERIFY.md` is written; Marshall finds both scores right against the edition and both performances musical, and completes `VERIFY.md` at Gate B; the version is set to 1.0.0 in the same commit as their approval; the tag `v1.0.0` and the release of the programs are made when Marshall asks.
+F83 to F91 pass `./verify` with evidence; the evaluator's findings are fixed or accepted by Marshall; `VERIFY.md` is written; Marshall finds both scores right against the edition and both performances musical, and completes `VERIFY.md` at Gate B; the version is set to 0.11.0 in the same commit as their approval, the playground builds to `/v0.11/`, and the tag `v0.11.0` is made when Marshall asks.
