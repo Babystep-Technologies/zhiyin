@@ -1,0 +1,21 @@
+# Contract 0.11, section 6, 067a-mozart-k545.
+# staff bar start mark place
+pno.rh 1 0 p below
+pno.rh 11 10 f below
+pno.rh 13 12 p below
+pno.rh 26 25 f below
+pno.rh 29 28 f below
+pno.rh 42 41 p below
+pno.rh 56 55 f below
+pno.rh 58 57 p below
+pno.rh 71 70 f below
+pno.rh 9 8 cresc below
+pno.rh 10 10 cresc-end below
+pno.rh 22 21 cresc below
+pno.rh 25 25 cresc-end below
+pno.rh 40 79/2 dim below
+pno.rh 41 41 dim-end below
+pno.rh 54 53 cresc below
+pno.rh 55 55 cresc-end below
+pno.rh 67 133/2 cresc below
+pno.rh 70 70 cresc-end below

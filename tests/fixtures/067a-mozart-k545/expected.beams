@@ -1,0 +1,148 @@
+# Contract 0.11, section 6, 067a-mozart-k545.
+# staff bar beams: brackets hold the notes under one beam (contract 0.11, D1)
+pno.rh 1 C E G
+pno.rh 2 B [C D] C r
+pno.rh 3 A G C
+pno.rh 4 G [F E F] E r
+pno.rh 5 [A B C] [D E F G] [A G F E] [D C B A]
+pno.rh 6 [G A B] [C D E F] [G F E D] [C B A G]
+pno.rh 7 [F G A] [B C D E] [F E D C] [B A G F]
+pno.rh 8 [E F G] [A B C D] [E D C B] [A G F E]
+pno.rh 9 [D E F] [G A B C#] [D A B C#] [D E F G]
+pno.rh 10 [A B C B] [A G F E] [F G A G] [F E D C]
+pno.rh 11 [B G E C] [D G E C]
+pno.rh 12 D [B D G] G r
+pno.rh 13 r
+pno.rh 14 [D B] G [A B] [A G]
+pno.rh 15 [G F#] F# r
+pno.rh 16 [D B] G [A B] [A G]
+pno.rh 17 [G F#] F# r
+pno.rh 18 D r [D B G] E r [E G E]
+pno.rh 19 C r [C A F#] D r [D F# D]
+pno.rh 20 B r [B G E] C r [C E C]
+pno.rh 21 A r [A F# D] B r [G D B]
+pno.rh 22 A [B C] [D# E]
+pno.rh 23 [G# A] [A B A G# A] [C A C A]
+pno.rh 24 [B G] D [C B A G]
+pno.rh 25 A
+pno.rh 26 G [G D G B] [D B G B] [C A F# A]
+pno.rh 27 G [G D G B] [D B G B] [C A F# A]
+pno.rh 28 G [D B] [B G] r
+pno.rh 29 G [G D G Bb] [D Bb G Bb] [C A F# A]
+pno.rh 30 G [G D G Bb] [D Bb G Bb] [C A F# A]
+pno.rh 31 G r r [G Bb A] [G F E D]
+pno.rh 32 C# r r [C# E D] [C# Bb A G]
+pno.rh 33 F [D A D F] [A F D F] [G E C# E]
+pno.rh 34 D [D A D F] [A F D F] [G E C# E]
+pno.rh 35 r [D E F] [G A B C#] D r
+pno.rh 36 r [B C D] [E F# G# A] B r
+pno.rh 37 r [A E D] [C B A G] F r
+pno.rh 38 r [G D C] [B A G F] E r
+pno.rh 39 r [F C B] [A G F E] D r
+pno.rh 40 r [E B A] [G# F E D] C r
+pno.rh 41 r [Bb D C] [Bb A G F] [E F G A] [Bb C D E]
+pno.rh 42 F A C
+pno.rh 43 E [F G] F r
+pno.rh 44 D C F
+pno.rh 45 C [Bb A Bb] A r
+pno.rh 46 [D E F] [G A Bb C] [D C Bb A] [G F E D]
+pno.rh 47 [C D E] [F G A Bb] [C Bb A G] [F E D C]
+pno.rh 48 [Bb C D] [E F G A] [Bb A G F] [E D C Bb]
+pno.rh 49 [A Bb C] [D E F G] [A G F E] [D C Bb A]
+pno.rh 50 A r r [C A]
+pno.rh 51 [C G] r r [C G]
+pno.rh 52 [C F] r r [B F]
+pno.rh 53 [C E] r r [C E]
+pno.rh 54 [D D E F] [G A B C#] [D A B C#] [D E F G]
+pno.rh 55 [A B C B] [A G F E] [F G A G] [F E D C]
+pno.rh 56 [B G E C] [D G E C]
+pno.rh 57 D [B D G] G r
+pno.rh 58 r
+pno.rh 59 [G E] C [D E] [D C]
+pno.rh 60 [C B] B r
+pno.rh 61 [G E] C [D E] [D C]
+pno.rh 62 [C B] B r
+pno.rh 63 G r [G E C] A r [A C A]
+pno.rh 64 F r [F D B] G r [G B G]
+pno.rh 65 E r [E C A] F r [F A F]
+pno.rh 66 D r [D B G] E r [C G E]
+pno.rh 67 D [C# D] [C# D]
+pno.rh 68 A [G# A] [G# A]
+pno.rh 69 [G A B] [C D E D] [C B A G] [F E D C]
+pno.rh 70 D
+pno.rh 71 C [C G C E] [G E C E] [F D B D]
+pno.rh 72 C [C G C E] [G E C E] [F D B D]
+pno.rh 73 C [E G C] C r
+pno.lh 1 [C G E G] [C G E G]
+pno.lh 2 [D G F G] [C G E G]
+pno.lh 3 [C A F A] [C G E G]
+pno.lh 4 [B G D G] [C G E G]
+pno.lh 5 F r r [F C]
+pno.lh 6 [E C] r r [E C]
+pno.lh 7 [D C] r r [D B]
+pno.lh 8 [C C] r r [C E]
+pno.lh 9 [F A]
+pno.lh 10 F G A F#
+pno.lh 11 [G B D G] [G C E G] [G B D G] [G C E G]
+pno.lh 12 G G G r
+pno.lh 13 [C# D C# D] [C# D C# D] [C D C D] [C D C D]
+pno.lh 14 [B D B D] [B D B D] [B D B D] [B D B D]
+pno.lh 15 [C D B D] [A D B D] [C D B D] [C D A D]
+pno.lh 16 [B D B D] [B D B D] [B D B D] [B D B D]
+pno.lh 17 [C D B D] [A D B D] [C D B D] [C D A D]
+pno.lh 18 r [B D G] B r [C E G] C
+pno.lh 19 r [A C F#] A r [B D F#] B
+pno.lh 20 r [G B E] G r [A C E] A
+pno.lh 21 r [F# A D] F# r [G B D] G
+pno.lh 22 [[C E] [C E] [C E] [C E]] [[C E] [C E] [C E] [C E]]
+pno.lh 23 [[C E] [C E] [C E] [C E]] [[C E] [C E] [C E] [C E]]
+pno.lh 24 [D B G B] [D B G B] [D B G B] [D B G B]
+pno.lh 25 [D C F# C] [D C F# C] [D C F# C] [D C F# C]
+pno.lh 26 [G B] r r [D A C]
+pno.lh 27 [G B] r r [D A C]
+pno.lh 28 [G B] [G G] [G G] r
+pno.lh 29 [G G] r r [D A C]
+pno.lh 30 [G Bb] r r [D A C]
+pno.lh 31 r [G A Bb] [C D E F#] G r
+pno.lh 32 r [A B C#] [D E F# G#] A r
+pno.lh 33 [D D] r r [A E G]
+pno.lh 34 [D F] r r [A E G]
+pno.lh 35 [D F] r r [D F E] [D C B A]
+pno.lh 36 G# r r [G# B A] [G# F E D]
+pno.lh 37 C r r [D A G] [F E D C]
+pno.lh 38 B r r [C G F] [E D C B]
+pno.lh 39 A r r [B F E] [D C B A]
+pno.lh 40 G# r r [A C B] [A G F E]
+pno.lh 41 D [C G Bb]
+pno.lh 42 [F C A C] [F C A C]
+pno.lh 43 [G C Bb C] [F C A C]
+pno.lh 44 [F D Bb D] [F C A C]
+pno.lh 45 [E C G C] [F C A C]
+pno.lh 46 Bb r r [Bb F]
+pno.lh 47 [A F] r r [A F]
+pno.lh 48 [G F] r r [G E]
+pno.lh 49 [F F] r r
+pno.lh 50 [F G A] [Bb C D E] [F E D C] [Bb A G F]
+pno.lh 51 [E F G] [A B C D] [E D C B] [A G F E]
+pno.lh 52 [D E F] [G A B C] [D C B A] [G F E D]
+pno.lh 53 [C D E] [F G A B] [C B A G] [F E D C]
+pno.lh 54 [F A]
+pno.lh 55 F G A F#
+pno.lh 56 [G B D G] [G C E G] [G B D G] [G C E G]
+pno.lh 57 G G G r
+pno.lh 58 [F# G F# G] [F# G F# G] [F G F G] [F G F G]
+pno.lh 59 [E G E G] [E G E G] [E G E G] [E G E G]
+pno.lh 60 [F G E G] [D G E G] [F G E G] [F G D G]
+pno.lh 61 [E G E G] [E G E G] [E G E G] [E G E G]
+pno.lh 62 [F G E G] [D G E G] [F G E G] [F G D G]
+pno.lh 63 r [E G C] E r [F A C] F
+pno.lh 64 r [D F B] D r [E G B] E
+pno.lh 65 r [C E A] C r [D F A] D
+pno.lh 66 r [B D G] B r [C E G] C
+pno.lh 67 r [[F A] [F A] [F A]] [[F A] [F A] [F A] [F A]]
+pno.lh 68 r [[F# C Eb] [F# C Eb] [F# C Eb]] [[F# C Eb] [F# C Eb] [F# C Eb] [F# C Eb]]
+pno.lh 69 [G E C E] [G E C E] [G E C E] [G E C E]
+pno.lh 70 [G F B F] [G F B F] [G F B F] [G F B F]
+pno.lh 71 [C E] r r [G D F]
+pno.lh 72 [C E] r r [G D F]
+pno.lh 73 [C E] [C C] [C C] r
