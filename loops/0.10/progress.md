@@ -142,3 +142,13 @@ After Gate B and before publishing, Marshall decided: "final-rit should be off b
 - **Evidence:** local `./verify` 7001/7001 and selftest 16/16 at 169cd4f, CI green; dry run 52036229673 green on all five platforms; no GitHub Release exists. The packaged Mac (both) and Linux (both, in Ubuntu 22.04) programs give the same files and exit codes as the development build on all 517 fixtures. The shell installer works into an empty home folder on a Mac.
 - **Not tested:** the Windows program and its installer were built but never run. The Homebrew formula was not installed.
 - **Found:** Alpine Linux is refused, with a clear message (no musl build). The Mac programs are not signed by Apple; installed with the script they run, but one downloaded in a browser would probably be blocked at first. On a Mac without `sha256sum` the installer skips its checksum check and says so. `zy --version` prints the usage text. Q20 to Q23 are open.
+
+## After the dry run · 2026-12-26 · Q20 to Q23 answered
+
+"use MIT, accept all recommendations".
+
+- MIT licence; the package is named `zhiyin`, so the files are `zhiyin-installer.sh` and so on; `zy check`, `zy --version` and `zy help` exist; `verify.yml` and `deploy.yml` say Rust `stable`.
+- The release workflow now installs the Windows package on Windows and compares every fixture with the Linux package. A real release waits for it. When a library changes, run `python3 tools/licences.py`; the same job checks that file.
+- GitHub had no free Apple silicon machine for 15 minutes, which failed one run (52038388829, green on its second try). An Intel Mac now builds both Mac programs.
+- **Evidence:** local `./verify` 7001/7001 and selftest 16/16, CI green at e77345b; dry run 52042027533 green, with Windows 517 fixtures the same byte for byte; its Apple silicon program, installed here, the same on all 517.
+- **Not tested:** `zy play` on Windows, and the Homebrew formula.

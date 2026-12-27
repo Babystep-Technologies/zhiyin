@@ -24,3 +24,8 @@ pr-run-mode = "skip"
 include = ["NOTICE", "THIRD-PARTY-LICENSES.txt"]
 # A package is released only when these tests pass.
 global-artifacts-jobs = ["./test-packages"]
+
+# GitHub's Apple silicon machines can be busy for a quarter of an hour, which fails the run. An
+# Intel Mac builds for both.
+[dist.github-custom-runners]
+aarch64-apple-darwin = "macos-15-intel"
