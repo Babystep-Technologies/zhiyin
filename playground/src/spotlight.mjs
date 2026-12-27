@@ -1,15 +1,10 @@
 // Spotlight: while the piece plays, the notes sounding now are marked in the source and in the
 // score together. The two sides never need matching to each other: the compiler says which text
 // sounds when, Verovio says which printed notes sound when, and both follow the audio clock.
+import { quartersAt } from "./transport.mjs";
+
 const SVG = "http://www.w3.org/2000/svg";
 const EPS = 1e-4; // quarter notes; Verovio rounds its times
-const USER_MOVES = ["wheel", "touchmove", "pointerdown", "keydown"];
-
-/** Where the music is after `seconds`, in quarter notes, through every tempo of the piece. */
-function quartersAt(tempos, seconds) {
-  const { start, seconds: from, quarter } = tempos.findLast((t) => t.seconds <= seconds) ?? tempos[0];
-  return start + (seconds - from) / quarter;
-}
 
 /** The notes sounding at `now`. A grace note takes its time from the notes beside it. */
 function soundingAt(notes, now) {
@@ -76,25 +71,24 @@ export class Spotlight {
   #player;
   #text = null; // the text being played
   #timeline = null;
+  #sounding = []; // the words that are played: all, or those of a selected part
   #printed = null; // the score's notes with their times
   #shown = ""; // what is marked now, so that nothing is redrawn without a change
   #lit = [];
   #running = false;
   #on = true;
-  #following = false; // scroll to the music, until the person scrolls or types
+  #follow;
 
-  constructor({ source, marks, score, toolkit, player }) {
+  constructor({ source, marks, score, toolkit, player, follow }) {
     this.#source = source;
     this.#marks = marks;
     this.#layer = marks.firstElementChild;
     this.#score = score;
     this.#toolkit = toolkit;
     this.#player = player;
+    this.#follow = follow;
     source.addEventListener("scroll", () => this.#align());
     new ResizeObserver(() => this.#align()).observe(source);
-    for (const move of USER_MOVES) {
-      window.addEventListener(move, () => (this.#following = false), { passive: true, capture: true });
-    }
   }
 
   /** Whether the notes are marked at all: the person's choice, which can change while it plays. */
@@ -107,9 +101,10 @@ export class Spotlight {
     if (!on) this.#clear();
   }
 
-  /** The text about to be played, and its timeline from the compiler. */
-  follow(text, timeline) {
+  /** The text about to be played, its timeline from the compiler, and the words of it that sound. */
+  follow(text, timeline, sounding = timeline.notes) {
     this.#text = text;
+    this.#sounding = sounding;
     this.#timeline = timeline;
     this.#printed = null;
   }
@@ -124,7 +119,6 @@ export class Spotlight {
   start() {
     if (this.#running) return;
     this.#running = true;
-    this.#following = true;
     const frame = () => {
       if (!this.#player.playing) {
         this.#running = false;
@@ -144,8 +138,8 @@ export class Spotlight {
       return;
     }
     const now = quartersAt(this.#timeline.tempos, this.#player.position) + EPS;
-    this.#printed ??= printedNotes(this.#toolkit, this.#timeline);
-    const words = soundingAt(this.#timeline.notes, now);
+    this.#printed ??= this.#printedNotes();
+    const words = soundingAt(this.#sounding, now);
     const ids = soundingAt(this.#printed, now).map((n) => n.id);
     const key = JSON.stringify([words.map((n) => [n.start, n.from]), ids]);
     if (key === this.#shown) return;
@@ -155,15 +149,18 @@ export class Spotlight {
     this.#markScore(ids);
   }
 
+  #printedNotes() {
+    const printed = printedNotes(this.#toolkit, this.#timeline);
+    if (this.#sounding === this.#timeline.notes) return printed;
+    const within = (n) => (w) => w.staff === n.staff && w.start <= n.start + EPS && n.start + EPS < w.end;
+    return printed.filter((n) => this.#sounding.some(within(n)));
+  }
+
   #markSource(words) {
     drawOver(this.#layer, this.#text, words);
     this.#align();
     const first = this.#layer.querySelector("mark");
-    if (!first || !this.#following) return;
-    const top = first.offsetTop;
-    const bottom = top + first.offsetHeight;
-    const { scrollTop, clientHeight } = this.#source;
-    if (top < scrollTop || bottom > scrollTop + clientHeight) this.#source.scrollTop = top - clientHeight / 3;
+    if (first) this.#follow.word(first.offsetTop, first.offsetTop + first.offsetHeight);
   }
 
   #markScore(ids) {
@@ -183,13 +180,6 @@ export class Spotlight {
       note.prepend(halo);
       this.#lit.push({ note, halo });
     }
-    if (!this.#following || this.#lit.length === 0) return;
-    const line = this.#lit[0].note.closest("g.system") ?? this.#lit[0].note;
-    const box = line.getBoundingClientRect();
-    const bar = document.querySelector(".alpha")?.offsetHeight ?? 0;
-    if (box.top >= bar && box.bottom <= window.innerHeight) return;
-    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    window.scrollBy({ top: box.top - bar - 24, behavior: still ? "auto" : "smooth" });
   }
 
   #clear() {

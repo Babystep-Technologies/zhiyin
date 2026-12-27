@@ -12,6 +12,34 @@
  *   seconds: the score's end, which can be later than the last note (a rest at the end is heard)
  */
 export function readMidi(bytes) {
+  return parse(bytes);
+}
+
+/**
+ * The same file with every note taken out but these. What is taken out becomes a controller that
+ * does nothing, so every other byte and time stays as it is.
+ * @param {Uint8Array} bytes a Standard MIDI File, as zhiyin writes it: every event has its status byte
+ * @param {{ tick: number, end: number, channel: number, key: number }[]} kept
+ */
+export function onlyNotes(bytes, kept) {
+  const out = bytes.slice();
+  // How many of each event to keep: both hands may strike or leave one key together.
+  const left = new Map();
+  const name = (on, tick, channel, key) => `${on ? "on" : "off"}:${tick}:${channel}:${key}`;
+  for (const { tick, end, channel, key } of kept) {
+    for (const id of [name(true, tick, channel, key), name(false, end, channel, key)]) left.set(id, (left.get(id) ?? 0) + 1);
+  }
+  parse(bytes, (on, tick, channel, key, at) => {
+    const id = name(on, tick, channel, key);
+    const count = left.get(id) ?? 0;
+    if (count > 0) left.set(id, count - 1);
+    else out.set([0xb0 | channel, 119, 0], at);
+  });
+  return out;
+}
+
+/** `seen` is told each note-on and note-off, and at which byte it begins. */
+function parse(bytes, seen = () => {}) {
   const data = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let at = 0;
   const u8 = () => data.getUint8(at++);
@@ -69,11 +97,14 @@ export function readMidi(bytes) {
       } // otherwise running status: `byte` is the first data byte
       const kind = status & 0xf0;
       const channel = status & 0x0f;
+      const eventAt = at - 2; // its status byte, when it has one of its own
       const second = kind === 0xc0 || kind === 0xd0 ? null : u8();
       const id = `${channel}:${byte}`;
       if (kind === 0x90 && second > 0) {
         open.set(id, { key: byte, velocity: second, channel, startTick: tick });
+        seen(true, tick, channel, byte, eventAt);
       } else if (kind === 0x80 || (kind === 0x90 && second === 0)) {
+        seen(false, tick, channel, byte, eventAt);
         const note = open.get(id);
         if (note) {
           raw.push({ ...note, endTick: tick });

@@ -53,6 +53,16 @@
       "evidence": "verify PASS 8301/8301 at 9ccbba7; selftest 17/17"
     },
     {
+      "id": "F91",
+      "title": "The playground's player (D9): pause, a line that follows, play from a place, play a part, Follow; browser tests P65 to P72",
+      "fixtures": [],
+      "depends_on": [
+        "F84"
+      ],
+      "passes": false,
+      "evidence": ""
+    },
+    {
       "id": "F85",
       "title": "Version numbers in messages (D4)",
       "fixtures": [
@@ -104,7 +114,7 @@
     },
     {
       "id": "F89",
-      "title": "Playground for 0.11 (D7), browser tests P61 to P64; tools/verify.py requires them",
+      "title": "Playground for 0.11 (D7), browser tests P61 to P64; tools/verify.py requires them and P65 to P72",
       "fixtures": [],
       "depends_on": [
         "F87"

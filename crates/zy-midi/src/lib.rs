@@ -43,6 +43,8 @@ pub struct MidiNote {
     pub length: i64,
     /// The MIDI loudness of the note, 1 to 127.
     pub velocity: u8,
+    /// The ids of the Core IR events it sounds: more than one when a tie joins them. Not in the file.
+    pub events: Vec<u32>,
 }
 
 fn to_ticks(t: Time) -> i64 {
@@ -602,13 +604,13 @@ fn struck_notes(piece: &Piece, reading: Reading) -> Struck {
                 // same key goes on sounding instead of starting again.
                 let mut open: Vec<(u8, usize)> = Vec::new();
                 // Grace notes waiting for the note they belong to (contract 0.7, D6).
-                let mut graces: Vec<(Pitch, Option<Duration>)> = Vec::new();
+                let mut graces: Vec<(Pitch, Option<Duration>, u32)> = Vec::new();
                 // The event before this one: its notes, as indexes into `out` (none for a rest),
                 // and how long it sounds after its own grace notes, in ticks.
                 let mut before: Option<(Vec<usize>, i64)> = None;
                 for (event, slurred) in voice.events.iter().zip(slurred) {
                     if let Some((pitch, written, long)) = event.kind.as_grace() {
-                        graces.push((pitch, long.then_some(written)));
+                        graces.push((pitch, long.then_some(written), event.id));
                         continue;
                     }
                     // A chord is one note for each of its pitches, all starting together.
@@ -630,7 +632,7 @@ fn struck_notes(piece: &Piece, reading: Reading) -> Struck {
                     let mut start = to_ticks(event.at.time);
                     let mut length = to_ticks(event.kind.length());
                     let modern = piece.ornaments == OrnamentStyle::Modern
-                        && !matches!(graces.first(), Some((_, Some(_))));
+                        && !matches!(graces.first(), Some((_, Some(_), _)));
                     let count = graces.len() as i64;
                     // Grace notes before the beat start, and the note before them ends, while the old
                     // tempo still holds; on the beat the new one does (contract 0.9, D11).
@@ -656,7 +658,7 @@ fn struck_notes(piece: &Piece, reading: Reading) -> Struck {
                                 *last -= count * each;
                             }
                         }
-                        for (j, (pitch, _)) in graces.drain(..).enumerate() {
+                        for (j, (pitch, _, id)) in graces.drain(..).enumerate() {
                             out.push(MidiNote {
                                 track: part.id.clone(),
                                 channel: midi_channel(i),
@@ -664,6 +666,7 @@ fn struck_notes(piece: &Piece, reading: Reading) -> Struck {
                                 start: start - (count - j as i64) * each,
                                 length: each,
                                 velocity: level,
+                                events: vec![id],
                             });
                         }
                     } else if !graces.is_empty() {
@@ -673,7 +676,7 @@ fn struck_notes(piece: &Piece, reading: Reading) -> Struck {
                             Some(written) => appoggiatura_ticks(written, &event.kind),
                             None => acciaccatura_ticks(tempo_here, count, first_piece(&event.kind)),
                         };
-                        for (j, (pitch, _)) in graces.drain(..).enumerate() {
+                        for (j, (pitch, _, id)) in graces.drain(..).enumerate() {
                             out.push(MidiNote {
                                 track: part.id.clone(),
                                 channel: midi_channel(i),
@@ -681,6 +684,7 @@ fn struck_notes(piece: &Piece, reading: Reading) -> Struck {
                                 start: start + j as i64 * each,
                                 length: each,
                                 velocity: level,
+                                events: vec![id],
                             });
                         }
                         start += count * each;
@@ -701,6 +705,7 @@ fn struck_notes(piece: &Piece, reading: Reading) -> Struck {
                             // A tied note is one sound as long as all its pieces.
                             Some(&(_, index)) => {
                                 out[index].length += length;
+                                out[index].events.push(event.id);
                                 index
                             }
                             None => {
@@ -711,6 +716,7 @@ fn struck_notes(piece: &Piece, reading: Reading) -> Struck {
                                     start,
                                     length,
                                     velocity,
+                                    events: vec![event.id],
                                 });
                                 out.len() - 1
                             }

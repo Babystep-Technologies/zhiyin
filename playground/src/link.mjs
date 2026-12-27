@@ -2,6 +2,7 @@
 // In the source that is an ordinary text selection; in the score, a click on a note or a
 // rectangle drawn round several. The compiler's timeline joins the two: it says which words
 // make the notes that start at a time in a staff.
+import { clearView, scrollToLine } from "./follow.mjs";
 import { drawOver, printedNotes } from "./spotlight.mjs";
 
 const SVG = "http://www.w3.org/2000/svg";
@@ -27,6 +28,9 @@ export class Link {
   #settling;
   #pressed = false; // the pointer is down in the source: the selection is still growing
 
+  /** Told what is picked in the score: the notes, by index, and whether by a click on one. */
+  onPick = () => {};
+
   constructor({ source, marks, score, toolkit }) {
     this.#source = source;
     this.#marks = marks;
@@ -51,7 +55,10 @@ export class Link {
       });
     }
     window.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && this.#fromScore) this.#pick([], false);
+      if (e.key === "Escape" && this.#fromScore) {
+        this.#pick([], false);
+        this.onPick([], false);
+      }
     });
     score.addEventListener("pointerdown", (e) => this.#press(e));
   }
@@ -92,9 +99,18 @@ export class Link {
     this.#draw();
   }
 
-  /** While the text has an error or waits to compile, the score on screen is another text's. */
+  /** Takes the highlight away. */
+  clear() {
+    this.#pick([], false);
+  }
+
   #usable() {
-    return this.#on && this.#timeline !== null && this.#source.value === this.#text && this.#score.dataset.state === "current";
+    return this.#on && this.#current();
+  }
+
+  /** While the text has an error or waits to compile, the score on screen is another text's. */
+  #current() {
+    return this.#timeline !== null && this.#source.value === this.#text && this.#score.dataset.state === "current";
   }
 
   #readSelection() {
@@ -176,7 +192,7 @@ export class Link {
 
   /** A click on a note, or a rectangle drawn with the mouse. A finger's drag scrolls instead. */
   #press(event) {
-    if (!this.#usable() || event.button !== 0) return;
+    if (!this.#current() || event.button !== 0) return;
     const heads = this.#heads();
     const place = (e) => {
       const corner = this.#score.getBoundingClientRect();
@@ -186,7 +202,7 @@ export class Link {
     const timeline = this.#timeline;
     let frame = null;
     const move = (e) => {
-      if (e.pointerId !== event.pointerId || e.pointerType === "touch") return;
+      if (e.pointerId !== event.pointerId || e.pointerType === "touch" || !this.#on) return;
       if (this.#timeline !== timeline) {
         stop(); // the score is another one now: these places are the old one's
         return;
@@ -222,8 +238,11 @@ export class Link {
       if (this.#timeline !== timeline) return;
       if (frame) {
         this.#showSource();
+        this.onPick([...this.#picked], false);
       } else if (e.type === "pointerup") {
-        this.#pickInScore(this.#at(heads, from, event.target), true);
+        const words = this.#at(heads, from, event.target);
+        this.#pickInScore(words, true);
+        this.onPick(words, true);
       }
     };
     window.addEventListener("pointermove", move);
@@ -274,15 +293,13 @@ export class Link {
     clearTimeout(this.#settling);
     this.#settling = setTimeout(() => {
       if (this.#fromScore || this.#lit.length === 0 || !matchMedia("(min-width: 761px)").matches) return;
-      const bar = document.querySelector(".alpha")?.offsetHeight ?? 0;
+      const clear = clearView();
       const seen = ({ note }) => {
         const box = note.getBoundingClientRect();
-        return box.top >= bar && box.bottom <= window.innerHeight;
+        return box.top >= clear.top && box.bottom <= clear.bottom;
       };
       if (this.#lit.some(seen)) return;
-      const line = this.#lit[0].note.closest("g.system") ?? this.#lit[0].note;
-      const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-      window.scrollBy({ top: line.getBoundingClientRect().top - bar - 24, behavior: still ? "auto" : "smooth" });
+      scrollToLine(this.#lit[0].note.closest("g.system") ?? this.#lit[0].note);
     }, SETTLED_MS);
   }
 

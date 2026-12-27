@@ -67,13 +67,24 @@
         <div class="pane-title">Score <span id="score-note" class="score-note"></span></div>
         <button id="highlight" class="switch" type="button" role="switch" aria-checked="true" title="Select in the source, or click or drag in the score, to highlight the same notes on the other side">Highlight<i aria-hidden="true"></i></button>
         <button id="spotlight" class="switch" type="button" role="switch" aria-checked="true" title="Mark each note as it plays">Spotlight<i aria-hidden="true"></i></button>
-        <button id="play" type="button" disabled aria-label="Play the score">▶ Play</button>
       </div>
       <div id="score" data-state="empty">
         <p class="empty">Loading…</p>
       </div>
     </section>
   </main>
+  <div id="player" role="group" aria-label="Player">
+    <button id="to-start" type="button" aria-label="Back to the start" title="Back to the start"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M5 5h2.5v14H5zM20 5v14L9 12z"/></svg></button>
+    <button id="play" type="button" disabled aria-label="Play the score">▶ Play</button>
+    <span id="play-where"></span>
+    <div class="track">
+      <div id="play-bars" aria-hidden="true"></div>
+      <div class="inset"><div id="play-part" aria-hidden="true" hidden></div></div>
+      <input id="play-slider" type="range" min="0" max="0" step="any" value="0" aria-label="Place in the piece" disabled>
+    </div>
+    <button id="play-clear" type="button" hidden>Clear part</button>
+    <button id="follow" class="switch" type="button" role="switch" aria-checked="true" title="Scroll the score and the source to where the music is">Follow<i aria-hidden="true"></i></button>
+  </div>
   <footer class="notice">Sound: GeneralUser GS by S. Christian Collins, played with RustySynth (MIT). The sounds download once, 32 MB.
     See <a href="../sounds/NOTICE.txt">the licence note</a>.</footer>
 </body>

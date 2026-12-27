@@ -12,7 +12,9 @@ import { Highlighter } from "./highlight.mjs";
 import { LineNumbers } from "./lines.mjs";
 import { Link } from "./link.mjs";
 import { indentWithTab } from "./tab.mjs";
+import { Follow } from "./follow.mjs";
 import { Spotlight } from "./spotlight.mjs";
+import { Transport } from "./transport.mjs";
 import { decodeSource, shareLink } from "./share.mjs";
 import { WHATS_NEW } from "./whatsnew.mjs";
 import { TUNES } from "./tunes.mjs";
@@ -38,13 +40,37 @@ const toolkit = new VerovioToolkit(verovioModule);
 let timer; // the compile waiting for a pause in typing
 let lastGood = null; // the MusicXML of the last score that compiled
 let lastGoodMidi = null; // and its performance, a MIDI file, which Play sounds
+let lastGoodText = null; // and the text and timeline they came from
+let lastTimeline = null;
 const player = new Player();
 const lineNumbers = new LineNumbers({ source, layer: document.getElementById("source-lines") });
 const highlighter = new Highlighter({ source, layer: document.getElementById("source-highlight") });
-const spotlight = new Spotlight({ source, marks: document.getElementById("source-marks"), score, toolkit, player });
+const follow = new Follow({ source });
+const spotlight = new Spotlight({ source, marks: document.getElementById("source-marks"), score, toolkit, player, follow });
 
 indentWithTab(source);
 const link = new Link({ source, marks: document.getElementById("source-links"), score, toolkit });
+const transport = new Transport({
+  source,
+  score,
+  lines: lineNumbers,
+  toolkit,
+  player,
+  follow,
+  clearPicked: () => link.clear(),
+  ui: {
+    button: playButton,
+    start: document.getElementById("to-start"),
+    where: document.getElementById("play-where"),
+    slider: document.getElementById("play-slider"),
+    ticks: document.getElementById("play-bars"),
+    part: document.getElementById("play-part"),
+    clear: document.getElementById("play-clear"),
+  },
+});
+transport.onChange = showPlayState;
+transport.onPlay = (text, timeline, notes) => spotlight.follow(text, timeline, notes);
+link.onPick = (words, isPlace) => transport.picked(words, isPlace);
 
 // The switches: on unless the person turned them off, which this browser remembers.
 function connectSwitch(id, feature) {
@@ -64,31 +90,35 @@ function connectSwitch(id, feature) {
 }
 connectSwitch("highlight", link);
 connectSwitch("spotlight", spotlight);
+connectSwitch("follow", follow);
+follow.onChange = () => document.getElementById("follow").setAttribute("aria-checked", String(follow.on));
 
 function showPlayState() {
   if (player.playing) spotlight.start();
   const state = player.loading ? "loading" : player.playing ? "playing" : "idle";
   playButton.dataset.state = state;
   playButton.disabled = lastGoodMidi === null && state === "idle";
-  playButton.textContent = state === "loading" ? player.loadingText : state === "playing" ? "■ Stop" : "▶ Play";
   playButton.setAttribute("aria-busy", String(state === "loading"));
-  playButton.setAttribute("aria-label", state === "playing" ? "Stop playback" : state === "loading" ? "Loading the sound" : "Play the score");
+  if (state === "loading") {
+    playButton.textContent = player.loadingText;
+    playButton.setAttribute("aria-label", "Loading the sound");
+  }
 }
 
 playButton.addEventListener("click", async () => {
   if (player.busy) return;
   if (timer !== undefined) update(); // Play sounds the text on screen, not the one before the last edit
   if (player.playing) {
-    player.stop();
+    transport.pause();
   } else if (lastGoodMidi !== null) {
     try {
-      spotlight.follow(source.value, zy.compile(source.value).timeline);
-      await player.play(lastGoodMidi, showPlayState);
+      await transport.play();
     } catch {
       say("The sound could not be loaded; press Play to try again");
     }
   }
   showPlayState();
+  transport.show();
 });
 
 function render(musicxml) {
@@ -170,8 +200,11 @@ function update() {
   if (out.musicxml !== null) {
     lastGood = out.musicxml;
     lastGoodMidi = out.performance;
+    lastGoodText = source.value;
+    lastTimeline = out.timeline;
     render(out.musicxml);
     score.dataset.state = "current";
+    transport.scoreChanged(lastGoodText, lastTimeline, lastGoodMidi);
     link.follow(source.value, out.timeline);
     scoreNote.textContent = "";
   } else if (out.diagnostics.some((d) => d.severity === "error")) {
@@ -184,6 +217,7 @@ function update() {
     lastGood = null;
     lastGoodMidi = null;
     score.dataset.state = "empty";
+    transport.clear();
     scoreNote.textContent = "";
     showEmpty("Type a melody, such as  melody: C4/4 D E F");
   }
@@ -347,6 +381,7 @@ window.addEventListener("resize", () => {
   resizeTimer = setTimeout(() => {
     if (lastGood !== null) {
       render(lastGood);
+      transport.scoreChanged(lastGoodText, lastTimeline, lastGoodMidi);
       // Re-rendering the same score keeps its state: stale stays stale.
     }
   }, DEBOUNCE_MS);
@@ -358,6 +393,7 @@ window.zhiyinPlayground = {
   compile: zy.compile,
   player,
   spotlight,
+  transport,
   /** The sound of a source text, as plain arrays (waits for the sounds to load). */
   async renderSound(text) {
     const out = zy.compile(text);

@@ -19,6 +19,7 @@
 //! replace this crate and `zhiyin.mjs` with generated glue.
 
 use std::cell::RefCell;
+use std::collections::HashMap;
 use zy_ir::{EventKind, Span, Time};
 
 thread_local! {
@@ -66,6 +67,17 @@ fn tempo_points(piece: &zy_ir::Piece) -> Vec<TempoPoint> {
     points
 }
 
+/// One note of the performance, found in its MIDI file by when it is struck and released, its channel
+/// and its key, and the words of `Timeline::notes` it sounds (contract 0.11, D9).
+#[derive(serde::Serialize)]
+struct Struck {
+    tick: i64,
+    end: i64,
+    channel: u8,
+    key: u8,
+    words: Vec<usize>,
+}
+
 /// Which source text sounds when.
 #[derive(serde::Serialize)]
 struct Timeline {
@@ -74,6 +86,7 @@ struct Timeline {
     /// Every tempo of the piece, the first one included, in order (contract 0.9, D16).
     tempos: Vec<TempoPoint>,
     notes: Vec<Sounding>,
+    struck: Vec<Struck>,
 }
 
 /// The words of a tied note, `C4/8~ | C/2`, each with its own length. They are one event in the
@@ -171,13 +184,17 @@ fn timeline(source: &str, piece: &zy_ir::Piece) -> Timeline {
     let in_quarters = |ticks: i64| ticks as f64 / zy_midi::TICKS_PER_QUARTER as f64;
     let mut graces = grace_times(piece).into_iter();
     let mut notes = Vec::new();
+    // The words of each event, by its id.
+    let mut words_of: HashMap<u32, Vec<usize>> = HashMap::new();
     for (staff, s) in piece.parts.iter().flat_map(|p| &p.staves).enumerate() {
         for e in s.voices.iter().flat_map(|v| &v.events) {
             let time = e.kind.as_grace().and_then(|_| graces.next());
             let (Some(src), None) = (e.src, e.kind.as_rest()) else {
                 continue;
             };
+            let first = notes.len();
             if let Some((start, length)) = time {
+                words_of.insert(e.id, vec![first]);
                 notes.push(Sounding {
                     start: in_quarters(start),
                     end: in_quarters(start + length),
@@ -205,13 +222,28 @@ fn timeline(source: &str, piece: &zy_ir::Piece) -> Timeline {
                 });
                 at += length;
             }
+            words_of.insert(e.id, (first..notes.len()).collect());
         }
     }
+    let performed = zy_midi::notes_of(piece, zy_midi::Reading::Performed);
+    let struck = performed.into_iter().map(|n| Struck {
+        tick: n.start,
+        end: n.start + n.length,
+        channel: n.channel,
+        key: n.key,
+        words: n
+            .events
+            .iter()
+            .flat_map(|id| words_of.get(id).into_iter().flatten().copied())
+            .collect(),
+    });
+    let struck = struck.collect();
     let tempos = tempo_points(piece);
     Timeline {
         quarter: tempos[0].quarter,
         tempos,
         notes,
+        struck,
     }
 }
 
@@ -322,6 +354,47 @@ mod tests {
         assert_eq!(v["midi"], true);
         assert_eq!(v["diagnostics"], serde_json::json!([]));
         assert_eq!(midi, zhiyin::compile("melody: C4/1\n").midi);
+    }
+
+    /// The keys struck and the words each one sounds.
+    fn struck(source: &str) -> Vec<(u64, Vec<String>)> {
+        let Parts { json, .. } = compile_to_parts(source);
+        let v: serde_json::Value = serde_json::from_slice(&json).unwrap();
+        let word = |i: &serde_json::Value| {
+            let n = &v["timeline"]["notes"][i.as_u64().unwrap() as usize];
+            let at = |k: &str| n[k].as_u64().unwrap() as usize;
+            source[at("from")..at("to")].to_string()
+        };
+        let notes = v["timeline"]["struck"].as_array().unwrap().iter();
+        notes
+            .map(|n| {
+                let words = n["words"].as_array().unwrap().iter().map(word).collect();
+                (n["key"].as_u64().unwrap(), words)
+            })
+            .collect()
+    }
+
+    #[test]
+    fn each_struck_note_knows_its_words() {
+        let words = |w: &[&str]| w.iter().map(|w| w.to_string()).collect::<Vec<_>>();
+        // The same key in both hands at once stays two notes; a tie is one note of two words.
+        let piano = "part pno piano\npno.rh: C4/2 E~ | E/1\npno.lh: C4/1 | [C3 E3]/1\n";
+        assert_eq!(
+            struck(piano),
+            [
+                (60, words(&["C4/2"])),
+                (64, words(&["E~", "E/1"])),
+                (60, words(&["C4/1"])),
+                (48, words(&["[C3 E3]/1"])),
+                (52, words(&["[C3 E3]/1"])),
+            ]
+        );
+        // A grace note has its own word; every note of an ornament has its note's.
+        let line = struck("melody: acciaccatura { D5 } C5/2 E!prall\n");
+        assert_eq!(line[0], (74, words(&["D5"])));
+        assert_eq!(line[1], (72, words(&["C5/2"])));
+        assert_eq!(line.len(), 5);
+        assert!(line[2..].iter().all(|n| n.1 == ["E!prall"]));
     }
 
     #[test]

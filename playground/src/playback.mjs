@@ -4,6 +4,8 @@
 import { readMidi } from "./midi.mjs";
 import { renderSound, ready, SOUNDFONT_MB } from "./sound.mjs";
 
+const FADE = 0.01; // seconds, where the sound begins in the middle of a note
+const RING = 0.2; // seconds a part rings on after its last note
 const LEAD_IN = 0.05; // seconds between pressing Play and the first sound
 
 export class Player {
@@ -16,6 +18,8 @@ export class Player {
   #soundsHere = false;
   #busy = false;
   #startedAt = 0; // the audio clock when the sound begins
+  #from = 0; // the second of the piece it begins at
+  #sounds = []; // the last two files made into sound, newest first: { midi, sound }
 
   /** True while the sounds download (the first Play only). */
   get loading() {
@@ -35,7 +39,7 @@ export class Player {
   /** Seconds of the piece heard so far, by the audio clock (below 0 just before it begins). */
   get position() {
     if (!this.#source) return 0;
-    return this.#context.currentTime - (this.#context.outputLatency || 0) - this.#startedAt;
+    return this.#context.currentTime - (this.#context.outputLatency || 0) - this.#startedAt + this.#from;
   }
 
   /** What the Play button says while it waits. */
@@ -44,11 +48,12 @@ export class Player {
   }
 
   /**
-   * Plays a MIDI file from the start, replacing anything already playing.
+   * Plays a MIDI file, or a stretch of it, replacing anything already playing.
    * @param {Uint8Array} midi
    * @param {() => void} onChange called when loading starts, when playing starts, and when it ends
+   * @param {{ from?: number, to?: number | null }} stretch in seconds of the piece
    */
-  async play(midi, onChange) {
+  async play(midi, onChange, { from = 0, to = null } = {}) {
     this.stop();
     this.#onChange = onChange;
     const token = ++this.#token;
@@ -62,7 +67,7 @@ export class Player {
     onChange?.();
     let sound;
     try {
-      sound = await renderSound(midi);
+      sound = await this.#soundOf(midi);
       this.#soundsHere = true;
     } catch (e) {
       this.#loading = false;
@@ -79,21 +84,50 @@ export class Player {
     buffer.copyToChannel(sound.right, 1);
     const source = ctx.createBufferSource();
     source.buffer = buffer;
-    source.connect(ctx.destination);
     this.#startedAt = ctx.currentTime + LEAD_IN;
-    source.start(this.#startedAt);
+    this.#from = from;
+    if (from === 0 && to === null) {
+      source.connect(ctx.destination);
+    } else {
+      // It may begin or end in the middle of a note: a short fade, so that nothing clicks.
+      const { gain } = source.connect(new GainNode(ctx));
+      const { currentTime } = ctx;
+      gain.setValueAtTime(from === 0 ? 1 : 0, currentTime);
+      gain.setValueAtTime(from === 0 ? 1 : 0, this.#startedAt);
+      gain.linearRampToValueAtTime(1, this.#startedAt + FADE);
+      if (to !== null) {
+        const ends = this.#startedAt + Math.max(to - from, FADE);
+        gain.setValueAtTime(1, ends);
+        gain.linearRampToValueAtTime(0, ends + RING);
+      }
+    }
+    if (from === 0) source.start(this.#startedAt);
+    else source.start(this.#startedAt, from);
     this.#source = source;
     // Stay on until the file ends, not just until the last note: a rest at the end is heard.
     // The browser cuts the release tail that the WAV file of `zy play` keeps.
     const notes = readMidi(midi);
-    const last = notes.reduce((m, n) => Math.max(m, n.end), notes.end ?? 0);
-    this.#timer = setTimeout(() => this.stop(), (LEAD_IN + last) * 1000 + 50);
+    const last = to ?? notes.reduce((m, n) => Math.max(m, n.end), notes.end ?? 0);
+    this.#timer = setTimeout(() => this.stop(), (LEAD_IN + last - from + (to === null ? 0 : RING)) * 1000 + 50);
     onChange?.();
   }
 
   /** Makes the sound of a MIDI file without playing it. */
   async render(midi) {
     return renderSound(midi);
+  }
+
+  /** The same, kept: going on after a pause, or playing a part again, need not wait. */
+  async #soundOf(midi) {
+    const known = this.#sounds.find((s) => s.midi === midi);
+    const sound = known?.sound ?? (await renderSound(midi));
+    this.#sounds = [{ midi, sound }, ...this.#sounds.filter((s) => s.midi !== midi)].slice(0, 2);
+    return sound;
+  }
+
+  /** Stops the sound where it is; the caller keeps `position` to go on from there. */
+  pause() {
+    this.stop();
   }
 
   /** Stops the sound at once. */

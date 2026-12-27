@@ -4,6 +4,8 @@
 
 **Revision 1 (2026-12-27), approved by Marshall:** "approve the test changes and beam details, continue with F84". (a) On a piano a dynamic or hairpin belongs to the hand that writes it, and the score shows whose it is (D8, new feature F90; the rule, its fixtures 068a to 068d and every changed test are in `QUESTIONS.md`, Q10). The Mozart text writes its dynamics in both hands. (b) Three details of the beam rules (Q9): `/32` and `/64` have beats as `/16` has; a note belongs to the beat it starts in; "nothing shorter or dotted" counts rests.
 
+**Revision 2 (2026-12-27), asked for by Marshall:** a player in the playground (D9, new feature F91). "I want to be able to pause playing, and have a line tracker to show me where the score is at", "select a place in either score or zhiyin code, and hit play and start playing there", "highlight a section either in score or in code, and just play the highlighted part", and "a play mode where, as the play progress, the screen automatically scrolls up and down based on where it's being played". Of three sketches Marshall chose the player along the bottom: "build B", "and yes, this goes into 0.11". The language, the scores and the sound files do not change.
+
 **Renumbered on 2026-12-27.** This was first drafted as 1.0. Marshall: "change the version to 0.11 instead of 1.0 … all the known feature should be pre 1.0 (0.11, 0.12, etc.)". The planned versions 1.1 to 1.8 are now 0.12 to 0.19. What only makes sense at 1.0 left this contract: the line `zhiyin 1.0` and its promise, and the public release with its installing lines. Their design is kept in the implementation plan, "1.0".
 
 **Process:** the same loop as 0.1 to 0.10: a contract approved by Marshall (Gate A), one feature per session checked by `./verify`, an independent evaluation, then `VERIFY.md` and Gate B. Scope: "0.11" of the implementation plan. **Gate A approves F83 to F89 in full, the change to every approved score snapshot (D3), and the changes to tests and tools listed in section 6.**
@@ -20,7 +22,7 @@ Two complete pieces, Bach's Invention No. 1 and the first movement of Mozart's S
 - **The new version numbers** in the compiler's messages (D4).
 - **The two pieces**, note for note against a free edition (D5).
 - **Every error with an example** (D6).
-- **Playground** for 0.11 (D7).
+- **Playground** for 0.11 (D7), with a **player** (D9).
 
 ## 3. Out of scope (later versions)
 
@@ -38,6 +40,15 @@ Everything in the plan's 0.12 to 0.19, in particular two voices, tuplets, pedal 
 | D6 | The errors | `spec/errors.md`: every code the compiler can give, with an example, its message and its help. A test fails if a code is missing or an example gives anything else. Marshall reads this list once, as the plan's "pass over error messages"; each wording they change is a revision of this contract. The texts in `spec/` are under CC BY 4.0, said in `spec/LICENSE`; the code and the fixtures stay MIT (Q5) |
 | D7 | Playground | The heading says 0.11; What's new gains a 0.11 section. Old versions stay at their addresses, and old share links open as before |
 | D8 | One hand or both (Q10) | A dynamic or hairpin is for the hand whose line it is in. In the right hand only, it prints above the upper staff; in the left hand only, below the lower staff; the same in both at one moment, once, between the staves |
+| D9 | The player | The rules below. Playground only; the compiler's timeline says in addition which words each performed note sounds |
+
+**The player (D9).** It stays at the bottom of the window: back to the start, Play, the bar the music is at, a slider over all bars, and the Follow switch.
+
+1. **Pause** keeps the place and Resume goes on from there. A line over the score shows the place, over every staff, and moves as the music is heard, so it slows down with a `rit`.
+2. **A place.** A click on a note in the score or on a word in the source is where the next Play starts; a dashed line shows it. A click beside a word takes the next word on that line. Typing chooses no place. The slider does the same, and moves the music at once when it is playing.
+3. **A part.** Selected words, or a rectangle in the score, are the part: Play sounds exactly those notes, so one hand alone when only one is selected, and then stops. A tied note sounds whole. "Clear part" or Escape takes it away.
+4. Choosing a place or a part while it plays does not interrupt; the next Play uses it. An edit forgets the place, the part and the pause.
+5. **Follow** scrolls the page to the line of the score that sounds and the source to its word. Scrolling by hand or typing puts it aside until the switch or the next Play. The browser remembers the switch.
 
 **The beam rules (D1).** They choose what most editions do and always let the reader see the beat.
 
@@ -58,6 +69,7 @@ Everything in the plan's 0.12 to 0.19, in particular two voices, tuplets, pedal 
 | F87 | Mozart, Sonata K. 545, first movement | `067a` | F84 |
 | F88 | Every error with an example (D6) | a test over `spec/errors.md` | F85 |
 | F89 | Playground for 0.11 (D7); `tools/verify.py` requires the new tests | P61 to P64 | F87 |
+| F91 | The player (D9), built before F85 | P65 to P72 | F84 |
 | F90 | A dynamic belongs to the hand that writes it (D8); built after F83 | `068a` to `068d`, and the changed tests of Q10 | F83 |
 
 ## 6. Expected results (approved)
@@ -173,7 +185,7 @@ block 65..73 {
 | `046-E0325`, `056-E0325-finger` and their snapshots | "fingering for the violin comes after 1.0" (the guitar in 056) | "fingering for the violin comes in a later version" |
 | 049d, 049e, 049i, 050f, 050g, 051g, 060c, their snapshots, 049h's, `crates/zhiyin/tests/arrival.rs` | one dynamic for both hands | written in both hands (Q10). No expected note, loudness or sign changes |
 | `tools/oracle.py` | does not read beams or barlines | works out both by itself and compares; reads `expected.beams` |
-| `tools/verify.py` | browser tests to P60; 16 selftest checks | to P64; 17 checks |
+| `tools/verify.py` | browser tests to P60; 16 selftest checks | to P72; 17 checks |
 | `spec/grammar-and-core-ir.md`, `spec/cli.md` | up to 0.10 | D1, D2 and D4 |
 
 Every sound and Core IR snapshot, and every other diagnostics snapshot, stays as it is.
@@ -186,9 +198,17 @@ Every sound and Core IR snapshot, and every other diagnostics snapshot, stays as
 | P62 | Type the 066a text | No errors; two staves, beams, a final barline; Play sounds |
 | P63 | Highlight: select a note under a beam in the source, then click another in the score | The right note lights each time |
 | P64 | Play 065a with Spotlight on | Each note under a beam lights in its turn |
+| P65 | Play, Pause, Resume | The place is kept and the music goes on from it |
+| P66 | Look at the line on two staves at several moments | On the note that sounds, between two notes in between, over both staves |
+| P67 | Click a note, then a word, then "back to the start"; also with Highlight off | Play starts there each time; after typing alone, at the start |
+| P68 | Select words of the left hand, then of both hands | Only those notes sound, and only they light up; "Clear part" brings all back |
+| P69 | Draw a rectangle in the score; press Escape | Only its notes sound; then the whole piece again |
+| P70 | Click the slider of a piece of 60 bars, stopped and playing | The music and the bar number go there |
+| P71 | Play far into a long piece with Follow on; scroll by hand; press Follow | The line stays in view; left alone after scrolling; in view again |
+| P72 | Pause a part, then edit | Play starts at the beginning, with every note |
 
 What's new for 0.11, summary "Scores now have beams and a final barline, as in print.": `beams` ("Beams": "Eighths and shorter notes are joined, beat by beat. There is nothing to write.", example `melody: C5/8 D E F G/16 F E D C/4`).
 
 ## 7. Done means
 
-F83 to F90 pass `./verify` with evidence; the evaluator's findings are fixed or accepted by Marshall; `VERIFY.md` is written; Marshall finds both scores right against the editions, apart from the differences listed in section 6, and the performances musical, and completes `VERIFY.md` at Gate B; the version is set to 0.11.0 in the same commit as their approval, the playground builds to `/v0.11/`, and the tag `v0.11.0` is made when Marshall asks.
+F83 to F91 pass `./verify` with evidence; the evaluator's findings are fixed or accepted by Marshall; `VERIFY.md` is written; Marshall finds both scores right against the editions, apart from the differences listed in section 6, and the performances musical, and completes `VERIFY.md` at Gate B; the version is set to 0.11.0 in the same commit as their approval, the playground builds to `/v0.11/`, and the tag `v0.11.0` is made when Marshall asks.

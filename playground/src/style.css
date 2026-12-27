@@ -342,7 +342,7 @@ textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
 #diagnostics .where { color: var(--muted); margin-left: 0.35rem; }
 #diagnostics .help { color: var(--muted); margin-top: 0.15rem; }
 
-#score { overflow-x: auto; color: var(--score-ink); min-height: 10rem; transition: opacity 120ms; }
+#score { position: relative; overflow-x: auto; color: var(--score-ink); min-height: 10rem; transition: opacity 120ms; }
 #score[data-state="stale"] { opacity: 0.45; }
 #score svg { display: block; max-width: 100%; height: auto; }
 /* Verovio's inner <svg> sets color="black"; a CSS rule outranks that attribute. */
@@ -389,6 +389,52 @@ textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
 #play:disabled { opacity: 0.4; cursor: default; }
 #play:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 .score-note { text-transform: none; letter-spacing: 0; margin-left: 0.4rem; }
+/* The line that goes along with the music, and the dashed one where Play will start. */
+.play-line { position: absolute; top: 0; left: -1px; width: 2px; border-radius: 2px; background: var(--accent); pointer-events: none; }
+.play-line.start { width: 0; border-radius: 0; background: none; border-left: 2px dashed var(--link); }
+.play-line[hidden] { display: none; }
+/* The player stays at the bottom of the window, whatever scrolls. */
+#player {
+  position: sticky; bottom: 0; z-index: 15;
+  display: flex; align-items: center; gap: 0.7rem;
+  padding: 0.55rem 1.25rem;
+  background: var(--surface); border-top: 1px solid var(--border);
+  box-shadow: 0 -4px 14px rgb(0 0 0 / 0.07);
+}
+#to-start, #play-clear {
+  display: inline-flex; align-items: center; height: 2.1rem; padding: 0 0.7rem;
+  border: 1px solid var(--border); border-radius: 8px;
+  background: none; color: var(--text); font: 600 0.85rem var(--sans); white-space: nowrap; cursor: pointer;
+}
+#play-clear[hidden] { display: none; }
+#to-start:hover, #play-clear:hover { border-color: var(--muted); }
+#to-start:focus-visible, #play-clear:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+#player #play { min-width: 7rem; }
+#play-where { min-width: 6.6rem; font: 500 0.85rem var(--sans); font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
+.track { position: relative; flex: 1 1 auto; min-width: 0; height: 2.4rem; --thumb: 16px; }
+/* A slider's thumb stays inside it, so its middle goes from half a thumb to half a thumb. */
+.track .inset { position: absolute; inset: auto calc(var(--thumb) / 2) 0.25rem; height: 0.9rem; pointer-events: none; }
+#play-part { position: absolute; top: 0; height: 100%; min-width: 3px; border-radius: 3px; background: var(--link); opacity: 0.35; }
+#play-bars { position: absolute; }
+#play-bars { inset: 0 calc(var(--thumb) / 2); }
+#play-bars span { position: absolute; top: 0; transform: translateX(-50%); font: 500 0.7rem var(--sans); color: var(--muted); }
+#play-slider {
+  position: absolute; left: 0; bottom: 0; width: 100%; height: 1.4rem; margin: 0;
+  appearance: none; -webkit-appearance: none; background: none; cursor: pointer; touch-action: none;
+  --bar: linear-gradient(to right, var(--accent) var(--done, 0%), var(--border) var(--done, 0%));
+}
+#play-slider:disabled { cursor: default; opacity: 0.5; }
+#play-slider::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: var(--bar); }
+#play-slider::-moz-range-track { height: 6px; border-radius: 3px; background: var(--bar); }
+#play-slider::-webkit-slider-thumb { appearance: none; -webkit-appearance: none; width: var(--thumb); height: var(--thumb); margin-top: -5px; border-radius: 50%; border: 2px solid var(--surface); background: var(--accent); }
+#play-slider::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--surface); background: var(--accent); }
+#play-slider:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; border-radius: 4px; }
+@media (max-width: 760px) {
+  #player { flex-wrap: wrap; gap: 0.3rem 0.6rem; padding: 0.4rem 1rem; }
+  #player .track { order: 5; flex-basis: 100%; }
+  #player #follow { margin-left: auto; padding-right: 0; }
+  #play-where { min-width: 0; }
+}
 .notice { padding: 0 1.25rem 1rem; color: var(--muted); font-size: 0.8rem; }
 .notice a { color: inherit; }
 #play[data-state="loading"] { cursor: progress; }

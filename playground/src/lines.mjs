@@ -35,6 +35,20 @@ export class LineNumbers {
     this.#align();
   }
 
+  /** Where the text from one place to another stands: its top and bottom, from the top of the text. */
+  placeOf(from, to) {
+    const before = this.#source.value.slice(0, from).split("\n");
+    const text = this.#inner.children[before.length - 1]?.firstChild;
+    const top = this.#inner.getBoundingClientRect().top;
+    if (!text) return { top: 0, bottom: 0 };
+    const range = document.createRange();
+    const at = before.at(-1).length;
+    range.setStart(text, Math.min(at, text.length));
+    range.setEnd(text, Math.min(at + to - from, text.length));
+    const box = range.getBoundingClientRect();
+    return { top: box.top - top, bottom: box.bottom - top };
+  }
+
   #align() {
     const s = this.#source;
     Object.assign(this.#layer.style, {
