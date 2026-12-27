@@ -41,3 +41,7 @@
 ## Gate B · 2026-12-27 · Marshall approved 0.11
 
 "yes it sounds like one piano now, approve 0.11". The version is 0.11.0 and the playground builds to `/v0.11/`. The tag `v0.11.0`, which publishes it, waits for Marshall.
+
+## Published · 2026-12-27 · v0.11.0
+
+"yes, tag v0.11.0 and publish it". The tag is on a6e6b64 (CI green, 8418/8418). https://playground.zhiyin-lang.org opens `/v0.11/`; the older versions stay at their own addresses.
