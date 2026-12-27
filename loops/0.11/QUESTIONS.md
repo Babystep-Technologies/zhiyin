@@ -128,3 +128,13 @@ start, velocity = open_notes[msg.note].pop(0)
 **What stays as it is.** The compiler and the sound do not change. The known limit of 0.8 holds: when the hands release a shared key at different times, the first to let go ends the sound.
 
 **Answer (Marshall, 2026-12-27):** "approve the oracle change, finish F86".
+
+## Q12: `./verify` takes more than twice as long with the Mozart, open
+
+**What.** The full run took 6 min 9 s with 067a, against about 2.5 minutes before. Nearly all of it is one worker on two checks of that piece, which compare each of its 125 rests with each of its 1,334 played notes.
+
+**Proposal.** Ask the same questions once instead of thousands of times; nothing is checked less. In `tools/oracle.py`, `check_reader` works out the notes each staff should leave to its rests once per staff instead of once per rest. In `tools/verify.py`, `check_sound_wav` remembers the second at which each place sounds.
+
+**Tried on a copy, outside the repository.** On 067a the first check takes 1.5 s instead of 18, the second 9 s instead of more than 110. The other 537 fixtures give the same results, and the three deliberate errors of Q11 are still caught.
+
+**Needs Marshall's approval**, because it changes verification tools. F87 does not wait for it.
