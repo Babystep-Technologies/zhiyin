@@ -10,4 +10,4 @@ Status: pre-release (0.x). Work is organised in versions; each version's contrac
 
 ## Licence
 
-MIT, see [LICENSE](LICENSE). The libraries inside `zy` and their licences are in [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt), and the sounds in [NOTICE](NOTICE).
+MIT, see [LICENSE](LICENSE). The description of the language in `spec/` is under CC BY 4.0, see [spec/LICENSE](spec/LICENSE). The libraries inside `zy` and their licences are in [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt), and the sounds in [NOTICE](NOTICE).

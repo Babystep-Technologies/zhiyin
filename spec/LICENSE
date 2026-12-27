@@ -1,0 +1,13 @@
+The texts in this folder, spec/, are the description of the zhiyin language.
+
+Copyright (c) 2026 The zhiyin authors
+
+They are licensed under the Creative Commons Attribution 4.0 International
+License (CC BY 4.0). You may share and adapt them, also commercially, if you
+give credit, link to the license, and say what you changed.
+
+The license: https://creativecommons.org/licenses/by/4.0/
+Its full text: https://creativecommons.org/licenses/by/4.0/legalcode
+
+Everything outside this folder is under the MIT license, in ../LICENSE, unless
+a file or ../NOTICE says otherwise.
