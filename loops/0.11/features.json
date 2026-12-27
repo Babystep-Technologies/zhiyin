@@ -24,8 +24,8 @@
         "000-harness-broken-beams"
       ],
       "depends_on": [],
-      "passes": false,
-      "evidence": ""
+      "passes": true,
+      "evidence": "verify PASS 7717/7717 at 9f5dfe6; selftest 17/17"
     },
     {
       "id": "F84",

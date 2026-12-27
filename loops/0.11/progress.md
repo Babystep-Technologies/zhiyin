@@ -11,3 +11,5 @@
 (2026-12-27) At Marshall's request the Mozart text (067a) has the dynamics printed in the 1878 edition: p, f and four crescendos and a decrescendo. All 1,404 notes and rests of the score are the same as before; it compiles with 0.10 without errors or hints. Some blocks now divide elsewhere (17 to 25, 26 to 32, 33 to 41, 42 to 48, 65 to 73), because a hairpin must close on its own line.
 
 (2026-12-27) Gate A: Marshall approved the contract, with both texts and Q8 ("approve both texts and 0.12 plan, start on the beams").
+
+(2026-12-27) F83 done: beams, in `crates/zy-musicxml/src/beams.rs`, and rule R33 in the spec. Evidence: verify PASS 7717/7717 at 9f5dfe6, selftest 17/17. The oracle works out the beams its own way; both agreed on 4,050 random pieces in 27 time signatures. 31 approved scores changed, only by beams. Surprising: the contract names no beat for `/32` and `/64` times, and two more details are open (Q9). The first page of the Mozart is grouped as in the 1878 print. Next: F84, the final barline.
