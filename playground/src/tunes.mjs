@@ -1,32 +1,163 @@
-// "Try this music": tunes to play and change, in the order the arrows step through them.
-// Only tunes that are free to use: traditional, by a composer who died over 100 years ago,
-// or written for zhiyin. Melody and our own simple accompaniment; no lyrics.
-// Every tune must compile with no problems; tests/tunes.spec.mjs checks it.
+// "Try this music": pieces to play and change, in the order the arrows step through them.
+// Complete pieces, so that they show what zhiyin can do: piano, violin, cello and guitar alone,
+// then two instruments together, and chords by name.
+// Only music that is free to use: traditional, by a composer who died over 100 years ago,
+// or written for zhiyin. No lyrics. Repeated sections are written once.
+// Every piece must compile with no problems; tests/tunes.spec.mjs checks it.
 
 export const TUNES = [
-  { name: "Canon in D", by: "Pachelbel, about 1690", shows: "Chords many pop songs borrow", text: `title "Canon in D"
-key D major
+  { name: "Invention No. 1", by: "Bach, about 1720", shows: "Piano: two hands, ornaments", text: `title "Invention No. 1"
 tempo 72
 part pno piano
-pno.rh: F5/4 E D C | B4 A B C5 | D C B4 A | G F G E | D/1
-pno.lh: D3/4 A2 B F | G D G A | D3 A2 B F | G D G A | D/1` },
-  { name: "The Entertainer", by: "Scott Joplin, 1902", shows: "Ragtime", text: `title "The Entertainer"
-tempo 152
+block 1..6 {
+  pno.rh: r/16 C4 D E F D E C G4/8 C5 B4!prall C5 | D5/16 G4 A B C5 A4 B G D5/8 G F!prall G | E5/16 A G F E G F A G F E D C E D F | E5/16 D C B4 A C5 B4 D5 C B4 A G F# A G B | A4/8 D C5/8.!mordent D/16 B4 A G F# E G F# A | G4/16 B A C5 B4 D5 C E D B4/32 C5 D/16 G B4/8!prall A/16 G
+  pno.lh: r/2 r/16 C3 D E F D E C | G3/8 G2 r/4 r/16 G3 A B C4 A3 B G | C4/8 B3 C4 D E G3 A B | C4/8 E3 F# G A B C4/4~ | C4/16 D3 E F# G E F# D G3/8 B2 C3 D | E3/8 F# G E B2/8. C3/16 D/8 D2
+}
+block 7..14 {
+  pno.rh: G4/8 r r/4 r/16 G4 A B C5 A4 B G | F#4/8!prall r r/4 r/16 A4 B C5 D B4 C5 A4 | B4/8 r r/4 r/16 D5 C B4 A C5 B4 D5 | C5/8 r r/4 r/16 E5 D C B4 D5 C# E | D5/8 C# D E F A4 B C#5 | D5/8 F#4 G# A B C5 D/4~ | D5/16 E4 F# G# A F# G# E E5 D C E D C B4 D5 | C5/16 A5 G# B A E F D G#4 F5 E D C/8 B4/16 A
+  pno.lh: r/16 G2 A B C3 A2 B G D3/8 G F# G | A3/16 D E F# G E F# D A3/8 D4 C D | G3/16 G4 F E D F E G F4/8 E F D | E4/16 A G F E G F A G4/8 F G E | F4/16 Bb A G F A G Bb A G F E D F E G | F4/16 E D C B3 D4 C E D C B3 A G# B A C4 | B3/8 E D4/8.!mordent E/16 C B3 A G F# A G# B | A3/16 C4 B3 D4 C E D F E/8 A3 E4 E3
+}
+block 15..22 {
+  pno.rh: A4/16 A5 G F E G F A G/2~ | G5/16 E F G A F G E F/2~ | F5/16 G F E D F E G F/2~ | F5/16 D E F G E F D E/2~ | E5/16 C D E F D E C D E F G A F G E | F5/16 G A B C6 A5 B G C6/8 G5 E D/16 C | C5/16 Bb4 A G F A G Bb A B= C5 E4 D C5 F4 B | [E4 G4 C5]/1!fermata
+  pno.lh: A3/8 A2 r/4 r/16 E4 D C B3 D4 C# E | D4/2~ D/16 A3 B C4 D B3 C4 A3 | B3/2~ B/16 D4 C B3 A C4 B3 D4 | C4/2~ C/16 G3 A Bb C4 A3 Bb G | A3/8 Bb A G F D4 C Bb3 | A3/8 F4 E D E/16 D3 E F G E F D | E3/8 C D E F/16 D E F G/8 G2 | [C2 C3]/1!fermata
+}` },
+  { name: "Allemande, Partita No. 2", by: "Bach, 1720", shows: "Violin: triplets, slurs, dynamics", text: `title "Allemande, from the Partita No. 2"
+tempo 4=60 "Andante"
+part vn violin
+key D minor {
+  block 1..5 {
+    vn: r/2. r/8. f D4/16 | D/8. E/16 F G A B C#4 (B4 A G) (E5/8. G4/16) | F (C# D) (A3 B) D4 (F G C# A3) C4 E triplet { (A G F) (G F E) } | p F D F A triplet { (B A G) (A G F) } E G B D5 triplet { (C B4 A) (B A G) } | cresc { A F A C5 (F G A) C5 D A4 B D5 (G A B) D5 }
+  }
+  block 6..9 {
+    vn: cresc { E5/16 B4 C5 G4 (A B C5) E4 F (A3 B) } dim { (G4 C) E G B } | p (A G F) A D5 (F4 E D) cresc { C# (E5 F G) } dim { A4 (G5 F E) } | (F!accent E D) E4 f D C B=3 A G# (B=4 C5 D) E4 (D5 C B4) | p (C5 B=4 A) B C5 (F/32 E D/16) C cresc { (B4 A G) A B (E5/32 D C/16) B4 }
+  }
+  block 10..13 {
+    vn: (A4/16 G F G/32 A D/16) (C5 B=4 A) (G# F# E F) cresc { (G A B C5) | (D E F) (E D C B=4 A) (G#5 A B= A) (G F# E D) } | p (C D/32 E F/16 A) (B=4 C5/32 D E/16 G) (A4 B/32 C5 D/16 F) (G4 A/32 B C5/16 E) | (F4 G/32 A B=/16 D5) (E4 F#/32 G# A/16 C5) (D4 C# D) F= Bb (C5 D B4)
+  }
+  block 14..17 {
+    vn: cresc { (F4/16 E F) B D5 (E F D) (B4 A B) D5 (F G/32 A B/16) A } | f G# (B=/32 A G/16) (F/32 E D/16) (F/32 E D/16) (B=4/32 A G#/16) (B E5 G) B E (D6!accent C/32 B5) | (C6/16 B=5/32 A G#/16) A dim { triplet { (C5 D E) (D C B=4) } } p cresc { (A/8. B/16) C#5 D (E G4) | (F D F A) } f (D5 F G# D4) [A3 E4 C#5 A5]/4..!accent f E5/16
+  }
+  block 18..21 {
+    vn: E5/8. F/16 E D C# B=4 (A G/32 A Bb/16) A G F E F | (G F) (E D) (F5!accent A4 B) D4 (C G B) Eb5 (A4 C5) (F E) | D (A4 B D5) Eb4!accent G A B= C5 (D Eb C) triplet { (A5 G F#) (G F E=) } | dim { (F# C/32 D Eb/16 D) (C B4/32 A D5/16 C) } p (B4 C5/32 D E/16 G) (A4 B/32 C5 D/16 F=)
+  }
+  block 22..25 {
+    vn: (G4/16 A/32 B C5/16 Eb) (F4 G/32 A B/16 D5) Eb4 (G5/32 F E/16) (C/32 B4 A/16) (C5/32 B4 A/16) (F#/32 E= | cresc { D/16) F# A C5 triplet { (Eb D C) (F# E= D) } } f (B5!accent A/32 G F/16) G triplet { (B4 C5 D) (C B4 A) } | G/8. A/16 B C5 D F4 E (C E G) B (E5/32 F G/16) B4 | f A F A C5 F (A4 G F) (C G C5) D E (B4 A G)
+  }
+  block 26..29 {
+    vn: dim { F4/16 D F A D5 (F4 E D) (A3 E4 A) B C5 (G4 F Eb) } | p D B3 D4 F B (A G F) (E5 F/32 G F/16) E D C B4 G5 | (A4/32 G F E F/16 B3) cresc { (C4 E G A) (B A) (G F) } p A5 (E F D) | (B=4 D5 F A) G (E C# G) (D4 A C5) G F (C D Bb4)
+  }
+  block 30..33 {
+    vn: cresc { (G4/16 B D5 F) Eb C A4 E5 (B3 F4 A) E5 D A4 B G | (E G B) D5 C A4 F# C5 (B4 A) G F= Eb (D E) G } | f (B A B) Eb5 (G F# G) B (C#5 A4/32 B= C5/16 E=) G4 (Bb/32 A G/16) (F/32 E | dim { F/16) (A/32 G F/16) (E/32 D A3/16) E4 (D5 C#) } p [D4 D5]/2!fermata
+  }
+}` },
+  { name: "Prelude, Cello Suite No. 1", by: "Bach, about 1720", shows: "Cello: slurs, one long line", text: `title "Cello Suite No. 1, Prelude (Bach)"
+tempo 72
+part vc cello
+key G major {
+  block 1..4 {
+    vc: (G2/16 D3 B3) A B D3 B3 D3 (G2 D3 B3) A B D3 B3 D3 | (G2 E3 C4) B3 C4 E3 C4 E3 (G2 E3 C4) B3 C4 E3 C4 E3 | (G2 F3 C4) B3 C4 F3 C4 F3 (G2 F3 C4) B3 C4 F3 C4 F3 | (G2 G3 B) A B G B G (G2 G3 B) A B G B F
+  }
+  block 5..8 {
+    vc: (G2/16 E3 B) A B G F G E G F G B2 D3 C# B2 | (C#3 G A) G A G A G (C# G A) G A G A G | (F A D4) C# D A3 G A F A G A D F E D | (E2 B G3) F G B2 G3 B2 (E B G3) F G B2 G3 B2
+  }
+  block 9..12 {
+    vc: (E2/16 C#3 D) E D C# B2 A (G3 F E) D4 C# B3 A G | (F E D) D4 A3 D4 F3 A (D E F) A G F E D | G# D (F= E F) D G# D B3 D3 (F E F) D G# D | (C E A) B C4 A3 E D (C E A) B C4 A3 F# E
+  }
+  block 13..16 {
+    vc: (D#3/16 F D#) F A F A F (D# F D#) F A F A F | (G F E) G F G A F G F E D C B2 A G | (F C3 D) C D C D C (F2 C3 D) C D C D C | (G2 B F=3) E F B2 F3 B2 (G B F3) E F B2 F3 B2
+  }
+  block 17..20 {
+    vc: (G2/16 C3 E) D E C E C (G2 C3 E) D E C E C | (G2 F3 C4) B3 C4 F3 C4 F3 (G2 F3 C4) B3 C4 F3 C4 F3 | (G2 D3 B3) A B G F E D C B2 A G F E D | (C#2 A2 E3) F G E F G (C#2 A2 E3) F G E F G
+  }
+  block 21..24 {
+    vc: (C2/16 A2 D3) E F D E F (C2 A2 D3) E F D E F | (C2 A2 D3) F A C#4 D/8~ D/16!fermata A2 B C3 D E F G | A F D E F G A B C4 A3 F G A B C4 D | (Eb4 D C#) D (D C= B3) C4 C A3 F E D A2 B C3
+  }
+  block 25..28 {
+    vc: (D2/16 A D3) F A B C4 A3 B G D C B2 G A B | (D2 G B) D3 G A B G (C#4 Bb3 A) Bb (Bb A G#) A | (A G= F) G G E C# B2 (A C#3 E) G A C#4 D C# | D A3 (F E F) A D F A2 D3 C# B2 A G F E
+  }
+  block 29..32 {
+    vc: D2/8 (C4/16 B3 A G F E D) (C4 B3 A G F E D | C) (B3 A G F E D C B2) (A3 G F E D C B2 | A) (G3 F E) F A D A E A F A G A E A | F A D A G A E A F A D A G A E A
+  }
+  block 33..36 {
+    vc: F3/16 A D A E A F A G A A A B A D A | A A B A C4 A3 D A B A C4 A3 D4 A3 B A | C4 A3 B A C4 A3 A A B A A A B A G A | A A G A A A F A G A F A G A E A
+  }
+  block 37..39 {
+    vc: F3/16 A D E F= D F# D G D G# D A D Bb3 D3 | B=3 D3 C4 D3 C#4 D3 D4 D3 Eb4 D3 E=4 D3 F=4 D3 F#4 D3 | (G4 B3 D3) B3 G4 B3 G4 B3 (G4 B3 D3) B3 G4 B3 G4 B3
+  }
+  block 40..42 {
+    vc: (G4/16 A3 D) A G4 A3 G4 A3 (G4 A3 D) A G4 A3 G4 A3 | (F4 C D3) C4 F C F C (F C D3) C4 F C F C | [G2 B3 G4]/1!fermata
+  }
+}` },
+  { name: "La Cucaracha", by: "Traditional, Mexico", shows: "Guitar: melody over bass and chords", text: `title "La Cucaracha"
+time 3/4
+tempo 4=116 "Allegretto"
+part gt guitar
+block 1..8 {
+  gt: mf [C3 G3]/8 G [E3 G3 C4] C [E3 G3 E4] E | [G2 G4]/4 [E3 G3 E4~] [E3 G3 E4] | [C3 G4]/8 G [E3 G3 A4] G [E3 G3 F4] E | [B2 F4]/4 [F3 G3 D4~] [F3 G3 D4] | [G2 G3]/8 G [F3 G3 B3] B [F3 G3 D4] D | [B2 F4]/4 [F3 G3 D4~] [F3 G3 D4] | [G2 G4]/8 A [F3 G3 G4] F [F3 G3 E4] D | [C3 E4]/4 [E3 G3 C4]/8 f G3 G G
+}
+block 9..16 {
+  gt: [C3 C4]/4 [E3 E4]/8. G3/16 [G2 G3]/8. G/16 | [C3 C4]/4 [E3 G3 E4~] [E3 G3 E4] | [C3 C4]/8 B3 [E3 G3 C4] B3 [A2 C4] C# | [G2 D4~]/4 [F3 D4]/8 G3 G G | [G2 B3]/4 [F3 D4]/8. G3/16 G/8. G/16 | [B2 B3]/4 [F3 G3 D4~] [F3 G3 D4] | [G2 G4]/8 A [F3 G3 G4] F [F3 G3 E4] D | [C3 C4~]/4 [E3 G3 C4]/2
+}
+block 17..24 {
+  gt: p [C3 G3]/8 [E3 G3] [G3 C4] [E3 C4] [G3 E4] [E3 E4] | [G2 G4~] [E3 G4] [G3 E4~] [E3 E4~] [G3 E4~] [E3 E4] | [C3 G4] [E3 G4] [G3 A4] [E3 G4] [G3 F4] [E3 E4] | [B2 F4~] [F3 F4] [G3 D4~] [F3 D4~] [G3 D4~] [F3 D4] | [G2 G3] [F3 G3] [G3 B3] [F3 B3] [G3 D4] [F3 D4] | [B2 F4~] [F3 F4] [G3 D4~] [F3 D4~] [G3 D4~] [F3 D4] | [G2 G4] [F3 A4] [G3 G4] [F3 F4] [G3 E4] [F3 D4] | [C3 E4]/4 [E3 G3 C4]/8!fermata f G3 G G
+}
+block 25..32 {
+  gt: [C3 C4]/4 [E3 E4]/8. G3/16 [G2 G3]/8. G/16 | [C3 C4]/4 [E3 G3 E4~] [E3 G3 E4] | [C3 C4]/8 B3 [E3 G3 C4] B3 [A2 C4] C# | [G2 D4~]/4 [F3 D4]/8 G3 G G | [G2 B3]/4 [F3 D4]/8. G3/16 G/8. G/16 | [B2 B3]/4 [F3 G3 D4~] [F3 G3 D4] | rit { [G2 G4]/8 A [F3 G3 G4] F [F3 G3 E4] D } | [C3 E3 G3 C4]/2.!fermata
+}` },
+  { name: "Sonata in C, K. 545", by: "Mozart, 1788", shows: "Piano: a whole first movement", text: `title "Sonata in C, K. 545, first movement"
+tempo 132
 part pno piano
-pno.rh: r/2. D4/8 D# | E C5/4 E4/8 C5/4 E4/8 C5/8~ | C/2 r/8 C D D# | E C D E/4 B4/8 D5/4 | C/1
-pno.lh: R | C3/4 [E3 G3 C4] Bb2 [E3 G3 C4] | A2 [F3 A3 C4] G2 [E3 G3 C4] | G2 [E3 G3 C4] G2 [F3 G3 B3] | [C3 G3]/1` },
-  { name: "Aura Lee", by: "Poulton, 1861", shows: "Elvis sang it as Love Me Tender", text: `title "Aura Lee"
-key G major
-tempo 80
-part pno piano
-pno.rh: D4/4 G F G | A E A/2 | G/4 F E F | G/1
-pno.lh: [G2 D3 B3]/1 | [A2 E3 C#4]/1 | [D3 A3 C4]/1 | [G2 D3 B3]/1` },
-  { name: "Für Elise", by: "Beethoven, 1810", shows: "Sharps and sixteenth notes", text: `title "Für Elise"
-time 3/8
-tempo 66
-part pno piano
-pno.rh: r/4 E5/16 D# | E D# E B4 D=5 C | A4/8 r/16 C4 E A | B/8 r/16 E G# B | C5/8 r/16 E4 E5 D# | E D# E B4 D=5 C | A4/8 r/16 C4 E A | B/8 r/16 E C5 B4 | A/4.
-pno.lh: R | R | A2/16 E3 A r r/8 | E2/16 E3 G# r r/8 | A2/16 E3 A r r/8 | R | A2/16 E3 A r r/8 | E2/16 E3 G# r r/8 | A2/4.` },
+block 1..8 {
+  pno.rh: p C5/2 E/4 G | B4/4. C5/16 D C/4 r | A5/2 G/4 C6 | G5 F/8!tr E/16 F E/4 r | A4/8 B/16 C5 D E F G A G F E D C B4 A | G/8 A/16 B C5 D E F G F E D C B4 A G | F/8 G/16 A B C5 D E F E D C B4 A G F | E/8 F/16 G A B C5 D E D C B4 A G F E
+  pno.lh: p C4/8 G E G C G E G | D G F G C G E G | C A4 F A C4 G E G | B3 G4 D G C G E G | F/4 r r [F3 C4] | [E3 C4] r r [E3 C4] | [D3 C4] r r [D3 B3] | [C3 C4] r r [C3 E]
+}
+block 9..16 {
+  pno.rh: cresc { D4/8 E/16 F G A B C#5 D A4 B C5 D E F G | A B C6 B5 A G F E F G A G F E D C } | f B4/8 G5 E C D G E C | D/4 [B4 D5 G] G4 r | p r/1 | D6/8 B5 G/4. A/16 B A/8 G | G/8.!tr F#/16 F/4 r/2 | D6/8 B5 G/4. A/16 B A/8 G
+  pno.lh: cresc { [F3 A]/1 | F/4. G/8 A/4. F#/8 } | f G2/16 B D3 G G2 C3 E G G2 B D3 G G2 C3 E G | G2/4 G3 G2 r | p C#4/16 D C D C D C D C= D C D C D C D | B3 D4 B3 D4 B3 D4 B3 D4 B3 D4 B3 D4 B3 D4 B3 D4 | C D B3 D4 A3 D4 B3 D4 C D B3 D4 C D A3 D4 | B3 D4 B3 D4 B3 D4 B3 D4 B3 D4 B3 D4 B3 D4 B3 D4
+}
+block 17..25 {
+  pno.rh: G5/8.!tr F#/16 F/4 r/2 | D6/4 r/16 D B5 G E/4 r/16 E G E | C6/4 r/16 C A5 F# D/4 r/16 D F D | B5/4 r/16 B G E C/4 r/16 C E C | A5/4 r/16 A F# D B4/4 r/16 G5 D B4 | cresc { A/2 B/16 C5/8. D#/16 E/8. | G#/16 A/8.~ A/8 B/32 A G A C6/8 A5 C6 A5 | B G D6/2 C/16 B5 A G | A5/1!tr }
+  pno.lh: C4/16 D B3 D4 A3 D4 B3 D4 C D B3 D4 C D A3 D4 | r B3 D4 G B/4 r/16 C4 E G C5/4 | r/16 A3 C4 F# A/4 r/16 B3 D4 F B/4 | r/16 G3 B E4 G/4 r/16 A3 C4 E A/4 | r/16 F#3 A D4 F#/4 r/16 G3 B D4 G/4 | cresc { [C E]/8 [C E] [C E] [C E] [C E] [C E] [C E] [C E] | [C E] [C E] [C E] [C E] [C E] [C E] [C E] [C E] | D/16 B4 G B D4 B4 G B D4 B4 G B D4 B4 G B | D4/16 C5 F#4 C5 D4 C5 F4 C5 D4 C5 F4 C5 D4 C5 F4 C5 }
+}
+block 26..32 {
+  pno.rh: f G5/4 G/16 D G B D6 B5 G B C6 A5 F# A | G/4 G4/16 D G B D5 B4 G B C5 A4 F# A | G/4 [D5 B5] [B4 G5] r | f G4 G5/16 D G Bb D6 B5 G B C6 A5 F# A | G/4 G4/16 D G Bb D5 B4 G B C5 A4 F# A | G/4 r r/16 G5 Bb A G F E D | C#/4 r r/16 C#6 E D C Bb5 A G
+  pno.lh: f [G4 B]/4 r r [D4 A C5] | [G4 B] r r [D3 A C4] | [G3 B] [G2 G3] [G2 G3] r | f [G2 G3] r r [D4 A C5] | [G4 Bb] r r [D3 A C4] | r/16 G2 A Bb C3 D E F# G/4 r | r/16 A2 B C#3 D E F# G# A/4 r
+}
+block 33..41 {
+  pno.rh: F5/4 D/16 A4 D5 F A F D F G E C# E | D/4 D4/16 A3 D4 F A F D F G E C# E | r D E F G A B C#5 D/4 r | r/16 B4 C5 D E F# G# A B/4 r | r/16 A E6 D C B5 A G F/4 r | r/16 G D6 C B5 A G F E/4 r | r/16 F C6 B5 A G F E D/4 r | r/16 E B A G# F E D dim { C/4 r | r/16 Bb4 D5 C B4 A G F E F G A B C5 D E }
+  pno.lh: [D2 D3]/4 r r [A E4 G] | [D F] r r [A2 E3 G] | [D F] r r/16 D4 F E D C B3 A | G#/4 r r/16 G B A G F E D | C/4 r r/16 D4 A G F E D C | B3/4 r r/16 C4 G F E D C B3 | A/4 r r/16 B F4 E D C B3 A | G#/4 r dim { r/16 A C4 B3 A G= F E | D3/2 [C G Bb] }
+}
+block 42..48 {
+  pno.rh: p F5/2 A/4 C6 | E5/4. F/16 G F/4 r | D6/2 C/4 F | C Bb5/8!tr A/16 B A/4 r | D/8 E/16 F G A Bb C6 D C B5 A G F E D | C/8 D/16 E F G A Bb C6 B5 A G F E D C | Bb4/8 C5/16 D E F G A Bb A G F E D C B4
+  pno.lh: p F4/8 C5 A4 C5 F4 C5 A4 C5 | G4 C5 Bb4 C5 F4 C5 A4 C5 | F4 D5 Bb4 D5 F4 C5 A4 C5 | E4 C5 G4 C5 F4 C5 A4 C5 | Bb4/4 r r [Bb3 F4] | [A3 F4] r r [A3 F4] | [G3 F4] r r [G3 E4]
+}
+block 49..56 {
+  pno.rh: A4/8 Bb/16 C5 D E F G A G F E D C B4 A | A5/4 r r [C5 A5] | [C5 G] r r [C G] | [C F] r r [B4 F5] | [C E] r r [C E] | cresc { D/16 D4 E F G A B C#5 D A4 B C5 D E F G | A B C6 B5 A G F E F G A G F E D C } | f B4/8 G5 E C D G E C
+  pno.lh: [F3 F4]/4 r r/2 | F3/8 G/16 A Bb C4 D E F E D C B3 A G F | E/8 F/16 G A B C4 D E D C B3 A G F E | D/8 E/16 F G A B C4 D C B3 A G F E D | C/8 D/16 E F G A B C4 B3 A G F E D C | cresc { [F A]/1 | F/4. G/8 A/4. F#/8 } | f G2/16 B D3 G G2 C3 E G G2 B D3 G G2 C3 E G
+}
+block 57..64 {
+  pno.rh: D5/4 [B4 D5 G] G4 r | p r/1 | G5/8 E C/4. D/16 E D/8 C | C/8.!tr B4/16 B/4 r/2 | G5/8 E C/4. D/16 E D/8 C | C/8.!tr B4/16 B/4 r/2 | G5/4 r/16 G E C A4/4 r/16 A C5 A4 | F5/4 r/16 F D B4 G/4 r/16 G5 B G
+  pno.lh: G2/4 G3 G2 r | p F#4/16 G F G F G F G F= G F G F G F G | E G E G E G E G E G E G E G E G | F G E G D G E G F G E G F G D G | E G E G E G E G E G E G E G E G | F G E G D G E G F G E G F G D G | r E3 G C4 E/4 r/16 F3 A C4 F/4 | r/16 D3 F B D4/4 r/16 E3 G B E4/4
+}
+block 65..73 {
+  pno.rh: E6/4 r/16 E C A5 F/4 r/16 F A F | D6/4 r/16 D B5 G E/4 r/16 C6 G5 E | D/2 cresc { C#/16 D/8. C/16 D/8. | A/2 G#/16 A/8. G/16 A/8. | G/8 A/16 B C6 D E D C B5 A G F E D C | D/1!tr } | f C/4 C/16 G4 C5 E G E C E F D B4 D5 | C/4 C4/16 G3 C4 E G E C E F D B3 D4 | C4/4 [E5 G C6] C5 r
+  pno.lh: r/16 C4 E A C5/4 r/16 D4 F A D5/4 | r/16 B3 D4 G B/4 r/16 C4 E G C5/4 | r/8 [F4 A] [F A] [F A] cresc { [F A] [F A] [F A] [F A] | r [F#3 C4 Eb] [F3 C4 E] [F3 C4 E] [F3 C4 E] [F3 C4 E] [F3 C4 E] [F3 C4 E] | G3/16 E4 C E G3 E4 C E G3 E4 C E G3 E4 C E | G3 F4 B3 F4 G3 F4 B3 F4 G3 F4 B3 F4 G3 F4 B3 F4 } | f [C E]/4 r r [G3 D4 F] | [C E] r r [G2 D3 F] | [C3 E]/4 [C C4] [C2 C3] r
+}` },
+  { name: "Amazing Grace", by: "Traditional, 1829", shows: "Violin and cello together", text: `title "Amazing Grace"
+time 3/4
+tempo 84
+part vn violin
+part vc cello
+key G major {
+  block 1..8 {
+    vn: r/2 mp D4/4 | G/2 (B/8 G) | B/2 A/4 | (G/2 E/4) | D/2 D/4 | cresc { G/2 (B/8 G) | B/2 A/4 } | f D5/2.
+    vc: R | mp G2/2. | G | C3 | G2 | cresc { G | E } | f D/4 (F# A)
+  }
+  block 9..16 {
+    vn: D5/2 B4/4 | D5/2 (B4/8 G) | B/2 A/4 | (G/2 E/4) | p D/2 D/4 | G/2 (B/8 G) | rit { B/2 A/4 | G/2.!fermata }
+    vc: D3/2. | (B2/4 D3 G) | (G/2 D/4) | (C/2 E/4) | p G2/2. | (E/4 G B) | D3/2. | [G2 D3]/2.!fermata
+  }
+}` },
   { name: "When the Saints", by: "Traditional", shows: "Named chords", text: `title "When the Saints Go Marching In"
 tempo 176
 let home = [C3 E3 G3]
@@ -35,33 +166,6 @@ let five = [B2 F3 G3]
 part pno piano
 pno.rh: r/4 C4 E F | G/1 | r/4 C E F | G/1 | r/4 C E F | G/2 E | C E | D/1 | r/4 E E D | C/2. C/4 | E/2 G/4 G | G F/2. | r/2 E/4 F | G/2 E | C D | C/1
 pno.lh: home/1 | q | q | q | q | q | q | five/1 | home/1 | q | q | four/1 | q | home/1 | home/2 five/2 | home/1` },
-  { name: "Amazing Grace", by: "Traditional, 1829", shows: "Violin and cello", text: `title "Amazing Grace"
-key G major
-time 3/4
-tempo 84
-part vn violin
-part vc cello
-block 1..8 {
-  vn: r/2 D4/4 | G/2 B/8 G | B/2 A/4 | G/2 E/4 | D/2 D/4 | G/2 B/8 G | B/2 A/4 | D5/2.
-  vc: R | G2/2. | G/2. | C3/2. | G2/2. | G/2. | E/2. | D/2.
-}` },
-  { name: "Ode to Joy", by: "Beethoven, 1824", shows: "Piano, two hands", text: `title "Ode to Joy"
-part pno piano
-pno.rh: E4/4 E F G | G F E D | C C D E | E/4. D/8 D/2
-pno.lh: [C3 E3 G3]/1 | [B2 D3 G3]/1 | [C3 E3 G3]/1 | [C3 E3 G3]/2 [B2 D3 G3]/2` },
-  { name: "Mo Li Hua", by: "Jasmine Flower, traditional", shows: "One simple line", text: `title "Mo Li Hua"
-tempo 84
-melody: E4/4 E/8 G A C5 C A4 | G/4 G/8 A G/2 | E4/4 E/8 G A C5 C A4 | G/4 G/8 A G/2` },
-  { name: "Four-chord pop", by: "Written for zhiyin", shows: "The loop behind many hits", text: `title "Four-chord pop"
-key G major
-tempo 116
-let one = [G2 D3 B3]
-let five = [D3 F#3 A3]
-let six = [E3 G3 B3]
-let four = [C3 E3 G3]
-part pno piano
-pno.rh: r/8 B4 D5 B4 A/4 G | A/4. F/8 D/2 | r/8 G4 A B D5/4 B4 | C5/4. B4/8 A/2
-pno.lh: one/4 q q q | five/4 q q q | six/4 q q q | four/4 q q q` },
   { name: "Lo-fi loop", by: "Written for zhiyin", shows: "Jazz chords by name", text: `title "Lo-fi loop"
 tempo 76
 chord-symbols on

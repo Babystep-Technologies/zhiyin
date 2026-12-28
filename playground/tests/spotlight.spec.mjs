@@ -1,5 +1,7 @@
 // Spotlight: the notes sounding now are marked in the source and in the score together.
 import { expect, test } from "@playwright/test";
+import { TUNES } from "../src/tunes.mjs";
+import { WHATS_NEW } from "../src/whatsnew.mjs";
 
 const open = async (page) => {
   await page.goto("/");
@@ -120,59 +122,62 @@ test("the marks lie exactly over the words, also after wrapping and scrolling", 
   expect(Math.abs(seen.over)).toBeLessThanOrEqual(2); // the two texts wrap alike
 });
 
-test("in every tune and example, what lights up is what the sound file plays", async ({ page }) => {
-  test.setTimeout(90_000);
-  await open(page);
-  const wrong = await page.evaluate(async () => {
-    const { compile, toolkit, player, spotlight } = window.zhiyinPlayground;
-    const base = document.querySelector('script[src="app.mjs"]').src;
-    const load = (name) => import(new URL(name, base).href);
-    const [{ TUNES }, { WHATS_NEW }, { readMidi }] = await Promise.all([load("tunes.mjs"), load("whatsnew.mjs"), load("midi.mjs")]);
-    const source = document.getElementById("source");
-    const score = document.getElementById("score");
-    const frame = () => new Promise((done) => requestAnimationFrame(done));
-    const texts = [...TUNES.map((t) => t.text), ...WHATS_NEW.flatMap((r) => r.items.map((i) => i.example))];
-    const wrong = [];
-    for (const text of texts) {
-      const out = compile(text);
-      if (!out.midi) continue;
-      source.value = text;
-      source.dispatchEvent(new Event("input"));
-      while (score.dataset.state === "pending") await new Promise((r) => setTimeout(r, 20));
-      // An ornament plays notes that are not printed, while its one note stays lit (contract 0.8,
-      // D12; P46). So the sound is read without the signs, and every printed note is still checked.
-      // Nor does a note's light go out early when it sounds short (contract 0.9, D16), so the signs
-      // that shorten a note go too: slurs, staccato, tenuto and portato.
-      const plain = text.replace(/!(tr|mordent|prall|turn)\b/g, "").replace(/[()]/g, "").replace(/(?<=\S)(-'|'|-)(?=\s|$)/g, "");
-      const written = compile(plain);
-      const notes = readMidi(written.midi);
-      // The page plays the performance (contract 0.10, D15), whose tempo bends. So each moment of the
-      // written sound is looked at when the performance gets there: both files have the same notes.
-      const starts = (midi) => [...new Set(readMidi(midi).map((n) => n.start))].sort((a, b) => a - b);
-      const [from, to] = [starts(written.midi), starts(written.performance)];
-      const played = (at) => {
-        const i = from.findLastIndex((start) => start <= at);
-        if (i < 0) return at;
-        const pace = i + 1 < from.length ? (to[i + 1] - to[i]) / (from[i + 1] - from[i]) : 1;
-        return to[i] + (at - from[i]) * pace;
-      };
-      const times = [...new Set(notes.flatMap((n) => [n.start, n.end]))].sort((a, b) => a - b);
-      Object.defineProperty(player, "playing", { value: true, configurable: true });
-      spotlight.follow(text, out.timeline);
-      for (let i = 0; i + 1 < times.length; i++) {
-        const at = (times[i] + times[i + 1]) / 2;
-        Object.defineProperty(player, "position", { value: played(at), configurable: true });
-        spotlight.start();
-        await frame();
-        await frame();
-        const set = (list) => [...new Set(list)].sort((a, b) => a - b).join(" ");
-        const heard = set(notes.filter((n) => n.start <= at && at < n.end).map((n) => n.key));
-        const lit = set([...score.querySelectorAll("g.note.sounding")].map((n) => toolkit.getMIDIValuesForElement(n.id).pitch));
-        const marked = document.querySelectorAll("#source-marks mark").length;
-        if (heard !== lit || (heard !== "") !== marked > 0) wrong.push({ text, at, heard, lit, marked });
+// One test for each piece, because it waits two frames at every moment of the music.
+const PIECES = [...TUNES.map((t) => [t.name, [t.text]]), ["the examples", WHATS_NEW.flatMap((r) => r.items.map((i) => i.example))]];
+for (const [name, texts] of PIECES) {
+  test(`what lights up is what the sound file plays: ${name}`, async ({ page }) => {
+    test.setTimeout(90_000);
+    await open(page);
+    const wrong = await page.evaluate(async (texts) => {
+      const { compile, toolkit, player, spotlight } = window.zhiyinPlayground;
+      const base = document.querySelector('script[src="app.mjs"]').src;
+      const load = (name) => import(new URL(name, base).href);
+      const { readMidi } = await load("midi.mjs");
+      const source = document.getElementById("source");
+      const score = document.getElementById("score");
+      const frame = () => new Promise((done) => requestAnimationFrame(done));
+      const wrong = [];
+      for (const text of texts) {
+        const out = compile(text);
+        if (!out.midi) continue;
+        source.value = text;
+        source.dispatchEvent(new Event("input"));
+        while (score.dataset.state === "pending") await new Promise((r) => setTimeout(r, 20));
+        // An ornament plays notes that are not printed, while its one note stays lit (contract 0.8,
+        // D12; P46). So the sound is read without the signs, and every printed note is still checked.
+        // Nor does a note's light go out early when it sounds short (contract 0.9, D16), so the signs
+        // that shorten a note go too: slurs, staccato, tenuto and portato.
+        const plain = text.replace(/!(tr|mordent|prall|turn)\b/g, "").replace(/[()]/g, "").replace(/(?<=\S)(-'|'|-)(?=\s|$)/g, "");
+        const written = compile(plain);
+        const notes = readMidi(written.midi);
+        // The page plays the performance (contract 0.10, D15), whose tempo bends. So each moment of the
+        // written sound is looked at when the performance gets there: both files have the same notes.
+        const starts = (midi) => [...new Set(readMidi(midi).map((n) => n.start))].sort((a, b) => a - b);
+        const [from, to] = [starts(written.midi), starts(written.performance)];
+        const played = (at) => {
+          const i = from.findLastIndex((start) => start <= at);
+          if (i < 0) return at;
+          const pace = i + 1 < from.length ? (to[i + 1] - to[i]) / (from[i + 1] - from[i]) : 1;
+          return to[i] + (at - from[i]) * pace;
+        };
+        const times = [...new Set(notes.flatMap((n) => [n.start, n.end]))].sort((a, b) => a - b);
+        Object.defineProperty(player, "playing", { value: true, configurable: true });
+        spotlight.follow(text, out.timeline);
+        for (let i = 0; i + 1 < times.length; i++) {
+          const at = (times[i] + times[i + 1]) / 2;
+          Object.defineProperty(player, "position", { value: played(at), configurable: true });
+          spotlight.start();
+          await frame();
+          await frame();
+          const set = (list) => [...new Set(list)].sort((a, b) => a - b).join(" ");
+          const heard = set(notes.filter((n) => n.start <= at && at < n.end).map((n) => n.key));
+          const lit = set([...score.querySelectorAll("g.note.sounding")].map((n) => toolkit.getMIDIValuesForElement(n.id).pitch));
+          const marked = document.querySelectorAll("#source-marks mark").length;
+          if (heard !== lit || (heard !== "") !== marked > 0) wrong.push({ text, at, heard, lit, marked });
+        }
       }
-    }
-    return wrong;
+      return wrong;
+    }, texts);
+    expect(wrong).toEqual([]);
   });
-  expect(wrong).toEqual([]);
-});
+}

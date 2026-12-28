@@ -39,7 +39,10 @@ export class Player {
   /** Seconds of the piece heard so far, by the audio clock (below 0 just before it begins). */
   get position() {
     if (!this.#source) return 0;
-    return this.#context.currentTime - (this.#context.outputLatency || 0) - this.#startedAt + this.#from;
+    const heard = this.#context.currentTime - (this.#context.outputLatency || 0) - this.#startedAt;
+    // Bluetooth headphones sound about 0.2 s late. Until then a piece resumed in the middle waits
+    // where it was, instead of going back a little.
+    return this.#from > 0 ? this.#from + Math.max(0, heard) : heard;
   }
 
   /** What the Play button says while it waits. */
