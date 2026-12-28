@@ -1,0 +1,9 @@
+[
+  {
+    "code": "E0506",
+    "severity": "error",
+    "line": 1,
+    "column": 19,
+    "message": "`!mordent[C#]` needs C#5, which the chord already holds"
+  }
+]

@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0229",
+    "severity": "error",
+    "line": 1,
+    "column": 16,
+    "message": "`!tr[ ]` has no note in it",
+    "help": "name the note above, such as `!tr[D]`"
+  }
+]

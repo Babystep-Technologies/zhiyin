@@ -1069,6 +1069,13 @@ pub struct Ornament {
     pub above: Option<Pitch>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub below: Option<Pitch>,
+    /// Whether the text names the note above with an accidental, `!tr[Eb]`: it prints then, even where
+    /// the page says it already (contract 0.12, D11).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub above_signed: bool,
+    /// The same for the note below.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub below_signed: bool,
 }
 
 /// Which finger plays a note (contract 0.8, D8): only the score uses it.
@@ -2309,6 +2316,14 @@ fn validate_ornament(kind: &EventKind, tied_in: &[Pitch]) -> Result<(), String> 
         if needed != neighbour.is_some() {
             return Err("has an ornament with the wrong neighbour notes".into());
         }
+        let signed = if up {
+            ornament.above_signed
+        } else {
+            ornament.below_signed
+        };
+        if signed && !needed {
+            return Err("has an accidental for a note its ornament does not play".into());
+        }
         let Some(n) = neighbour else { continue };
         let right_side = if up {
             n.midi() > main.midi()
@@ -2880,7 +2895,13 @@ mod tests {
             written: Duration::new(1, 0),
             tied: Vec::new(),
             tie_next: false,
-            ornament: Some(Ornament { sign, above, below }),
+            ornament: Some(Ornament {
+                sign,
+                above,
+                below,
+                above_signed: false,
+                below_signed: false,
+            }),
             finger: None,
             marks: Vec::new(),
         };
@@ -2911,12 +2932,38 @@ mod tests {
                     sign: Sign::Mordent,
                     above: None,
                     below,
+                    above_signed: false,
+                    below_signed: false,
                 }),
                 marks: Vec::new(),
             }
         };
         assert!(ok(decorated(&[(Letter::E, 0, 4), (Letter::B, 0, 4)], a4)));
         assert!(!ok(decorated(&[(Letter::A, 0, 4), (Letter::B, 0, 4)], a4)));
+    }
+
+    #[test]
+    fn invariant_13_a_printed_accidental_needs_its_neighbour() {
+        let d = Pitch {
+            letter: Letter::D,
+            alter: -1,
+            octave: 5,
+        };
+        let prall = |above_signed, below_signed| {
+            let mut kind = chord(&[(Letter::C, 0, 5)]);
+            if let EventKind::Chord { ornament, .. } = &mut kind {
+                *ornament = Some(Ornament {
+                    sign: Sign::Prall,
+                    above: Some(d),
+                    below: None,
+                    above_signed,
+                    below_signed,
+                });
+            }
+            one_bar(vec![kind]).validate().is_ok()
+        };
+        assert!(prall(false, false) && prall(true, false));
+        assert!(!prall(false, true));
     }
 
     #[test]
@@ -2944,6 +2991,8 @@ mod tests {
                 octave: 5,
             }),
             below: None,
+            above_signed: false,
+            below_signed: false,
         });
         let ok = |events| one_bar(events).validate().is_ok();
         assert!(ok(vec![half(true, prall), half(false, None)]));
@@ -3038,6 +3087,8 @@ mod tests {
                 sign,
                 above: above.then(|| pitch(Letter::A)),
                 below: below.then(|| pitch(Letter::F)),
+                above_signed: false,
+                below_signed: false,
             };
             let first = half(&[Letter::C, Letter::G], true, Some(ornament));
             one_bar(vec![first, half(second, false, None)])
@@ -3600,6 +3651,8 @@ mod tests {
             sign: Sign::Trill,
             above: Some(at(Letter::F, 5)),
             below: None,
+            above_signed: false,
+            below_signed: false,
         };
         // C5 and E5, a half each, the E with a trill at first and tied on or not.
         let half = |tie_next, ornament| {

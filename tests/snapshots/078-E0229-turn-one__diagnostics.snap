@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0229",
+    "severity": "error",
+    "line": 1,
+    "column": 18,
+    "message": "a turn has two notes: the one above, then the one below",
+    "help": "such as `!turn[D B]`; a letter without a sign prints none"
+  }
+]

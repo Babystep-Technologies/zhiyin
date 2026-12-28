@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0229",
+    "severity": "error",
+    "line": 1,
+    "column": 17,
+    "message": "`Fb` is no higher than E5",
+    "help": "an ornament goes to another key: at least a semitone away"
+  }
+]

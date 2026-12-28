@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0229",
+    "severity": "error",
+    "line": 1,
+    "column": 19,
+    "message": "`r` is not a note",
+    "help": "write a letter and its sign, such as `Db`"
+  }
+]

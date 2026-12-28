@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0104",
+    "severity": "error",
+    "line": 1,
+    "column": 9,
+    "message": "`C5/2!tr[C5 E5]/2` runs two notes together",
+    "help": "put a space before `[C5 E5]/2`"
+  }
+]

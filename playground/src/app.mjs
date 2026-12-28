@@ -7,6 +7,7 @@
 import { load } from "./zhiyin.mjs";
 import createVerovioModule from "./verovio/verovio-module.mjs";
 import { VerovioToolkit } from "./verovio/verovio.mjs";
+import { signMordents } from "./mordents.mjs";
 import { Player } from "./playback.mjs";
 import { Highlighter } from "./highlight.mjs";
 import { LineNumbers } from "./lines.mjs";
@@ -132,6 +133,7 @@ function render(musicxml) {
     svgViewBox: true,
   });
   toolkit.loadData(musicxml);
+  signMordents(toolkit, musicxml);
   const pages = [];
   for (let n = 1; n <= toolkit.getPageCount(); n++) pages.push(toolkit.renderToSVG(n));
   score.innerHTML = pages.join("");

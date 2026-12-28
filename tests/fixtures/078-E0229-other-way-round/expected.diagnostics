@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0229",
+    "severity": "error",
+    "line": 1,
+    "column": 19,
+    "message": "the note above comes first",
+    "help": "`!turn[Db B=]`"
+  }
+]

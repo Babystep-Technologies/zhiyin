@@ -20,8 +20,10 @@
 //!     `verovio` program is missing.
 
 mod help;
+mod mordents;
 mod play;
 
+use std::ffi::OsStr;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
@@ -185,17 +187,11 @@ fn render(input: PathBuf, out: PathBuf) -> ExitCode {
     }
 }
 
-/// Runs `verovio` on the MusicXML in a scratch folder, then moves the pages into `out`.
-fn draw(xml: &str, work: &std::path::Path, out: &std::path::Path) -> Result<usize, String> {
-    let io = |e: std::io::Error| format!("cannot write to {}: {e}", out.display());
-    std::fs::create_dir_all(work).map_err(io)?;
-    let source = work.join("score.musicxml");
-    std::fs::write(&source, xml).map_err(io)?;
+/// Runs the `verovio` program on the score `source`.
+fn verovio(source: &std::path::Path, args: &[&OsStr]) -> Result<(), String> {
     let run = std::process::Command::new("verovio")
-        .arg(&source)
-        // The ids in the SVG come from the score, not from chance: one score, one file.
-        .args(["--all-pages", "--xml-id-checksum", "--outfile"])
-        .arg(work.join("score.svg"))
+        .arg(source)
+        .args(args)
         .output();
     let run = match run {
         Ok(run) => run,
@@ -209,6 +205,33 @@ fn draw(xml: &str, work: &std::path::Path, out: &std::path::Path) -> Result<usiz
             "`verovio` failed: {}",
             String::from_utf8_lossy(&run.stderr).trim()
         ));
+    }
+    Ok(())
+}
+
+/// Runs `verovio` on the MusicXML in a scratch folder, then moves the pages into `out`.
+fn draw(xml: &str, work: &std::path::Path, out: &std::path::Path) -> Result<usize, String> {
+    let io = |e: std::io::Error| format!("cannot write to {}: {e}", out.display());
+    std::fs::create_dir_all(work).map_err(io)?;
+    let source = work.join("score.musicxml");
+    std::fs::write(&source, xml).map_err(io)?;
+    // The ids in the SVG come from the score, not from chance: one score, one file.
+    let svg = work.join("score.svg");
+    let pages: [&OsStr; 4] = [
+        "--all-pages".as_ref(),
+        "--xml-id-checksum".as_ref(),
+        "--outfile".as_ref(),
+        svg.as_ref(),
+    ];
+    if let Some(signs) = mordents::missing_signs(xml) {
+        let mei = work.join("score.mei");
+        let as_mei = ["--output-to", "mei", "--xml-id-checksum", "--outfile"].map(OsStr::new);
+        verovio(&source, &[&as_mei[..], &[mei.as_ref()]].concat())?;
+        let read = std::fs::read_to_string(&mei).map_err(io)?;
+        std::fs::write(&mei, mordents::with_signs(&read, &signs)).map_err(io)?;
+        verovio(&mei, &pages)?;
+    } else {
+        verovio(&source, &pages)?;
     }
     // One page is score.svg; several are score_001.svg, score_002.svg, and so on.
     let mut pages: Vec<PathBuf> = std::fs::read_dir(work)

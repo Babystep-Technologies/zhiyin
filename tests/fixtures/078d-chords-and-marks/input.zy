@@ -1,0 +1,5 @@
+tempo 60
+part pno piano
+let tri = [C4 E4 G4]
+pno.rh: [C5 E]/4!prall[F#] q!mordent[D#] tri!turn[Ab F#] E5!accent!tr[F#]^3~ | E F r/2
+pno.lh: C3/2!turn[Db B=] D!tr | C/1

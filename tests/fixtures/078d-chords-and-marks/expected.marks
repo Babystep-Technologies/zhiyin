@@ -1,0 +1,16 @@
+# staff bar start pitch mark place
+pno.rh 1 0 E5 prall above
+pno.rh 1 0 E5 small-sharp above
+pno.rh 1 1/4 E5 mordent above
+pno.rh 1 1/4 E5 small-sharp below
+pno.rh 1 1/2 G4 turn above
+pno.rh 1 1/2 G4 small-flat above
+pno.rh 1 1/2 G4 small-sharp below
+pno.rh 1 3/4 E5 tr above
+pno.rh 1 3/4 E5 small-sharp above
+pno.rh 1 3/4 E5 finger=3 above
+pno.rh 1 3/4 E5 accent -
+pno.lh 1 0 C3 turn above
+pno.lh 1 0 C3 small-flat above
+pno.lh 1 0 C3 small-natural below
+pno.lh 1 1/2 D3 tr above

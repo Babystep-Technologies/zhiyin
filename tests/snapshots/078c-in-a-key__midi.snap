@@ -1,0 +1,60 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: zy_midi_dump(ir)
+---
+ticks-per-quarter 960
+tempo-us-per-quarter 1000000
+track melody channel 1 program 1
+note melody key 76 start 0 length 80
+note melody key 74 start 80 length 80
+note melody key 76 start 160 length 80
+note melody key 74 start 240 length 80
+note melody key 76 start 320 length 80
+note melody key 74 start 400 length 80
+note melody key 76 start 480 length 80
+note melody key 74 start 560 length 80
+note melody key 76 start 640 length 80
+note melody key 74 start 720 length 80
+note melody key 76 start 800 length 80
+note melody key 74 start 880 length 80
+note melody key 76 start 960 length 80
+note melody key 74 start 1040 length 80
+note melody key 76 start 1120 length 80
+note melody key 74 start 1200 length 80
+note melody key 76 start 1280 length 80
+note melody key 74 start 1360 length 80
+note melody key 76 start 1440 length 80
+note melody key 74 start 1520 length 80
+note melody key 76 start 1600 length 80
+note melody key 74 start 1680 length 80
+note melody key 76 start 1760 length 80
+note melody key 74 start 1840 length 80
+note melody key 76 start 1920 length 80
+note melody key 74 start 2000 length 80
+note melody key 76 start 2080 length 80
+note melody key 74 start 2160 length 80
+note melody key 76 start 2240 length 80
+note melody key 74 start 2320 length 80
+note melody key 76 start 2400 length 80
+note melody key 74 start 2480 length 80
+note melody key 76 start 2560 length 80
+note melody key 74 start 2640 length 80
+note melody key 76 start 2720 length 80
+note melody key 74 start 2800 length 80
+note melody key 75 start 2880 length 60
+note melody key 78 start 2940 length 60
+note melody key 75 start 3000 length 840
+note melody key 74 start 3840 length 60
+note melody key 75 start 3900 length 60
+note melody key 74 start 3960 length 840
+note melody key 74 start 4800 length 60
+note melody key 75 start 4860 length 60
+note melody key 74 start 4920 length 840
+note melody key 68 start 5760 length 60
+note melody key 67 start 5820 length 60
+note melody key 68 start 5880 length 840
+note melody key 71 start 6720 length 80
+note melody key 69 start 6800 length 80
+note melody key 68 start 6880 length 80
+note melody key 69 start 6960 length 720
+end 7680

@@ -23,6 +23,7 @@ const RULES = [
   ["string", /"[^"\n]*"?/y],
   // A line's label: `melody:`, `pno.rh:` or, for one of two voices, `pno.lh.1:`.
   ["label", /[a-z][A-Za-z0-9_-]*(?:\.[a-z]+)?(?:\.\d+)?(?=:)/y],
+  ["mark", /!(?:tr|mordent|prall|turn)\[[^\]\n|{}]*\]/y], // !turn[Db B=]: its notes belong to the sign
   ["mark", /![a-z]+/y], // !tr, !accent, !sym
   ["mark", /\^\d/y], // a finger
   // A note: letter, sign, octave. A flat `b` is only a sign after a capital letter, so `Bb4` is one

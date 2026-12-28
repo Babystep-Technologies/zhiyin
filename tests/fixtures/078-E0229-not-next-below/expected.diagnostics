@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0229",
+    "severity": "error",
+    "line": 1,
+    "column": 21,
+    "message": "the note below C5 is a B, not `A`",
+    "help": "such as `!turn[D B]`"
+  }
+]

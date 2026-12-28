@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0229",
+    "severity": "error",
+    "line": 1,
+    "column": 20,
+    "message": "the note above C5 is a D, not `Eb`",
+    "help": "such as `!prall[D]`"
+  }
+]

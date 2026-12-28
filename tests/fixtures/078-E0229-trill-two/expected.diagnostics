@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0229",
+    "severity": "error",
+    "line": 1,
+    "column": 16,
+    "message": "`!tr` has one note, the one above",
+    "help": "such as `!tr[D]`"
+  }
+]

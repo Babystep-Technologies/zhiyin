@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0229",
+    "severity": "error",
+    "line": 1,
+    "column": 22,
+    "message": "`B#` is no lower than C5",
+    "help": "an ornament goes to another key: at least a semitone away"
+  }
+]

@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0229",
+    "severity": "error",
+    "line": 1,
+    "column": 17,
+    "message": "`#` is not a note",
+    "help": "write its letter too, such as `!tr[D#]`"
+  }
+]

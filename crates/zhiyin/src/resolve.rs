@@ -11,8 +11,8 @@
 
 use crate::syntax::{
     BarItem, BarRange, Bend, ChordSyntax, DynamicSyntax, File, GraceSyntax, Hand, MarkSyntax,
-    NoteSyntax, OrnamentSyntax, RepeatSyntax, RestSyntax, ScopeInfo, Sharing, StaffLine,
-    TempoSpeed, TempoSyntax, TrillEndSyntax, TupletSyntax,
+    NamedOrnament, NeighbourSyntax, NoteSyntax, OrnamentSyntax, RepeatSyntax, RestSyntax,
+    ScopeInfo, Sharing, StaffLine, TempoSpeed, TempoSyntax, TrillEndSyntax, TupletSyntax,
 };
 use crate::{Diagnostic, Severity, diagnostic, error};
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -2351,7 +2351,7 @@ impl Ornamented<'_> {
     fn ornament(
         &self,
         source: &str,
-        (sign, at): OrnamentSyntax,
+        (named, at): OrnamentSyntax,
         diags: &mut Vec<Diagnostic>,
     ) -> Option<Ornament> {
         // A note above G9 has its own error.
@@ -2368,9 +2368,14 @@ impl Ornamented<'_> {
             );
             return None;
         }
+        if let Some((at, message, help)) = wrong_neighbour(source, main, named) {
+            diags.push(error(source, "E0229", at, message, Some(help)));
+            return None;
+        }
+        let sign = named.sign;
         let (above, below) = sign.neighbours();
-        let above = above.then(|| self.neighbour(main, true));
-        let below = below.then(|| self.neighbour(main, false));
+        let above = above.then(|| self.neighbour(main, true, named.above));
+        let below = below.then(|| self.neighbour(main, false, named.below));
         for (neighbour, which) in [(above, "upper"), (below, "lower")] {
             let Some(n) = neighbour else { continue };
             let name = format!("{}{}", crate::chordname::pitch_class(n), n.octave);
@@ -2392,13 +2397,21 @@ impl Ornamented<'_> {
                 return None;
             }
         }
-        Some(Ornament { sign, above, below })
+        let signed = |n: Option<NeighbourSyntax>| n.is_some_and(|n| n.accidental.is_some());
+        Some(Ornament {
+            sign,
+            above,
+            below,
+            above_signed: signed(named.above),
+            below_signed: signed(named.below),
+        })
     }
 
     /// The next letter up or down, at the pitch a plain letter would have if it were written here
     /// (A1 to A4), counting a named chord's signs, which are on the page too (Q9). Where that is not
     /// at least a semitone away (F above E-sharp), it is altered until it is one (contract 0.8, D5).
-    fn neighbour(&self, main: Pitch, up: bool) -> Pitch {
+    /// An accidental in the ornament's brackets says it instead (contract 0.12, D11).
+    fn neighbour(&self, main: Pitch, up: bool, named: Option<NeighbourSyntax>) -> Pitch {
         let (letter, wraps) = if up {
             main.letter.up()
         } else {
@@ -2416,11 +2429,66 @@ impl Ornamented<'_> {
                 .unwrap_or(plain),
             octave,
         };
+        if let Some(alter) = named.and_then(|n| n.accidental) {
+            return Pitch { alter, ..pitch };
+        }
         while (pitch.midi() - main.midi()) * i32::from(step) < 1 {
             pitch.alter += step;
         }
         pitch
     }
+}
+
+/// What is wrong with the notes in an ornament's brackets on the note `main`, if anything: where, why and
+/// what to write (contract 0.12, D11).
+fn wrong_neighbour(
+    source: &str,
+    main: Pitch,
+    named: NamedOrnament,
+) -> Option<(Span, String, String)> {
+    let text = |at: Span| &source[at.start as usize..at.end as usize];
+    let (up, down) = (main.letter.up().0, main.letter.down().0);
+    if let (Some(a), Some(b)) = (named.above, named.below)
+        && (a.letter, b.letter) == (down, up)
+    {
+        let at = Span {
+            start: a.span.start,
+            end: b.span.end,
+        };
+        let help = format!("`!turn[{} {}]`", text(b.span), text(a.span));
+        return Some((at, "the note above comes first".into(), help));
+    }
+    let name = format!("{}{}", crate::chordname::pitch_class(main), main.octave);
+    for (note, side, letter) in [(named.above, "above", up), (named.below, "below", down)] {
+        let Some(n) = note else { continue };
+        let written = text(n.span);
+        if n.letter != letter {
+            let a = match letter {
+                Letter::A | Letter::E | Letter::F => "an",
+                _ => "a",
+            };
+            let message = format!("the note {side} {name} is {a} {letter:?}, not `{written}`");
+            let example = crate::syntax::ornament_example(named.sign, main.letter);
+            return Some((n.span, message, format!("such as `{example}`")));
+        }
+        let Some(alter) = n.accidental else { continue };
+        // Its octave: the letters go from C to B.
+        let octave = main.octave + i8::from(side == "above" && letter == Letter::C)
+            - i8::from(side == "below" && letter == Letter::B);
+        let there = Pitch {
+            letter,
+            alter,
+            octave,
+        };
+        let far = there.midi() - main.midi();
+        if (side == "above" && far < 1) || (side == "below" && far > -1) {
+            let than = if side == "above" { "higher" } else { "lower" };
+            let message = format!("`{written}` is no {than} than {name}");
+            let help = "an ornament goes to another key: at least a semitone away";
+            return Some((n.span, message, help.into()));
+        }
+    }
+    None
 }
 
 /// Edits (insertions, deletions, substitutions) to turn `a` into `b`.

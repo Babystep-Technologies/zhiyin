@@ -172,8 +172,12 @@ pub(crate) fn print_signs(staff: &Staff, voices: &mut [Vec<Placed>]) {
                 ..
             } = voices[v][i].what
             {
-                let unsaid = |neighbour: Option<Pitch>, up: bool| {
+                let unsaid = |neighbour: Option<Pitch>, up: bool, signed: bool| {
                     let there = neighbour?;
+                    // Written in the ornament's brackets (contract 0.12, D11).
+                    if signed {
+                        return Some(there.alter);
+                    }
                     let from_key = Some(from_key(there.letter));
                     let read = *in_force.get(&printed(there, octave)).unwrap_or(&from_key);
                     let key = |alter: i8| Pitch { alter, ..there }.midi();
@@ -184,7 +188,10 @@ pub(crate) fn print_signs(staff: &Staff, voices: &mut [Vec<Placed>]) {
                     });
                     (read != Some(there.midi())).then_some(there.alter)
                 };
-                voices[v][i].small = [unsaid(ornament.above, true), unsaid(ornament.below, false)];
+                voices[v][i].small = [
+                    unsaid(ornament.above, true, ornament.above_signed),
+                    unsaid(ornament.below, false, ornament.below_signed),
+                ];
             }
             let sign = accidental_name(pitch.alter);
             let needed = before.unwrap_or(Some(plain)) != Some(pitch.alter) || clash.is_some();

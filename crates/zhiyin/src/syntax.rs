@@ -12,8 +12,24 @@ use zy_ir::{
     OrnamentStyle, Place, Sign, Span, Time, TimeSig, TupletRatio,
 };
 
-/// An ornament as written, `!prall`: which one, and where its `!` is.
-pub type OrnamentSyntax = (Sign, Span);
+/// An ornament as written, `!prall` or `!turn[Db B=]`, and where it stands.
+pub type OrnamentSyntax = (NamedOrnament, Span);
+
+/// An ornament's sign, and the notes its brackets name, if it has any (contract 0.12, D11).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NamedOrnament {
+    pub sign: Sign,
+    pub above: Option<NeighbourSyntax>,
+    pub below: Option<NeighbourSyntax>,
+}
+
+/// A note in an ornament's brackets: a letter, and its accidental if one is written.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NeighbourSyntax {
+    pub letter: Letter,
+    pub accidental: Option<i8>,
+    pub span: Span,
+}
 
 /// A mark that says how a note is played, `'` or `!accent`, and where it is (contract 0.9, D1).
 pub type MarkSyntax = (Mark, Span);
@@ -2373,7 +2389,7 @@ fn staff_line(
                         diags.push(err(source, "E0120", *span, &message, Some(&help)));
                     }
                     Some((ornament, marks, _)) => match mark {
-                        Sort::Ornament(sign) => *ornament = Some((*sign, *span)),
+                        Sort::Ornament(named) => *ornament = Some((*named, *span)),
                         Sort::Played(m) => marks.push((*m, *span)),
                     },
                     // Right after something that was reported already.
@@ -2387,13 +2403,12 @@ fn staff_line(
                     start: span.start,
                     end,
                 };
-                let before = source[..span.start as usize]
-                    .rsplit(char::is_whitespace)
-                    .next()
-                    .unwrap_or("");
+                let line = source[..span.start as usize].rsplit('\n').next();
+                let line = without_brackets(line.unwrap_or(""));
+                let before = line.rsplit(char::is_whitespace).next().unwrap_or("");
                 let sign = sign_at(before);
                 let bang = before.rfind('!');
-                let name = bang.map_or("", |n| &before[n + 1..]);
+                let name = bang.map_or("", |n| before[n + 1..].trim_end_matches('_'));
                 let is_played = matches!(mark_name(source, name, at), Ok(Sort::Played(_)));
                 diags.push(
                     if sign.max(bang.filter(|_| is_played)) > before.rfind('^') {
@@ -4253,7 +4268,7 @@ fn read_trill_end(
         _ => {}
     }
     if let Some((sign, at)) = ornament
-        && sign != Sign::Trill
+        && sign.sign != Sign::Trill
     {
         let message = format!(
             "only a trill has an end, and this is `{}`",
@@ -5112,11 +5127,11 @@ fn take_marks(
     let mut written = String::new();
     let before = diags.len();
     // `C5/2!trD5/2`: no space before the next note. The word is read as its first note.
-    let next_note = word[at..]
+    let next_note = without_brackets(word)[at..]
         .find(|c: char| ('A'..='G').contains(&c))
         .map(|n| at + n)
         .filter(|&n| note(&word[n..], place(n, n)).is_ok());
-    if let Some(n) = next_note {
+    if let Some(n) = next_note.or_else(|| chord_joined_on(source, start, word)) {
         diags.push(err(
             source,
             "E0104",
@@ -5174,12 +5189,15 @@ fn take_marks(
         let is_finger = word[end..].starts_with('^');
         let name_at = end + 1;
         let name_end = word[name_at..]
-            .find(['!', '~', '/', '^', '(', ')', '\''])
+            .find(['!', '~', '/', '^', '(', ')', '\'', '['])
             .into_iter()
             // In a finger's text a `-` is a finger change.
             .chain(sign_at(&word[name_at..]).filter(|_| !is_finger))
             .min()
             .map_or(word.len(), |n| name_at + n);
+        // `!turn[Db B=]`: the brackets belong to the name.
+        let name_end = ornament_brackets(source, start + end, start + name_end)
+            .map_or(name_end, |n| n - start);
         let here = place(end, name_end);
         written.push_str(&word[end..name_end]);
         if is_finger {
@@ -5196,7 +5214,7 @@ fn take_marks(
             Ok(Sort::Ornament(_)) if ornament.is_some() => {
                 diags.push(second_ornament(source, here));
             }
-            Ok(Sort::Ornament(sign)) => ornament = Some((sign, here)),
+            Ok(Sort::Ornament(named)) => ornament = Some((named, here)),
             Ok(Sort::Played(mark)) => match second_mark(source, &marks_read, mark, here) {
                 Some(d) => diags.push(d),
                 None => marks_read.push((mark, here)),
@@ -5703,17 +5721,23 @@ fn second_mark(source: &str, marks: &[MarkSyntax], mark: Mark, at: Span) -> Opti
 /// What a mark written with `!` is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Sort {
-    Ornament(Sign),
+    Ornament(NamedOrnament),
     Played(Mark),
 }
 
-/// The mark with this name, without its `!`; or why there is none: a misspelling (E0120).
+/// The mark with this name, without its `!`; or why there is none: a misspelling (E0120), or something
+/// wrong in an ornament's brackets (E0229).
 fn mark_name(source: &str, name: &str, at: Span) -> Result<Sort, Diagnostic> {
+    let (name, brackets) = name.split_at(name.find('[').unwrap_or(name.len()));
+    let ornament = |sign| {
+        let from = at.start + 1 + name.len() as u32;
+        ornament_notes(source, sign, brackets, from).map(Sort::Ornament)
+    };
     match name {
-        "tr" => return Ok(Sort::Ornament(Sign::Trill)),
-        "mordent" => return Ok(Sort::Ornament(Sign::Mordent)),
-        "prall" => return Ok(Sort::Ornament(Sign::Prall)),
-        "turn" => return Ok(Sort::Ornament(Sign::Turn)),
+        "tr" => return ornament(Sign::Trill),
+        "mordent" => return ornament(Sign::Mordent),
+        "prall" => return ornament(Sign::Prall),
+        "turn" => return ornament(Sign::Turn),
         "accent" => return Ok(Sort::Played(Mark::Accent)),
         "sfz" => return Ok(Sort::Played(Mark::Sforzando)),
         "fermata" => return Ok(Sort::Played(Mark::Fermata)),
@@ -5723,11 +5747,12 @@ fn mark_name(source: &str, name: &str, at: Span) -> Result<Sort, Diagnostic> {
         // The note it was written after, if there is one.
         let line = source[..at.start as usize].rsplit(['\n', '|', '{']).next();
         let before = line.unwrap_or("").trim_end();
-        let from = match before.rfind(['[', ']']) {
-            Some(n) if before[n..].starts_with(']') && !before[n..].contains(' ') => {
-                before.rfind('[').unwrap_or(n)
+        let plain = without_brackets(before);
+        let from = match plain.rfind(['[', ']']) {
+            Some(n) if plain[n..].starts_with(']') && !plain[n..].contains(' ') => {
+                plain.rfind('[').unwrap_or(n)
             }
-            _ => before.rfind(char::is_whitespace).map_or(0, |n| n + 1),
+            _ => plain.rfind(char::is_whitespace).map_or(0, |n| n + 1),
         };
         let on = Some(&before[from..])
             .filter(|t| t.starts_with(|c: char| c == '[' || c.is_ascii_uppercase()));
@@ -5751,6 +5776,192 @@ fn mark_name(source: &str, name: &str, at: Span) -> Result<Sort, Diagnostic> {
     };
     let message = format!("`!{name}` is not a mark of zhiyin");
     Err(err(source, "E0120", at, &message, Some(&help)))
+}
+
+/// Where the brackets of an ornament end, `!turn[Db B=]`, when they start at byte `at` of a word that
+/// starts at `start` (contract 0.12, D11). With no `]` on the line, they end after the notes that could be
+/// meant, so that only the missing `]` is reported.
+fn ornament_brackets(source: &str, start: usize, at: usize) -> Option<usize> {
+    let inside = source.get(at..)?.strip_prefix('[')?;
+    let (_, name) = source[start..at].rsplit_once('!')?;
+    if !name.bytes().all(|b| b.is_ascii_alphabetic()) {
+        return None;
+    }
+    let name = ornament_near_miss(name)?;
+    let inside = inside.split("//").next().unwrap_or("");
+    let stop = inside.find(['[', ']', '|', '{', '}', '\n']);
+    if let Some(end) = stop.filter(|&n| inside[n..].starts_with(']')) {
+        return Some(at + 1 + end + 1);
+    }
+    let mut rest = &inside[..stop.unwrap_or(inside.len())];
+    for _ in 0..if name == "turn" { 2 } else { 1 } {
+        let word = rest.trim_start_matches([' ', '\t']);
+        let len = word.find([' ', '\t', '\r', '~', '!', '^', ')']);
+        let (word, after) = word.split_at(len.unwrap_or(word.len()));
+        let bare = |n: NoteSyntax| n.octave.is_none() && n.length.is_none();
+        if !note(word, Span { start: 0, end: 0 }).is_ok_and(bare) {
+            break;
+        }
+        rest = after;
+    }
+    Some(rest.as_ptr() as usize - source.as_ptr() as usize)
+}
+
+/// Where the chord in `word`, which starts at byte `start`, begins when it is joined to an ornament,
+/// `C5/2!tr[C5 E5]/2`: both have a length, so the brackets are not the ornament's.
+fn chord_joined_on(source: &str, start: usize, word: &str) -> Option<usize> {
+    let open = word.find('[')?;
+    let end = ornament_brackets(source, start, start + open)? - start;
+    let both = word[..open].contains('/') && word[end..].starts_with('/');
+    (both && word[..end].ends_with(']')).then_some(open)
+}
+
+/// `text` with the brackets of its ornaments, and what is in them, as `_`: every byte stays in its place.
+fn without_brackets(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut at = 0;
+    while let Some(open) = text[at..].find('[').map(|n| at + n) {
+        out.push_str(&text[at..open]);
+        at = ornament_brackets(text, 0, open).unwrap_or(open + 1);
+        match at == open + 1 {
+            true => out.push('['),
+            false => out.extend(std::iter::repeat_n('_', at - open)),
+        }
+    }
+    out.push_str(&text[at..]);
+    out
+}
+
+/// What an ornament with this sign says in its brackets, which start at byte `from`: the note above, the
+/// one below, or for a turn both, in this order. E0229 for anything else.
+fn ornament_notes(
+    source: &str,
+    sign: Sign,
+    brackets: &str,
+    from: u32,
+) -> Result<NamedOrnament, Diagnostic> {
+    let mut named = NamedOrnament {
+        sign,
+        above: None,
+        below: None,
+    };
+    if brackets.is_empty() {
+        return Ok(named);
+    }
+    let place = |from_byte: usize, to: usize| Span {
+        start: from + from_byte as u32,
+        end: from + to as u32,
+    };
+    let whole = place(0, brackets.len());
+    let wrong =
+        |at: Span, message: &str, help: &str| Err(err(source, "E0229", at, message, Some(help)));
+    // The note it stands on, for the examples: C where that is not a note's word.
+    let before = source[..from as usize]
+        .rsplit_once('!')
+        .map_or("", |b| b.0)
+        .trim_end();
+    let word = before.rsplit([' ', '\t', '\n', '(', '|', '{', ']']).next();
+    let letter = word
+        .and_then(|w| w.get(..1))
+        .and_then(|w| note(w, whole).ok());
+    let main = letter.map_or(Letter::C, |n| n.letter);
+    let example = ornament_example(sign, main);
+    let Some(inside) = brackets[1..].strip_suffix(']') else {
+        return wrong(
+            place(0, 1),
+            "this `[` is not closed on its line",
+            &format!("such as `{example}`"),
+        );
+    };
+    let name = example.split('[').next().unwrap_or("");
+    let mut notes = Vec::new();
+    for word in inside.split_whitespace() {
+        let at = 1 + word.as_ptr() as usize - inside.as_ptr() as usize;
+        let at = place(at, at + word.len());
+        let read = |word: &str| note(word, at).ok();
+        let bare = |n: &NoteSyntax| {
+            let sign = match n.accidental {
+                None => "",
+                Some(0) => "=",
+                Some(1) => "#",
+                Some(2) => "##",
+                Some(-1) => "b",
+                Some(_) => "bb",
+            };
+            format!("{:?}{sign}", n.letter)
+        };
+        match read(word) {
+            Some(n) if n.octave.is_none() && n.length.is_none() && n.tie.is_none() => {
+                notes.push(NeighbourSyntax {
+                    letter: n.letter,
+                    accidental: n.accidental,
+                    span: at,
+                });
+            }
+            Some(n) => {
+                return wrong(
+                    at,
+                    "the notes of an ornament have no octave and no length: they are next to the note",
+                    &format!("write `{}`", bare(&n)),
+                );
+            }
+            None => {
+                let first = word.chars().next().unwrap_or(' ');
+                let capital = word.replacen(first, &first.to_uppercase().to_string(), 1);
+                let help = if matches!(word, "#" | "b" | "=" | "##" | "bb") {
+                    let letter = match sign {
+                        Sign::Mordent => main.down().0,
+                        _ => main.up().0,
+                    };
+                    format!("write its letter too, such as `{name}[{letter:?}{word}]`")
+                } else if let Some(n) = read(&capital) {
+                    format!("notes are capital letters: `{}`", bare(&n))
+                } else {
+                    "write a letter and its sign, such as `Db`".to_string()
+                };
+                return wrong(at, &format!("`{word}` is not a note"), &help);
+            }
+        }
+    }
+    match (sign, notes.as_slice()) {
+        (_, []) => {
+            let which = match sign {
+                Sign::Turn => "the notes above and below",
+                Sign::Mordent => "the note below",
+                _ => "the note above",
+            };
+            let help = format!("name {which}, such as `{example}`");
+            return wrong(whole, &format!("`{name}[ ]` has no note in it"), &help);
+        }
+        (Sign::Turn, [above, below]) => (named.above, named.below) = (Some(*above), Some(*below)),
+        (Sign::Trill | Sign::Prall, [above]) => named.above = Some(*above),
+        (Sign::Mordent, [below]) => named.below = Some(*below),
+        (Sign::Turn, _) => {
+            let message = "a turn has two notes: the one above, then the one below";
+            let help = format!("such as `{example}`; a letter without a sign prints none");
+            return wrong(whole, message, &help);
+        }
+        _ => {
+            let side = match sign {
+                Sign::Mordent => "below",
+                _ => "above",
+            };
+            let message = format!("`{name}` has one note, the one {side}");
+            return wrong(whole, &message, &format!("such as `{example}`"));
+        }
+    }
+    Ok(named)
+}
+
+/// This ornament on a note with this letter, with its notes named: `!turn[D B]`.
+pub(crate) fn ornament_example(sign: Sign, main: Letter) -> String {
+    let (above, below) = (main.up().0, main.down().0);
+    match sign {
+        Sign::Trill => format!("!tr[{above:?}]"),
+        Sign::Prall => format!("!prall[{above:?}]"),
+        Sign::Mordent => format!("!mordent[{below:?}]"),
+        Sign::Turn => format!("!turn[{above:?} {below:?}]"),
+    }
 }
 
 /// The mark that `name` is a misspelling or another word of, if any; or, with no name, what to
@@ -5845,12 +6056,18 @@ fn lex(source: &str, lets: &HashSet<String>) -> (Vec<(Tok, Span)>, Vec<Diagnosti
             b']' => {
                 // `]/2.~`: the chord's length and tie touch the bracket.
                 i += 1;
-                while i < bytes.len()
-                    && (in_word(bytes[i]) || side_follows(source, start, i))
-                    && !matches!(bytes[i], b'[' | b']')
-                    && mark_at(source, i).is_none()
-                {
-                    i += 1;
+                loop {
+                    while i < bytes.len()
+                        && (in_word(bytes[i]) || side_follows(source, start, i))
+                        && !matches!(bytes[i], b'[' | b']')
+                        && mark_at(source, i).is_none()
+                    {
+                        i += 1;
+                    }
+                    match ornament_brackets(source, start, i) {
+                        Some(end) => i = end,
+                        None => break,
+                    }
                 }
                 let marked = &source[start + 1..i];
                 let found = diags.len();
@@ -5931,15 +6148,25 @@ fn lex(source: &str, lets: &HashSet<String>) -> (Vec<(Tok, Span)>, Vec<Diagnosti
             _ => {
                 let loose = matches!(c, b'!' | b'\'' | b'-');
                 // `//` starts a comment anywhere outside a string, even inside a word.
-                while i < bytes.len()
-                    && (in_word(bytes[i]) || side_follows(source, start, i))
-                    && !matches!(bytes[i], b'[' | b']')
-                    && !(bytes[i] == b'/' && bytes.get(i + 1) == Some(&b'/'))
-                    && (i == start || mark_at(source, i).is_none())
-                    // A word of marks is one mark at a time: `!sym!tr`.
-                    && (i == start || !loose || !mark_starts(source, start, i))
-                {
-                    i += 1;
+                loop {
+                    while i < bytes.len()
+                        && (in_word(bytes[i]) || side_follows(source, start, i))
+                        && !matches!(bytes[i], b'[' | b']')
+                        && !(bytes[i] == b'/' && bytes.get(i + 1) == Some(&b'/'))
+                        && (i == start || mark_at(source, i).is_none())
+                        // A word of marks is one mark at a time: `!sym!tr`.
+                        && (i == start || !loose || !mark_starts(source, start, i))
+                    {
+                        i += 1;
+                    }
+                    let Some(end) = ornament_brackets(source, start, i) else {
+                        break;
+                    };
+                    i = end;
+                    if loose {
+                        i += source[i..].bytes().take_while(|b| *b == b'~').count();
+                        break;
+                    }
                 }
                 let written = &source[start..i];
                 i = split_finger_end(source, written, i);

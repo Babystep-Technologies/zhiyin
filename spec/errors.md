@@ -647,6 +647,19 @@ E0228: Error 1:14 there is no trill before this `trill-end`
 help: such as `F5/2!tr trill-end { E5 F }`
 ```
 
+### E0229
+
+The brackets after an ornament, which name the notes it goes to, are written wrongly or name a note that is not next to it.
+
+```zy
+melody: C5/2!prall[Eb] D/2
+```
+
+```text
+E0229: Error 1:20 the note above C5 is a D, not `Eb`
+help: such as `!prall[D]`
+```
+
 ## Names and structure
 
 ### E0301

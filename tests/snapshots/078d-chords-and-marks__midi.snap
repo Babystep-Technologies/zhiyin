@@ -1,0 +1,76 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: zy_midi_dump(ir)
+---
+ticks-per-quarter 960
+tempo-us-per-quarter 1000000
+track pno channel 1 program 1
+note pno key 72 start 0 length 960
+note pno key 76 start 0 length 60
+note pno key 78 start 60 length 60
+note pno key 76 start 120 length 840
+note pno key 72 start 960 length 960
+note pno key 76 start 960 length 60
+note pno key 75 start 1020 length 60
+note pno key 76 start 1080 length 840
+note pno key 60 start 1920 length 960
+note pno key 64 start 1920 length 960
+note pno key 68 start 1920 length 80
+note pno key 67 start 2000 length 80
+note pno key 66 start 2080 length 80
+note pno key 67 start 2160 length 720
+note pno key 78 start 2880 length 80 velocity 96
+note pno key 76 start 2960 length 80 velocity 96
+note pno key 78 start 3040 length 80 velocity 96
+note pno key 76 start 3120 length 80 velocity 96
+note pno key 78 start 3200 length 80 velocity 96
+note pno key 76 start 3280 length 80 velocity 96
+note pno key 78 start 3360 length 80 velocity 96
+note pno key 76 start 3440 length 80 velocity 96
+note pno key 78 start 3520 length 80 velocity 96
+note pno key 76 start 3600 length 80 velocity 96
+note pno key 78 start 3680 length 80 velocity 96
+note pno key 76 start 3760 length 80 velocity 96
+note pno key 78 start 3840 length 80 velocity 96
+note pno key 76 start 3920 length 80 velocity 96
+note pno key 78 start 4000 length 80 velocity 96
+note pno key 76 start 4080 length 80 velocity 96
+note pno key 78 start 4160 length 80 velocity 96
+note pno key 76 start 4240 length 80 velocity 96
+note pno key 78 start 4320 length 80 velocity 96
+note pno key 76 start 4400 length 80 velocity 96
+note pno key 78 start 4480 length 80 velocity 96
+note pno key 76 start 4560 length 80 velocity 96
+note pno key 78 start 4640 length 80 velocity 96
+note pno key 76 start 4720 length 80 velocity 96
+note pno key 77 start 4800 length 960
+note pno key 49 start 0 length 80
+note pno key 48 start 80 length 80
+note pno key 47 start 160 length 80
+note pno key 48 start 240 length 1680
+note pno key 52 start 1920 length 80
+note pno key 50 start 2000 length 80
+note pno key 52 start 2080 length 80
+note pno key 50 start 2160 length 80
+note pno key 52 start 2240 length 80
+note pno key 50 start 2320 length 80
+note pno key 52 start 2400 length 80
+note pno key 50 start 2480 length 80
+note pno key 52 start 2560 length 80
+note pno key 50 start 2640 length 80
+note pno key 52 start 2720 length 80
+note pno key 50 start 2800 length 80
+note pno key 52 start 2880 length 80
+note pno key 50 start 2960 length 80
+note pno key 52 start 3040 length 80
+note pno key 50 start 3120 length 80
+note pno key 52 start 3200 length 80
+note pno key 50 start 3280 length 80
+note pno key 52 start 3360 length 80
+note pno key 50 start 3440 length 80
+note pno key 52 start 3520 length 80
+note pno key 50 start 3600 length 80
+note pno key 52 start 3680 length 80
+note pno key 50 start 3760 length 80
+note pno key 48 start 3840 length 3840
+end 7680

@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0229",
+    "severity": "error",
+    "line": 1,
+    "column": 17,
+    "message": "`db` is not a note",
+    "help": "notes are capital letters: `Db`"
+  }
+]
