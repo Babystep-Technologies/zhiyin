@@ -1,0 +1,66 @@
+# Contract 0.12, section 6, 082a.
+# staff bar, and the stem of each note or chord
+gt.1 1 up up up up up up
+gt.1 2 up up
+gt.1 3 up up up up up up
+gt.1 4 up up
+gt.1 5 up up up up up up
+gt.1 6 up up
+gt.1 7 up up up up up up
+gt.1 8 up up up up up
+gt.2 1 down down down
+gt.2 2 down down down
+gt.2 3 down down down
+gt.2 4 down down down
+gt.2 5 down down down
+gt.2 6 down down down
+gt.2 7 down down down
+gt.2 8 down down
+gt.1 9 up up up up up
+gt.1 10 up up
+gt.1 11 up up up up up up
+gt.1 12 up up up up
+gt.1 13 up up up up up
+gt.1 14 up up
+gt.1 15 up up up up up up
+gt.1 16 up
+gt.2 9 down down down
+gt.2 10 down down down
+gt.2 11 down down down
+gt.2 12 down down
+gt.2 13 down down
+gt.2 14 down down down
+gt.2 15 down down down
+gt.2 16 down down
+gt.1 17 up up up up up up
+gt.1 18 up up
+gt.1 19 up up up up up up
+gt.1 20 up up
+gt.1 21 up up up up up up
+gt.1 22 up up
+gt.1 23 up up up up up up
+gt.1 24 up up up up up
+gt.2 17 down down down down down down
+gt.2 18 down down down down down down
+gt.2 19 down down down down down down
+gt.2 20 down down down down down down
+gt.2 21 down down down down down down
+gt.2 22 down down down down down down
+gt.2 23 down down down down down down
+gt.2 24 down down
+gt.1 25 up up up up up
+gt.1 26 up up
+gt.1 27 up up up up up up
+gt.1 28 up up up up
+gt.1 29 up up up up up
+gt.1 30 up up
+gt.1 31 up up up up up up
+gt.1 32 up
+gt.2 25 down down down
+gt.2 26 down down down
+gt.2 27 down down down
+gt.2 28 down down
+gt.2 29 down down
+gt.2 30 down down down
+gt.2 31 down down down
+gt.2 32 down

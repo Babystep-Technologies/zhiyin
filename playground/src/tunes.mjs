@@ -88,21 +88,25 @@ key G major {
     vc: (G4/16 A3 D) A G4 A3 G4 A3 (G4 A3 D) A G4 A3 G4 A3 | (F4 C D3) C4 F C F C (F C D3) C4 F C F C | [G2 B3 G4]/1!fermata
   }
 }` },
-  { name: "La Cucaracha", by: "Traditional, Mexico", shows: "Guitar: melody over bass and chords", text: `title "La Cucaracha"
+  { name: "La Cucaracha", by: "Traditional, Mexico", shows: "Guitar: two voices, a melody over bass and chords", text: `title "La Cucaracha (traditional, Mexico)"
 time 3/4
 tempo 4=116 "Allegretto"
 part gt guitar
 block 1..8 {
-  gt: mf [C3 G3]/8 G [E3 G3 C4] C [E3 G3 E4] E | [G2 G4]/4 [E3 G3 E4~] [E3 G3 E4] | [C3 G4]/8 G [E3 G3 A4] G [E3 G3 F4] E | [B2 F4]/4 [F3 G3 D4~] [F3 G3 D4] | [G2 G3]/8 G [F3 G3 B3] B [F3 G3 D4] D | [B2 F4]/4 [F3 G3 D4~] [F3 G3 D4] | [G2 G4]/8 A [F3 G3 G4] F [F3 G3 E4] D | [C3 E4]/4 [E3 G3 C4]/8 f G3 G G
+  gt.1: mf G3/8 G C4 C E E | G/4 E/2 | G/8 G A G F E | F/4 D/2 | G3/8 G B B D4 D | F/4 D/2 | G/8 A G F E D | E/4 C/8 f G3 G G
+  gt.2: C3/4 [E3 G3] q | G2 [E3 G3] q | C3 [E3 G3] q | B2 [F3 G3] q | G2 [F3 G3] q | B2 [F3 G3] q | G2 [F3 G3] q | C3 [E3 G3]/8 r r/4
 }
 block 9..16 {
-  gt: [C3 C4]/4 [E3 E4]/8. G3/16 [G2 G3]/8. G/16 | [C3 C4]/4 [E3 G3 E4~] [E3 G3 E4] | [C3 C4]/8 B3 [E3 G3 C4] B3 [A2 C4] C# | [G2 D4~]/4 [F3 D4]/8 G3 G G | [G2 B3]/4 [F3 D4]/8. G3/16 G/8. G/16 | [B2 B3]/4 [F3 G3 D4~] [F3 G3 D4] | [G2 G4]/8 A [F3 G3 G4] F [F3 G3 E4] D | [C3 C4~]/4 [E3 G3 C4]/2
+  gt.1: C4/4 E/8. G3/16 G/8. G/16 | C4/4 E/2 | C/8 B3 C4 B3 C4 C# | D/4. G3/8 G G | B/4 D4/8. G3/16 G/8. G/16 | B/4 D4/2 | G/8 A G F E D | C/2.
+  gt.2: C3/4 E3 G2 | C3 [E3 G3] q | C3 [E3 G3] A2 | G2 F3 r | G2 F3 r | B2 [F3 G3] q | G2 [F3 G3] q | C3 [E3 G3] r
 }
 block 17..24 {
-  gt: p [C3 G3]/8 [E3 G3] [G3 C4] [E3 C4] [G3 E4] [E3 E4] | [G2 G4~] [E3 G4] [G3 E4~] [E3 E4~] [G3 E4~] [E3 E4] | [C3 G4] [E3 G4] [G3 A4] [E3 G4] [G3 F4] [E3 E4] | [B2 F4~] [F3 F4] [G3 D4~] [F3 D4~] [G3 D4~] [F3 D4] | [G2 G3] [F3 G3] [G3 B3] [F3 B3] [G3 D4] [F3 D4] | [B2 F4~] [F3 F4] [G3 D4~] [F3 D4~] [G3 D4~] [F3 D4] | [G2 G4] [F3 A4] [G3 G4] [F3 F4] [G3 E4] [F3 D4] | [C3 E4]/4 [E3 G3 C4]/8!fermata f G3 G G
+  gt.1: p G3/8 G C4 C E E | G/4 E/2 | G/8 G A G F E | F/4 D/2 | G3/8 G B B D4 D | F/4 D/2 | G/8 A G F E D | E/4 C/8!fermata f G3 G G
+  gt.2: C3/8 E G E G E | G2 E3 G E G E | C E G E G E | B2 F3 G F G F | G2 F3 G F G F | B2 F3 G F G F | G2 F3 G F G F | C/4 [E3 G3]/8 r r/4
 }
 block 25..32 {
-  gt: [C3 C4]/4 [E3 E4]/8. G3/16 [G2 G3]/8. G/16 | [C3 C4]/4 [E3 G3 E4~] [E3 G3 E4] | [C3 C4]/8 B3 [E3 G3 C4] B3 [A2 C4] C# | [G2 D4~]/4 [F3 D4]/8 G3 G G | [G2 B3]/4 [F3 D4]/8. G3/16 G/8. G/16 | [B2 B3]/4 [F3 G3 D4~] [F3 G3 D4] | rit { [G2 G4]/8 A [F3 G3 G4] F [F3 G3 E4] D } | [C3 E3 G3 C4]/2.!fermata
+  gt.1: C4/4 E/8. G3/16 G/8. G/16 | C4/4 E/2 | C/8 B3 C4 B3 C4 C# | D/4. G3/8 G G | B/4 D4/8. G3/16 G/8. G/16 | B/4 D4/2 | rit { G/8 A G F E D } | C/2.!fermata
+  gt.2: C3/4 E3 G2 | C3 [E3 G3] q | C3 [E3 G3] A2 | G2 F3 r | G2 F3 r | B2 [F3 G3] q | G2 [F3 G3] q | [C3 E3 G3]/2.
 }` },
   { name: "Sonata in C, K. 545", by: "Mozart, 1788", shows: "Piano: a whole first movement", text: `title "Sonata in C, K. 545, first movement"
 tempo 132

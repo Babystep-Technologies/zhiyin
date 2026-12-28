@@ -1,0 +1,20 @@
+title "La Cucaracha (traditional, Mexico)"
+time 3/4
+tempo 4=116 "Allegretto"
+part gt guitar
+block 1..8 {
+  gt.1: mf G3/8 G C4 C E E | G/4 E/2 | G/8 G A G F E | F/4 D/2 | G3/8 G B B D4 D | F/4 D/2 | G/8 A G F E D | E/4 C/8 f G3 G G
+  gt.2: C3/4 [E3 G3] q | G2 [E3 G3] q | C3 [E3 G3] q | B2 [F3 G3] q | G2 [F3 G3] q | B2 [F3 G3] q | G2 [F3 G3] q | C3 [E3 G3]/8 r r/4
+}
+block 9..16 {
+  gt.1: C4/4 E/8. G3/16 G/8. G/16 | C4/4 E/2 | C/8 B3 C4 B3 C4 C# | D/4. G3/8 G G | B/4 D4/8. G3/16 G/8. G/16 | B/4 D4/2 | G/8 A G F E D | C/2.
+  gt.2: C3/4 E3 G2 | C3 [E3 G3] q | C3 [E3 G3] A2 | G2 F3 r | G2 F3 r | B2 [F3 G3] q | G2 [F3 G3] q | C3 [E3 G3] r
+}
+block 17..24 {
+  gt.1: p G3/8 G C4 C E E | G/4 E/2 | G/8 G A G F E | F/4 D/2 | G3/8 G B B D4 D | F/4 D/2 | G/8 A G F E D | E/4 C/8!fermata f G3 G G
+  gt.2: C3/8 E G E G E | G2 E3 G E G E | C E G E G E | B2 F3 G F G F | G2 F3 G F G F | B2 F3 G F G F | G2 F3 G F G F | C/4 [E3 G3]/8 r r/4
+}
+block 25..32 {
+  gt.1: C4/4 E/8. G3/16 G/8. G/16 | C4/4 E/2 | C/8 B3 C4 B3 C4 C# | D/4. G3/8 G G | B/4 D4/8. G3/16 G/8. G/16 | B/4 D4/2 | rit { G/8 A G F E D } | C/2.!fermata
+  gt.2: C3/4 E3 G2 | C3 [E3 G3] q | C3 [E3 G3] A2 | G2 F3 r | G2 F3 r | B2 [F3 G3] q | G2 [F3 G3] q | [C3 E3 G3]/2.
+}
