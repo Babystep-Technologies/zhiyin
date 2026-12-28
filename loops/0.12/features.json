@@ -62,8 +62,8 @@
         "073e"
       ],
       "depends_on": [],
-      "passes": false,
-      "evidence": null
+      "passes": true,
+      "evidence": "verify PASS 12368/12368 at 0fcbb6b; selftest 22/22"
     },
     {
       "id": "F96",
