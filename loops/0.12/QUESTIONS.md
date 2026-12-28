@@ -105,3 +105,22 @@ One protected test, "in every tune and example, what lights up is what the sound
 **Recommendation:** one test for each piece and one for the examples, with the same checks and each with the limit of 90 seconds (the longest, the Mozart, takes about 35).
 
 **Answer:** the recommendation (Marshall, 2026-12-27: "approve the Spotlight test split").
+
+## Q16 · 2026-12-28 · The listening check hears only the left channel
+
+F98 (`8va` and clef changes) is built, and three of its fixtures fail one layer of `./verify`: `5b-sound`, for `076a-8va` (the contract's own text), `076c-one-line` and `076d-signs`. The check says that some very high notes are silent.
+
+They sound. `check_sound_wav` in `tools/verify.py` measures the left channel only, and the piano, as heard by the player, has its high notes on the right:
+
+| Note | Left | Right |
+| --- | --- | --- |
+| C7 | 0.0029 | 0.0098 |
+| D7 | 0.0028 | 0.0075 |
+| B7 | 0.0024 | 0.0026 |
+| C8 | 0.0015 | 0.0020 |
+
+The check asks for 0.0030.
+
+**Recommendation:** measure both channels and take the louder one, for notes and for rests. The two limits stay as they are. For notes the check becomes fairer to sounds on the right; for rests it becomes stricter, because a sound left on the right is now found too. Tried outside the repo on all 363 fixtures with sound: these three pass, the other 360 pass as before. B7 and C8 at the usual loudness would still be under the limit; no fixture has them.
+
+**Answer:** (waiting for Marshall)
