@@ -283,3 +283,27 @@ F105 is built and not committed: the heading says 0.12, All syntax has a 0.12 se
 **Recommendation:** all three as proposed.
 
 **Answer:** approved, all three (Marshall, 2026-12-28: "approve Q24, finish F105").
+
+## Q25 · 2026-12-28 · What to do about the evaluation
+
+`EVALUATION.md` has no blocker, 3 major findings, 4 minor and 3 notes. E01 to E05 were reproduced a second time. The scores, `score.mid` and the four pieces have no fault.
+
+**Plain bugs, to fix as the report says, each with a test:** E01 (the end of a trill on a key the other hand strikes; also, an error in the page must never stop the marks for the next text), E02 (runs in 5/8, 5/4, 7/8 and 9/8), E03 (a cadenza whose last small note is tied on: its shape ends where that small note ends, and the held rest is in the written tempo, as D16 says), E05 (a tie out of a run).
+
+**Decisions:**
+
+1. **E04, a trilled note tied to a note so short that the ending begins before it:** `D5/2.!tr~ D/8 trill-end { C D E F }`. Recommendation: the sound stays. Highlight joins the short note and its word, and while it plays, Spotlight lights the small notes, because they are what sounds.
+2. **E06, `!turn [Db B=]` with a space.** The bracket is a chord then, which is correct language. Recommendation: still a chord, and a hint when it follows an ornament that takes signs and holds only what could be its signs (as many letters as the ornament takes, each with an accidental, no octave and no length): "this is a chord, not the signs of the `!turn`", help "for the signs, take out the space: `!turn[Db B=]`".
+3. **E07 and E10, five messages.** Recommendation:
+
+| Input | Code | New message | Help |
+| --- | --- | --- | --- |
+| `style romantic romantic` | E0119 | `style` takes one word | write `style romantic` |
+| `melody.1.2: C5/1` | E0308 | `melody.1.2` is not a staff or a voice | a voice has one number: `melody.1` or `melody.2` |
+| `block 1 free free {` | E0209 | `free` is written twice | write `block 1 free {` |
+| `acciaccatura` with 10 notes | E0215 | as now | write a longer run in `small { }`, or with `run` |
+| `melody: C5/1 }` | E0207 | this `}` closes nothing | take it out, or look for a missing `{` before it |
+
+   E0215 changes one approved fixture and its snapshot, `043-E0215-nine`.
+4. **E09, what the tests do not see.** Recommendation: one browser test with the signs mixed and in both hands (the inputs of E01, E02, E04 and E05), a fixture for E03, and five selftest cases that break `style romantic`, `8va`, a clef, small notes and the end of a trill on purpose. That changes `tools/verify.py`, and the selftest goes from 22 to 27.
+5. **E08, the version number.** Recommendation: 0.12.0 at Gate B, as in earlier versions. Nothing to do now.
