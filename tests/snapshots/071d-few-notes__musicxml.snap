@@ -1,0 +1,74 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: xml
+---
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 4.0 Partwise//EN" "http://www.musicxml.org/dtds/partwise.dtd">
+<score-partwise version="4.0">
+  <part-list>
+    <score-part id="melody">
+      <part-name>Melody</part-name>
+      <score-instrument id="melody-I1"><instrument-name>Melody</instrument-name></score-instrument>
+      <midi-instrument id="melody-I1"><midi-channel>1</midi-channel><midi-program>1</midi-program></midi-instrument>
+    </score-part>
+  </part-list>
+  <part id="melody">
+    <measure number="1">
+      <attributes>
+        <divisions>12</divisions>
+        <key><fifths>0</fifths><mode>major</mode></key>
+        <time><beats>5</beats><beat-type>8</beat-type></time>
+        <clef><sign>G</sign><line>2</line></clef>
+      </attributes>
+      <sound tempo="120"/>
+      <note>
+        <pitch><step>C</step><octave>5</octave></pitch>
+        <duration>10</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <time-modification><actual-notes>6</actual-notes><normal-notes>5</normal-notes></time-modification>
+        <notations><tuplet type="start" bracket="yes" show-number="actual"><tuplet-actual><tuplet-number>3</tuplet-number></tuplet-actual></tuplet></notations>
+      </note>
+      <note>
+        <pitch><step>D</step><octave>5</octave></pitch>
+        <duration>10</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <time-modification><actual-notes>6</actual-notes><normal-notes>5</normal-notes></time-modification>
+      </note>
+      <note>
+        <pitch><step>E</step><octave>5</octave></pitch>
+        <duration>10</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <time-modification><actual-notes>6</actual-notes><normal-notes>5</normal-notes></time-modification>
+        <notations><tuplet type="stop"/></notations>
+      </note>
+    </measure>
+    <measure number="2">
+      <note>
+        <pitch><step>F</step><octave>5</octave></pitch>
+        <duration>9</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <dot/>
+        <beam number="1">begin</beam>
+      </note>
+      <note>
+        <pitch><step>G</step><octave>5</octave></pitch>
+        <duration>9</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <dot/>
+        <beam number="1">end</beam>
+      </note>
+      <note>
+        <pitch><step>A</step><octave>5</octave></pitch>
+        <duration>12</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+      </note>
+      <barline location="right"><bar-style>light-heavy</bar-style></barline>
+    </measure>
+  </part>
+</score-partwise>

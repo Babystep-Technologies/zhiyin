@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0223",
+    "severity": "error",
+    "line": 1,
+    "column": 9,
+    "message": "`run 1/2` needs braces around its notes",
+    "help": "such as `run 3/8 { C5 D E F G }`"
+  }
+]

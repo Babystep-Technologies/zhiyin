@@ -1687,7 +1687,7 @@ def check_beams(fixture: Path, out: Path) -> dict:
 
 def check_tuplets(fixture: Path, out: Path) -> dict:
     """Every tuplet of the score, read from its printed notes and rests by the rules of contract 0.12
-    (D1): each printed length times the ratio is the time it takes; a group lies in one bar, takes all
+    (D1, and D2 for runs): each printed length times the ratio is the time it takes; a group lies in one bar, takes all
     of its notes' time and has one ratio; it is full, a multiple of as many notes as its number says
     of its shortest length; and it has a bracket, unless one beam joins all of it. expected.tuplets,
     needed when there is one, has `staff bar start length notes:time number sign`, the sign being
@@ -1733,7 +1733,10 @@ def check_tuplets(fixture: Path, out: Path) -> dict:
                     if any(s.get("type") == "stop" for s in signs):
                         notes, time = group["said"]
                         shortest = Fraction(1, max(b for b, _, _ in group["notes"]))
-                        full = shortest * group["ratio"] * int(notes)
+                        # A run may print the number of its notes where the ratio has another (D2):
+                        # three quarters in 5/8 are 6:5 and a 3.
+                        says = group["sign"].findtext("tuplet-actual/tuplet-number") or notes
+                        full = shortest * group["ratio"] * int(says)
                         if (at - group["from"]) % full != 0:
                             problems.append(f"{place}: the tuplet at {group['from']} is not filled")
                         first_beams = [n.findtext("beam[@number='1']") for _, _, n in group["notes"]]
@@ -1741,7 +1744,7 @@ def check_tuplets(fixture: Path, out: Path) -> dict:
                         bracket, shows = group["sign"].get("bracket"), group["sign"].get("show-number")
                         if bracket != ("no" if one_beam else "yes"):
                             problems.append(f"{place}: the tuplet at {group['from']} has bracket={bracket}, with the beams {first_beams}")
-                        shown = {"actual": notes, "both": f"{notes}:{time}"}.get(shows, "none")
+                        shown = {"actual": says, "both": f"{says}:{time}"}.get(shows, "none")
                         lines.append(f"{staff} {number} {group['from']} {at - group['from']} {notes}:{time} {shown} {'bracket' if bracket == 'yes' else 'beam'}")
                         group = None
                 if group is not None:

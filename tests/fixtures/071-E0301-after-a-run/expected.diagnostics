@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0301",
+    "severity": "error",
+    "line": 1,
+    "column": 28,
+    "message": "the first note after a run needs a length",
+    "help": "write the length after the octave, such as `F5/4`"
+  }
+]

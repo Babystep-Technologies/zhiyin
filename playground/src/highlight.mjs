@@ -11,6 +11,7 @@ const WORDS = new Set([
   "major", "minor", "on", "off", "baroque", "modern",
   "piano", "violin", "cello", "flute", "guitar",
   "acciaccatura", "appoggiatura", "a-tempo",
+  "triplet", "tuplet", "run",
   "cresc", "crescendo", "cres", "dim", "diminuendo", "decrescendo", "decresc", "decres",
   "rit", "ritard", "ritardando", "ritenuto", "rall", "rallentando", "accel", "accelerando",
 ]);

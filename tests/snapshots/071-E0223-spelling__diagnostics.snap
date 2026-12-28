@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0223",
+    "severity": "error",
+    "line": 1,
+    "column": 9,
+    "message": "`Run` is written `run`",
+    "help": "such as `run 3/8 { C5 D E F G }`"
+  }
+]

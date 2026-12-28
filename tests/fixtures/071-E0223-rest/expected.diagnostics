@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0223",
+    "severity": "error",
+    "line": 1,
+    "column": 22,
+    "message": "a run has no rests",
+    "help": "write its notes and rests with lengths, without `run`"
+  }
+]

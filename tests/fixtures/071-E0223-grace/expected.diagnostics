@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0223",
+    "severity": "error",
+    "line": 1,
+    "column": 43,
+    "message": "a run cannot end between grace notes and their note",
+    "help": "write the `}` after the note"
+  }
+]

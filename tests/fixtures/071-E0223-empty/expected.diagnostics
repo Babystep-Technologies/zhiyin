@@ -1,0 +1,9 @@
+[
+  {
+    "code": "E0223",
+    "severity": "error",
+    "line": 1,
+    "column": 9,
+    "message": "`run 1/2 { }` has no notes in it"
+  }
+]

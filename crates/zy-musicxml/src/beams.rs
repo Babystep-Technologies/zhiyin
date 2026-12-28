@@ -65,6 +65,7 @@ pub(crate) fn mark_tuplets(tuplets: &[Tuplet], placed: &mut [Placed]) {
         });
         placed[first].tuplet.start = true;
         placed[first].tuplet.bracket = !one_beam;
+        placed[first].tuplet.number = tuplet.number;
         placed[last].tuplet.stop = true;
     }
 }

@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0223",
+    "severity": "error",
+    "line": 1,
+    "column": 29,
+    "message": "a run stays inside one bar",
+    "help": "close it with `}` before the `|`"
+  }
+]

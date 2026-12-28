@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0223",
+    "severity": "error",
+    "line": 1,
+    "column": 13,
+    "message": "`run` goes around the chord",
+    "help": "such as `run 1/4 { [C4 E4] D4 E4 }`"
+  }
+]

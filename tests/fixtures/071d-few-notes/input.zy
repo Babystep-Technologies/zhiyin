@@ -1,0 +1,2 @@
+time 5/8
+melody: run 5/8 { C5 D E } | run 3/8 { F G } A/4

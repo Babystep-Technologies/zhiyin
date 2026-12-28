@@ -646,7 +646,7 @@ pub struct Voice {
     pub tuplets: Vec<Tuplet>,
 }
 
-/// One group of a `triplet { }` or `tuplet 5:4 { }`: the written pieces from one place to another.
+/// One group of a `triplet { }` or `tuplet 5:4 { }`, or a `run 3/8 { }`: the written pieces from one place to another.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Tuplet {
     #[serde(with = "time_serde")]
@@ -654,6 +654,10 @@ pub struct Tuplet {
     #[serde(with = "time_serde")]
     pub to: Time,
     pub ratio: TupletRatio,
+    /// The number to print where it is not `ratio.notes`: three quarters in 5/8 have the ratio 6:5
+    /// and a 3 (contract 0.12, D2).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub number: Option<u8>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -2836,6 +2840,7 @@ mod tests {
             from,
             to,
             ratio: triplet,
+            number: None,
         };
         let (start, half) = (Ratio::from_integer(0), Ratio::new(1, 2));
         let right = piece(Some(triplet), vec![group(start, half)]);

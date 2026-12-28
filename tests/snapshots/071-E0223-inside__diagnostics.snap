@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0223",
+    "severity": "error",
+    "line": 1,
+    "column": 19,
+    "message": "a run cannot stand inside a triplet",
+    "help": "close the first one before it"
+  }
+]

@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0223",
+    "severity": "error",
+    "line": 1,
+    "column": 9,
+    "message": "a run has at least two notes",
+    "help": "write one note with its length, such as `C5/4`"
+  }
+]

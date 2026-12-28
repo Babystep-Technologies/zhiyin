@@ -119,7 +119,11 @@ fn tied_words(source: &str, first: Span, pieces: &[Duration]) -> Option<Vec<(Tim
             .split(apart)
             .find(|word| word.starts_with(|c: char| ('A'..='G').contains(&c)))
             .filter(|_| !line.contains('"'))?;
-        let start = span.end + (next.as_ptr() as usize - rest.as_ptr() as usize) as u32;
+        let between = next.as_ptr() as usize - rest.as_ptr() as usize;
+        if rest[..between].contains("run ") {
+            carried = None; // the notes of a run have a length of their own
+        }
+        let start = span.end + between as u32;
         let end = next.len() as u32;
         span = Span {
             start,
@@ -564,6 +568,20 @@ mod tests {
                 (2.5, 3.0, "F/8~"),
                 (3.0, 3.5, "F"),
                 (3.5, 4.0, "G"),
+            ]
+        );
+        // Into a run and out of it: its notes have a length of their own.
+        let tied = words("melody: C5/4~ run 1/2 { C D E F~ } F/4\n");
+        let times: Vec<_> = tied.iter().map(|(a, b, w)| (*a, *b, w.as_str())).collect();
+        assert_eq!(
+            times,
+            [
+                (0.0, 1.0, "C5/4~"),
+                (1.0, 1.5, "C"),
+                (1.5, 2.0, "D"),
+                (2.0, 2.5, "E"),
+                (2.5, 3.0, "F~"),
+                (3.0, 4.0, "F/4"),
             ]
         );
     }

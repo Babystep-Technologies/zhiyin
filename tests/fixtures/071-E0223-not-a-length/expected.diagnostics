@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0223",
+    "severity": "error",
+    "line": 1,
+    "column": 13,
+    "message": "`1/3` is not a length for a run",
+    "help": "the lower number is 1, 2, 4, 8, 16, 32 or 64"
+  }
+]

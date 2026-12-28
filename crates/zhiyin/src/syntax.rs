@@ -325,11 +325,21 @@ impl Bend {
     }
 }
 
-/// `triplet { … }` or `tuplet 5:4 { … }` as written (contract 0.12, D1).
+/// How the notes in a pair of braces share their time.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Sharing {
+    /// `triplet { … }` or `tuplet 5:4 { … }` (contract 0.12, D1).
+    Ratio(TupletRatio),
+    /// `run 3/8 { … }`: the printed length of each note, and the number, where it is not the one
+    /// of its ratio (contract 0.12, D2).
+    Run(Duration, Option<u8>),
+}
+
+/// `triplet { … }`, `tuplet 5:4 { … }` or `run 3/8 { … }` as written.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TupletSyntax {
-    pub ratio: TupletRatio,
-    /// `triplet` or `tuplet`.
+    pub sharing: Sharing,
+    /// `triplet`, `tuplet` or `run`.
     pub word: &'static str,
     /// As in `HairpinSyntax`.
     pub from: (usize, usize),
@@ -1488,15 +1498,19 @@ fn parse_chord(
             }
             // E0222: `[C4 triplet { E4 }]/8`.
             Tok::Name(_) | Tok::Other(_)
-                if tuplet_word(text_of(source, *sp)).is_some()
+                if (tuplet_word(text_of(source, *sp)).is_some()
+                    || text_of(source, *sp) == "run")
                     && toks[j + 1..]
                         .iter()
-                        .find(|(t, _)| !matches!(t, Tok::Int(_) | Tok::Colon))
+                        .find(|(t, _)| !matches!(t, Tok::Int(_) | Tok::Colon | Tok::Fraction(..)))
                         .is_some_and(|(t, _)| *t == Tok::LBrace) =>
             {
                 let message = format!("`{}` goes around the chord", text_of(source, *sp));
-                let help = "such as `triplet { [C4 E4]/8 D4 E4 }`";
-                diags.push(err(source, "E0222", *sp, &message, Some(help)));
+                let (code, help) = match text_of(source, *sp) {
+                    "run" => ("E0223", "such as `run 1/4 { [C4 E4] D4 E4 }`"),
+                    _ => ("E0222", "such as `triplet { [C4 E4]/8 D4 E4 }`"),
+                };
+                diags.push(err(source, code, *sp, &message, Some(help)));
                 while toks[j].0 != Tok::LBrace {
                     j += 1;
                 }
@@ -1883,6 +1897,7 @@ fn staff_line(
                         let message = match b.what {
                             Braced::Bend(kind) => format!("`{}`", kind.word()),
                             Braced::Tuplet(_, word) => format!("a {word}"),
+                            Braced::Run(_) => "a run".into(),
                             _ => "a hairpin".into(),
                         } + " cannot end between grace notes and their note";
                         let help = "write the `}` after the note";
@@ -1908,6 +1923,20 @@ fn staff_line(
                         to,
                         span,
                     }),
+                    Braced::Run(length) => {
+                        let written = text_of(source, span);
+                        match read_run(source, &line, (from, to), length, written, span) {
+                            Err(d) if diags.len() == b.errors => diags.push(*d),
+                            Err(_) => {}
+                            Ok(sharing) => line.tuplets.push(TupletSyntax {
+                                sharing,
+                                word: "run",
+                                from,
+                                to,
+                                close: toks[*i].1,
+                            }),
+                        }
+                    }
                     Braced::Tuplet(ratio, word) => {
                         let mut inside = line.bars.iter().enumerate().flat_map(|(n, bar)| {
                             bar.iter().enumerate().map(move |(j, item)| ((n, j), item))
@@ -1922,7 +1951,7 @@ fn staff_line(
                             diags.push(err(source, "E0222", rest, &message, Some(help)));
                         }
                         line.tuplets.push(TupletSyntax {
-                            ratio,
+                            sharing: Sharing::Ratio(ratio),
                             word,
                             from,
                             to,
@@ -2362,7 +2391,7 @@ fn staff_line(
                     start: span.start,
                     end: toks[*i].1.end,
                 };
-                let inside = open.iter().any(|b| matches!(b.what, Braced::Tuplet(..)));
+                let outer = open.iter().find_map(|b| b.what.sharing());
                 let ratio = match word.read(&numbers) {
                     Err((at, message, help)) => {
                         let at = at.unwrap_or(*span);
@@ -2375,10 +2404,13 @@ fn staff_line(
                         diags.push(err(source, "E0222", whole, &message, Some(&help)));
                         None
                     }
-                    Ok(_) if inside => {
-                        let message = "a tuplet cannot stand inside another";
+                    Ok(_) if let Some(outer) = outer => {
+                        let message = match outer {
+                            "run" => format!("a {} cannot stand inside a run", word.meant),
+                            _ => "a tuplet cannot stand inside another".into(),
+                        };
                         let help = "close the first one before it";
-                        diags.push(err(source, "E0222", whole, message, Some(help)));
+                        diags.push(err(source, "E0222", whole, &message, Some(help)));
                         None
                     }
                     Ok(ratio) => Some(ratio),
@@ -2396,6 +2428,89 @@ fn staff_line(
                         brace: toks[*i].1,
                         errors: diags.len(),
                         code: "E0222",
+                    });
+                } else {
+                    unopened += 1;
+                }
+            }
+            // `run 3/8 { … }`, read like a tuplet.
+            Tok::Name(_) | Tok::Other(_)
+                if matches!(text.to_lowercase().as_str(), "run" | "runs")
+                    && (!known.contains(text)
+                        || matches!(
+                            toks.get(*i + 1),
+                            Some((Tok::LBrace | Tok::Int(_) | Tok::Fraction(..), _))
+                        )) =>
+            {
+                let numbers = tuplet_numbers(source, toks, i);
+                // `run /4 {` or `run 1 / 2 {`: what is wrong before the `{` is one mistake.
+                let brace = toks[*i + 1..]
+                    .iter()
+                    .take(4)
+                    .position(|(t, _)| *t == Tok::LBrace);
+                let odd = |(t, _): &(Tok, Span)| {
+                    matches!(t, Tok::Other(_) | Tok::Int(_) | Tok::Fraction(..))
+                };
+                if let Some(n) = brace.filter(|&n| toks[*i + 1..*i + 1 + n].iter().all(odd)) {
+                    *i += n;
+                }
+                let braced = matches!(toks.get(*i + 1), Some((Tok::LBrace, _)));
+                let whole = Span {
+                    start: span.start,
+                    end: toks[*i].1.end,
+                };
+                let written = numbers.at.map(|at| text_of(source, at));
+                let length = match &toks[*i].0 {
+                    Tok::Fraction(a, b) if written == Some(&format!("{a}/{b}")) => Some((*a, *b)),
+                    _ => None,
+                };
+                let such_as = "such as `run 3/8 { C5 D E F G }`";
+                let outer = open.iter().find_map(|b| b.what.sharing());
+                let wrong = match (length, outer) {
+                    _ if text != "run" => {
+                        Some((*span, format!("`{text}` is written `run`"), such_as))
+                    }
+                    (None, _) => {
+                        let message = "`run` needs the length of all its notes together";
+                        Some((*span, message.into(), such_as))
+                    }
+                    (Some((a, b)), _) if a == 0 || !UNITS.contains(&b) => Some((
+                        numbers.at.unwrap_or(*span),
+                        format!("`{a}/{b}` is not a length for a run"),
+                        "the lower number is 1, 2, 4, 8, 16, 32 or 64",
+                    )),
+                    _ if !braced => {
+                        let message =
+                            format!("`{}` needs braces around its notes", text_of(source, whole));
+                        Some((*span, message, such_as))
+                    }
+                    (_, Some(outer)) => {
+                        let message = match outer {
+                            "run" => "a run cannot stand inside another".into(),
+                            _ => format!("a run cannot stand inside a {outer}"),
+                        };
+                        Some((*span, message, "close the first one before it"))
+                    }
+                    _ => None,
+                };
+                if let Some((at, message, help)) = &wrong {
+                    diags.push(err(source, "E0223", *at, message, Some(help)));
+                }
+                if braced {
+                    *i += 1;
+                    open.push(OpenBraces {
+                        what: match length {
+                            _ if closing_brace(toks, *i).is_none() => Braced::Unclosed,
+                            Some((a, b)) if wrong.is_none() => {
+                                Braced::Run(Time::new(a.into(), b.into()))
+                            }
+                            _ => Braced::Wrong,
+                        },
+                        from: (bar, line.bars[bar].len()),
+                        span: whole,
+                        brace: toks[*i].1,
+                        errors: diags.len(),
+                        code: "E0223",
                     });
                 } else {
                     unopened += 1;
@@ -2940,10 +3055,128 @@ enum Braced {
     Bend(Bend),
     /// With its word.
     Tuplet(TupletRatio, &'static str),
+    /// `run 3/8`: how long all of it is.
+    Run(Time),
     /// One inside another of its kind, which already has its error.
     Wrong,
     /// One whose `}` is missing: nothing after it counts as inside, so that this is the one error.
     Unclosed,
+}
+
+impl Braced {
+    /// The word of a tuplet or a run, whose notes share their time.
+    fn sharing(self) -> Option<&'static str> {
+        match self {
+            Braced::Tuplet(_, word) => Some(word),
+            Braced::Run(_) => Some("run"),
+            _ => None,
+        }
+    }
+}
+
+/// How the notes from `from` to `to` share the `length` of their run, `written` as `run 3/8` at
+/// `span` (contract 0.12, D2); or what is wrong with them, all E0223.
+fn read_run(
+    source: &str,
+    line: &StaffLine,
+    (from, to): ((usize, usize), (usize, usize)),
+    length: Time,
+    written: &str,
+    span: Span,
+) -> Result<Sharing, Box<Diagnostic>> {
+    let wrong = |at: Span, message: &str, help: &str| {
+        Err(Box::new(err(source, "E0223", at, message, Some(help))))
+    };
+    let mut count = 0;
+    for (n, bar) in line.bars.iter().enumerate().take(to.0 + 1).skip(from.0) {
+        for (j, item) in bar.iter().enumerate() {
+            if (n, j) < from || (n, j) >= to {
+                continue;
+            }
+            let (what, own) = match item {
+                BarItem::Grace(_) => continue,
+                BarItem::Rest(_) | BarItem::BarRest(..) => {
+                    let help = "write its notes and rests with lengths, without `run`";
+                    return wrong(item.span(), "a run has no rests", help);
+                }
+                BarItem::Note(n) => ("note", n.length),
+                BarItem::Chord(c) => ("chord", c.length),
+                BarItem::Use(u) => ("chord", u.length),
+                BarItem::Repeat(r) => ("chord", r.length),
+            };
+            if own.is_some() {
+                let message = format!("a {what} in a run has no length of its own");
+                let help = format!("`{written}` is the length of all its notes together");
+                return wrong(item.span(), &message, &help);
+            }
+            count += 1;
+        }
+        if n < to.0 {
+            let help = "close it with `}` before the `|`";
+            return wrong(line.pipes[n], "a run stays inside one bar", help);
+        }
+    }
+    if count < 2 {
+        let help = "write one note with its length, such as `C5/4`";
+        return wrong(span, "a run has at least two notes", help);
+    }
+    let too = |what: &str, help: &str| {
+        let message = format!("{count} notes are too {what} for `{written}`");
+        wrong(span, &message, help)
+    };
+    if count > 64 {
+        return too("many", "a run has at most 64 notes");
+    }
+    let each = length / count;
+    // The printed length with which the notes would take at least the whole length of the run, and
+    // less than twice it: the longest one with half of it shorter than a note's share.
+    let base = UNITS
+        .into_iter()
+        .rev()
+        .find(|&b| Time::new(1, b.into()) >= each);
+    let share = |b: u32| each * i64::from(b);
+    // Dots, where the notes then fit exactly and the number would not be a plain ratio.
+    let plain = |b: u32| (length * i64::from(b)).is_integer();
+    let dotted = UNITS.iter().find_map(|&b| match share(b) {
+        s if s == Time::new(3, 2) => Some(Duration::new(b as u8, 1)),
+        s if s == Time::new(7, 4) => Some(Duration::new(b as u8, 2)),
+        _ => None,
+    });
+    let base = match (base, dotted) {
+        (Some(b), _) if share(b) == Time::from_integer(1) => {
+            return Ok(Sharing::Run(Duration::new(b as u8, 0), None));
+        }
+        (Some(b), None) => b,
+        (Some(b), Some(_)) if plain(b) => b,
+        (_, Some(dotted)) => return Ok(Sharing::Run(dotted, None)),
+        (None, None) => return too("few", "the longest printed note is a whole note"),
+    };
+    if share(base) <= Time::new(1, 2) {
+        return too("many", "the shortest printed note is a 64th");
+    }
+    // Eleven eighths in 3/4 are eleven in the time of six.
+    let (notes, time) = if plain(base) {
+        (count, *(length * i64::from(base)).numer())
+    } else {
+        (*share(base).denom(), *share(base).numer())
+    };
+    let small = |n: i64| u8::try_from(n).unwrap_or(u8::MAX);
+    let ratio = TupletRatio {
+        notes: small(notes),
+        time: small(time),
+    };
+    if !ratio.is_valid() {
+        let message = format!("{count} notes cannot share `{written}` in print");
+        return wrong(
+            span,
+            &message,
+            "give the run a simpler length, such as `run 1/2`",
+        );
+    }
+    let mut printed = Duration::new(base as u8, 0);
+    printed.tuplet = Some(ratio);
+    let number = (notes != count).then_some(count as u8);
+    Ok(Sharing::Run(printed, number))
 }
 
 /// A word for a tuplet, right or almost right.
@@ -3351,6 +3584,11 @@ fn grace(source: &str, toks: &[(Tok, Span)], i: &mut usize, long: bool) -> Grace
                 let message = format!("`{text}` goes around the grace notes and their note");
                 let help = "such as `triplet { acciaccatura { D5 } C5/8 D E }`";
                 return Grace::Inside(err(source, "E0222", *span, &message, Some(help)));
+            }
+            if text == "run" {
+                let message = "`run` goes around the grace notes and their note";
+                let help = "such as `run 3/8 { acciaccatura { D5 } C5 D E F G }`";
+                return Grace::Inside(err(source, "E0223", *span, message, Some(help)));
             }
             if let Some(shown) = braced_word(text) {
                 let message = format!("`{shown}` goes around the grace notes and their note");

@@ -581,6 +581,19 @@ E0222: Error 1:9 `triplet` needs braces around its notes
 help: such as `triplet { C5/8 D E }`
 ```
 
+### E0223
+
+A `run 3/8 { }` is written wrongly, or its notes cannot be printed: they share the length of the run, so they have none of their own.
+
+```zy
+melody: run 1/2 { C5/8 D E } C/2
+```
+
+```text
+E0223: Error 1:19 a note in a run has no length of its own
+help: `run 1/2` is the length of all its notes together
+```
+
 ## Names and structure
 
 ### E0301

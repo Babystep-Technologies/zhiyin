@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0223",
+    "severity": "error",
+    "line": 2,
+    "column": 9,
+    "message": "2 notes are too few for `run 4/1`",
+    "help": "the longest printed note is a whole note"
+  }
+]

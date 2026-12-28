@@ -471,6 +471,8 @@ struct TupletSign {
     start: bool,
     stop: bool,
     bracket: bool,
+    /// The number, where it is not the ratio's.
+    number: Option<u8>,
 }
 
 impl TupletSign {
@@ -480,8 +482,14 @@ impl TupletSign {
             let bracket = if self.bracket { "yes" } else { "no" };
             let _ = write!(
                 out,
-                "<tuplet type=\"start\" bracket=\"{bracket}\" show-number=\"actual\"/>"
+                "<tuplet type=\"start\" bracket=\"{bracket}\" show-number=\"actual\""
             );
+            out.push_str(&match self.number {
+                None => "/>".into(),
+                Some(n) => format!(
+                    "><tuplet-actual><tuplet-number>{n}</tuplet-number></tuplet-actual></tuplet>"
+                ),
+            });
         }
         if self.stop {
             out.push_str("<tuplet type=\"stop\"/>");

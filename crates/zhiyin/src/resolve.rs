@@ -11,8 +11,8 @@
 
 use crate::syntax::{
     BarItem, BarRange, Bend, ChordSyntax, DynamicSyntax, File, GraceSyntax, Hand, MarkSyntax,
-    NoteSyntax, OrnamentSyntax, RepeatSyntax, RestSyntax, ScopeInfo, StaffLine, TempoSpeed,
-    TempoSyntax, TupletSyntax,
+    NoteSyntax, OrnamentSyntax, RepeatSyntax, RestSyntax, ScopeInfo, Sharing, StaffLine,
+    TempoSpeed, TempoSyntax, TupletSyntax,
 };
 use crate::{Diagnostic, Severity, diagnostic, error};
 use std::collections::{HashMap, HashSet};
@@ -258,17 +258,31 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
             hints.extend(found.extract_if(.., |d| d.severity != Severity::Error));
             diags.append(&mut found);
             // Each tuplet's groups, as the bar and the items of it they hold.
-            let mut groups: Vec<(usize, Range<usize>, TupletRatio)> = Vec::new();
+            let mut groups: Vec<(usize, Range<usize>, TupletRatio, Option<u8>)> = Vec::new();
             // The bars with a tuplet that does not add up, which are not checked again.
             let mut unfilled: HashSet<usize> = HashSet::new();
             for t in line.tuplets.iter().filter(|_| !first_note_error) {
-                match tuplet_groups(source, line, t, &full) {
+                let ratio = match t.sharing {
+                    Sharing::Ratio(ratio) => ratio,
+                    Sharing::Run(length, number) => {
+                        // `carry` has given its notes their length. Without a ratio they print none.
+                        let notes = t.from.1..t.to.1;
+                        let first = notes
+                            .clone()
+                            .find(|&j| full[t.from.0][j].length().is_some());
+                        if let (Some(ratio), Some(first)) = (length.tuplet, first) {
+                            groups.push((t.from.0, first..notes.end, ratio, number));
+                        }
+                        continue;
+                    }
+                };
+                match tuplet_groups(source, line, t, ratio, &full) {
                     Ok(found) => {
                         for (bar, items) in found {
                             for item in &mut full[bar][items.clone()] {
-                                item.put_in(t.ratio);
+                                item.set_length(|l| l.tuplet = Some(ratio));
                             }
-                            groups.push((bar, items, t.ratio));
+                            groups.push((bar, items, ratio, None));
                         }
                     }
                     Err(d) => {
@@ -911,12 +925,13 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                     line_ends[k] = Some(d);
                 }
             }
-            tuplets[k].extend(groups.iter().filter_map(|(bar, items, ratio)| {
+            tuplets[k].extend(groups.iter().filter_map(|(bar, items, ratio, number)| {
                 let place = |item| spans.iter().find(|s| s.0 == (*bar, item));
                 Some(Tuplet {
                     from: place(items.start)?.1,
                     to: place(items.end - 1)?.2,
                     ratio: *ratio,
+                    number: *number,
                 })
             }));
             // A `~` on the line's last note or chord has nothing to join.
@@ -1934,14 +1949,23 @@ impl Item<'_> {
         self.length().is_some_and(|l| l.tuplet.is_some())
     }
 
-    /// The same item inside a tuplet (contract 0.12, D1).
-    fn put_in(&mut self, ratio: TupletRatio) {
+    /// Changes the length of a note, chord or rest.
+    fn set_length(&mut self, change: impl FnOnce(&mut Duration)) {
         match self {
             Item::Note(_, _, l) | Item::Chord(_, _, l) | Item::Repeat(_, l) | Item::Rest(_, l) => {
-                l.tuplet = Some(ratio);
+                change(l);
             }
             Item::BarRest(..) | Item::Grace(..) => {}
         }
+    }
+}
+
+/// E0301 for a note that has no length to take.
+fn no_length_yet(after_run: bool) -> String {
+    if after_run {
+        "the first note after a run needs a length".into()
+    } else {
+        "the first note of a staff line needs a length".into()
     }
 }
 
@@ -1960,14 +1984,30 @@ fn carry<'a>(
     // The previous note and its octave, and the running length.
     let mut previous: Option<(&NoteSyntax, i8)> = None;
     let mut running: Option<(u8, u8)> = None;
+    // True after a run, whose notes have no length to carry.
+    let mut after_run = false;
     // True once a chord has been written on this line, for `q`.
     let mut had_chord = false;
     let bars = line
         .bars
         .iter()
-        .map(|bar| {
+        .enumerate()
+        .map(|(number, bar)| {
             bar.iter()
-                .map(|item| match item {
+                .enumerate()
+                .map(|(place, item)| {
+                // The notes of a run share its length, and the running length waits outside.
+                let run = line.tuplets.iter().find_map(|t| match t.sharing {
+                    Sharing::Run(length, _) if t.from <= (number, place) && (number, place) < t.to => {
+                        Some(length)
+                    }
+                    _ => None,
+                });
+                let outside = running;
+                if run.is_some() {
+                    running = Some((4, 0));
+                }
+                let mut item = match item {
                     BarItem::Note(n) => {
                         let octave = match previous {
                             None => {
@@ -2020,7 +2060,7 @@ fn carry<'a>(
                                         source,
                                         "E0301",
                                         n.span,
-                                        "the first note of a staff line needs a length".into(),
+                                        no_length_yet(after_run),
                                         Some(format!(
                                             "write the length after the octave, such as `{letter}{octave}/4`"
                                         )),
@@ -2078,7 +2118,7 @@ fn carry<'a>(
                                 source,
                                 "E0301",
                                 c.span,
-                                "the first note of a staff line needs a length".into(),
+                                no_length_yet(after_run),
                                 Some("write the length after the `]`, such as `[C4 E4]/4`".into()),
                             ));
                         }
@@ -2143,7 +2183,7 @@ fn carry<'a>(
                                 source,
                                 "E0301",
                                 u.span,
-                                "the first note of a staff line needs a length".into(),
+                                no_length_yet(after_run),
                                 Some(format!("write the length after the name, such as `{}/4`", u.name)),
                             ));
                         }
@@ -2198,7 +2238,7 @@ fn carry<'a>(
                                 source,
                                 "E0301",
                                 r.span,
-                                "the first note of a staff line needs a length".into(),
+                                no_length_yet(after_run),
                                 Some("write the length after the `q`, such as `q/4`".into()),
                             ));
                         }
@@ -2251,6 +2291,13 @@ fn carry<'a>(
                         running = Some(length);
                         Item::Rest(r, Duration::new(length.0, length.1))
                     }
+                };
+                if let Some(run) = run {
+                    item.set_length(|l| *l = run);
+                    running = outside;
+                    after_run = true;
+                }
+                item
                 })
                 .collect()
         })
@@ -2774,9 +2821,10 @@ fn tuplet_groups(
     source: &str,
     line: &StaffLine,
     t: &TupletSyntax,
+    ratio: TupletRatio,
     full: &[Vec<Item<'_>>],
 ) -> Result<Vec<(usize, Range<usize>)>, Diagnostic> {
-    let notes = i64::from(t.ratio.notes);
+    let notes = i64::from(ratio.notes);
     // The items of each bar that is inside, with their lengths.
     let bars: Vec<(usize, Vec<(usize, Duration)>)> = (t.from.0..=t.to.0)
         .map(|b| {
@@ -2803,7 +2851,7 @@ fn tuplet_groups(
     let first = lengths().next();
     let even = lengths().all(|l| Some(l) == first);
     // Three dotted eighths are a triplet, and so are two in the time of a quarter.
-    let of_notes = lengths().count() % t.ratio.notes as usize == 0;
+    let of_notes = lengths().count() % ratio.notes as usize == 0;
     let mut out = Vec::new();
     for (b, items) in &bars {
         let mut total = Time::from_integer(0);
