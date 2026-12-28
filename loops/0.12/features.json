@@ -199,6 +199,17 @@
       ],
       "passes": false,
       "evidence": null
+    },
+    {
+      "id": "F106",
+      "title": "Bug fix: a key that both hands strike at one moment sounds once (Q17)",
+      "fixtures": [
+        "083a",
+        "083b"
+      ],
+      "depends_on": [],
+      "passes": false,
+      "evidence": null
     }
   ]
 }

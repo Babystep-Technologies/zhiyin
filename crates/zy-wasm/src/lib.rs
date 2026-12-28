@@ -407,14 +407,14 @@ mod tests {
     #[test]
     fn each_struck_note_knows_its_words() {
         let words = |w: &[&str]| w.iter().map(|w| w.to_string()).collect::<Vec<_>>();
-        // The same key in both hands at once stays two notes; a tie is one note of two words.
+        // The same key in both hands at once is one note with the words of both (0.12, Q17); a tie is
+        // one note of two words.
         let piano = "part pno piano\npno.rh: C4/2 E~ | E/1\npno.lh: C4/1 | [C3 E3]/1\n";
         assert_eq!(
             struck(piano),
             [
-                (60, words(&["C4/2"])),
+                (60, words(&["C4/2", "C4/1"])),
                 (64, words(&["E~", "E/1"])),
-                (60, words(&["C4/1"])),
                 (48, words(&["[C3 E3]/1"])),
                 (52, words(&["[C3 E3]/1"])),
             ]

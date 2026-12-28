@@ -95,6 +95,7 @@ The spellings were approved with Q1 to Q8.
 | F103 | Bach, Prelude for cello | `081a` | none |
 | F104 | La Cucaracha, for guitar | `082a` | F94 |
 | F105 | `spec/errors.md` has every new code; the playground for 0.12 (D13) | P73 to P80 | F101 to F104 |
+| F106 | Bug fix: a key that both hands strike at one moment sounds once (Q17) | `083a`, `083b` | none |
 
 Each new rule also gets one fixture for each mistake it can catch. Its code and message are written with the feature, in the style of `spec/errors.md`, and shown to Marshall before the feature is closed.
 
@@ -341,6 +342,21 @@ block 25..32 {
 }
 ```
 
+### Bug fixes
+
+Added on 2026-12-28 at Marshall's request ("fix the older loudness mismatch, and also documented as bugfix inside this version"; "approve Q17, finish the bug fix").
+
+| Bug | Since | Now |
+| --- | --- | --- |
+| A key that both hands of a piano strike at one moment was struck twice in both MIDI files: almost twice as loud, and cut off when the first hand let go | 0.5 | It sounds once, as long as the longer note and as loud as the louder one, as D3 has it for two voices. Both notes are printed (F106) |
+
+| Fixture | Source | Sound (start, length) | Score |
+| --- | --- | --- | --- |
+| 083a one key, both hands | piano, `pno.rh: C4/2 C5`, `pno.lh: C4/1` | one C4 0 1; C5 1/2 1/2. In the performance the C4 is 80 loud and 15/16 long | both C4 printed |
+| 083b the other way | piano, `pno.rh: C4/1`, `pno.lh: C4/2 C3` | one C4 0 1; C3 1/2 1/2. In the performance the C4 is 80 loud and 15/16 long | both C4 printed |
+
+A key that one hand strikes while the other already holds it stays as in 0.10: the first to let go ends it.
+
 ### Changed expectations
 
 | What | Before | After |
@@ -350,10 +366,12 @@ block 25..32 {
 | `018-E0208-hidden`, `020-E0208-hidden-length` | "hidden rests arrive in 0.12" | `_` is for a staff with two voices |
 | Core IR invariants 1, 2 and 3 | one voice; written lengths; a bar is full | for each voice; a tuplet's sounding lengths; a free bar has its own length |
 | `tools/oracle.py`, `tools/verify.py` | one voice, no pedal | read all of the above by themselves; three more selftest cases, 22 |
+| `066a`, its MIDI snapshot; `tools/oracle.py` (Q17) | the E4 in bar 13 that both hands strike is struck twice | struck once |
+| `crates/zy-wasm`, unit test `each_struck_note_knows_its_words` (Q17) | one key in both hands is two notes | one note with the words of both |
 | `spec/grammar-and-core-ir.md`, `spec/errors.md` | up to 0.11 | R34 onward, the new codes, A5 replaced (Q3b) |
 
 No other approved score or sound changes.
 
 ## 7. Done means
 
-F92 to F105 pass `./verify` with evidence; the evaluator's findings are fixed or accepted by Marshall; `VERIFY.md` is written; Marshall finds the four scores right, apart from the differences listed, and the performances musical, and approves 0.12 at Gate B in their own words.
+F92 to F106 pass `./verify` with evidence; the evaluator's findings are fixed or accepted by Marshall; `VERIFY.md` is written; Marshall finds the four scores right, apart from the differences listed, and the performances musical, and approves 0.12 at Gate B in their own words.

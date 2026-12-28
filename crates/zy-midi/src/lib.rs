@@ -477,7 +477,7 @@ pub fn notes_of(piece: &Piece, reading: Reading) -> Vec<MidiNote> {
     // everything tied to it, and less what it gives to grace notes after it (contract 0.8, D3).
     let mut ornaments = ornaments.into_iter().peekable();
     let mut out: Vec<MidiNote> = Vec::new();
-    // Where each key that two voices may both strike is in `out`, by its staff and start.
+    // Where each key that two voices or both hands may strike is in `out`, by its part and start.
     let mut struck: BTreeMap<(usize, i64, u8), usize> = BTreeMap::new();
     for (index, note) in notes.into_iter().enumerate() {
         let first = out.len();
@@ -491,12 +491,12 @@ pub fn notes_of(piece: &Piece, reading: Reading) -> Vec<MidiNote> {
                 note.velocity = performed_loudness(note.velocity, note.key, under[index]);
             }
         }
-        if let Some(staff) = shared[index] {
+        if let Some(part) = shared[index] {
             for note in out.split_off(first) {
-                match struck.get(&(staff, note.start, note.key)) {
+                match struck.get(&(part, note.start, note.key)) {
                     Some(&at) => out[at] = together(&out[at], note),
                     None => {
-                        struck.insert((staff, note.start, note.key), out.len());
+                        struck.insert((part, note.start, note.key), out.len());
                         out.push(note);
                     }
                 }
@@ -506,8 +506,8 @@ pub fn notes_of(piece: &Piece, reading: Reading) -> Vec<MidiNote> {
     out
 }
 
-/// The one sound of a key that both voices of a staff strike at one moment: as long as the longer
-/// note, and as loud as the louder one (contract 0.12, D3).
+/// The one sound of a key that both voices of a staff, or both hands of a pianist, strike at one
+/// moment: as long as the longer note, and as loud as the louder one (contract 0.12, D3, Q17).
 fn together(one: &MidiNote, other: MidiNote) -> MidiNote {
     MidiNote {
         length: one.length.max(other.length),
@@ -602,7 +602,7 @@ struct Struck {
     ornaments: Vec<(usize, Ornament)>,
     /// For each note, whether it is of a left hand that stays under the melody.
     under: Vec<bool>,
-    /// For each note, its staff, counted through the piece, if that has two voices.
+    /// For each note, its part, counted through the piece, if that has several voices or staves.
     shared: Vec<Option<usize>>,
 }
 
@@ -631,13 +631,12 @@ fn struck_notes(piece: &Piece, reading: Reading) -> Struck {
     let mut ornaments = Vec::new();
     let mut under = Vec::new();
     let mut shared = Vec::new();
-    let mut staff_no = 0;
     // Notes that end early (contract 0.9, D2, D8): the index into `out`, why, and how long the last
     // written piece sounds, which is the part that is shortened (D3).
     let mut early: Vec<(usize, Early, i64)> = Vec::new();
     for (i, part) in piece.parts.iter().enumerate() {
+        let several = part.staves.iter().map(|s| s.voices.len()).sum::<usize>() > 1;
         for (si, staff) in part.staves.iter().enumerate() {
-            staff_no += 1;
             for voice in &staff.voices {
                 let slurred = slurred(&staff.slurs, &voice.events);
                 // True while a tie holds a note with a tenuto.
@@ -809,7 +808,7 @@ fn struck_notes(piece: &Piece, reading: Reading) -> Struck {
                     let softer =
                         reading == Reading::Performed && under_the_melody(part, si, event.at.time);
                     under.resize(out.len(), softer);
-                    shared.resize(out.len(), (staff.voices.len() > 1).then_some(staff_no));
+                    shared.resize(out.len(), several.then_some(i));
                     open = next_open;
                     // In a free bar there may be nothing between its end and the next note (contract
                     // 0.12, D6).

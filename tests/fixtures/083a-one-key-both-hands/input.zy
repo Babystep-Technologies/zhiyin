@@ -1,0 +1,4 @@
+part pno piano
+
+pno.rh: C4/2 C5
+pno.lh: C4/1

@@ -1444,7 +1444,7 @@ def notes_from_midi(mid: Path, loudness: bool = False) -> list[dict]:
             if msg.type == "track_name":
                 name = msg.name
             elif msg.type == "note_on" and msg.velocity > 0:
-                # Both hands may strike one key together: then the first struck is the first to end.
+                # One hand may strike a key that the other holds: then the first struck is the first to end.
                 open_notes.setdefault(msg.note, []).append((now, msg.velocity))
             elif msg.type in ("note_off", "note_on"):
                 start, velocity = open_notes[msg.note].pop(0)
@@ -1478,13 +1478,19 @@ def heard(start: Fraction, length: Fraction) -> dict:
 def first_ends_first(notes: list[dict]) -> list[dict]:
     """What a MIDI file can say of a key that one voice or hand strikes while the other holds it: which
     start and which end belong together it does not say, so the first struck is the first to end, as
-    `notes_from_midi` reads it. Each note has a `staff`, `start`, `length` and `key`."""
+    `notes_from_midi` reads it. A key that both hands strike at one moment sounds once, as long as the
+    longer note and as loud as the louder one (0.12, Q17). Each note has a `staff` (its part), `start`,
+    `length` and `key`."""
     out: list[dict] = []
     by_key: dict[tuple, list[dict]] = {}
     for n in notes:
         by_key.setdefault((n["staff"], n["key"]), []).append(n)
     for same in by_key.values():
-        same.sort(key=lambda n: n["start"])
+        once: dict[Fraction, dict] = {}
+        for n in same:
+            other = once.setdefault(n["start"], n)
+            once[n["start"]] = {**other, **{k: max(other[k], n[k]) for k in ("length", "loudness") if k in n}}
+        same = sorted(once.values(), key=lambda n: n["start"])
         ends = sorted(n["start"] + n["length"] for n in same)
         out += [{**n, "length": end - n["start"]} for n, end in zip(same, ends)]
     return out

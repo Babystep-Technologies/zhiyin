@@ -1,0 +1,5 @@
+# Contract 0.12, section 6, 083b-the-other-way.
+# staff   bar  start  length  pitch   (what each hand plays; one key struck by both at one moment sounds once)
+pno.rh 1 0 1 C4
+pno.lh 1 0 1/2 C4
+pno.lh 1 1/2 1/2 C3

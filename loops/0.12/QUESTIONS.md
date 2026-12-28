@@ -144,4 +144,4 @@ It needs four protected changes:
 
 Tried with a copy of the oracle outside the repo: all 349 fixtures with notes agree, and so do the random piano pieces whose hands share a few keys, where the present version often disagrees.
 
-**Answer:** (waiting for Marshall)
+**Answer:** the recommendation (Marshall, 2026-12-28: "approve Q17, finish the bug fix"). One unit test of `zy-wasm`, `each_struck_note_knows_its_words`, said that such a key stays two notes, and was missing from the list above; it now expects one note with the words of both hands ("approve the unit test change, finish the bug fix").

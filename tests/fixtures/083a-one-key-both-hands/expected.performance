@@ -1,0 +1,5 @@
+# Contract 0.12, section 6, 083a-one-key-both-hands.
+# staff bar start length pitch loudness, for each hand; in performance.mid the C4 at 0 is one note, 15/16 long and 80 loud
+pno.rh 1 0 7/16 C4 80
+pno.rh 1 1/2 7/16 C5 86
+pno.lh 1 0 15/16 C4 72
