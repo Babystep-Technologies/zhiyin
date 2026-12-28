@@ -180,7 +180,7 @@ The test also found a real mistake, which needs no approval and is part of F102:
 
 **Answer:** the recommendation (Marshall, 2026-12-28: "approve Q19, finish F102").
 
-## Q20 · 2026-12-28 · A romantic style for the performance (draft, not approved)
+## Q20 · 2026-12-28 · A romantic style for the performance
 
 Marshall on the Nocturne: "when it goes from `p` to `f`, the change in volume is too drastic, almost feel like a volume jump, how can we make the transition smoother and human like?", and on the cadenza of bar 33: "this sounds very mechanical, I want the crescendals to sound lighters and more dynamic, light like a feather, that matches the romantic style of chopin". Of two ways, writing hairpins into this piece (A) or teaching the performance (B), Marshall chose B.
 
@@ -198,3 +198,40 @@ Marshall on the Nocturne: "when it goes from `p` to `f`, the change in volume is
 - **c. Sudden drops, `f` to `p`?** Recommendation: leave them. In this piece they fall where a new phrase starts.
 
 The numbers in both rules are first guesses for the ear, not from a published source. They become exact in the contract after Marshall has heard the trial.
+
+**Answer:** the recommendations: in 0.12 as F107, only with the line `style romantic`, and sudden drops stay as they are (Marshall, 2026-12-28: "approve Q20 with your recommendations"). The exact text for the contract is Q21.
+
+## Q21 · 2026-12-28 · The exact text of `style romantic` for the contract (waits for approval)
+
+**D14, the header line.** `style romantic`, once, before the music. It changes only the performance: the score and `score.mid` are the same with and without it, and nothing is printed. Without it every performance stays as it is. Any other value is E0119, a second line is E0203, one after the music starts is E0201, and `style` cannot name a chord (E0118), as for `ornaments` and `final-rit`. It stays usable as the name of a part. In the Core IR, `Piece` gains `style`, left out of the JSON when there is none.
+
+**D15, leading in.** It works on each staff, on the written loudness, before marks, slurs and the rules of 0.10 are added.
+
+- It happens where a dynamic is two words or more louder than the dynamic in force before it (`p` to `mf`, `mp` to `f`). *R* is the difference in loudness.
+- It lasts half of the bar that ends there, or half of the bar the dynamic stands in when that is inside a bar. It starts no earlier than the dynamic before it, or the end of the hairpin before it.
+- A note at the share *x* of that stretch (0 at its start, 1 at the new dynamic) is louder by 0.85 · *R* · *x*, rounded down.
+- A hairpin that ends at the new dynamic and is at least as long as the stretch is the writer's own way, and the rule does nothing. A shorter one is replaced by the stretch.
+- **Left hand of a piano:** where both hands get the same dynamic at that moment, the left hand goes toward 8 less, so *R* is 8 smaller. To the end of the bar in which the new dynamic starts it plays 16 softer than written, where the rule of 0.10 has 8. Where that rule steps aside, this does too.
+
+**D16, a cadenza.** It works on small notes in a free bar, eight or more in a row on one staff. *d* is the dynamic in force at the first of them. The **top** is where the last `cresc` among them ends; without one it is halfway.
+
+- **Loudness.** It goes evenly from 0.68 · *d* at the first note to 0.96 · *d* at the top and to 0.5 · *d* at the end, rounded down, in place of the dynamics and hairpins written there. Of each four notes of a sixteenth or shorter, counted from the first, the second and fourth are 12 softer and the third 7 softer. Marks still add. High notes are not made louder (0.10, D7). Nothing goes below 30.
+- **Tempo.** Up to the end of the small notes, or to the first `rit` in them, the speed is 1 + 0.8 · sin²(90° · *u*) times what it was, where *u* goes evenly from 0 at the first note to 1 at the top and back to 0. The MIDI file has one tempo for each thirty-second note, from the middle of it. The free bar gets shorter by this. With a written `tempo`, `accel`, `a-tempo` or fermata before that point the tempo is the writer's, and only the loudness changes.
+
+**F107**, after F102: D14 to D16. All fixtures begin with `style romantic` and `tempo 60`, unless they say otherwise.
+
+| Fixture | Source | Loudness in the performance |
+| --- | --- | --- |
+| 084a leading in | `melody: p C4/8 C C C C C C C \| f C/1` | 52 52 52 52 52 61 70 80 \| 96 |
+| 084b both hands | piano, `pno.rh: p C4/8 C C C C C C C \| f C/1`, `pno.lh: p C3/8 C C C C C C C \| f C/1` | right as 084a; left 38 38 38 38 38 45 53 60 \| 74 |
+| 084c a long hairpin | `melody: p cresc { C4/8 C C C C C C C } \| f C/1` | 52 57 63 68 74 79 85 90 \| 96, as without the line |
+| 084d a short hairpin | `melody: p C4/8 C C C C C C cresc { C } \| f C/1` | as 084a |
+| 084e one word | `melody: mf C4/4 C C C \| f C/1` | 80 80 80 80 \| 96 |
+| 084f a cadenza | `block 1 free { melody: ff small { cresc { C4/16 C C C C C C C } dim { C C C C C C C C } } }` | 76 68 77 75 91 83 92 91 107 89 87 76 81 63 61 50; notes 1, 5, 9 and 13 start at 0, 0.883, 1.491 and 2.098 s, and the bar ends at 2.981 s |
+| 084g without the line | 084f without `style romantic` | as in 0.11 rules; the bar lasts 4 s |
+
+One fixture for each mistake: `084-E0119`, `084-E0203`, `084-E0201`, `084-E0118`.
+
+**What changes beside new files:** `080a`: `style romantic` is the second line of its `input.zy`, and its `ir` snapshot gains the style; its score, `score.mid` and other expected files stay. `tools/oracle.py` works D15 and D16 out by itself. `spec/grammar-and-core-ir.md` gains R45, and `spec/errors.md` the new values. Section 7 says F92 to F107. No other approved score or sound changes.
+
+**Differences from the trial Marshall heard:** small ones. The top of the cadenza is where the hairpin ends, a sixteenth or two earlier, and the left hand comes in a little less loud. Marshall hears the finished piece before F107 is closed.
