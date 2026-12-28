@@ -1,0 +1,4 @@
+time 6/8
+part pno piano
+pno.rh: tuplet 2:3 { E5/8 D } C/4.
+pno.lh: C3/8 E G C G E

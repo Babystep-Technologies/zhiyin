@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0405",
+    "severity": "error",
+    "line": 1,
+    "column": 37,
+    "message": "this tuplet needs a 16th note more",
+    "help": "add a note, or a rest such as `r/16`"
+  }
+]

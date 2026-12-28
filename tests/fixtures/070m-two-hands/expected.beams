@@ -1,0 +1,3 @@
+# staff bar beams: brackets hold the notes under one beam (contract 0.12, D1)
+pno.rh 1 [E D] C
+pno.lh 1 [C E G] [C G E]

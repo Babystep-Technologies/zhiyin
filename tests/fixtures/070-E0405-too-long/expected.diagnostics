@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0405",
+    "severity": "error",
+    "line": 1,
+    "column": 30,
+    "message": "this triplet is an eighth note too long",
+    "help": "it should last as long as 3 `/8` notes"
+  }
+]

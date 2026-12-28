@@ -13,6 +13,8 @@ None of these checks use zhiyin's own code to read the outputs:
                 lists its notes and expected.performance-tempo when they start, in seconds;
                 every beam is worked out here from the printed notes by the rules of contract 0.11,
                 and expected.beams lists which notes are under one;
+                every tuplet is read here from the printed lengths, by the rules of contract 0.12, and
+                expected.tuplets lists them;
                 every part ends with a final barline and has no other;
                 a guitar, and nothing else, has a treble clef with an 8 below
   6. diagnostics diagnostics.json must equal expected.diagnostics (error fixtures)
@@ -38,6 +40,18 @@ ROOT = Path(__file__).resolve().parent.parent
 XSD = ROOT / "tests" / "schema" / "musicxml-4.0" / "musicxml.xsd"
 TICKS_PER_WHOLE = 3840
 STEPS = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
+
+
+def on_tick(at: Fraction) -> Fraction:
+    """The whole MIDI tick a place falls on, rounded down. Only some tuplets are between two ticks
+    (contract 0.12, D1)."""
+    return Fraction(math.floor(at * TICKS_PER_WHOLE), TICKS_PER_WHOLE)
+
+
+def exact(at) -> Fraction:
+    """A place or length of music21 in whole notes, which it gives in quarter notes and sometimes as
+    a float. No tuplet of contract 0.12 has a larger number below the line."""
+    return Fraction(at).limit_denominator(20_000) / 4
 
 
 def result(layer: str, ok: bool, detail: str = "") -> dict:
@@ -157,7 +171,7 @@ def notes_from_musicxml(xml: Path, modern: bool = False, performed: bool = False
         for n in part.flatten().notes:
             if isinstance(n, music21.harmony.Harmony):
                 continue  # a printed chord name (0.6) is read by check_names, and is not a note
-            where = (n.measureNumber, Fraction(n.getOffsetInHierarchy(part)) / 4, Fraction(n.quarterLength) / 4)
+            where = (n.measureNumber, exact(n.getOffsetInHierarchy(part)), exact(n.quarterLength))
             for single in (n.notes if n.isChord else [n]):
                 single.editorial.written_at = where[1]
                 notes.append((single, where))
@@ -572,7 +586,8 @@ def early(length: Fraction, touch: set[str], tempos: list, end: Fraction) -> Fra
     1/8 of a second before `end`, with every tempo and hold on the way. The gap after a plain note in
     a performance is as large (contract 0.10, D6). In whole MIDI
     ticks, and at least one of them is kept."""
-    ticks = int(length * TICKS_PER_WHOLE)
+    ticks = int((on_tick(end) - on_tick(end - length)) * TICKS_PER_WHOLE)
+    end = on_tick(end)
     if ticks <= 0:
         return Fraction(0)
     if "staccato" in touch and "under" not in touch:
@@ -615,7 +630,7 @@ def play_ornaments(rows: list[dict], tempos: list, bars: list[tuple[Fraction, in
             continue
         # An ornament goes on at its usual speed while the others wait (contract 0.9, D12): it is
         # worked out as if the holds were written out, and then put back on the page's time.
-        first, last = row["start"], row["start"] + row["length"]
+        first, last = on_tick(row["start"]), on_tick(row["start"] + row["length"])
         ticks = int((written_out(tempos, last) - written_out(tempos, first)) * TICKS_PER_WHOLE)
         tempo = tempo_at(tempos, first, held=False)
         main = midi_of(*row["pitch"])
@@ -747,7 +762,7 @@ def performed_tempos(xml: Path, final_rit: bool = False) -> Tempos:
     `final-rit on` in the file (D16), a piece of two bars or more slows down over the bar before the last
     one, and stays there, unless the page says how it ends."""
     written = tempos_of(xml)
-    starts = note_starts(xml)
+    starts = {on_tick(at) for at in note_starts(xml)}  # a MIDI file changes its tempo on a tick
     bars = [at for at, _ in bar_starts(xml)] + [score_end(xml)]
     pieces: dict[Fraction, tuple] = {}
     back: dict[Fraction, tuple] = {}
@@ -851,7 +866,7 @@ def holds_of(xml: Path, tempos: Tempos) -> list[tuple[Fraction, Fraction, Fracti
                     longest = max(longest, pos)
                     group = graces.pop(hand, [])
                     # One without a slash is an appoggiatura, and sounds its written length.
-                    later[hand] = group[0][1] if len(group) == 1 and not group[0][0] else Fraction(0)
+                    later[hand] = on_tick(group[0][1] * in_time(child)) if len(group) == 1 and not group[0][0] else Fraction(0)
                 start = Fraction(onset, 4 * divisions)
                 end = start + Fraction(int(child.findtext("duration")), 4 * divisions)
                 if child.find("notations/fermata") is not None:
@@ -974,14 +989,23 @@ def printed_graces(xml: Path) -> dict[str, list[tuple[bool, Fraction]]]:
     out: dict[str, list[tuple[bool, Fraction]]] = {}
     for part in ET.parse(xml).getroot().iter("part"):
         multi = part.find(".//staves") is not None
+        waiting: dict[str, list[tuple[bool, Fraction]]] = {}
         for note in part.iter("note"):
-            if note.find("grace") is None:
-                continue
             name = part.get("id")
             if multi:
                 name += ".rh" if (note.findtext("staff") or "1") == "1" else ".lh"
-            out.setdefault(name, []).append(printed_grace(note))
+            if note.find("grace") is not None:
+                waiting.setdefault(name, []).append(printed_grace(note))
+            elif note.find("chord") is None:
+                out.setdefault(name, []).extend((slash, on_tick(length * in_time(note))) for slash, length in waiting.pop(name, []))
     return out
+
+
+def in_time(note) -> Fraction:
+    """What a tuplet makes of the printed lengths in it (contract 0.12, D1): 2/3 in a triplet. A grace
+    note has no such sign; it goes with its note."""
+    ratio = note.find("time-modification")
+    return Fraction(int(ratio.findtext("normal-notes")), int(ratio.findtext("actual-notes"))) if ratio is not None else Fraction(1)
 
 
 def printed_grace(note) -> tuple[bool, Fraction]:
@@ -1039,17 +1063,20 @@ def time_graces(notes: list, tempos: list, printed: list, modern: bool, rests: l
             before = modern and not long and (last_note is not None or last_rest is not None)
             lender = []  # the notes of the event before, as indexes into `out`
             if before and (last_note is None or (last_rest is not None and last_rest["start"] > last_note)):
-                source, before_bar = last_rest["length"], last_rest["bar"]
+                since, before_bar = last_rest["start"], last_rest["bar"]
+                source = on_tick(since + last_rest["length"]) - on_tick(since)
             elif before:
                 lender = [k for k, w in enumerate(written) if w == last_note]
-                before_bar, _, source = out[lender[0]][1]
+                before_bar, since, source = out[lender[0]][1]
                 # A tied note is one event: all its pieces lend.
                 k = lender[0]
                 while len(lender) == 1 and out[k][0].tie is not None and out[k][0].tie.type in ("stop", "continue"):
                     k -= 1
+                    since = out[k][1][1]
                     source += out[k][1][2]
+                source = on_tick(since + source) - on_tick(since)
             else:
-                source = length
+                source = on_tick(start + length) - on_tick(start)
             first = int(source * TICKS_PER_WHOLE)
             # Before the beat the old tempo still holds, on the beat a new one that starts there.
             tempo = tempo_at(tempos, start, ends=bool(before))
@@ -1059,7 +1086,7 @@ def time_graces(notes: list, tempos: list, printed: list, modern: bool, rests: l
             if before and each == 0:
                 # No time to borrow: on the beat, from the main note (contract 0.7, section 8, Q13).
                 before = False
-                first = int(length * TICKS_PER_WHOLE)
+                first = int((on_tick(start + length) - on_tick(start)) * TICKS_PER_WHOLE)
                 each = min(int(tempo_at(tempos, start) * ticks_per_quarter / 960), (first // 2) // len(waiting))
             step = group[0][1] if long else Fraction(each, TICKS_PER_WHOLE)
             if before:
@@ -1111,8 +1138,8 @@ def rests_from_musicxml(xml: Path) -> list[dict]:
             rows.append({
                 "staff": staff,
                 "bar": r.measureNumber,
-                "start": Fraction(r.getOffsetInHierarchy(part)) / 4,
-                "length": Fraction(r.quarterLength) / 4,
+                "start": exact(r.getOffsetInHierarchy(part)),
+                "length": exact(r.quarterLength),
                 "style": styles[i] if i < len(styles) else "?",
             })
     return rows
@@ -1173,6 +1200,12 @@ def score_end(xml: Path) -> Fraction:
     return Fraction(score.highestTime) / 4
 
 
+def heard(start: Fraction, length: Fraction) -> dict:
+    """Where the MIDI file has what lasts from one place to another: both ends on a whole tick, so
+    that no gap or overlap comes of the rounding (contract 0.12, D1)."""
+    return {"start": on_tick(start), "length": on_tick(start + length) - on_tick(start)}
+
+
 def check_reader(fixture: Path, out: Path) -> dict:
     expected_path = fixture / "expected.notes"
     rests_path = fixture / "expected.rests"
@@ -1225,7 +1258,7 @@ def check_reader(fixture: Path, out: Path) -> dict:
 
     midi = notes_from_midi(mid)
     exp_midi = sorted(
-        ({"staff": part_of(e["staff"]), "start": e["start"], "length": e["length"], "key": midi_of(*e["pitch"])} for e in expected),
+        ({"staff": part_of(e["staff"]), "key": midi_of(*e["pitch"])} | heard(e["start"], e["length"]) for e in expected),
         key=lambda r: (r["staff"], r["start"], r["key"]),
     )
     if midi != exp_midi:
@@ -1246,7 +1279,7 @@ def check_reader(fixture: Path, out: Path) -> dict:
         # The sound has one track per part, so for a staff of a two-staff part, first take away
         # the notes the other staff of that part is expected to play (contract 0.5, D3).
         as_heard = lambda n: (n["start"], n["length"], n["key"])
-        others = Counter((e["start"], e["length"], midi_of(*e["pitch"])) for e in expected if part_of(e["staff"]) == part_of(staff) and e["staff"] != staff)
+        others = Counter((*heard(e["start"], e["length"]).values(), midi_of(*e["pitch"])) for e in expected if part_of(e["staff"]) == part_of(staff) and e["staff"] != staff)
         pools[staff] = []
         for n in midi:
             if n["staff"] == part_of(staff):
@@ -1260,7 +1293,7 @@ def check_reader(fixture: Path, out: Path) -> dict:
         borrowed = [g["start"] for g in got if g.get("before_beat") and g["staff"] == r["staff"] and r["start"] < g["start"] < r["start"] + r["length"]]
         silent_until = min(borrowed, default=r["start"] + r["length"])
         for n in pool:
-            if n["start"] < silent_until and r["start"] < n["start"] + n["length"]:
+            if n["start"] < on_tick(silent_until) and on_tick(r["start"]) < n["start"] + n["length"]:
                 problems.append(f"MIDI note {n['key']} sounds at {n['start']} inside the rest {fmt_rest(r)}")
 
     return result("5-reader", not problems, "\n".join(problems[:10]))
@@ -1295,7 +1328,7 @@ def check_performance(fixture: Path, out: Path) -> dict:
             problems.append("expected.performance is not what the score gives by the rules")
     show = lambda r: " ".join(map(str, r)) if r else "nothing"
     for what, wanted in lists:
-        want = sorted((part_of(staff), start, length, key, v) for staff, _, start, length, key, v in wanted)
+        want = sorted((part_of(staff), *heard(start, length).values(), key, v) for staff, _, start, length, key, v in wanted)
         for i in range(max(len(want), len(sound))):
             e, g = (r[i] if i < len(r) else None for r in (want, sound))
             if e != g:
@@ -1303,7 +1336,7 @@ def check_performance(fixture: Path, out: Path) -> dict:
                 break
     # The seconds, wherever a note starts and at every barline, to a thousandth (D9).
     played, wanted = tempos_of_midi(mid), performed_tempos(xml, has_final_rit(fixture))
-    for at in sorted(note_starts(xml) | {start for start, _ in bar_starts(xml)} | {score_end(xml)}):
+    for at in sorted({on_tick(at) for at in note_starts(xml)} | {start for start, _ in bar_starts(xml)} | {score_end(xml)}):
         want, got = seconds_at(wanted, at), seconds_at(played, at)
         if abs(want - got) > 0.001:
             problems.append(f"performance.mid: {at} is at {got:.4f} s, by the rules at {want:.4f} s")
@@ -1436,7 +1469,7 @@ def check_loudness(fixture: Path, out: Path) -> dict:
     problems = []
     score = [(g["staff"], g["bar"], g["start"], g.get("key", midi_of(*g["pitch"])), g["loudness"]) for g in notes_from_musicxml(xml, modern_ornaments(fixture))]
     sound = sorted((n["staff"], n["start"], n["key"], n["loudness"]) for n in midi)
-    both = [("score", sorted(expected), sorted(score)), ("MIDI file", sorted((part_of(s), start, key, v) for s, _, start, key, v in expected), sound)]
+    both = [("score", sorted(expected), sorted(score)), ("MIDI file", sorted((part_of(s), on_tick(start), key, v) for s, _, start, key, v in expected), sound)]
     for what, want, got in both:
         for i in range(max(len(want), len(got))):
             e, g = (rows[i] if i < len(rows) else None for rows in (want, got))
@@ -1554,6 +1587,9 @@ def joined(a: dict, b: dict, bar: list[dict], beats: int, unit: int) -> bool:
     """Whether a beam goes from one note of a bar to the next one."""
     if not (a["lines"] and b["lines"]):
         return False
+    # A tuplet has a beam of its own (contract 0.12, D1).
+    if a["tuplet"] is not None or b["tuplet"] is not None:
+        return a["tuplet"] == b["tuplet"]
     one, two = beat_of(a["at"], beats, unit), beat_of(b["at"], beats, unit)
     if one[0] == two[0]:
         return True
@@ -1562,7 +1598,7 @@ def joined(a: dict, b: dict, bar: list[dict], beats: int, unit: int) -> bool:
         return False
     for number, start, length in (one, two):
         inside = [x for x in bar if start <= x["at"] < start + length]
-        if any(x["length"] < Fraction(1, 8) or x["dotted"] for x in inside):
+        if any(x["length"] < Fraction(1, 8) or x["dotted"] or x["tuplet"] is not None for x in inside):
             return False
         # In 3/4 only a beat of two eighths joins, so that the bar does not look like 6/8.
         if (beats, unit) == (3, 4) and [(x["length"], bool(x["lines"])) for x in inside] != [(Fraction(1, 8), True)] * 2:
@@ -1608,6 +1644,7 @@ def check_beams(fixture: Path, out: Path) -> dict:
             for number in range(1, len(names) + 1):
                 staff = part.get("id") + ("" if len(names) == 1 else ".rh" if number == 1 else ".lh")
                 place, at, bar, graces = f"{staff} bar {measure.get('number')}", Fraction(0), [], [[]]
+                tuplet, count = None, 0
                 for note in measure.findall("note"):
                     if int(note.findtext("staff") or 1) != number:
                         continue
@@ -1623,7 +1660,11 @@ def check_beams(fixture: Path, out: Path) -> dict:
                         continue
                     graces.append([])
                     length = Fraction(int(note.findtext("duration")), 4 * divisions)
-                    bar.append({"at": at, "length": length, "lines": lines_here, "dotted": note.find("dot") is not None, "got": got, "name": name})
+                    ends = {t.get("type") for t in note.findall("notations/tuplet")}
+                    if "start" in ends:
+                        tuplet, count = count, count + 1
+                    bar.append({"at": at, "length": length, "lines": lines_here, "dotted": note.find("dot") is not None, "got": got, "name": name, "tuplet": tuplet})
+                    tuplet = None if "stop" in ends else tuplet
                     at += length
                 runs: list[list[dict]] = []
                 for i, note in enumerate(bar):
@@ -1642,6 +1683,76 @@ def check_beams(fixture: Path, out: Path) -> dict:
         if sorted(expected) != sorted(lines):
             problems.append(f"expected.beams has {'; '.join(expected)}\nthe score's notes give {'; '.join(lines)}")
     return result("5-beams", not problems, "\n".join(problems[:10]))
+
+
+def check_tuplets(fixture: Path, out: Path) -> dict:
+    """Every tuplet of the score, read from its printed notes and rests by the rules of contract 0.12
+    (D1): each printed length times the ratio is the time it takes; a group lies in one bar, takes all
+    of its notes' time and has one ratio; it is full, a multiple of as many notes as its number says
+    of its shortest length; and it has a bracket, unless one beam joins all of it. expected.tuplets,
+    needed when there is one, has `staff bar start length notes:time number sign`, the sign being
+    `beam` or `bracket`."""
+    xml, path = out / "score.musicxml", fixture / "expected.tuplets"
+    if not xml.exists():
+        return result("5-tuplets", not path.exists(), "expected.tuplets exists but there is no score" if path.exists() else "")
+    base = {"whole": 1, "half": 2, "quarter": 4, "eighth": 8, "16th": 16, "32nd": 32, "64th": 64}
+    problems, lines = [], []
+    starts = {number: start for start, number in bar_starts(xml)}
+    for part in ET.parse(xml).getroot().iter("part"):
+        divisions, names = 1, staff_names_of(part)
+        for measure in part.findall("measure"):
+            divisions, number = int(measure.findtext("attributes/divisions") or divisions), int(measure.get("number"))
+            for hand in range(1, len(names) + 1):
+                staff = part.get("id") + ("" if len(names) == 1 else ".rh" if hand == 1 else ".lh")
+                place, at, group = f"{staff} bar {number}", starts[number], None
+                for note in measure.findall("note"):
+                    if int(note.findtext("staff") or 1) != hand:
+                        continue
+                    ratio, signs = in_time(note), note.findall("notations/tuplet")
+                    if note.find("grace") is not None:
+                        problems += [f"{place}: a grace note with the sign of a tuplet"] if signs or ratio != 1 else []
+                        continue
+                    lasts = Fraction(int(note.findtext("duration")), 4 * divisions)
+                    if note.find("type") is not None:
+                        printed = Fraction(1, base[note.findtext("type")]) * (2 - Fraction(1, 2 ** len(note.findall("dot"))))
+                        if printed * ratio != lasts:
+                            problems.append(f"{place}: a note printed as {printed} in a tuplet of {ratio} takes {lasts}")
+                    if note.find("chord") is not None:
+                        problems += [f"{place}: a tuplet's sign on a later note of a chord"] if signs else []
+                        continue
+                    if any(s.get("type") == "start" for s in signs):
+                        problems += [f"{place}: a tuplet inside another"] if group else []
+                        sign = next(s for s in signs if s.get("type") == "start")
+                        group = {"from": at, "ratio": ratio, "said": (note.findtext("time-modification/actual-notes"), note.findtext("time-modification/normal-notes")), "sign": sign, "notes": []}
+                    if (group["ratio"] if group else 1) != ratio:
+                        problems.append(f"{place}: a note at {at} has the ratio {ratio}, its tuplet {group['ratio'] if group else 'none'}")
+                    at += lasts
+                    if group is None:
+                        continue
+                    group["notes"].append((base.get(note.findtext("type"), 1), lasts, note))
+                    if any(s.get("type") == "stop" for s in signs):
+                        notes, time = group["said"]
+                        shortest = Fraction(1, max(b for b, _, _ in group["notes"]))
+                        full = shortest * group["ratio"] * int(notes)
+                        if (at - group["from"]) % full != 0:
+                            problems.append(f"{place}: the tuplet at {group['from']} is not filled")
+                        first_beams = [n.findtext("beam[@number='1']") for _, _, n in group["notes"]]
+                        one_beam = len(first_beams) > 1 and first_beams == ["begin"] + ["continue"] * (len(first_beams) - 2) + ["end"]
+                        bracket, shows = group["sign"].get("bracket"), group["sign"].get("show-number")
+                        if bracket != ("no" if one_beam else "yes"):
+                            problems.append(f"{place}: the tuplet at {group['from']} has bracket={bracket}, with the beams {first_beams}")
+                        shown = {"actual": notes, "both": f"{notes}:{time}"}.get(shows, "none")
+                        lines.append(f"{staff} {number} {group['from']} {at - group['from']} {notes}:{time} {shown} {'bracket' if bracket == 'yes' else 'beam'}")
+                        group = None
+                if group is not None:
+                    problems.append(f"{place}: the tuplet at {group['from']} does not end in its bar")
+    if path.exists():
+        expected = [l.strip() for l in path.read_text().splitlines() if l.strip() and not l.startswith("#")]
+        if sorted(expected) != sorted(lines):
+            problems.append(f"expected.tuplets has {'; '.join(expected)}\nthe score has {'; '.join(lines) or 'nothing'}")
+    elif lines:
+        problems.append("the score has tuplets but expected.tuplets is missing")
+    return result("5-tuplets", not problems, "\n".join(problems[:10]))
 
 
 def check_final_barline(out: Path) -> dict:
@@ -1710,6 +1821,7 @@ def main() -> int:
     results.append(check_directions(fixture, out))
     results.append(check_tempo(fixture, out))
     results.append(check_beams(fixture, out))
+    results.append(check_tuplets(fixture, out))
     results.append(check_final_barline(out))
     results.append(check_diagnostics(fixture, out))
     if render:

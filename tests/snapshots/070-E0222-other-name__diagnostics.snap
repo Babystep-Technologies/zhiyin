@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0222",
+    "severity": "error",
+    "line": 1,
+    "column": 9,
+    "message": "`quintuplet` is written `tuplet 5:4`",
+    "help": "such as `tuplet 5:4 { C5/16 D E F G }`"
+  }
+]

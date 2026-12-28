@@ -1,0 +1,13 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0222",
+    "severity": "error",
+    "line": 1,
+    "column": 16,
+    "message": "the numbers of a tuplet go from 2 to 64"
+  }
+]

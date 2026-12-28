@@ -9,7 +9,7 @@ use crate::Diagnostic;
 use std::collections::HashSet;
 use zy_ir::{
     Duration, Finger, HairpinKind, Key, Letter, Level, Mark, Metronome, Mode, OrnamentStyle, Place,
-    Sign, Span, Time, TimeSig,
+    Sign, Span, Time, TimeSig, TupletRatio,
 };
 
 /// An ornament as written, `!prall`: which one, and where its `!` is.
@@ -325,6 +325,19 @@ impl Bend {
     }
 }
 
+/// `triplet { … }` or `tuplet 5:4 { … }` as written (contract 0.12, D1).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TupletSyntax {
+    pub ratio: TupletRatio,
+    /// `triplet` or `tuplet`.
+    pub word: &'static str,
+    /// As in `HairpinSyntax`.
+    pub from: (usize, usize),
+    pub to: (usize, usize),
+    /// The `}`.
+    pub close: Span,
+}
+
 /// A `(` or `)` as written (contract 0.9, D7).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ParenSyntax {
@@ -368,6 +381,8 @@ pub struct StaffLine {
     pub tempos: Vec<NewTempoSyntax>,
     /// Every `rit` and `accel`, in order.
     pub bends: Vec<BendSyntax>,
+    /// Every tuplet, in order.
+    pub tuplets: Vec<TupletSyntax>,
 }
 
 /// `block [range] { staff lines }`.
@@ -1471,6 +1486,22 @@ fn parse_chord(
                 }
                 braces += 1;
             }
+            // E0222: `[C4 triplet { E4 }]/8`.
+            Tok::Name(_) | Tok::Other(_)
+                if tuplet_word(text_of(source, *sp)).is_some()
+                    && toks[j + 1..]
+                        .iter()
+                        .find(|(t, _)| !matches!(t, Tok::Int(_) | Tok::Colon))
+                        .is_some_and(|(t, _)| *t == Tok::LBrace) =>
+            {
+                let message = format!("`{}` goes around the chord", text_of(source, *sp));
+                let help = "such as `triplet { [C4 E4]/8 D4 E4 }`";
+                diags.push(err(source, "E0222", *sp, &message, Some(help)));
+                while toks[j].0 != Tok::LBrace {
+                    j += 1;
+                }
+                braces += 1;
+            }
             Tok::RBrace if braces > 0 => braces -= 1,
             // E0221: `[C4 tempo 60 E4]/1`.
             Tok::Name(word) if word == "tempo" => {
@@ -1814,6 +1845,7 @@ fn staff_line(
         slurs: Vec::new(),
         tempos: Vec::new(),
         bends: Vec::new(),
+        tuplets: Vec::new(),
     };
     // Where each token would go, with the number of errors before it was read: a place whose
     // token gave an error holds a note that could not be read (see `grace_places`), unless the
@@ -1850,16 +1882,17 @@ fn staff_line(
                     _ if after_grace => {
                         let message = match b.what {
                             Braced::Bend(kind) => format!("`{}`", kind.word()),
+                            Braced::Tuplet(_, word) => format!("a {word}"),
                             _ => "a hairpin".into(),
                         } + " cannot end between grace notes and their note";
                         let help = "write the `}` after the note";
-                        diags.push(err(source, "E0220", toks[*i].1, &message, Some(help)));
+                        diags.push(err(source, b.code, toks[*i].1, &message, Some(help)));
                     }
                     _ if empty && diags.len() > b.errors => {}
                     _ if empty => {
                         let word = text_of(source, span);
                         let message = format!("`{word} {{ }}` has no notes in it");
-                        diags.push(err(source, "E0220", span, &message, None));
+                        diags.push(err(source, b.code, span, &message, None));
                     }
                     Braced::Hairpin(kind, hand) => line.hairpins.push(HairpinSyntax {
                         kind,
@@ -1875,6 +1908,27 @@ fn staff_line(
                         to,
                         span,
                     }),
+                    Braced::Tuplet(ratio, word) => {
+                        let mut inside = line.bars.iter().enumerate().flat_map(|(n, bar)| {
+                            bar.iter().enumerate().map(move |(j, item)| ((n, j), item))
+                        });
+                        let rest = inside.find_map(|(at, item)| match item {
+                            BarItem::BarRest(span, _) if from <= at && at < to => Some(*span),
+                            _ => None,
+                        });
+                        if let Some(rest) = rest {
+                            let message = format!("`R` cannot stand inside a {word}");
+                            let help = "write a rest of one length, such as `r/8`";
+                            diags.push(err(source, "E0222", rest, &message, Some(help)));
+                        }
+                        line.tuplets.push(TupletSyntax {
+                            ratio,
+                            word,
+                            from,
+                            to,
+                            close: toks[*i].1,
+                        });
+                    }
                     Braced::Wrong | Braced::Unclosed => unreachable!("taken above"),
                 }
             }
@@ -2229,6 +2283,7 @@ fn staff_line(
                         span: whole,
                         brace: toks[*i].1,
                         errors: diags.len(),
+                        code: "E0220",
                     });
                 }
             }
@@ -2290,7 +2345,60 @@ fn staff_line(
                         span: whole,
                         brace: toks[*i].1,
                         errors: diags.len(),
+                        code: "E0220",
                     });
+                }
+            }
+            // `triplet { … }` or `tuplet 5:4 { … }`, read like a hairpin.
+            Tok::Name(_) | Tok::Other(_)
+                if tuplet_word(text).is_some()
+                    && (!known.contains(text)
+                        || matches!(toks.get(*i + 1), Some((Tok::LBrace | Tok::Int(_), _)))) =>
+            {
+                let word = tuplet_word(text).expect("just looked");
+                let numbers = tuplet_numbers(source, toks, i);
+                let braced = matches!(toks.get(*i + 1), Some((Tok::LBrace, _)));
+                let whole = Span {
+                    start: span.start,
+                    end: toks[*i].1.end,
+                };
+                let inside = open.iter().any(|b| matches!(b.what, Braced::Tuplet(..)));
+                let ratio = match word.read(&numbers) {
+                    Err((at, message, help)) => {
+                        let at = at.unwrap_or(*span);
+                        diags.push(err(source, "E0222", at, &message, help.as_deref()));
+                        None
+                    }
+                    Ok(_) if !braced => {
+                        let message = format!("`{text}` needs braces around its notes");
+                        let help = word.such_as();
+                        diags.push(err(source, "E0222", whole, &message, Some(&help)));
+                        None
+                    }
+                    Ok(_) if inside => {
+                        let message = "a tuplet cannot stand inside another";
+                        let help = "close the first one before it";
+                        diags.push(err(source, "E0222", whole, message, Some(help)));
+                        None
+                    }
+                    Ok(ratio) => Some(ratio),
+                };
+                if braced {
+                    *i += 1;
+                    open.push(OpenBraces {
+                        what: match ratio {
+                            _ if closing_brace(toks, *i).is_none() => Braced::Unclosed,
+                            Some(ratio) => Braced::Tuplet(ratio, word.meant),
+                            None => Braced::Wrong,
+                        },
+                        from: (bar, line.bars[bar].len()),
+                        span: whole,
+                        brace: toks[*i].1,
+                        errors: diags.len(),
+                        code: "E0222",
+                    });
+                } else {
+                    unopened += 1;
                 }
             }
             // `a-tempo`, and what is almost that.
@@ -2518,7 +2626,7 @@ fn staff_line(
     }
     for b in open.iter().filter(|b| !skipped && b.what != Braced::Wrong) {
         let message = "this `{` is not closed on its line";
-        diags.push(err(source, "E0220", b.brace, message, None));
+        diags.push(err(source, b.code, b.brace, message, None));
     }
     let mut unread = HashSet::new();
     for (k, &(bar, at, errors, note)) in places.iter().enumerate() {
@@ -2707,7 +2815,7 @@ fn read_tempo(source: &str, word: Span, args: &[(Tok, Span)]) -> Result<TempoSyn
                 return Err(needs_number());
             }
             let metronome = digits.parse().ok().map(|per_minute| Metronome {
-                beat: Duration { base, dots },
+                beat: Duration::new(base, dots),
                 per_minute,
             });
             range(metronome.map(Metronome::quarters), digits, *at)?;
@@ -2830,13 +2938,151 @@ fn slur_places(
 enum Braced {
     Hairpin(HairpinKind, Option<Hand>),
     Bend(Bend),
+    /// With its word.
+    Tuplet(TupletRatio, &'static str),
     /// One inside another of its kind, which already has its error.
     Wrong,
     /// One whose `}` is missing: nothing after it counts as inside, so that this is the one error.
     Unclosed,
 }
 
-/// A hairpin, `rit` or `accel` being read, up to its `}`.
+/// A word for a tuplet, right or almost right.
+struct TupletWord {
+    /// `triplet` or `tuplet`.
+    meant: &'static str,
+    /// What to write instead of it, when it is not one of the two.
+    instead: Option<String>,
+    /// The numbers of the example in its help.
+    example: (u8, u8),
+}
+
+/// The tuplet a word means: `triplet`, `tuplet`, one of them misspelled, or a name musicians have
+/// for one, such as `quintuplet`.
+fn tuplet_word(word: &str) -> Option<TupletWord> {
+    let named = |numbers: (u8, u8)| TupletWord {
+        meant: "tuplet",
+        instead: Some(format!("tuplet {}:{}", numbers.0, numbers.1)),
+        example: numbers,
+    };
+    let lower = word.to_lowercase();
+    let near = |w: &str| crate::resolve::edit_distance(&lower, w) <= 1;
+    Some(match lower.as_str() {
+        "duplet" => named((2, 3)),
+        "quadruplet" => named((4, 3)),
+        "quintuplet" => named((5, 4)),
+        "sextuplet" => named((6, 4)),
+        "septuplet" => named((7, 4)),
+        _ if near("triplet") => TupletWord {
+            meant: "triplet",
+            instead: (word != "triplet").then(|| "triplet".into()),
+            example: (3, 2),
+        },
+        _ if near("tuplet") => TupletWord {
+            meant: "tuplet",
+            instead: (word != "tuplet").then(|| "tuplet".into()),
+            example: (5, 4),
+        },
+        _ => return None,
+    })
+}
+
+impl TupletWord {
+    /// `triplet { C5/8 D E }`, or `tuplet 5:4 { C5/16 D E F G }`.
+    fn sample(&self) -> String {
+        let (notes, time) = self.example;
+        let names = "D E F G A B".split(' ').take(usize::from(notes) - 1);
+        let rest: String = names.map(|n| format!(" {n}")).collect();
+        match self.meant {
+            "triplet" => "`triplet { C5/8 D E }`".into(),
+            _ => {
+                let length = if notes < 5 { 8 } else { 16 };
+                format!("`tuplet {notes}:{time} {{ C5/{length}{rest} }}`")
+            }
+        }
+    }
+
+    fn such_as(&self) -> String {
+        format!("such as {}", self.sample())
+    }
+
+    /// The ratio that the word and the `numbers` after it say; or where the mistake is, if it is not
+    /// the word, with its message and help.
+    fn read(
+        &self,
+        numbers: &TupletNumbers,
+    ) -> Result<TupletRatio, (Option<Span>, String, Option<String>)> {
+        if let Some(instead) = &self.instead {
+            let message = format!("`{}` is written `{instead}`", numbers.word);
+            return Err((None, message, Some(self.such_as())));
+        }
+        let what = || {
+            Some(format!(
+                "{} is five notes in the time of four",
+                self.sample()
+            ))
+        };
+        let (notes, time) = match (self.meant, numbers.both) {
+            ("triplet", None) if numbers.at.is_none() => (3, 2),
+            ("triplet", both) => {
+                let help = both.map(|(a, b)| format!("write `tuplet {a}:{b} {{ … }}`"));
+                let message = "`triplet` is always 3 in the time of 2, so it takes no numbers";
+                return Err((None, message.into(), help.or(Some(self.such_as()))));
+            }
+            (_, None) => return Err((None, "`tuplet` needs two numbers".into(), what())),
+            (_, Some(both)) => both,
+        };
+        let small = |n: u32| u8::try_from(n).unwrap_or(u8::MAX);
+        let ratio = TupletRatio {
+            notes: small(notes),
+            time: small(time),
+        };
+        if notes == time {
+            let message = format!("`{notes}:{time}` changes nothing");
+            return Err((numbers.at, message, what()));
+        }
+        if !ratio.is_valid() {
+            let message = "the numbers of a tuplet go from 2 to 64";
+            return Err((numbers.at, message.into(), None));
+        }
+        Ok(ratio)
+    }
+}
+
+/// What stands between a tuplet's word and its `{`.
+struct TupletNumbers {
+    /// The word itself.
+    word: String,
+    /// Where the numbers are, if there is one.
+    at: Option<Span>,
+    /// `5:4`.
+    both: Option<(u32, u32)>,
+}
+
+/// Reads the `5:4` that may follow the word at `toks[*i]`, or a part of it, leaving `*i` on its last
+/// token.
+fn tuplet_numbers(source: &str, toks: &[(Tok, Span)], i: &mut usize) -> TupletNumbers {
+    let word = text_of(source, toks[*i].1).to_string();
+    let after = &toks[*i + 1..];
+    let is_part = |n: usize| {
+        let (tok, at) = &after[n];
+        let digits = text_of(source, *at).starts_with(|c: char| c.is_ascii_digit());
+        let after_colon = n > 0 && after[n - 1].0 == Tok::Colon;
+        *tok == Tok::Colon || digits || after_colon && matches!(tok, Tok::Name(_))
+    };
+    let count = (0..after.len()).take_while(|&n| is_part(n)).count();
+    let at = count.checked_sub(1).map(|last| Span {
+        start: after[0].1.start,
+        end: after[last].1.end,
+    });
+    let both = match &after[..count] {
+        [(Tok::Int(a), _), (Tok::Colon, _), (Tok::Int(b), _)] => Some((*a, *b)),
+        _ => None,
+    };
+    *i += count;
+    TupletNumbers { word, at, both }
+}
+
+/// A hairpin, `rit`, `accel` or tuplet being read, up to its `}`.
 struct OpenBraces {
     what: Braced,
     /// The bar and the item it starts before.
@@ -2846,6 +3092,8 @@ struct OpenBraces {
     brace: Span,
     /// How many errors there were when it opened.
     errors: usize,
+    /// The code of its own mistakes.
+    code: &'static str,
 }
 
 fn kind_word(kind: HairpinKind) -> &'static str {
@@ -3098,6 +3346,11 @@ fn grace(source: &str, toks: &[(Tok, Span)], i: &mut usize, long: bool) -> Grace
                     &format!("{what} goes before the grace notes"),
                     Some(&moved_out(source, keyword.start, end, *span)),
                 ));
+            }
+            if tuplet_word(text).is_some() {
+                let message = format!("`{text}` goes around the grace notes and their note");
+                let help = "such as `triplet { acciaccatura { D5 } C5/8 D E }`";
+                return Grace::Inside(err(source, "E0222", *span, &message, Some(help)));
             }
             if let Some(shown) = braced_word(text) {
                 let message = format!("`{shown}` goes around the grace notes and their note");
@@ -3541,7 +3794,6 @@ fn later(source: &str, span: Span, message: &str, help: Option<&str>) -> Diagnos
 /// message takes its version from here, so the numbers are changed in one place.
 const ARRIVES: &[(&str, &str)] = &[
     ("hidden rests", "0.12"),
-    ("tuplets", "0.12"),
     ("ornaments", "0.8"),
     ("marks and slurs", "0.9"),
 ];
@@ -5276,7 +5528,7 @@ fn note(word: &str, span: Span) -> Result<NoteSyntax, NoteError> {
                 _ => {
                     return Err(NoteError::Length {
                         at,
-                        help: "lengths are 1, 2, 4, 8, 16, 32 or 64; tuplets arrive in 0.12",
+                        help: "lengths are 1, 2, 4, 8, 16, 32 or 64; three in the time of two is `triplet { C5/8 D E }`",
                     });
                 }
             };

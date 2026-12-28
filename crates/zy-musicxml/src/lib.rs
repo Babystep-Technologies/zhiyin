@@ -9,9 +9,9 @@
 
 mod beams;
 
-use beams::{Beams, beam_bars, beam_group};
+use beams::{Beams, beam_bars, beam_group, mark_tuplets};
 use num_integer::Integer;
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
 use std::fmt::Write;
 use zy_ir::{
     ChordName, Clef, Duration, Event, EventKind, Finger, Hairpin, HairpinKind, Letter, Mark, Mode,
@@ -70,8 +70,10 @@ pub fn write(piece: &Piece) -> String {
             .iter()
             .zip(1..)
             .map(|(s, number)| {
-                let mut placed = slots(&s.voices[0].events, &s.slurs, number);
-                beam_bars(&s.bars, &mut placed);
+                let voice = &s.voices[0];
+                let mut placed = slots(&voice.events, &s.slurs, number);
+                beam_bars(&s.bars, &voice.tuplets, &mut placed);
+                mark_tuplets(&voice.tuplets, &mut placed);
                 placed
             })
             .collect();
@@ -208,6 +210,11 @@ pub fn write(piece: &Piece) -> String {
                         marks,
                     } = slot.what
                     {
+                        let marks = Printed {
+                            tuplet: slot.tuplet,
+                            ..marks
+                        };
+                        let in_time = time_modification(written);
                         if marks.sfz && !joined[si].contains(&slot.at) {
                             let staff = if multi {
                                 format!("<staff>{}</staff>", si + 1)
@@ -236,7 +243,7 @@ pub fn write(piece: &Piece) -> String {
                         let _ = writeln!(
                             out,
                             "        <duration>{}</duration>",
-                            ticks(written.value(), divisions)
+                            ticks_from(slot.at, written.value(), divisions)
                         );
                         if tie_stop {
                             out.push_str("        <tie type=\"stop\"/>\n");
@@ -257,6 +264,7 @@ pub fn write(piece: &Piece) -> String {
                             if pitch.alter != key.map_or(0, |k| k.alter_for(pitch.letter)) {
                                 carried.insert(at);
                             }
+                            out.push_str(&in_time);
                             out.push_str(&staff_tag);
                             write_beams(&mut out, &slot.beams);
                             write_notations(
@@ -266,6 +274,7 @@ pub fn write(piece: &Piece) -> String {
                             continue;
                         }
                         out.push_str(&accidental(pitch, from_key, &mut in_force, ended_altered));
+                        out.push_str(&in_time);
                         out.push_str(&staff_tag);
                         write_beams(&mut out, &slot.beams);
                         write_notations(
@@ -328,7 +337,7 @@ pub fn write(piece: &Piece) -> String {
                         let _ = writeln!(
                             out,
                             "        <duration>{}</duration>",
-                            ticks(length, divisions)
+                            ticks_from(slot.at, length, divisions)
                         );
                         let _ = writeln!(out, "        <voice>{voice_no}</voice>");
                         if let Some(w) = written {
@@ -336,10 +345,15 @@ pub fn write(piece: &Piece) -> String {
                             for _ in 0..w.dots {
                                 out.push_str("        <dot/>\n");
                             }
+                            out.push_str(&time_modification(w));
                         }
                         out.push_str(&staff_tag);
+                        let mut notations = slot.tuplet.xml();
                         if fermata {
-                            out.push_str("        <notations><fermata/></notations>\n");
+                            notations.push_str("<fermata/>");
+                        }
+                        if !notations.is_empty() {
+                            let _ = writeln!(out, "        <notations>{notations}</notations>");
                         }
                         out.push_str("      </note>\n");
                     }
@@ -447,6 +461,43 @@ struct Placed {
     harmony: Option<String>,
     /// What each of its beams does; nothing for a note alone, a rest or a chord's later notes.
     beams: Beams,
+    tuplet: TupletSign,
+}
+
+/// Whether a tuplet starts or ends at a written note or rest, and whether it prints a bracket too
+/// or its number alone (contract 0.12, D1).
+#[derive(Clone, Copy, Default)]
+struct TupletSign {
+    start: bool,
+    stop: bool,
+    bracket: bool,
+}
+
+impl TupletSign {
+    fn xml(self) -> String {
+        let mut out = String::new();
+        if self.start {
+            let bracket = if self.bracket { "yes" } else { "no" };
+            let _ = write!(
+                out,
+                "<tuplet type=\"start\" bracket=\"{bracket}\" show-number=\"actual\"/>"
+            );
+        }
+        if self.stop {
+            out.push_str("<tuplet type=\"stop\"/>");
+        }
+        out
+    }
+}
+
+/// What makes a printed length shorter or longer in a tuplet; nothing outside one.
+fn time_modification(written: Duration) -> String {
+    written.tuplet.map_or(String::new(), |t| {
+        format!(
+            "        <time-modification><actual-notes>{}</actual-notes><normal-notes>{}</normal-notes></time-modification>\n",
+            t.notes, t.time
+        )
+    })
 }
 
 #[derive(Clone, Copy)]
@@ -770,6 +821,7 @@ struct Printed {
     slur_end: bool,
     /// The hands of a piano may have a slur each at the same time, told apart by this number.
     slur_no: usize,
+    tuplet: TupletSign,
 }
 
 impl Printed {
@@ -850,6 +902,7 @@ fn slots(events: &[Event], slurs: &[Slur], slur_no: usize) -> Vec<Placed> {
                     },
                     harmony: None,
                     beams: Beams::default(),
+                    tuplet: TupletSign::default(),
                 });
                 at += written.value();
             }
@@ -879,6 +932,7 @@ fn slots(events: &[Event], slurs: &[Slur], slur_no: usize) -> Vec<Placed> {
                     },
                     harmony: if i == 0 { harmony.clone() } else { None },
                     beams: Beams::default(),
+                    tuplet: TupletSign::default(),
                 });
                 if n.tie_next {
                     tied_out.push(n.pitch);
@@ -896,6 +950,7 @@ fn slots(events: &[Event], slurs: &[Slur], slur_no: usize) -> Vec<Placed> {
                 },
                 harmony: None,
                 beams: Beams::default(),
+                tuplet: TupletSign::default(),
             });
         } else if let Some((length, style, written)) = event.kind.as_rest() {
             out.push(Placed {
@@ -908,6 +963,7 @@ fn slots(events: &[Event], slurs: &[Slur], slur_no: usize) -> Vec<Placed> {
                 },
                 harmony: None,
                 beams: Beams::default(),
+                tuplet: TupletSign::default(),
             });
         }
         tied_in = tied_out;
@@ -974,7 +1030,8 @@ fn write_notations(
     let slurred = marks.slur_start || marks.slur_end;
     let decorated =
         ornament.is_some() || finger.is_some() || !articulations.is_empty() || marks.fermata;
-    if tie_start || tie_stop || slurred || decorated {
+    let tuplet = marks.tuplet.xml();
+    if tie_start || tie_stop || slurred || decorated || !tuplet.is_empty() {
         out.push_str("        <notations>");
         if tie_stop {
             out.push_str("<tied type=\"stop\"/>");
@@ -988,6 +1045,7 @@ fn write_notations(
         if marks.slur_start {
             let _ = write!(out, "<slur type=\"start\" number=\"{}\"/>", marks.slur_no);
         }
+        out.push_str(&tuplet);
         if let Some(sign) = ornament {
             let element = match sign {
                 Sign::Trill => "trill-mark",
@@ -1021,42 +1079,50 @@ fn write_notations(
     }
 }
 
-/// Divisions per quarter note: the smallest number that makes every length a whole number.
+/// The most divisions of a quarter note a score is given. No real music comes near it.
+const MOST_DIVISIONS: i64 = 1 << 24;
+
+/// Divisions per quarter note: the smallest number that makes every length a whole number. Only when
+/// a piece mixes so many different tuplets that it would be above `MOST_DIVISIONS` are those that do
+/// not fit left out: their notes are then rounded, without a gap (`ticks_from`).
 fn divisions(piece: &Piece) -> i64 {
-    let mut d = 1i64;
+    let mut lengths: Vec<Time> = Vec::new();
     for part in &piece.parts {
-        if let Some(offset) = closing_offset(part) {
-            d = d.lcm((offset * 4).denom());
-        }
+        lengths.extend(closing_offset(part));
         for staff in &part.staves {
-            for offset in staff
-                .hairpins
-                .iter()
-                .filter_map(|h| arrival_offset(staff, h))
-            {
-                d = d.lcm((offset * 4).denom());
-            }
-            for voice in &staff.voices {
-                for event in &voice.events {
-                    // Each written piece must be a whole number of divisions, not only the sum.
-                    let pieces = event.kind.as_note_pieces().map_or_else(
-                        || vec![event.kind.length()],
-                        |(_, pieces)| pieces.iter().map(|p| p.value()).collect(),
-                    );
-                    for piece in pieces {
-                        d = d.lcm((piece * 4).denom());
-                    }
+            lengths.extend(
+                staff
+                    .hairpins
+                    .iter()
+                    .filter_map(|h| arrival_offset(staff, h)),
+            );
+            for event in staff.voices.iter().flat_map(|v| &v.events) {
+                // Each written piece must be a whole number of divisions, not only the sum.
+                match event.kind.as_rest() {
+                    Some((length, _, _)) => lengths.push(length),
+                    None => lengths.extend(event.kind.pieces().iter().map(|p| p.value())),
                 }
             }
         }
     }
-    d
+    let quarters: BTreeSet<i64> = lengths.iter().map(|l| *(l * 4).denom()).collect();
+    // What is not in a tuplet first: it always fits.
+    let (plain, tuplets): (Vec<i64>, Vec<i64>) =
+        quarters.into_iter().partition(|d| d.count_ones() == 1);
+    plain.into_iter().chain(tuplets).fold(1, |all, d| {
+        let more = all.lcm(&d);
+        if more <= MOST_DIVISIONS { more } else { all }
+    })
 }
 
+/// A length, or a place, in whole divisions.
 fn ticks(length: Time, divisions: i64) -> i64 {
-    let t = length * 4 * divisions;
-    debug_assert!(t.is_integer());
-    t.to_integer()
+    (length * 4 * divisions).floor().to_integer()
+}
+
+/// The length of what starts at `at`: up to where the next one starts, so that there is no gap.
+fn ticks_from(at: Time, length: Time, divisions: i64) -> i64 {
+    ticks(at + length, divisions) - ticks(at, divisions)
 }
 
 fn type_name(base: u8) -> &'static str {

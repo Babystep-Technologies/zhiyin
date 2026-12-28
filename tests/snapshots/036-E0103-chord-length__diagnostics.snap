@@ -9,6 +9,6 @@ expression: out.diagnostics_json()
     "line": 1,
     "column": 16,
     "message": "`/3` is not a note length",
-    "help": "lengths are 1, 2, 4, 8, 16, 32 or 64; tuplets arrive in 0.12"
+    "help": "lengths are 1, 2, 4, 8, 16, 32 or 64; three in the time of two is `triplet { C5/8 D E }`"
   }
 ]

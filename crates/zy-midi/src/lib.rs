@@ -47,10 +47,14 @@ pub struct MidiNote {
     pub events: Vec<u32>,
 }
 
+/// The tick a place falls on, rounded down: only some tuplets need that (contract 0.12, D1). A length
+/// goes from the tick of its start to that of its end (`ticks_between`), so nothing overlaps.
 fn to_ticks(t: Time) -> i64 {
-    let ticks = t * 4 * TICKS_PER_QUARTER;
-    assert!(ticks.is_integer(), "time {t} does not land on a whole tick");
-    ticks.to_integer()
+    floor(t * 4 * TICKS_PER_QUARTER)
+}
+
+fn ticks_between(from: Time, to: Time) -> i64 {
+    to_ticks(to) - to_ticks(from)
 }
 
 fn from_ticks(ticks: i64) -> Time {
@@ -63,7 +67,8 @@ fn floor(t: Time) -> i64 {
 
 /// The tempo track: each tempo with the tick it starts at, in whole microseconds per quarter note,
 /// the first one at 0. What starts before the next tempo keeps its own (contract 0.9, D10, D14).
-/// A `rit` or `accel` has a tempo for every thirty-second note, each the average of the curve there.
+/// A `rit` or `accel` has a tempo for every thirty-second note, each the average of the curve there, and
+/// one from every note that starts between two of them, as in a triplet.
 /// During a hold the tempo is that much slower (D12).
 /// In the performance the tempo bends in each steady bar too, and may slow down at the end of a longer
 /// piece (contract 0.10, D9, D10).
@@ -85,10 +90,11 @@ fn written_tempos(clock: &Clock) -> Vec<(i64, u32)> {
         let from = to_ticks(stretch.from);
         let to = stretches.get(i + 1).map_or(end, |next| to_ticks(next.from));
         // Where the tempo changes inside it: where a hold starts or ends, and in a bend every
-        // thirty-second note.
+        // thirty-second note and every note.
         let mut cuts: Vec<i64> = clock.holds.iter().flat_map(|h| [h.from, h.to]).collect();
         if stretch.bend.is_some() {
             cuts.extend((from..to).step_by(THIRTY_SECOND as usize));
+            cuts.extend(struck_ticks(piece));
         }
         cuts.extend([from, to]);
         cuts.retain(|tick| (from..=to).contains(tick));
@@ -121,22 +127,24 @@ fn contrast(seconds: f64) -> f64 {
     })
 }
 
+/// Where a note is struck, on any staff.
+fn struck_ticks(piece: &Piece) -> Vec<i64> {
+    let staves = piece.parts.iter().flat_map(|p| &p.staves);
+    let mut struck = Vec::new();
+    for voice in staves.flat_map(|s| &s.voices) {
+        let starts = (0..voice.events.len()).filter(|&i| is_struck(&voice.events, i));
+        struck.extend(starts.map(|i| to_ticks(voice.events[i].at.time)));
+    }
+    struck
+}
+
 /// `written` with a tempo for each piece of a bar between two places where a note starts, on any staff.
 /// Long pieces go slower and short ones faster, so that the bar lasts as long as before. A bar whose
 /// tempo is not steady, or with a fermata, is left alone (contract 0.10, D9).
 fn with_contrast(clock: &Clock, written: Vec<(i64, u32)>) -> Vec<(i64, u32)> {
     let piece = clock.piece;
     let ritard = final_ritard(clock);
-    let mut struck = Vec::new();
-    for voice in piece
-        .parts
-        .iter()
-        .flat_map(|p| &p.staves)
-        .flat_map(|s| &s.voices)
-    {
-        let starts = (0..voice.events.len()).filter(|&i| is_struck(&voice.events, i));
-        struck.extend(starts.map(|i| to_ticks(voice.events[i].at.time)));
-    }
+    let struck = struck_ticks(piece);
     let bars = piece.parts.first().and_then(|p| p.staves.first());
     let end = end_tick(piece);
     let mut out: BTreeMap<i64, u32> = written.into_iter().collect();
@@ -192,8 +200,13 @@ fn with_contrast(clock: &Clock, written: Vec<(i64, u32)>) -> Vec<(i64, u32)> {
     }
     if let Some((ritard, (last, arrives))) = ritard.and_then(|r| Some((r, r.bend?))) {
         let (from, to) = (to_ticks(ritard.from), to_ticks(last));
-        for tick in (from..to).step_by(THIRTY_SECOND as usize) {
-            out.insert(tick, average(&ritard, tick, (tick + THIRTY_SECOND).min(to)));
+        let mut cuts: Vec<i64> = (from..to).step_by(THIRTY_SECOND as usize).collect();
+        cuts.extend(struck.iter().filter(|tick| (from..to).contains(tick)));
+        cuts.push(to);
+        cuts.sort_unstable();
+        cuts.dedup();
+        for (tick, next) in cuts.iter().zip(&cuts[1..]) {
+            out.insert(*tick, average(&ritard, *tick, *next));
         }
         out.insert(to, (60e6 / to_f64(arrives)).round() as u32);
     }
@@ -268,9 +281,8 @@ fn holds(piece: &Piece) -> Vec<Hold> {
                     // An appoggiatura before it comes first, and takes its written time.
                     let long = i.checked_sub(1).and_then(|b| events[b].kind.as_grace());
                     let leans = long.filter(|(_, _, long)| *long);
-                    let later = leans.map_or(0, |(_, written, _)| {
-                        appoggiatura_ticks(written, &event.kind)
-                    });
+                    let later =
+                        leans.map_or(0, |(_, written, _)| appoggiatura_ticks(written, event));
                     struck.push(to_ticks(at) + later);
                 }
                 if event.kind.marks().contains(&Mark::Fermata) {
@@ -422,9 +434,9 @@ impl Clock<'_> {
 
 /// How long an appoggiatura sounds: its written length, whatever the tempo. `compile` keeps it
 /// shorter than its note; in other Core IR it takes half of the first written piece.
-fn appoggiatura_ticks(written: Duration, main: &EventKind) -> i64 {
+fn appoggiatura_ticks(written: Duration, main: &Event) -> i64 {
     let ticks = to_ticks(written.value());
-    if ticks < to_ticks(main.length()) {
+    if ticks < ticks_between(main.at.time, main.at.time + main.kind.length()) {
         ticks
     } else {
         first_piece(main) / 2
@@ -432,12 +444,10 @@ fn appoggiatura_ticks(written: Duration, main: &EventKind) -> i64 {
 }
 
 /// The first written length of an event, in ticks.
-fn first_piece(kind: &EventKind) -> i64 {
-    to_ticks(match (kind.as_chord(), kind.as_note_pieces()) {
-        (Some((_, written)), _) => written.value(),
-        (None, Some((_, pieces))) => pieces[0].value(),
-        (None, None) => kind.length(),
-    })
+fn first_piece(event: &Event) -> i64 {
+    let first = event.kind.pieces().first().map(|d| d.value());
+    let length = first.unwrap_or_else(|| event.kind.length());
+    ticks_between(event.at.time, event.at.time + length)
 }
 
 /// Which sound of a piece: exactly what is written, or as a player gives it (contract 0.10, D4).
@@ -630,7 +640,8 @@ fn struck_notes(piece: &Piece, reading: Reading) -> Struck {
                     // Grace notes take the dynamic of their main note, but not its marks.
                     let level = velocity_at(part.loudness_at(si, event.at.time));
                     let mut start = to_ticks(event.at.time);
-                    let mut length = to_ticks(event.kind.length());
+                    let ends = event.at.time + event.kind.length();
+                    let mut length = ticks_between(event.at.time, ends);
                     let modern = piece.ornaments == OrnamentStyle::Modern
                         && !matches!(graces.first(), Some((_, Some(_), _)));
                     let count = graces.len() as i64;
@@ -673,8 +684,8 @@ fn struck_notes(piece: &Piece, reading: Reading) -> Struck {
                         // On the beat: the grace notes take their time from the start of this
                         // note, which then sounds that much later and shorter.
                         let each = match graces[0].1 {
-                            Some(written) => appoggiatura_ticks(written, &event.kind),
-                            None => acciaccatura_ticks(tempo_here, count, first_piece(&event.kind)),
+                            Some(written) => appoggiatura_ticks(written, event),
+                            None => acciaccatura_ticks(tempo_here, count, first_piece(event)),
                         };
                         for (j, (pitch, _, id)) in graces.drain(..).enumerate() {
                             out.push(MidiNote {
@@ -746,11 +757,11 @@ fn struck_notes(piece: &Piece, reading: Reading) -> Struck {
                     };
                     if let Some(why) = why {
                         let last = event.kind.as_note_pieces().map_or(length, |(_, pieces)| {
-                            to_ticks(pieces[pieces.len() - 1].value()).min(length)
+                            ticks_between(ends - pieces[pieces.len() - 1].value(), ends).min(length)
                         });
                         // What a tie holds on into the next chord does not lift.
-                        let ends = sounding.iter().filter(|index| !tied_on.contains(index));
-                        early.extend(ends.map(|&index| (index, why, last)));
+                        let lifted = sounding.iter().filter(|index| !tied_on.contains(index));
+                        early.extend(lifted.map(|&index| (index, why, last)));
                     }
                     // A chord's notes are stored low to high, and its highest is decorated (D3).
                     if let (Some((ornament, _)), Some(&index)) =

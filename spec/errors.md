@@ -44,7 +44,7 @@ melody: C4/3
 
 ```text
 E0103: Error 1:11 `/3` is not a note length
-help: lengths are 1, 2, 4, 8, 16, 32 or 64; tuplets arrive in 0.12
+help: lengths are 1, 2, 4, 8, 16, 32 or 64; three in the time of two is `triplet { C5/8 D E }`
 ```
 
 ### E0104
@@ -568,6 +568,19 @@ E0221: Error 1:14 `tempo` needs a number
 help: such as `tempo 60` or `tempo 4=60`
 ```
 
+### E0222
+
+A `triplet { }` or a `tuplet 5:4 { }` is written wrongly, or is in a place where it cannot be.
+
+```zy
+melody: triplet C5/8 D E F/4 G/2
+```
+
+```text
+E0222: Error 1:9 `triplet` needs braces around its notes
+help: such as `triplet { C5/8 D E }`
+```
+
 ## Names and structure
 
 ### E0301
@@ -985,6 +998,19 @@ melody: C4/4 R D E
 ```text
 E0404: Error 1:14 `R` must be alone in its bar
 help: give it a bar of its own with `|`, or write a rest of one length, such as `r/4`
+```
+
+### E0405
+
+The notes of a tuplet do not add up: a triplet is three notes of one length, or as long as three.
+
+```zy
+melody: triplet { C5/8 D } E/4 F/2
+```
+
+```text
+E0405: Error 1:26 this triplet needs an eighth note more
+help: add a note, or a rest such as `r/8`
 ```
 
 ## Pitches

@@ -20,7 +20,7 @@
 
 use std::cell::RefCell;
 use std::collections::HashMap;
-use zy_ir::{EventKind, Span, Time};
+use zy_ir::{Duration, EventKind, Span, Time};
 
 thread_local! {
     /// The last result: the JSON document, and the bytes of the two MIDI files, if any.
@@ -92,7 +92,8 @@ struct Timeline {
 /// The words of a tied note, `C4/8~ | C/2`, each with its own length. They are one event in the
 /// Core IR, whose `src` is the first word, but the score prints a note for each. None when the
 /// words do not add up to the event exactly.
-fn tied_words(source: &str, first: Span, length: Time) -> Option<Vec<(Time, Span)>> {
+fn tied_words(source: &str, first: Span, pieces: &[Duration]) -> Option<Vec<(Time, Span)>> {
+    let length: Time = pieces.iter().map(|p| p.printed()).sum();
     let mut words = Vec::new();
     let mut span = first;
     let mut carried = None;
@@ -110,14 +111,16 @@ fn tied_words(source: &str, first: Span, length: Time) -> Option<Vec<(Time, Span
             break;
         }
         let rest = &source[span.end as usize..];
-        let next = rest.trim_start_matches([' ', '\t', '|']);
-        if !next.starts_with(|c: char| ('A'..='G').contains(&c)) {
-            return None;
-        }
-        let start = span.end + (rest.len() - next.len()) as u32;
-        let end = next
-            .find(|c: char| c.is_whitespace() || c == '|')
-            .unwrap_or(next.len()) as u32;
+        let line = rest.lines().next()?;
+        // What may stand between the two: a barline, a brace, `(`, a dynamic, `triplet {`. The words
+        // of a new tempo may look like notes.
+        let apart = |c: char| c.is_whitespace() || "|{}()".contains(c);
+        let next = line
+            .split(apart)
+            .find(|word| word.starts_with(|c: char| ('A'..='G').contains(&c)))
+            .filter(|_| !line.contains('"'))?;
+        let start = span.end + (next.as_ptr() as usize - rest.as_ptr() as usize) as u32;
+        let end = next.len() as u32;
         span = Span {
             start,
             end: start + end,
@@ -138,12 +141,23 @@ fn tied_words(source: &str, first: Span, length: Time) -> Option<Vec<(Time, Span
     } else {
         share > zero
     };
-    exact.then(|| {
-        words
-            .into_iter()
-            .map(|(value, span)| (value.unwrap_or(share), span))
-            .collect()
-    })
+    if !exact {
+        return None;
+    }
+    // Each word sounds as long as its written pieces: more than one where a barline cuts it.
+    let mut pieces = pieces.iter();
+    words
+        .into_iter()
+        .map(|(value, span)| {
+            let (mut printed, mut sounds) = (zero, zero);
+            while printed < value.unwrap_or(share) {
+                let piece = pieces.next()?;
+                printed += piece.printed();
+                sounds += piece.value();
+            }
+            (printed == value.unwrap_or(share)).then_some((sounds, span))
+        })
+        .collect()
 }
 
 /// When each grace note sounds, in ticks (start, length), in the order the events are written:
@@ -206,8 +220,8 @@ fn timeline(source: &str, piece: &zy_ir::Piece) -> Timeline {
                 continue;
             }
             let length = e.kind.length();
-            let words = match e.kind.as_note() {
-                Some(_) => tied_words(source, src, length),
+            let words = match e.kind.as_note_pieces() {
+                Some((_, pieces)) => tied_words(source, src, &pieces),
                 None => None,
             };
             let mut at = e.at.time;
@@ -520,6 +534,36 @@ mod tests {
                 (6.0, 8.0, "F~"),
                 (8.0, 11.0, "F/2."),
                 (11.0, 12.0, "G/4"),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_tie_goes_on_past_a_brace() {
+        let words = |source: &str| -> Vec<(f64, f64, String)> {
+            let v: serde_json::Value =
+                serde_json::from_slice(&compile_to_parts(source).json).unwrap();
+            let notes = v["timeline"]["notes"].as_array().unwrap().iter();
+            let at = |n: &serde_json::Value, k: &str| n[k].as_u64().unwrap() as usize;
+            let time = |n: &serde_json::Value, k: &str| n[k].as_f64().unwrap();
+            notes
+                .map(|n| {
+                    let word = source[at(n, "from")..at(n, "to")].to_string();
+                    (time(n, "start"), time(n, "end"), word)
+                })
+                .collect()
+        };
+        let tied = words("melody: r/8 triplet { C5/4 E/8~ } dim { E/4 F/8~ } F G\n");
+        let times: Vec<_> = tied.iter().map(|(a, b, w)| (*a, *b, w.as_str())).collect();
+        assert_eq!(
+            times,
+            [
+                (0.5, 7.0 / 6.0, "C5/4"),
+                (7.0 / 6.0, 1.5, "E/8~"),
+                (1.5, 2.5, "E/4"),
+                (2.5, 3.0, "F/8~"),
+                (3.0, 3.5, "F"),
+                (3.5, 4.0, "G"),
             ]
         );
     }

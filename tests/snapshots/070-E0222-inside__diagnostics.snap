@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0222",
+    "severity": "error",
+    "line": 1,
+    "column": 26,
+    "message": "a tuplet cannot stand inside another",
+    "help": "close the first one before it"
+  }
+]

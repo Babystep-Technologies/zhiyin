@@ -1,8 +1,9 @@
 //! Which notes a beam joins (contract 0.11, D1): those shorter than a quarter, next to each other in
 //! one beat, and plain eighths of neighbouring beats within a half note, or in 3/4 within the bar.
+//! A tuplet has a beam of its own (contract 0.12, D1).
 
 use crate::{Placed, Slot};
-use zy_ir::{Bar, Time, TimeSig};
+use zy_ir::{Bar, Time, TimeSig, Tuplet};
 
 /// What each beam line does at a note, the eighths' line first (see `beam_states`).
 pub(crate) type Beams = [Option<&'static str>; 4];
@@ -10,14 +11,14 @@ pub(crate) type Beams = [Option<&'static str>; 4];
 /// What starts in one beat of a bar.
 struct Beat {
     start: Time,
-    /// No note or rest in it is dotted or shorter than an eighth.
+    /// No note or rest in it is dotted, shorter than an eighth or in a tuplet.
     plain: bool,
     /// How many notes with a flag start in it.
     flagged: usize,
 }
 
 /// Joins the notes of every bar of a staff. Grace notes neither break a beam nor join it (rule 5).
-pub(crate) fn beam_bars(bars: &[Bar], placed: &mut [Placed]) {
+pub(crate) fn beam_bars(bars: &[Bar], tuplets: &[Tuplet], placed: &mut [Placed]) {
     let mut next = 0;
     for bar in bars {
         let first = next;
@@ -31,14 +32,46 @@ pub(crate) fn beam_bars(bars: &[Bar], placed: &mut [Placed]) {
                 )
             })
             .collect();
-        for run in runs(bar, &columns, placed) {
+        for run in runs(bar, tuplets, &columns, placed) {
             beam_group(placed, &run);
         }
     }
 }
 
+/// The tuplet a place belongs to.
+fn tuplet_at(tuplets: &[Tuplet], at: Time) -> Option<usize> {
+    let next = tuplets.partition_point(|t| t.from <= at);
+    next.checked_sub(1).filter(|&n| at < tuplets[n].to)
+}
+
+/// Marks where each tuplet starts and ends: with a bracket, unless one beam joins all its notes.
+pub(crate) fn mark_tuplets(tuplets: &[Tuplet], placed: &mut [Placed]) {
+    for tuplet in tuplets {
+        let from = placed.partition_point(|p| p.at < tuplet.from);
+        let to = placed.partition_point(|p| p.at < tuplet.to);
+        let is_column =
+            |p: &Placed| !matches!(p.what, Slot::Grace { .. } | Slot::Note { chord: true, .. });
+        let columns: Vec<usize> = (from..to).filter(|&i| is_column(&placed[i])).collect();
+        let (Some(&first), Some(&last)) = (columns.first(), columns.last()) else {
+            continue;
+        };
+        let one_beam = columns.iter().all(|&i| {
+            let place = match i {
+                _ if i == first => "begin",
+                _ if i == last => "end",
+                _ => "continue",
+            };
+            placed[i].beams[0] == Some(place)
+        });
+        placed[first].tuplet.start = true;
+        placed[first].tuplet.bracket = !one_beam;
+        placed[last].tuplet.stop = true;
+    }
+}
+
 /// The notes of a bar in the groups their beams make; a note alone, or a rest, is a group of one.
-fn runs(bar: &Bar, columns: &[usize], placed: &[Placed]) -> Vec<Vec<usize>> {
+fn runs(bar: &Bar, tuplets: &[Tuplet], columns: &[usize], placed: &[Placed]) -> Vec<Vec<usize>> {
+    let group = |i: usize| tuplet_at(tuplets, placed[i].at);
     let beat_no = |i: usize| beat_number(bar.time, placed[i].at - bar.start);
     let (length, count) = beat(bar.time);
     let mut beats: Vec<Beat> = (0..count)
@@ -50,13 +83,17 @@ fn runs(bar: &Bar, columns: &[usize], placed: &[Placed]) -> Vec<Vec<usize>> {
         .collect();
     for &i in columns {
         let beat = &mut beats[beat_no(i)];
-        beat.plain &= is_plain(&placed[i]);
+        beat.plain &= is_plain(&placed[i]) && group(i).is_none();
         beat.flagged += usize::from(levels(&placed[i]) > 0);
     }
     // Whether a beam goes from one note to the next.
     let goes_on = |a: usize, b: usize| {
         if levels(&placed[a]) == 0 || levels(&placed[b]) == 0 {
             return false;
+        }
+        let (own, next) = (group(a), group(b));
+        if own.is_some() || next.is_some() {
+            return own == next;
         }
         let (one, two) = (beat_no(a), beat_no(b));
         one == two

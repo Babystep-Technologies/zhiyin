@@ -12,15 +12,16 @@
 use crate::syntax::{
     BarItem, BarRange, Bend, ChordSyntax, DynamicSyntax, File, GraceSyntax, Hand, MarkSyntax,
     NoteSyntax, OrnamentSyntax, RepeatSyntax, RestSyntax, ScopeInfo, StaffLine, TempoSpeed,
-    TempoSyntax,
+    TempoSyntax, TupletSyntax,
 };
 use crate::{Diagnostic, Severity, diagnostic, error};
 use std::collections::{HashMap, HashSet};
+use std::ops::Range;
 use zy_ir::{
     Bar, ChordNote, Clef, Duration, Dynamic, Event, EventKind, Hairpin, HairpinKind, Instrument,
     Key, KeySpan, Letter, Mark, Metronome, Ornament, Part, Piece, Pitch, Position, RestStyle, Sign,
-    Slur, Span, Staff, TempoChange, TempoKind, TempoMark, Time, TimeSig, Voice, fmt_time,
-    is_struck,
+    Slur, Span, Staff, TempoChange, TempoKind, TempoMark, Time, TimeSig, Tuplet, TupletRatio,
+    Voice, fmt_time, is_struck,
 };
 
 const DEFAULT_TIME: TimeSig = TimeSig { beats: 4, unit: 4 };
@@ -97,6 +98,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
     let mut events: Vec<Vec<Event>> = parts.iter().map(|_| Vec::new()).collect();
     let mut dynamics: Vec<Vec<Dynamic>> = vec![Vec::new(); parts.len()];
     let mut slurs: Vec<Vec<Slur>> = vec![Vec::new(); parts.len()];
+    let mut tuplets: Vec<Vec<Tuplet>> = vec![Vec::new(); parts.len()];
     // Every new tempo, with the staff it is written on: it is for all of them (0.9, D10).
     let mut tempos: Vec<Pace> = Vec::new();
     // The slur still open on each staff: it may close on a later line (0.9, D7).
@@ -250,11 +252,31 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
             };
 
             diags.extend(no_fingering(source, line, &parts[k]));
-            let (full, mut found) = carry(source, line, &names, block.scope);
+            let (mut full, mut found) = carry(source, line, &names, block.scope);
             // After E0301 the line's lengths are stand-ins, so its bars are not checked.
             let first_note_error = found.iter().any(|d| d.code == "E0301" || d.code == "E0317");
             hints.extend(found.extract_if(.., |d| d.severity != Severity::Error));
             diags.append(&mut found);
+            // Each tuplet's groups, as the bar and the items of it they hold.
+            let mut groups: Vec<(usize, Range<usize>, TupletRatio)> = Vec::new();
+            // The bars with a tuplet that does not add up, which are not checked again.
+            let mut unfilled: HashSet<usize> = HashSet::new();
+            for t in line.tuplets.iter().filter(|_| !first_note_error) {
+                match tuplet_groups(source, line, t, &full) {
+                    Ok(found) => {
+                        for (bar, items) in found {
+                            for item in &mut full[bar][items.clone()] {
+                                item.put_in(t.ratio);
+                            }
+                            groups.push((bar, items, t.ratio));
+                        }
+                    }
+                    Err(d) => {
+                        diags.push(d);
+                        unfilled.extend(t.from.0..=t.to.0);
+                    }
+                }
+            }
             // The note a `~` has just tied: its index in `events[k]` and its pitch.
             let mut pending: Vec<Tied> = Vec::new();
             // The trill still sounding on a tied note.
@@ -304,12 +326,13 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                 }
                 let whole_bar = matches!(written.as_slice(), [Item::BarRest(..)]);
                 let next = full.get(j + 1);
-                let split = if first_note_error || whole_bar {
+                let unchecked = first_note_error || whole_bar || unfilled.contains(&j);
+                let split = if unchecked {
                     None
                 } else {
                     split_last_note(time, held, written, next.map(Vec::as_slice))
                 };
-                if !first_note_error && !whole_bar && split.is_none() {
+                if !unchecked && split.is_none() {
                     diags.extend(bar_check(source, &line.staff, number, time, held, written));
                 }
                 let incoming = std::mem::replace(&mut held, Time::from_integer(0));
@@ -357,14 +380,15 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                             one_hand: parts[k].two_staff,
                         });
                     }
-                    let (n, octave, (base, dots)) = match item {
+                    let (n, octave, length) = match item {
                         Item::Grace(g, notes) => {
                             // One event per grace note at the main note's time, orders -k..-1 (D7).
                             // Signs follow the usual rules (D4): a written sign lasts to the barline.
                             let count = g.notes.len() as i16;
+                            let main = written.get(at + 1).and_then(Item::length);
+                            let in_tuplet = main.and_then(|main| main.tuplet);
                             let long = if g.long {
                                 // The main note, and its first piece when the barline cuts it.
-                                let main = written.get(at + 1).and_then(Item::length);
                                 let first = match &split {
                                     Some(s) if at + 2 == written.len() => Some(s.inside[0]),
                                     _ => main,
@@ -412,8 +436,8 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                                     kind: EventKind::Grace {
                                         pitch,
                                         written: long.unwrap_or(Duration {
-                                            base: *base,
-                                            dots: *dots,
+                                            tuplet: in_tuplet,
+                                            ..Duration::new(*base, *dots)
                                         }),
                                         long: g.long,
                                         finger: n.finger.map(|(finger, _)| finger),
@@ -444,12 +468,9 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                             now += time.bar_length();
                             continue;
                         }
-                        Item::Rest(r, (base, dots)) => {
+                        Item::Rest(r, dur) => {
+                            let dur = *dur;
                             diags.extend(no_note_to_join(source, std::mem::take(&mut pending)));
-                            let dur = Duration {
-                                base: *base,
-                                dots: *dots,
-                            };
                             events[k].push(Event {
                                 id: next_id,
                                 at: Position {
@@ -468,7 +489,8 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                             now += dur.value();
                             continue;
                         }
-                        Item::Chord(c, octaves, (base, dots)) => {
+                        Item::Chord(c, octaves, dur) => {
+                            let dur = *dur;
                             if c.notes.is_empty() {
                                 diags.push(error(
                                     source,
@@ -560,10 +582,6 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                                 notes.iter().any(|n| n.tie_next),
                                 &mut diags,
                             );
-                            let dur = Duration {
-                                base: *base,
-                                dots: *dots,
-                            };
                             trill = TiedTrill::next(
                                 source, trill, ornament, c.ornament, &chord, &pending, &mut diags,
                             );
@@ -625,7 +643,8 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                             now += dur.value();
                             continue;
                         }
-                        Item::Repeat(r, (base, dots)) => {
+                        Item::Repeat(r, dur) => {
+                            let dur = *dur;
                             // E0317 was reported by `carry`, so there is no chord to build.
                             let Some(mut notes) = last_chord.clone() else {
                                 continue;
@@ -686,10 +705,6 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                                     });
                                 }
                             }
-                            let dur = Duration {
-                                base: *base,
-                                dots: *dots,
-                            };
                             events[k].push(Event {
                                 id: next_id,
                                 at: Position {
@@ -757,10 +772,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                         &pending,
                         &mut diags,
                     );
-                    let mut dur = Duration {
-                        base: *base,
-                        dots: *dots,
-                    };
+                    let mut dur = *length;
                     // T12: the bar's last note runs past the barline: it is cut there and the
                     // pieces are tied, the first on this side, the rest on both sides.
                     let mut more: Vec<Duration> = Vec::new();
@@ -899,6 +911,14 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                     line_ends[k] = Some(d);
                 }
             }
+            tuplets[k].extend(groups.iter().filter_map(|(bar, items, ratio)| {
+                let place = |item| spans.iter().find(|s| s.0 == (*bar, item));
+                Some(Tuplet {
+                    from: place(items.start)?.1,
+                    to: place(items.end - 1)?.2,
+                    ratio: *ratio,
+                })
+            }));
             // A `~` on the line's last note or chord has nothing to join.
             diags.extend(no_note_to_join(source, std::mem::take(&mut pending)));
             for t in &line.tempos {
@@ -1201,7 +1221,8 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
             // A piano's two staves are one part (R12).
             let mut out: Vec<Part> = Vec::new();
             let marks = dynamics.into_iter().zip(hairpins).zip(slurs);
-            for ((p, events), ((dynamics, hairpins), slurs)) in
+            let events = events.into_iter().zip(tuplets);
+            for ((p, (events, tuplets)), ((dynamics, hairpins), slurs)) in
                 parts.into_iter().zip(events).zip(marks)
             {
                 let staff = Staff {
@@ -1212,7 +1233,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                     dynamics,
                     hairpins,
                     slurs,
-                    voices: vec![Voice { events }],
+                    voices: vec![Voice { events, tuplets }],
                 };
                 match out.last_mut() {
                     Some(last) if p.two_staff && last.id == p.part => last.staves.push(staff),
@@ -1314,7 +1335,7 @@ fn speed(t: &TempoSyntax) -> Time {
 
 /// What the score prints for it.
 fn printed_tempo(t: &TempoSyntax) -> TempoMark {
-    let quarter = Duration { base: 4, dots: 0 };
+    let quarter = Duration::new(4, 0);
     TempoMark {
         word: t.word.as_ref().map(|(word, _)| word.clone()),
         metronome: match t.speed {
@@ -1873,13 +1894,13 @@ fn line_part(
 
 /// A note with its octave and length, or a rest with its length, after carrying.
 enum Item<'a> {
-    Note(&'a NoteSyntax, i8, (u8, u8)),
+    Note(&'a NoteSyntax, i8, Duration),
     /// A chord, the octave of each of its pitches, and its length.
     /// A named chord is already spelled out as pitches here, so it is owned.
-    Chord(Box<std::borrow::Cow<'a, ChordSyntax>>, Vec<i8>, (u8, u8)),
+    Chord(Box<std::borrow::Cow<'a, ChordSyntax>>, Vec<i8>, Duration),
     /// `q`: the last chord of the line again, and its length.
-    Repeat(&'a RepeatSyntax, (u8, u8)),
-    Rest(&'a RestSyntax, (u8, u8)),
+    Repeat(&'a RepeatSyntax, Duration),
+    Rest(&'a RestSyntax, Duration),
     /// A whole-bar rest: as long as its bar, whatever that is.
     BarRest(Span, &'a [MarkSyntax]),
     /// Grace notes: each pitch with its octave and written length. They take no time in the bar.
@@ -1901,13 +1922,26 @@ impl Item<'_> {
 
     /// The written length; a whole-bar rest has none of its own.
     fn length(&self) -> Option<Duration> {
-        let (base, dots) = match self {
+        match self {
             Item::Note(_, _, l) | Item::Chord(_, _, l) | Item::Repeat(_, l) | Item::Rest(_, l) => {
-                *l
+                Some(*l)
             }
-            Item::BarRest(..) | Item::Grace(..) => return None,
-        };
-        Some(Duration { base, dots })
+            Item::BarRest(..) | Item::Grace(..) => None,
+        }
+    }
+
+    fn in_tuplet(&self) -> bool {
+        self.length().is_some_and(|l| l.tuplet.is_some())
+    }
+
+    /// The same item inside a tuplet (contract 0.12, D1).
+    fn put_in(&mut self, ratio: TupletRatio) {
+        match self {
+            Item::Note(_, _, l) | Item::Chord(_, _, l) | Item::Repeat(_, l) | Item::Rest(_, l) => {
+                l.tuplet = Some(ratio);
+            }
+            Item::BarRest(..) | Item::Grace(..) => {}
+        }
     }
 }
 
@@ -1998,7 +2032,7 @@ fn carry<'a>(
                         let length = n.length.or(running).unwrap_or((4, 0));
                         previous = Some((n, octave));
                         running = Some(length);
-                        Item::Note(n, octave, length)
+                        Item::Note(n, octave, Duration::new(length.0, length.1))
                     }
                     BarItem::Chord(c) => {
                         // Each pitch takes the octave of the one written before it (R13); the
@@ -2051,13 +2085,14 @@ fn carry<'a>(
                         let length = c.length.or(running).unwrap_or((4, 0));
                         running = Some(length);
                         had_chord = true;
+                        let dur = Duration::new(length.0, length.1);
                         match &c.named {
                             Some(named) if c.notes.len() == 1 => {
                                 let (expanded, octaves) =
                                     spell_named(source, c, named, octaves[0], &mut diags);
-                                Item::Chord(Box::new(expanded), octaves, length)
+                                Item::Chord(Box::new(expanded), octaves, dur)
                             }
-                            _ => Item::Chord(Box::new(std::borrow::Cow::Borrowed(c)), octaves, length),
+                            _ => Item::Chord(Box::new(std::borrow::Cow::Borrowed(c)), octaves, dur),
                         }
                     }
                     BarItem::Use(u) => {
@@ -2099,7 +2134,7 @@ fn carry<'a>(
                                     ));
                                     let length = u.length.or(running).unwrap_or((4, 0));
                                     running = Some(length);
-                                    return Item::Rest(&names.stand_in, length);
+                                    return Item::Rest(&names.stand_in, Duration::new(length.0, length.1));
                                 }
                             },
                         };
@@ -2145,7 +2180,7 @@ fn carry<'a>(
                         Item::Chord(
                             Box::new(std::borrow::Cow::Owned(chord)),
                             def.octaves.clone(),
-                            length,
+                            Duration::new(length.0, length.1),
                         )
                     }
                     BarItem::Repeat(r) => {
@@ -2169,7 +2204,7 @@ fn carry<'a>(
                         }
                         let length = r.length.or(running).unwrap_or((4, 0));
                         running = Some(length);
-                        Item::Repeat(r, length)
+                        Item::Repeat(r, Duration::new(length.0, length.1))
                     }
                     // `R` is one bar of silence: no length to carry, and no octave to change.
                     BarItem::BarRest(span, marks) => Item::BarRest(*span, marks),
@@ -2214,7 +2249,7 @@ fn carry<'a>(
                         }
                         let length = r.length.or(running).unwrap_or((4, 0));
                         running = Some(length);
-                        Item::Rest(r, length)
+                        Item::Rest(r, Duration::new(length.0, length.1))
                     }
                 })
                 .collect()
@@ -2731,6 +2766,96 @@ fn bar_check(
     }
 }
 
+/// The groups of one `triplet { }` or `tuplet 5:4 { }` (contract 0.12, D1): the bar and the items of
+/// each. Notes of one written length make as many groups as they fill, over barlines too, and with
+/// other lengths the braces are one group. Grace notes do not count. An error when a group is not
+/// filled at the `}` (E0405) or at a barline (E0222).
+fn tuplet_groups(
+    source: &str,
+    line: &StaffLine,
+    t: &TupletSyntax,
+    full: &[Vec<Item<'_>>],
+) -> Result<Vec<(usize, Range<usize>)>, Diagnostic> {
+    let notes = i64::from(t.ratio.notes);
+    // The items of each bar that is inside, with their lengths.
+    let bars: Vec<(usize, Vec<(usize, Duration)>)> = (t.from.0..=t.to.0)
+        .map(|b| {
+            // Without a bar after it, a `|` before the `}` ends the line's last bar.
+            let bar = full.get(b).map_or(&[][..], Vec::as_slice);
+            let inside = bar
+                .iter()
+                .enumerate()
+                .filter(|(j, _)| t.from <= (b, *j) && (b, *j) < t.to);
+            (
+                b,
+                inside.filter_map(|(j, i)| Some((j, i.length()?))).collect(),
+            )
+        })
+        .collect();
+    let lengths = || bars.iter().flat_map(|(_, items)| items).map(|(_, l)| *l);
+    // The length that the group has `notes` of, or a multiple: the shortest one, without its dots.
+    let Some(base) = lengths().map(|l| l.base).max() else {
+        let message = format!("`{} {{ }}` has no notes in it", t.word);
+        return Err(error(source, "E0222", t.close, message, None));
+    };
+    let whole = Duration::new(base, 0).value() * notes;
+    let is_full = |total: Time| (total / whole).is_integer();
+    let first = lengths().next();
+    let even = lengths().all(|l| Some(l) == first);
+    // Three dotted eighths are a triplet, and so are two in the time of a quarter.
+    let of_notes = lengths().count() % t.ratio.notes as usize == 0;
+    let mut out = Vec::new();
+    for (b, items) in &bars {
+        let mut total = Time::from_integer(0);
+        let mut start = None;
+        for (n, (j, length)) in items.iter().enumerate() {
+            let first = *start.get_or_insert(*j);
+            total += length.value();
+            let done = if even && of_notes {
+                total == length.value() * notes
+            } else {
+                is_full(total) && (even || n + 1 == items.len())
+            };
+            if done {
+                out.push((*b, first..j + 1));
+                (total, start) = (Time::from_integer(0), None);
+            }
+        }
+        // More than one bar of notes with different lengths has no one group.
+        let crosses = !even && bars.iter().filter(|(_, items)| !items.is_empty()).count() > 1;
+        if *b < t.to.0 && (start.is_some() || crosses) {
+            let message = format!("a {} stays inside one bar", t.word);
+            let help = "close it with `}` before the `|`".to_string();
+            return Err(error(source, "E0222", line.pipes[*b], message, Some(help)));
+        }
+        if start.is_none() {
+            continue;
+        }
+        let total: Time = items.iter().map(|(_, length)| length.value()).sum();
+        let groups = (total / whole).floor();
+        let over = total - whole * groups;
+        let missing = whole - over;
+        let should = |groups: Time| {
+            let notes = groups * notes;
+            format!("it should last as long as {notes} `/{base}` notes")
+        };
+        let too_long = groups > Time::from_integer(0) && over < missing;
+        let (what, help) = if too_long {
+            let over = amount_in_words(over);
+            (format!("is {over} too long"), should(groups))
+        } else {
+            let help = match rests_for(missing) {
+                Some(rests) => format!("add a note, or a rest such as {rests}"),
+                None => should(groups + 1),
+            };
+            (format!("needs {} more", amount_in_words(missing)), help)
+        };
+        let message = format!("this {} {what}", t.word);
+        return Err(error(source, "E0405", t.close, message, Some(help)));
+    }
+    Ok(out)
+}
+
 /// How a note is cut at the barline (T12).
 struct Split {
     /// The pieces that fit in this bar, longest first.
@@ -2753,7 +2878,10 @@ fn long_grace(
 ) -> Result<Duration, Diagnostic> {
     let note = &g.notes[0];
     if let Some((base, dots)) = note.length {
-        let length = Duration { base, dots };
+        let length = Duration {
+            tuplet: main.tuplet,
+            ..Duration::new(base, dots)
+        };
         if length.value() < main.value() {
             return Ok(length);
         }
@@ -2772,10 +2900,10 @@ fn long_grace(
     }
     match first {
         // Two thirds of a dotted note is the note without its dot.
-        Duration { base, dots: 1 } => Ok(Duration { base, dots: 0 }),
-        Duration { base, dots } if base < 64 => Ok(Duration {
+        Duration { dots: 1, .. } => Ok(Duration { dots: 0, ..first }),
+        Duration { base, .. } if base < 64 => Ok(Duration {
             base: base * 2,
-            dots,
+            ..first
         }),
         _ => Err(error(
             source,
@@ -2797,7 +2925,7 @@ fn split_last_note(
     next: Option<&[Item<'_>]>,
 ) -> Option<Split> {
     let full = time.bar_length();
-    let Some(Item::Note(_, _, (base, dots))) = items.last() else {
+    let Some(Item::Note(_, _, last)) = items.last().filter(|i| !i.in_tuplet()) else {
         return None;
     };
     // The next bar must exist and be written out in notes and rests, not empty or an `R`.
@@ -2805,11 +2933,7 @@ fn split_last_note(
     if next.is_empty() || next.iter().any(|i| matches!(i, Item::BarRest(..))) {
         return None;
     }
-    let last = Duration {
-        base: *base,
-        dots: *dots,
-    }
-    .value();
+    let last = last.value();
     let before = items[..items.len() - 1].iter().fold(held, |t, i| {
         t + i.length().map_or(Time::from_integer(0), Duration::value)
     });
@@ -2881,7 +3005,7 @@ fn pieces(amount: Time) -> Option<Vec<Duration>> {
     let mut all = Vec::new();
     for base in [1u8, 2, 4, 8, 16, 32, 64] {
         for dots in 0u8..=2 {
-            let d = Duration { base, dots };
+            let d = Duration::new(base, dots);
             all.push((d, (d.value() * UNIT).to_integer()));
         }
     }

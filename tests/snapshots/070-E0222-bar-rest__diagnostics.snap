@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0222",
+    "severity": "error",
+    "line": 1,
+    "column": 19,
+    "message": "`R` cannot stand inside a triplet",
+    "help": "write a rest of one length, such as `r/8`"
+  }
+]

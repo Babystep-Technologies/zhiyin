@@ -1,0 +1,265 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: ir.to_json()
+---
+{
+  "title": null,
+  "tempo": 60,
+  "parts": [
+    {
+      "id": "melody",
+      "instrument": {
+        "name": "Melody",
+        "midi_program": 1
+      },
+      "staves": [
+        {
+          "id": "melody",
+          "clef": "treble",
+          "bars": [
+            {
+              "number": 1,
+              "start": "0",
+              "length": "1",
+              "time": {
+                "beats": 4,
+                "unit": 4
+              }
+            }
+          ],
+          "keys": [],
+          "dynamics": [
+            {
+              "at": "0",
+              "level": "p"
+            }
+          ],
+          "slurs": [
+            {
+              "first": 1,
+              "last": 3
+            }
+          ],
+          "voices": [
+            {
+              "events": [
+                {
+                  "id": 1,
+                  "at": {
+                    "time": "0",
+                    "order": 0
+                  },
+                  "kind": {
+                    "type": "note",
+                    "pitch": {
+                      "letter": "C",
+                      "alter": 0,
+                      "octave": 5
+                    },
+                    "written": {
+                      "base": 8,
+                      "dots": 0,
+                      "tuplet": {
+                        "notes": 3,
+                        "time": 2
+                      }
+                    }
+                  },
+                  "src": {
+                    "start": 30,
+                    "end": 34
+                  }
+                },
+                {
+                  "id": 2,
+                  "at": {
+                    "time": "1/12",
+                    "order": 0
+                  },
+                  "kind": {
+                    "type": "note",
+                    "pitch": {
+                      "letter": "D",
+                      "alter": 0,
+                      "octave": 5
+                    },
+                    "written": {
+                      "base": 8,
+                      "dots": 0,
+                      "tuplet": {
+                        "notes": 3,
+                        "time": 2
+                      }
+                    },
+                    "marks": [
+                      "staccato"
+                    ]
+                  },
+                  "src": {
+                    "start": 35,
+                    "end": 37
+                  }
+                },
+                {
+                  "id": 3,
+                  "at": {
+                    "time": "1/6",
+                    "order": 0
+                  },
+                  "kind": {
+                    "type": "note",
+                    "pitch": {
+                      "letter": "E",
+                      "alter": 0,
+                      "octave": 5
+                    },
+                    "written": {
+                      "base": 8,
+                      "dots": 0,
+                      "tuplet": {
+                        "notes": 3,
+                        "time": 2
+                      }
+                    }
+                  },
+                  "src": {
+                    "start": 38,
+                    "end": 39
+                  }
+                },
+                {
+                  "id": 4,
+                  "at": {
+                    "time": "1/4",
+                    "order": -1
+                  },
+                  "kind": {
+                    "type": "grace",
+                    "pitch": {
+                      "letter": "G",
+                      "alter": 0,
+                      "octave": 5
+                    },
+                    "written": {
+                      "base": 8,
+                      "dots": 0,
+                      "tuplet": {
+                        "notes": 3,
+                        "time": 2
+                      }
+                    }
+                  },
+                  "src": {
+                    "start": 68,
+                    "end": 70
+                  }
+                },
+                {
+                  "id": 5,
+                  "at": {
+                    "time": "1/4",
+                    "order": 0
+                  },
+                  "kind": {
+                    "type": "note",
+                    "pitch": {
+                      "letter": "F",
+                      "alter": 0,
+                      "octave": 5
+                    },
+                    "written": {
+                      "base": 4,
+                      "dots": 0,
+                      "tuplet": {
+                        "notes": 3,
+                        "time": 2
+                      }
+                    }
+                  },
+                  "src": {
+                    "start": 73,
+                    "end": 77
+                  }
+                },
+                {
+                  "id": 6,
+                  "at": {
+                    "time": "5/12",
+                    "order": 0
+                  },
+                  "kind": {
+                    "type": "note",
+                    "pitch": {
+                      "letter": "D",
+                      "alter": 0,
+                      "octave": 5
+                    },
+                    "written": {
+                      "base": 8,
+                      "dots": 0,
+                      "tuplet": {
+                        "notes": 3,
+                        "time": 2
+                      }
+                    },
+                    "tied": [
+                      {
+                        "base": 4,
+                        "dots": 0
+                      }
+                    ]
+                  },
+                  "src": {
+                    "start": 78,
+                    "end": 82
+                  }
+                },
+                {
+                  "id": 7,
+                  "at": {
+                    "time": "3/4",
+                    "order": 0
+                  },
+                  "kind": {
+                    "type": "note",
+                    "pitch": {
+                      "letter": "C",
+                      "alter": 0,
+                      "octave": 5
+                    },
+                    "written": {
+                      "base": 4,
+                      "dots": 0
+                    }
+                  },
+                  "src": {
+                    "start": 89,
+                    "end": 90
+                  }
+                }
+              ],
+              "tuplets": [
+                {
+                  "from": "0",
+                  "to": "1/4",
+                  "ratio": {
+                    "notes": 3,
+                    "time": 2
+                  }
+                },
+                {
+                  "from": "1/4",
+                  "to": "1/2",
+                  "ratio": {
+                    "notes": 3,
+                    "time": 2
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0405",
+    "severity": "error",
+    "line": 1,
+    "column": 26,
+    "message": "this triplet needs an eighth note more",
+    "help": "add a note, or a rest such as `r/8`"
+  }
+]

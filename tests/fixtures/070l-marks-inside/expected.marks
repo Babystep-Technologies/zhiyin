@@ -1,0 +1,4 @@
+# staff bar start pitch mark place
+melody 1 0 C5 slur-start -
+melody 1 1/12 D5 staccato -
+melody 1 1/6 E5 slur-end -

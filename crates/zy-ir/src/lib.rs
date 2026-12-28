@@ -641,6 +641,19 @@ impl Key {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Voice {
     pub events: Vec<Event>,
+    /// The groups of notes with a number of their own, in order (contract 0.12, D1).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tuplets: Vec<Tuplet>,
+}
+
+/// One group of a `triplet { }` or `tuplet 5:4 { }`: the written pieces from one place to another.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Tuplet {
+    #[serde(with = "time_serde")]
+    pub from: Time,
+    #[serde(with = "time_serde")]
+    pub to: Time,
+    pub ratio: TupletRatio,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -917,6 +930,19 @@ impl EventKind {
         }
     }
 
+    /// Every written piece that takes time in the bar, first to last: none for a grace note or a
+    /// full-bar rest.
+    pub fn pieces(&self) -> Vec<Duration> {
+        match self {
+            EventKind::Note { written, tied, .. } => std::iter::once(*written)
+                .chain(tied.iter().copied())
+                .collect(),
+            EventKind::Chord { written, .. } => vec![*written],
+            EventKind::Rest { written, .. } => written.iter().copied().collect(),
+            EventKind::Grace { .. } => Vec::new(),
+        }
+    }
+
     /// The length, the style and the written length (for a normal rest), when the event is a rest.
     pub fn as_rest(&self) -> Option<(Time, RestStyle, Option<Duration>)> {
         match self {
@@ -1083,11 +1109,49 @@ pub struct Duration {
     pub base: u8,
     #[serde(default)]
     pub dots: u8,
+    /// Of the tuplet it is written in (contract 0.12, D1). A grace note has that of its main note.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tuplet: Option<TupletRatio>,
+}
+
+/// `notes` in the time of `time`: 3 and 2 for a triplet.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct TupletRatio {
+    pub notes: u8,
+    pub time: u8,
+}
+
+impl TupletRatio {
+    /// What a printed length is multiplied by.
+    pub fn factor(self) -> Time {
+        Ratio::new(self.time.into(), self.notes.into())
+    }
+
+    /// Two different numbers from 2 to 64.
+    pub fn is_valid(self) -> bool {
+        let fits = |n| (2..=64).contains(&n);
+        fits(self.notes) && fits(self.time) && self.notes != self.time
+    }
 }
 
 impl Duration {
-    /// The length as a fraction of a whole note: a dot adds half the previous value.
+    /// A length outside any tuplet.
+    pub fn new(base: u8, dots: u8) -> Duration {
+        Duration {
+            base,
+            dots,
+            tuplet: None,
+        }
+    }
+
+    /// How long it sounds, as a fraction of a whole note.
     pub fn value(self) -> Time {
+        let factor = self.tuplet.map_or(Ratio::from_integer(1), |t| t.factor());
+        self.printed() * factor
+    }
+
+    /// The length it is printed with: a dot adds half the previous value.
+    pub fn printed(self) -> Time {
         let base = Ratio::new(1, self.base as i64);
         let mut total = base;
         let mut add = base;
@@ -1377,8 +1441,11 @@ fn validate_staff(staff: &Staff, ids: &mut std::collections::HashSet<u32>) -> Re
             if !ids.insert(event.id) {
                 return err(format!("event id {} is used twice", event.id));
             }
-            let supported =
-                |d: Duration| matches!(d.base, 1 | 2 | 4 | 8 | 16 | 32 | 64) && d.dots <= 2;
+            let supported = |d: Duration| {
+                matches!(d.base, 1 | 2 | 4 | 8 | 16 | 32 | 64)
+                    && d.dots <= 2
+                    && d.tuplet.is_none_or(TupletRatio::is_valid)
+            };
             match &event.kind {
                 EventKind::Note {
                     pitch,
@@ -1622,6 +1689,8 @@ fn validate_staff(staff: &Staff, ids: &mut std::collections::HashSet<u32>) -> Re
             .map_err(|msg| Invalid(format!("staff {}: {msg}", staff.id)))?;
         validate_graces(&voice.events)
             .map_err(|msg| Invalid(format!("staff {}: {msg}", staff.id)))?;
+        validate_tuplets(voice, &staff.bars)
+            .map_err(|msg| Invalid(format!("staff {}: {msg}", staff.id)))?;
         // Invariant 3: the bars are filled exactly.
         if cursor != expected_start {
             return err(format!(
@@ -1632,6 +1701,46 @@ fn validate_staff(staff: &Staff, ids: &mut std::collections::HashSet<u32>) -> Re
         }
     }
     Ok(())
+}
+
+/// Invariant 20 (contract 0.12, D1): tuplets are in order, do not overlap, and each lies in one bar.
+/// The written pieces inside one fill it and have its ratio; every other piece has none.
+fn validate_tuplets(voice: &Voice, bars: &[Bar]) -> Result<(), String> {
+    let mut free_from = Ratio::from_integer(0);
+    for t in &voice.tuplets {
+        let in_a_bar = bars
+            .iter()
+            .any(|b| b.start <= t.from && t.to <= b.start + b.length);
+        if t.from < free_from || t.to <= t.from || !in_a_bar {
+            return Err(format!(
+                "the tuplet at {} is empty, out of order or not inside one bar",
+                fmt_time(t.from)
+            ));
+        }
+        free_from = t.to;
+    }
+    let zero = Ratio::from_integer(0);
+    let mut filled = vec![zero; voice.tuplets.len()];
+    for event in &voice.events {
+        let mut at = event.at.time;
+        for piece in event.kind.pieces() {
+            let end = at + piece.value();
+            let group = voice.tuplets.iter().position(|t| t.from <= at && at < t.to);
+            let ratio = group.map(|g| voice.tuplets[g].ratio);
+            if piece.tuplet != ratio || group.is_some_and(|g| end > voice.tuplets[g].to) {
+                return Err(format!("event {} does not fit its tuplet", event.id));
+            }
+            if let Some(g) = group {
+                filled[g] += end - at;
+            }
+            at = end;
+        }
+    }
+    let mut both = voice.tuplets.iter().zip(filled);
+    match both.find(|(t, filled)| t.to - t.from != *filled) {
+        Some((t, _)) => Err(format!("the tuplet at {} is not filled", fmt_time(t.from))),
+        None => Ok(()),
+    }
 }
 
 /// Invariant 18 (contract 0.9, D13): a slur's events are two different notes or chords in order on
@@ -1815,10 +1924,10 @@ mod tests {
 
     #[test]
     fn duration_values() {
-        assert_eq!(Duration { base: 4, dots: 0 }.value(), Ratio::new(1, 4));
-        assert_eq!(Duration { base: 4, dots: 1 }.value(), Ratio::new(3, 8));
-        assert_eq!(Duration { base: 4, dots: 2 }.value(), Ratio::new(7, 16));
-        assert_eq!(Duration { base: 64, dots: 2 }.value(), Ratio::new(7, 256));
+        assert_eq!(Duration::new(4, 0).value(), Ratio::new(1, 4));
+        assert_eq!(Duration::new(4, 1).value(), Ratio::new(3, 8));
+        assert_eq!(Duration::new(4, 2).value(), Ratio::new(7, 16));
+        assert_eq!(Duration::new(64, 2).value(), Ratio::new(7, 256));
     }
 
     #[test]
@@ -1891,7 +2000,10 @@ mod tests {
                     dynamics: Vec::new(),
                     hairpins: Vec::new(),
                     slurs: Vec::new(),
-                    voices: vec![Voice { events }],
+                    voices: vec![Voice {
+                        events,
+                        tuplets: Vec::new(),
+                    }],
                 }],
             }],
         }
@@ -1900,7 +2012,7 @@ mod tests {
     fn quarter_rest() -> EventKind {
         EventKind::Rest {
             length: Ratio::new(1, 4),
-            written: Some(Duration { base: 4, dots: 0 }),
+            written: Some(Duration::new(4, 0)),
             style: RestStyle::Normal,
             marks: Vec::new(),
         }
@@ -1923,7 +2035,7 @@ mod tests {
                 alter: 0,
                 octave: 4,
             },
-            written: Duration { base: 4, dots: 0 },
+            written: Duration::new(4, 0),
             tied: Vec::new(),
             tie_next: false,
             ornament: None,
@@ -1958,7 +2070,7 @@ mod tests {
     fn a_rest_needs_a_matching_written_length() {
         let wrong = EventKind::Rest {
             length: Ratio::new(1, 2),
-            written: Some(Duration { base: 4, dots: 0 }),
+            written: Some(Duration::new(4, 0)),
             style: RestStyle::Normal,
             marks: Vec::new(),
         };
@@ -1990,11 +2102,11 @@ mod tests {
             alter: 0,
             octave: 4,
         };
-        let quarter = Duration { base: 4, dots: 0 };
+        let quarter = Duration::new(4, 0);
         // One note of a half and a quarter, then a quarter: a full 4/4 bar.
         let tied = EventKind::Note {
             pitch: c4,
-            written: Duration { base: 2, dots: 0 },
+            written: Duration::new(2, 0),
             tied: vec![quarter],
             tie_next: false,
             ornament: None,
@@ -2021,8 +2133,8 @@ mod tests {
             alter: 0,
             octave: 4,
         };
-        let half = Duration { base: 2, dots: 0 };
-        let whole = Duration { base: 1, dots: 0 };
+        let half = Duration::new(2, 0);
+        let whole = Duration::new(1, 0);
         // Two bars of 4/4: a note of a whole and a whole, tied. Each piece fits its bar.
         let two = |note: EventKind| {
             let mut p = one_bar(vec![note]);
@@ -2139,7 +2251,7 @@ mod tests {
                 alter: 0,
                 octave: 4,
             },
-            written: Duration { base: 4, dots: 0 },
+            written: Duration::new(4, 0),
             tied: Vec::new(),
             tie_next: false,
             ornament: None,
@@ -2164,7 +2276,7 @@ mod tests {
                     finger: None,
                 })
                 .collect(),
-            written: Duration { base: 1, dots: 0 },
+            written: Duration::new(1, 0),
             name: None,
             ornament: None,
             marks: Vec::new(),
@@ -2204,7 +2316,7 @@ mod tests {
             alter: 0,
             octave: 4,
         };
-        let half = Duration { base: 2, dots: 0 };
+        let half = Duration::new(2, 0);
         let note = |pitch, tie_next| EventKind::Note {
             pitch,
             written: half,
@@ -2266,7 +2378,7 @@ mod tests {
         };
         let on = |sign, above, below| EventKind::Note {
             pitch: p(Letter::B, 0, 4),
-            written: Duration { base: 1, dots: 0 },
+            written: Duration::new(1, 0),
             tied: Vec::new(),
             tie_next: false,
             ornament: Some(Ornament { sign, above, below }),
@@ -2320,7 +2432,7 @@ mod tests {
                 tie_next,
                 finger: None,
             }],
-            written: Duration { base: 2, dots: 0 },
+            written: Duration::new(2, 0),
             name: None,
             ornament,
             marks: Vec::new(),
@@ -2360,7 +2472,7 @@ mod tests {
                     alter: 0,
                     octave: 4,
                 },
-                written: Duration { base: 1, dots: 0 },
+                written: Duration::new(1, 0),
                 tied: Vec::new(),
                 tie_next: false,
                 ornament: None,
@@ -2390,7 +2502,7 @@ mod tests {
             };
             let chord = EventKind::Chord {
                 notes: vec![note(Letter::C, None), note(Letter::E, Some(second))],
-                written: Duration { base: 1, dots: 0 },
+                written: Duration::new(1, 0),
                 name: None,
                 ornament: None,
                 marks: Vec::new(),
@@ -2416,7 +2528,7 @@ mod tests {
                     finger: None,
                 })
                 .collect(),
-            written: Duration { base: 2, dots: 0 },
+            written: Duration::new(2, 0),
             name: None,
             ornament,
             marks: Vec::new(),
@@ -2451,7 +2563,7 @@ mod tests {
                 tie_next,
                 finger: None,
             }],
-            written: Duration { base: 2, dots: 0 },
+            written: Duration::new(2, 0),
             name: None,
             ornament: None,
             marks: marks.to_vec(),
@@ -2477,7 +2589,7 @@ mod tests {
     fn invariant_16_dynamics_are_in_order_where_events_start() {
         let c4 = EventKind::Rest {
             length: Ratio::new(1, 2),
-            written: Some(Duration { base: 2, dots: 0 }),
+            written: Some(Duration::new(2, 0)),
             style: RestStyle::Normal,
             marks: Vec::new(),
         };
@@ -2525,7 +2637,7 @@ mod tests {
         let ok = |places: &[(i64, i64)], one_hand| {
             let mut piece = one_bar(vec![EventKind::Rest {
                 length: Ratio::from_integer(1),
-                written: Some(Duration { base: 1, dots: 0 }),
+                written: Some(Duration::new(1, 0)),
                 style: RestStyle::Normal,
                 marks: Vec::new(),
             }]);
@@ -2695,11 +2807,65 @@ mod tests {
     }
 
     #[test]
+    fn invariant_20_a_tuplet_is_filled_by_notes_of_its_ratio() {
+        let triplet = TupletRatio { notes: 3, time: 2 };
+        let piece = |ratio: Option<TupletRatio>, tuplets: Vec<Tuplet>| {
+            let rest = |tuplet| {
+                let written = Duration {
+                    tuplet,
+                    ..Duration::new(4, 0)
+                };
+                EventKind::Rest {
+                    length: written.value(),
+                    written: Some(written),
+                    style: RestStyle::Normal,
+                    marks: Vec::new(),
+                }
+            };
+            let mut piece = one_bar(vec![
+                rest(ratio),
+                rest(ratio),
+                rest(ratio),
+                rest(None),
+                rest(None),
+            ]);
+            piece.parts[0].staves[0].voices[0].tuplets = tuplets;
+            piece
+        };
+        let group = |from: Time, to: Time| Tuplet {
+            from,
+            to,
+            ratio: triplet,
+        };
+        let (start, half) = (Ratio::from_integer(0), Ratio::new(1, 2));
+        let right = piece(Some(triplet), vec![group(start, half)]);
+        assert_eq!(right.validate(), Ok(()));
+        assert_eq!(Piece::from_json(&right.to_json()).unwrap(), right);
+        // The ratio and the group go together, the group is filled, and lies in the bar.
+        let wrong = [
+            vec![],
+            vec![group(start, Ratio::new(1, 3))],
+            vec![group(start, Ratio::new(3, 4))],
+            vec![group(start, Ratio::new(5, 12))],
+            vec![group(start, start), group(start, half)],
+            vec![group(start, half), group(Ratio::new(1, 3), half)],
+        ];
+        for tuplets in wrong {
+            assert!(
+                piece(Some(triplet), tuplets.clone()).validate().is_err(),
+                "{tuplets:?}"
+            );
+        }
+        let same = TupletRatio { notes: 2, time: 2 };
+        assert!(!same.is_valid());
+    }
+
+    #[test]
     fn invariant_18_slurs_join_two_notes_and_do_not_overlap() {
         let quarter = |pitch: Option<Pitch>| match pitch {
             Some(pitch) => EventKind::Note {
                 pitch,
-                written: Duration { base: 4, dots: 0 },
+                written: Duration::new(4, 0),
                 tied: Vec::new(),
                 tie_next: false,
                 ornament: None,

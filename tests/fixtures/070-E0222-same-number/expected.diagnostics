@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0222",
+    "severity": "error",
+    "line": 1,
+    "column": 16,
+    "message": "`4:4` changes nothing",
+    "help": "`tuplet 5:4 { C5/16 D E F G }` is five notes in the time of four"
+  }
+]

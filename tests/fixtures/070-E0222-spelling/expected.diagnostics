@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0222",
+    "severity": "error",
+    "line": 1,
+    "column": 9,
+    "message": "`Triplet` is written `triplet`",
+    "help": "such as `triplet { C5/8 D E }`"
+  }
+]

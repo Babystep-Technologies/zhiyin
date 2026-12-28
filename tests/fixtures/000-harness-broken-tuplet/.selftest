@@ -1,0 +1,1 @@
+# Deliberately wrong: a 5 where the triplet prints a 3. The harness must catch it.

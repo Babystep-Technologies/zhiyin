@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0222",
+    "severity": "error",
+    "line": 1,
+    "column": 9,
+    "message": "`triplet` needs braces around its notes",
+    "help": "such as `triplet { C5/8 D E }`"
+  }
+]

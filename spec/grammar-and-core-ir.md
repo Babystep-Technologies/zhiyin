@@ -60,6 +60,7 @@ BASE       = "1" | "2" | "4" | "8" | "16" | "32" | "64" ;
 ORNAMENT   = "!tr" | "!mordent" | "!prall" | "!turn" ;   (* 0.8, R23; touches what is before it *)
 DYNAMIC    = ( "ppp" | "pp" | "p" | "mp" | "mf" | "f" | "ff" | "fff" ) [ ":" ( "rh" | "lh" ) ] ;   (* 0.9, R26; a word of its own *)
 HAIRPIN    = ( "cresc" | "dim" ) [ ":" ( "rh" | "lh" ) ] ;   (* 0.9, R27; hairpins do not nest *)
+TUPLET     = "triplet" | "tuplet" INT ":" INT ;   (* 0.12, R35; they do not nest *)
 BEND       = "rit" | "accel" ;   (* 0.9, R30; they do not nest, but one may hold a hairpin or be in one *)
 MARK       = "'" | "-" | "-'" | "!accent" | "!sfz" | "!fermata" ;   (* 0.9, R25 and, for "!fermata", the only one a REST takes, R31; touches what is before it. A "-" is a mark only where no letter or digit follows *)
 FINGERING  = "^" FINGER [ "-" FINGER ] [ ":" ( "above" | "below" ) ] ;   (* 0.8, R24; touches its note *)
@@ -107,7 +108,7 @@ error: `H` is not a note letter
    = help: in German notation H means B; zhiyin uses A to G
 
 error: `/3` is not a note length
-   = help: lengths are 1, 2, 4, 8, 16, 32 or 64; tuplets arrive in 0.12
+   = help: lengths are 1, 2, 4, 8, 16, 32 or 64; three in the time of two is `triplet { C5/8 D E }`
 ```
 
 One decision here departs from earlier examples, which used `#` for comments: `#` is the sharp sign, so comments use `//` (open question 1).
@@ -136,7 +137,7 @@ block       = "block" [ range ] "{" { NL } { staff_line } "}" ;
 range       = INT [ ".." INT ] ;                  (* block 1..8, or block 9 *)
 staff_line  = staff_ref ":" bar { "|" bar } [ "|" ] NL { NL } ;
 staff_ref   = NAME [ "." NAME ] ;                 (* pno.rh, or vln for a one-staff part *)
-bar         = { ( HAIRPIN | BEND ) "{" bar { "|" bar } "}" | [ TEMPO | "a-tempo" ] [ DYNAMIC ] ( [ grace ] ( NOTE | chord | NAME [ LENGTH ] { ORNAMENT | MARK } [ "~" ] ) | REST ) } ;                   (* REST: r, r/4, or R (a whole bar, alone in its bar); an empty bar is still a checker error (E0403). A "(" may stand before a NOTE, chord or NAME and a ")" after one: a slur may cross any of these, so it is not a rule of its own (0.9, R28). TEMPO and DYNAMIC may come in either order, and TEMPO may also stand before a REST (0.9, R29) *)
+bar         = { ( HAIRPIN | BEND | TUPLET ) "{" bar { "|" bar } "}" | [ TEMPO | "a-tempo" ] [ DYNAMIC ] ( [ grace ] ( NOTE | chord | NAME [ LENGTH ] { ORNAMENT | MARK } [ "~" ] ) | REST ) } ;                   (* REST: r, r/4, or R (a whole bar, alone in its bar); an empty bar is still a checker error (E0403). A "(" may stand before a NOTE, chord or NAME and a ")" after one: a slur may cross any of these, so it is not a rule of its own (0.9, R28). TEMPO and DYNAMIC may come in either order, and TEMPO may also stand before a REST (0.9, R29) *)
 chord       = "[" NOTE { NOTE } "]" [ LENGTH ] { ORNAMENT | MARK } [ "~" ] ;   (* [G3 B D4]/2. ; each NOTE has no length, no ORNAMENT and no MARK, but may have its own FINGERING (0.8); 0.5 *)
 grace       = "acciaccatura" "{" NOTE { NOTE } "}"        (* one to eight notes, with no ORNAMENT; 0.7, R19 *)
             | "appoggiatura" "{" NOTE "}" ;               (* 0.7, R20; no NOTE in the braces has a "~" *)
@@ -223,6 +224,7 @@ The resolver and checker walk the tree and enforce the rules that a context-free
 | R32 | `final-rit` (0.10). A header line: with `final-rit on` the performance slows down at the end of the piece, the final ritard described below; `final-rit off` is the default, and the tempo stays the same to the end. The writer's own `rit`, `tempo` and fermatas are the same with both, and so are the other rules of the performance. Nothing is printed. Any other value is E0121, a second `final-rit` line is E0203, and `final-rit` cannot name a chord (E0118) | `final-rit on` |
 | R33 | Beams (0.11). There is nothing to write. Notes shorter than a quarter, next to each other on one staff and in one bar, are joined when they start in the same beat; a rest, a quarter or a longer note ends the beam, and a note alone keeps its flag. Each written piece of a tied note counts, a chord counts as one, and grace notes neither break a beam nor join it. **The beat** is a quarter in `/1`, `/2` and `/4`. In `/8` and shorter units it is three units when the number above is a multiple of 3, else two, and an odd one over goes to the last beat: 5/8 is 2 + 3. **Eighths:** in 2/4, 4/4 and every `/2`, neighbouring beats join within each half note if nothing in them, notes or rests, is dotted or shorter than an eighth; in 3/4 they join across the whole bar, but only beats of two eighths, so that `C/4. D/8 E F` does not look like 6/8. **Lines:** a sixteenth has a second line, a 32nd a third, a 64th a fourth; where neither neighbour has it, it is a short hook, forward on the beam's first note and backward on any other. Only the score has beams: the Core IR and the sound do not change | `C4/8 D E F G F E D` in 4/4 has two beams of four |
 | R34 | The final barline (0.11). There is nothing to write. The last bar of the piece ends with a thin and a thick line, on every part; every other barline is a plain one | the end of any piece |
+| R35 | Tuplets (0.12). `triplet { … }` around the notes is three in the time of two, and `tuplet 5:4 { … }` five in the time of four: the numbers go from 2 to 64 and differ. The lengths inside are the printed ones, and carry in and out as usual. **Groups:** notes of one written length make as many groups as they fill, so `triplet { A3/16 C4 E A C5 E }` is two triplets; with other lengths the braces are one group, `triplet { G5/4 F/8 }`. A group lasts as long as three notes of one length (or as many as the first number says), or a multiple; else it is E0405. It stays inside one bar, and only groups of one written length may go on after a barline in the same braces. Rests, chords, ties, marks, ornaments, slurs, dynamics, hairpins, tempos and grace notes work inside, and a hairpin or slur may start there and end later; braces close in the order they opened. `R` and another tuplet cannot stand inside (E0222). **Score:** each group has a beam of its own, its number, the first of the two, and a bracket when no one beam joins all of its notes and rests. **Sound:** each length times the second number, divided by the first, exact; an appoggiatura shares the tuplet of its note. The words are special only before a `{` or a number, so a chord may still have one as its name | `triplet { C5/8 D }`; `tuplet 5 { … }` |
 | R12 | A part whose instrument has two staves (the piano) is written with one line per staff, `pno.rh:` and `pno.lh:`; a bare `pno:` or an unknown staff is an error. A staff left out of a block rests, as in R5. In the score the two staves are one part (a grand staff); in the sound they are one track | `pno:` alone; `pno.ll:` |
 | R11 | A note that is the last in its bar and runs past the barline, but not past the whole of the next bar, is split at the barline and tied, each side written with the fewest notes that add up exactly; the held part counts first in the next bar, and the hint H0401 says how to write the tie. A note in the last bar of a line, one that would pass two barlines, a rest, or a note that starts at or after the barline is a bar-length error as before (0.4) | `time 3/4` ⏎ `C4/4 D/2. \| E/2` (H0401); `C4/1. \| D/2` in 2/4 (E0402) |
 
@@ -373,7 +375,13 @@ pub struct TimeSig { pub beats: u8, pub unit: u8 }  // a pair, not a fraction: 3
 pub struct KeySpan { pub from_bar: u32, pub key: Option<Key> }  // None = no signature
 pub struct Key { pub tonic: (Letter, Alter), pub mode: Mode }
 
-pub struct Voice { pub events: Vec<Event> }        // sorted by position
+pub struct Voice {
+    pub events: Vec<Event>,              // sorted by position
+    pub tuplets: Vec<Tuplet>,            // 0.12, R35; left out of the JSON when empty (invariant 20)
+}
+
+pub struct Tuplet { pub from: Ratio, pub to: Ratio, pub ratio: TupletRatio }   // 0.12: one group, with one printed number
+pub struct TupletRatio { pub notes: u8, pub time: u8 }                         // 3 and 2 for a triplet
 
 pub struct Event {
     pub id: EventId,                     // opaque; positional in 0.x
@@ -415,7 +423,7 @@ pub struct ChordName {                 // 0.6: on a Chord written with a name; i
 
 pub struct Pitch { pub letter: Letter, pub alter: Alter, pub octave: i8 }  // fully spelled
 pub struct Alter(i8);                      // -2..=2, checked when built
-pub struct Duration { pub base: Base, pub dots: u8 }       // Base: 1, 2, 4 … 64
+pub struct Duration { pub base: Base, pub dots: u8, pub tuplet: Option<TupletRatio> }   // Base: 1, 2, 4 … 64; the ratio since 0.12, left out of the JSON when there is none
 ```
 
 **Decisions encoded in the types.**
@@ -451,6 +459,7 @@ pub struct Duration { pub base: Base, pub dots: u8 }       // Base: 1, 2, 4 … 
 17. A staff's `hairpins` are in order, each longer than nothing, inside the staff, and do not overlap; `one_hand` only on a part with two staves (0.9). `arrives` lies the way the hairpin goes, and only where a dynamic of the staff starts at the hairpin's end (0.10).
 18. A slur's `first` and `last` are two different notes or chords of its staff, in order, and a staff's slurs are in order and do not overlap (0.9).
 19. `tempo_changes` are in order, do not overlap, and lie inside the piece; a `Rit` or `Accel` is longer than nothing and may start with the piece or on another change, the others come after the start; every tempo is 4 to 999 quarter notes a minute (0.9).
+20. A voice's `tuplets` are in order, do not overlap, and each lies inside one bar. The written pieces that start inside one end inside it, fill it, and have its ratio; every other piece has none. The two numbers of a ratio go from 2 to 64 and differ. A length, in invariants 1 to 3 too, is the printed one times `time / notes` (0.12). A grace note's `written` has the ratio of its main note.
 
 **CS concept: immutability and pure functions.** Once built, a Core IR value is never changed; every transformation returns a new value. This is the coding rule taken from the study of Overtone and Leipzig, and it makes the two output steps independent and safe to test.
 
@@ -555,11 +564,11 @@ In a *rit.* or *accel.* (R30) of length L that goes from tempo T to wT, let x be
 T(x) = T \cdot \left(1 + (w^3 - 1)\,x\right)^{1/3}, \qquad \text{seconds}(x) = \frac{240\,L}{T} \cdot \frac{3}{2\,(w^3 - 1)} \left( \left(1 + (w^3 - 1)\,x\right)^{2/3} - 1 \right)
 ```
 
-The MIDI file has one steady tempo for every thirty-second note of it, the exact average of the curve there, so both readings meet at every thirty-second.
+The MIDI file has one steady tempo for every thirty-second note of it, the exact average of the curve there, so both readings meet at every thirty-second. From 0.12 a new one starts at every note between two of them too, such as a triplet's, so they meet at every note.
 
 In the key number, step is C 0, D 2, E 4, F 5, G 7, A 9, B 11. So F-sharp 4 is 12 × 5 + 5 + 1 = 66, and G9 is 127, the highest MIDI note.
 
-**MIDI ticks.** A MIDI file counts time in ticks per quarter note (PPQ). Exact fractions only survive if every event lands on a whole tick. With lengths down to a double-dotted 64th note, the smallest step is 1/256 of a whole note, which 480 ticks per quarter cannot hold exactly. The proposed default is **960** ticks per quarter (3,840 per whole note): every 0.x length lands on a whole tick, and so will triplets and quintuplets later. The worked example above uses 480 only for readability.
+**MIDI ticks.** A MIDI file counts time in ticks per quarter note (PPQ). Exact fractions only survive if every event lands on a whole tick. With lengths down to a double-dotted 64th note, the smallest step is 1/256 of a whole note, which 480 ticks per quarter cannot hold exactly. The proposed default is **960** ticks per quarter (3,840 per whole note): every plain length lands on a whole tick, and so do triplets and quintuplets. The notes of some other tuplets (0.12), such as seven in the time of four, start between two ticks: each place is rounded down to a whole tick, and a note lasts from the tick of its start to that of its end, so no gap or overlap comes of it. The Core IR and the score stay exact. The worked example above uses 480 only for readability.
 
 **The score reading in 0.1–0.2.** A *lowering* to MusicXML: each `Duration` becomes a note type and dots, each `Pitch` a step, alteration and octave, each `KeySpan` a key signature given as a count of sharps or flats, each `Staff` its clef. MusicXML's `divisions` (units per quarter note) is computed from the shortest length used. Printed accidentals are computed here, not stored.
 
