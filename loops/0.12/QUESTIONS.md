@@ -260,3 +260,24 @@ At `ff` the Nocturne's cadenza stays within a few steps of what it was. At `mp` 
 **Proposed change:** C6 in place of C7. It is still a high note, so the fixture still shows that high notes are louder; each number is 6 less, as rule D7 of 0.10 has it: 55 51 56 56 66 61 67 66 76 66 66 61 65 55 55 49. The listening check stays as it is. Tried outside the repo: every check passes.
 
 **Answer:** approved (Marshall, 2026-12-28: "approve Q23, finish F107").
+
+## Q24. Two approved checks and the list of P73 to P80, for F105
+
+F105 is built and not committed: the heading says 0.12, All syntax has a 0.12 section with eleven entries, and `spec/errors.md` already has every code the compiler can give. All browser tests pass but one, P61. Three things need Marshall:
+
+1. **P61** (`playground/tests/beams.spec.mjs`) expects the heading "0.11", and D13 says 0.12. Proposal: take out the one line that checks the heading, and "and the heading says 0.11" in the test's name. P73 checks the heading now.
+2. **`tools/verify.py`** requires the browser tests up to P72. Proposal: up to P80, in the list and in the comment at the top.
+3. **The contract** names P73 to P80 and does not say what they check. Proposal, from D13, as a table in section 6:
+
+| Test | What it checks |
+| --- | --- |
+| P73 | The heading says 0.12. All syntax has a 0.12 section above 0.11 with triplets, runs, two voices, pedal, free bars, small notes, `8va`, clefs, trill ends, ornaments with signs and `style romantic`; every example compiles without a message and is drawn |
+| P74 | Highlight, with each of these signs: a click on a note finds its word |
+| P75 | Highlight, with each of these signs: a selected word finds its note |
+| P76 | Spotlight, with each of these signs: each note and its word light up in their turn |
+| P77 | The line, with each of these signs: it stands on each full-size note when it sounds and never goes back. It passes over grace notes, as in 0.11, and so over the notes that end a trill |
+| P78 | *Für Elise*, the Nocturne, the cello Prelude and *La Cucaracha* are in "Try this music", the same texts as 079a to 082a, without a message |
+| P79 | Through each of the four, the bar number never goes back, and Follow keeps the line in view |
+| P80 | `style romantic` changes what Play plays, and not the score |
+
+**Recommendation:** all three as proposed.
