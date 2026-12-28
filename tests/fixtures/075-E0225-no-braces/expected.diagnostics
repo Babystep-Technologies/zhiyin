@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0225",
+    "severity": "error",
+    "line": 1,
+    "column": 9,
+    "message": "`small` needs braces around its notes",
+    "help": "such as `small { C5/8 D E F }`"
+  }
+]

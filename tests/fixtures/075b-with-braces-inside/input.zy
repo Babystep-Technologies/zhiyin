@@ -1,0 +1,6 @@
+tempo 60
+part pno piano
+block 1 free {
+  pno.rh: p C5/4 small { cresc { D/16 E (F# G } dim { A/8) B rit { C6 [E5 C6] } } r } C5/4
+  pno.lh: C3/1 r/4.
+}

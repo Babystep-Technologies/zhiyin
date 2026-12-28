@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0225",
+    "severity": "error",
+    "line": 1,
+    "column": 9,
+    "message": "`cue` is written `small`",
+    "help": "such as `small { C5/8 D E F }`"
+  }
+]

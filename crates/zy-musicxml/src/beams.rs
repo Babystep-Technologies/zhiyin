@@ -96,6 +96,10 @@ fn runs(bar: &Bar, tuplets: &[Tuplet], columns: &[usize], placed: &[Placed]) -> 
         if levels(&placed[a]) == 0 || levels(&placed[b]) == 0 {
             return false;
         }
+        // A small note and a usual one have no beam together (contract 0.12, D7).
+        if placed[a].is_small != placed[b].is_small {
+            return false;
+        }
         let (own, next) = (group(a), group(b));
         if own.is_some() || next.is_some() {
             return own == next;

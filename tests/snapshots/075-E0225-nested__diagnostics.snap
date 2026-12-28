@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0225",
+    "severity": "error",
+    "line": 1,
+    "column": 22,
+    "message": "`small` cannot start inside `small { }`",
+    "help": "the notes there are small already"
+  }
+]

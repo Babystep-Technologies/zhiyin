@@ -711,6 +711,24 @@ pub struct Voice {
     /// The groups of notes with a number of their own, in order (contract 0.12, D1).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tuplets: Vec<Tuplet>,
+    /// What is printed at the size of grace notes, in order (contract 0.12, D7).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub small: Vec<Passage>,
+}
+
+/// From one place of a voice to another.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Passage {
+    #[serde(with = "time_serde")]
+    pub from: Time,
+    #[serde(with = "time_serde")]
+    pub to: Time,
+}
+
+impl Passage {
+    pub fn contains(self, at: Time) -> bool {
+        self.from <= at && at < self.to
+    }
 }
 
 /// One group of a `triplet { }` or `tuplet 5:4 { }`, or a `run 3/8 { }`: the written pieces from one place to another.
@@ -1858,6 +1876,7 @@ fn validate_staff(staff: &Staff, ids: &mut std::collections::HashSet<u32>) -> Re
             .map_err(|msg| Invalid(format!("staff {}: {msg}", staff.id)))?;
         validate_tuplets(voice, &staff.bars)
             .map_err(|msg| Invalid(format!("staff {}: {msg}", staff.id)))?;
+        validate_small(voice).map_err(|msg| Invalid(format!("staff {}: {msg}", staff.id)))?;
         // Invariant 3: the bars are filled exactly, by each voice.
         if let Some(last) = free_bar_at(cursor).filter(|b| cursor > b.start) {
             cursor = last.end();
@@ -1930,6 +1949,36 @@ fn validate_tuplets(voice: &Voice, bars: &[Bar]) -> Result<(), String> {
         Some((t, _)) => Err(format!("the tuplet at {} is not filled", fmt_time(t.from))),
         None => Ok(()),
     }
+}
+
+/// Invariant 23 (contract 0.12, D7): small passages are in order, not empty and do not overlap. Each starts
+/// where a written note or rest starts and ends where one ends.
+fn validate_small(voice: &Voice) -> Result<(), String> {
+    let mut edges: Vec<(Time, Time)> = Vec::new();
+    for event in voice.events.iter().filter(|_| !voice.small.is_empty()) {
+        let mut at = event.at.time;
+        match event.kind.as_rest() {
+            Some((length, _, _)) => edges.push((at, at + length)),
+            None if event.kind.as_grace().is_some() => {}
+            None => edges.extend(event.kind.pieces().iter().map(|piece| {
+                let from = at;
+                at += piece.value();
+                (from, at)
+            })),
+        }
+    }
+    let mut free_from = Ratio::from_integer(0);
+    for p in &voice.small {
+        let fits = edges.iter().any(|e| e.0 == p.from) && edges.iter().any(|e| e.1 == p.to);
+        if p.from < free_from || p.to <= p.from || !fits {
+            return Err(format!(
+                "the small passage at {} is empty, out of order or cuts a note",
+                fmt_time(p.from)
+            ));
+        }
+        free_from = p.to;
+    }
+    Ok(())
 }
 
 /// Invariant 18 (contract 0.9, D13): a slur's events are two different notes or chords in order on
@@ -2194,6 +2243,7 @@ mod tests {
                     voices: vec![Voice {
                         events,
                         tuplets: Vec::new(),
+                        small: Vec::new(),
                     }],
                 }],
             }],
@@ -3133,6 +3183,7 @@ mod tests {
         third.parts[0].staves[0].voices.push(Voice {
             events: Vec::new(),
             tuplets: Vec::new(),
+            small: Vec::new(),
         });
         assert!(third.validate().is_err());
         third.parts[0].staves[0].voices.clear();
@@ -3188,6 +3239,42 @@ mod tests {
             hidden(Ratio::new(1, 2), None),
         ];
         assert!(two_voices(halves, bar()).validate().is_err());
+    }
+
+    #[test]
+    fn invariant_23_small_passages_hold_whole_notes() {
+        let half = || EventKind::Rest {
+            length: Ratio::new(1, 2),
+            written: Some(Duration::new(2, 0)),
+            style: RestStyle::Normal,
+            marks: Vec::new(),
+        };
+        let ok = |small: &[(i64, i64)]| {
+            let mut piece = one_bar(vec![half(), half()]);
+            piece.parts[0].staves[0].voices[0].small = small
+                .iter()
+                .map(|&(from, to)| Passage {
+                    from: Ratio::new(from, 4),
+                    to: Ratio::new(to, 4),
+                })
+                .collect();
+            let json = piece.to_json();
+            assert_eq!(Piece::from_json(&json).ok(), Some(piece.clone()));
+            piece.validate().is_ok()
+        };
+        assert!(ok(&[(0, 4)]) && ok(&[(2, 4)]) && ok(&[(0, 2), (2, 4)]));
+        for wrong in [
+            &[(0, 0)][..],
+            &[(2, 0)],
+            &[(1, 2)],
+            &[(0, 3)],
+            &[(2, 6)],
+            &[(2, 4), (0, 2)],
+            &[(0, 4), (2, 4)],
+        ] {
+            assert!(!ok(wrong), "{wrong:?}");
+        }
+        assert!(!one_bar(vec![half(), half()]).to_json().contains("small"));
     }
 
     #[test]

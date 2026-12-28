@@ -596,6 +596,19 @@ E0224: Error 3:20 `*` is a word of its own
 help: write a space on each side of it, such as `ped C3/4 E G *`
 ```
 
+### E0225
+
+`small { }`, notes printed at the size of grace notes, is written wrongly or stands in the wrong place.
+
+```zy
+melody: C5/2 small D/8 E F G
+```
+
+```text
+E0225: Error 1:14 `small` needs braces around its notes
+help: such as `small { C5/8 D E F }`
+```
+
 ## Names and structure
 
 ### E0301

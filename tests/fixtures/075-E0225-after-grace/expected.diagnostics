@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0225",
+    "severity": "error",
+    "line": 1,
+    "column": 29,
+    "message": "`small` goes before the grace notes",
+    "help": "such as `small { acciaccatura { D5 } C5/4 }`"
+  }
+]

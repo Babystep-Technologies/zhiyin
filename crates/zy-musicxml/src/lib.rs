@@ -75,6 +75,10 @@ pub fn write(piece: &Piece) -> String {
             .map(|(si, s)| {
                 let voices = s.voices.iter().enumerate().map(|(vi, voice)| {
                     let mut placed = slots(&voice.events, &s.slurs, voice_number(part, si, vi));
+                    for p in &mut placed {
+                        let is_grace = matches!(p.what, Slot::Grace { .. });
+                        p.is_small = !is_grace && voice.small.iter().any(|s| s.contains(p.at));
+                    }
                     beam_bars(&s.bars, &voice.tuplets, &mut placed);
                     mark_tuplets(&voice.tuplets, &mut placed);
                     placed
@@ -279,7 +283,7 @@ pub fn write(piece: &Piece) -> String {
                             out.push_str("        <tie type=\"start\"/>\n");
                         }
                         let _ = writeln!(out, "        <voice>{voice_no}</voice>");
-                        let _ = writeln!(out, "        <type>{}</type>", type_name(written.base));
+                        out.push_str(&type_xml(written, slot.is_small));
                         for _ in 0..written.dots {
                             out.push_str("        <dot/>\n");
                         }
@@ -320,7 +324,7 @@ pub fn write(piece: &Piece) -> String {
                         }
                         let _ = writeln!(out, "<octave>{}</octave></pitch>", pitch.octave);
                         let _ = writeln!(out, "        <voice>{voice_no}</voice>");
-                        let _ = writeln!(out, "        <type>{}</type>", type_name(written.base));
+                        out.push_str(&type_xml(written, false));
                         for _ in 0..written.dots {
                             out.push_str("        <dot/>\n");
                         }
@@ -350,6 +354,10 @@ pub fn write(piece: &Piece) -> String {
                             RestStyle::Hidden => "      <note print-object=\"no\">\n",
                             _ => "      <note>\n",
                         });
+                        // Without a `<type>`, only this can say that it is small.
+                        if slot.is_small && written.is_none() {
+                            out.push_str("        <cue/>\n");
+                        }
                         out.push_str(match style {
                             RestStyle::FullBar => "        <rest measure=\"yes\"/>\n",
                             _ => "        <rest/>\n",
@@ -361,7 +369,7 @@ pub fn write(piece: &Piece) -> String {
                         );
                         let _ = writeln!(out, "        <voice>{voice_no}</voice>");
                         if let Some(w) = written {
-                            let _ = writeln!(out, "        <type>{}</type>", type_name(w.base));
+                            out.push_str(&type_xml(w, slot.is_small));
                             for _ in 0..w.dots {
                                 out.push_str("        <dot/>\n");
                             }
@@ -480,6 +488,8 @@ struct Placed {
     small: SmallSigns,
     /// The side its stem is on, where two voices share the staff.
     stem: Option<Stem>,
+    /// Printed at the size of a grace note (contract 0.12, D7).
+    is_small: bool,
 }
 
 /// The alterations of the notes above and below an ornament that the page would not say without a sign
@@ -513,6 +523,7 @@ impl Placed {
             sign: String::new(),
             small: SmallSigns::default(),
             stem: None,
+            is_small: false,
         }
     }
 
@@ -1312,6 +1323,12 @@ fn ticks(length: Time, divisions: i64) -> i64 {
 /// The length of what starts at `at`: up to where the next one starts, so that there is no gap.
 fn ticks_from(at: Time, length: Time, divisions: i64) -> i64 {
     ticks(at + length, divisions) - ticks(at, divisions)
+}
+
+/// The `<type>` of a note or rest, with the size of a small one: a reader of the file still plays it.
+fn type_xml(written: Duration, is_small: bool) -> String {
+    let size = if is_small { " size=\"cue\"" } else { "" };
+    format!("        <type{size}>{}</type>\n", type_name(written.base))
 }
 
 fn type_name(base: u8) -> &'static str {

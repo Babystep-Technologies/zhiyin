@@ -413,6 +413,8 @@ pub struct StaffLine {
     pub tuplets: Vec<TupletSyntax>,
     /// Every `ped` and `*`, as written.
     pub pedals: Vec<PedalSyntax>,
+    /// Every `small { }`: the bar and item it starts before, and those it ends before.
+    pub small: Vec<[(usize, usize); 2]>,
 }
 
 /// `block [range] { staff lines }`.
@@ -1565,14 +1567,14 @@ fn parse_chord(
                 let help = "such as `a-tempo [C4 E4]/1`";
                 diags.push(err(source, "E0219", *sp, message, Some(help)));
             }
-            // E0220: `[C4 rit { E4 }]/1`.
+            // E0220: `[C4 rit { E4 }]/1`; E0225: `[C4 small { E4 }]/1`.
             Tok::Name(_) | Tok::Other(_)
                 if opens_brace(toks, j) && braced_word(text_of(source, *sp)).is_some() =>
             {
-                let word = braced_word(text_of(source, *sp)).expect("just looked");
+                let (word, code) = braced_word(text_of(source, *sp)).expect("just looked");
                 let message = format!("`{word}` goes around the chord");
                 let help = format!("such as `{word} {{ [C4 E4]/1 }}`");
-                diags.push(err(source, "E0220", *sp, &message, Some(&help)));
+                diags.push(err(source, code, *sp, &message, Some(&help)));
                 while toks[j].0 != Tok::LBrace {
                     j += 1;
                 }
@@ -1943,6 +1945,7 @@ fn staff_line(
         bends: Vec::new(),
         tuplets: Vec::new(),
         pedals: Vec::new(),
+        small: Vec::new(),
     };
     // Where each token would go, with the number of errors before it was read: a place whose
     // token gave an error holds a note that could not be read (see `grace_places`), unless the
@@ -1981,6 +1984,7 @@ fn staff_line(
                             Braced::Bend(kind) => format!("`{}`", kind.word()),
                             Braced::Tuplet(_, word) => format!("a {word}"),
                             Braced::Run(_) => "a run".into(),
+                            Braced::Small => "`small`".into(),
                             _ => "a hairpin".into(),
                         } + " cannot end between grace notes and their note";
                         let help = "write the `}` after the note";
@@ -2006,6 +2010,7 @@ fn staff_line(
                         to,
                         span,
                     }),
+                    Braced::Small => line.small.push([from, to]),
                     Braced::Run(length) => {
                         let written = text_of(source, span);
                         match read_run(source, &line, (from, to), length, written, span) {
@@ -2469,6 +2474,60 @@ fn staff_line(
                         errors: diags.len(),
                         code: "E0220",
                     });
+                }
+            }
+            // `small { … }`, read like a hairpin.
+            Tok::Name(_) | Tok::Other(_)
+                if is_small_word(text) && (!known.contains(text) || opens_brace(toks, *i)) =>
+            {
+                let hand = matches!(toks.get(*i + 1), Some((Tok::Colon, _)));
+                let whole = match hand_after(source, toks, i, *span) {
+                    Ok((_, at)) => at,
+                    Err(_) => Span {
+                        start: span.start,
+                        end: toks[*i].1.end,
+                    },
+                };
+                let braced = matches!(toks.get(*i + 1), Some((Tok::LBrace, _)));
+                let after_grace = matches!(line.bars[bar].last(), Some(BarItem::Grace(_)));
+                let inside = open.iter().any(|b| b.what == Braced::Small);
+                let such_as = "such as `small { C5/8 D E F }`";
+                let wrong = if hand {
+                    let message = "`small` is for the notes of its own line, so it takes no hand";
+                    Some((message.into(), such_as))
+                } else if text != "small" {
+                    Some((format!("`{text}` is written `small`"), such_as))
+                } else if !braced {
+                    let message = "`small` needs braces around its notes";
+                    Some((message.into(), such_as))
+                } else if inside {
+                    let message = "`small` cannot start inside `small { }`";
+                    Some((message.into(), "the notes there are small already"))
+                } else if after_grace {
+                    let help = "such as `small { acciaccatura { D5 } C5/4 }`";
+                    Some(("`small` goes before the grace notes".into(), help))
+                } else {
+                    None
+                };
+                if let Some((message, help)) = wrong {
+                    diags.push(err(source, "E0225", whole, &message, Some(help)));
+                }
+                if braced {
+                    *i += 1;
+                    open.push(OpenBraces {
+                        what: match inside {
+                            _ if closing_brace(toks, *i).is_none() => Braced::Unclosed,
+                            true => Braced::Wrong,
+                            false => Braced::Small,
+                        },
+                        from: (bar, line.bars[bar].len()),
+                        span: whole,
+                        brace: toks[*i].1,
+                        errors: diags.len(),
+                        code: "E0225",
+                    });
+                } else {
+                    unopened += 1;
                 }
             }
             // `triplet { … }` or `tuplet 5:4 { … }`, read like a hairpin.
@@ -3235,6 +3294,8 @@ enum Braced {
     Tuplet(TupletRatio, &'static str),
     /// `run 3/8`: how long all of it is.
     Run(Time),
+    /// `small`: printed at the size of grace notes.
+    Small,
     /// One inside another of its kind, which already has its error.
     Wrong,
     /// One whose `}` is missing: nothing after it counts as inside, so that this is the one error.
@@ -3493,7 +3554,7 @@ fn tuplet_numbers(source: &str, toks: &[(Tok, Span)], i: &mut usize) -> TupletNu
     TupletNumbers { word, at, both }
 }
 
-/// A hairpin, `rit`, `accel` or tuplet being read, up to its `}`.
+/// What is before a `{` in a bar, being read up to its `}`: a hairpin, `rit`, a tuplet, `small`.
 struct OpenBraces {
     what: Braced,
     /// The bar and the item it starts before.
@@ -3524,12 +3585,20 @@ fn hairpin_word(word: &str) -> Option<(HairpinKind, bool)> {
     Some((kind, word == kind_word(kind)))
 }
 
-/// The word that takes braces that `word` means: `cresc`, `dim`, `rit` or `accel`.
-fn braced_word(word: &str) -> Option<&'static str> {
+/// The word that takes braces that `word` means, `cresc`, `dim`, `rit`, `accel` or `small`, and the code
+/// of its mistakes.
+fn braced_word(word: &str) -> Option<(&'static str, &'static str)> {
+    let hairpin = hairpin_word(word).map(|(kind, _)| kind_word(kind));
     let bend = || bend_word(word).map(|(kind, _)| kind.word());
-    hairpin_word(word)
-        .map(|(kind, _)| kind_word(kind))
-        .or_else(bend)
+    let small = || is_small_word(word).then_some(("small", "E0225"));
+    let shown = hairpin.or_else(bend).map(|shown| (shown, "E0220"));
+    shown.or_else(small)
+}
+
+/// True for `small`, for it written almost right, and for `cue`, another name of that size.
+fn is_small_word(word: &str) -> bool {
+    let lower = word.to_lowercase();
+    lower == "cue" || crate::resolve::edit_distance(&lower, "small") <= 1
 }
 
 /// The `}` that closes the `{` at `toks[open]`, on the same line.
@@ -3768,10 +3837,10 @@ fn grace(source: &str, toks: &[(Tok, Span)], i: &mut usize, long: bool) -> Grace
                 let help = "such as `run 3/8 { acciaccatura { D5 } C5 D E F G }`";
                 return Grace::Inside(err(source, "E0223", *span, message, Some(help)));
             }
-            if let Some(shown) = braced_word(text) {
+            if let Some((shown, code)) = braced_word(text) {
                 let message = format!("`{shown}` goes around the grace notes and their note");
                 let help = format!("such as `{shown} {{ acciaccatura {{ D5 }} C5/4 }}`");
-                return Grace::Inside(err(source, "E0220", *span, &message, Some(&help)));
+                return Grace::Inside(err(source, code, *span, &message, Some(&help)));
             }
             return Grace::Inside(err(
                 source,

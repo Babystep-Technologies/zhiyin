@@ -19,7 +19,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::ops::Range;
 use zy_ir::{
     Bar, ChordNote, Clef, Duration, Dynamic, Event, EventKind, Hairpin, HairpinKind, Instrument,
-    Key, KeySpan, Letter, Mark, Metronome, Ornament, Part, Pedal, Piece, Pitch, Position,
+    Key, KeySpan, Letter, Mark, Metronome, Ornament, Part, Passage, Pedal, Piece, Pitch, Position,
     RestStyle, Sign, Slur, Span, Staff, TempoChange, TempoKind, TempoMark, Time, TimeSig, Tuplet,
     TupletRatio, Voice, fmt_time, is_struck,
 };
@@ -107,6 +107,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
     let mut dynamics: Vec<Vec<Dynamic>> = vec![Vec::new(); parts.len()];
     let mut slurs: Vec<Vec<Slur>> = vec![Vec::new(); 2 * second];
     let mut tuplets: Vec<Vec<Tuplet>> = vec![Vec::new(); 2 * second];
+    let mut small: Vec<Vec<Passage>> = vec![Vec::new(); 2 * second];
     // Every new tempo, with the staff it is written on: it is for all of them (0.9, D10).
     let mut tempos: Vec<Pace> = Vec::new();
     // Every `ped` and `*`, on whichever line of its part it is written (0.12, D5).
@@ -974,6 +975,15 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                     number: *number,
                 })
             }));
+            small[v].extend(line.small.iter().filter_map(|&[from, to]| {
+                // None after an error in the line's bars, which are then not all timed.
+                let mut inside = spans.iter().filter(|s| from <= s.0 && s.0 < to);
+                let first = inside.next()?;
+                Some(Passage {
+                    from: first.1,
+                    to: inside.next_back().unwrap_or(first).2,
+                })
+            }));
             // A `~` on the line's last note or chord has nothing to join.
             diags.extend(no_note_to_join(source, std::mem::take(&mut pending)));
             for t in &line.tempos {
@@ -1298,9 +1308,13 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
         parts: {
             // A piano's two staves are one part (R12).
             let mut out: Vec<Part> = Vec::new();
-            let voices = events.into_iter().zip(tuplets);
+            let voices = events.into_iter().zip(tuplets).zip(small);
             let mut voices: Vec<Voice> = voices
-                .map(|(events, tuplets)| Voice { events, tuplets })
+                .map(|((events, tuplets), small)| Voice {
+                    events,
+                    tuplets,
+                    small,
+                })
                 .collect();
             let lower = voices.split_off(second);
             let lower_slurs = slurs.split_off(second);

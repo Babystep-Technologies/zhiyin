@@ -17,6 +17,7 @@ None of these checks use zhiyin's own code to read the outputs:
                 expected.tuplets lists them;
                 each voice of a staff is read by itself, and which way the stems must point and which
                 signs a reader of the staff needs is worked out here; expected.stems lists the stems;
+                expected.small lists what the score prints small, which keeps its full length;
                 every part ends with a final barline and has no other;
                 a guitar, and nothing else, has a treble clef with an 8 below
   6. diagnostics diagnostics.json must equal expected.diagnostics (error fixtures)
@@ -1789,6 +1790,9 @@ def joined(a: dict, b: dict, bar: list[dict], beats: int, unit: int) -> bool:
     """Whether a beam goes from one note of a bar to the next one."""
     if not (a["lines"] and b["lines"]):
         return False
+    # A small note and a usual one have no beam together (contract 0.12, D7).
+    if a["small"] != b["small"]:
+        return False
     # A tuplet has a beam of its own (contract 0.12, D1).
     if a["tuplet"] is not None or b["tuplet"] is not None:
         return a["tuplet"] == b["tuplet"]
@@ -1865,7 +1869,7 @@ def check_beams(fixture: Path, out: Path) -> dict:
                     ends = {t.get("type") for t in note.findall("notations/tuplet")}
                     if "start" in ends:
                         tuplet, count = count, count + 1
-                    bar.append({"at": at, "length": length, "lines": lines_here, "dotted": note.find("dot") is not None, "got": got, "name": name, "tuplet": tuplet})
+                    bar.append({"at": at, "length": length, "lines": lines_here, "dotted": note.find("dot") is not None, "got": got, "name": name, "tuplet": tuplet, "small": is_small(note)})
                     tuplet = None if "stop" in ends else tuplet
                     at += length
                 runs: list[list[dict]] = []
@@ -1965,6 +1969,52 @@ def check_tuplets(fixture: Path, out: Path) -> dict:
 # ---------- two voices (contract 0.12, D3) ----------
 
 SIGNS = {"flat-flat": -2, "flat": -1, "natural": 0, "sharp": 1, "double-sharp": 2}
+
+
+def is_small(note) -> bool:
+    """Whether a note or rest is printed at the size of a grace note (contract 0.12, D7). A rest for the
+    whole bar has no `<type>` to say it, and has `<cue/>`."""
+    kind = note.find("type")
+    return note.find("cue") is not None if kind is None else kind.get("size") == "cue"
+
+
+def check_small(fixture: Path, out: Path) -> dict:
+    """What the score prints small (contract 0.12, D7): all of a chord or nothing of it, and never a grace
+    note, which is small anyway. No other size is used, and only a whole bar's rest has `<cue/>`. That each
+    of them has its full length is what check_reader finds. expected.small, needed when there is any, has `staff
+    bar start` and the pitch, or r for a rest."""
+    xml, path = out / "score.musicxml", fixture / "expected.small"
+    if not xml.exists():
+        return result("5-small", not path.exists(), "expected.small exists but there is no score" if path.exists() else "")
+    problems, lines = [], []
+    sign = {"-2": "bb", "-1": "b", "1": "#", "2": "##"}
+    root, starts = page(xml), bar_starts(xml)
+    for part in root.iter("part"):
+        names, divisions = staff_names_of(part), int(part.findtext("measure/attributes/divisions"))
+        for number, bar in printed_events(part):
+            begin = next(at for at, n in starts if n == number)
+            for name, events in bar.items():
+                for e in events:
+                    start, place = begin + Fraction(e["from"], 4 * divisions), f"{label(name, names)} {number}"
+                    small = {is_small(n) for n in e["notes"]}
+                    if len(small) > 1:
+                        problems.append(f"{place}: only part of the chord at {start} is small")
+                    if e["grace"] and True in small:
+                        problems.append(f"{place}: the grace note at {start} has a size of its own")
+                    for n in e["notes"]:
+                        size, whole_bar = n.find("type").get("size") if n.find("type") is not None else None, n.find("rest[@measure='yes']") is not None
+                        if size not in (None, "cue") or (n.find("cue") is not None and not whole_bar):
+                            problems.append(f"{place}: at {start} the size {size!r}, or a <cue/> that is not a whole bar's rest")
+                        if is_small(n):
+                            pitch = "r" if e["rest"] else n.findtext("pitch/step") + sign.get(n.findtext("pitch/alter"), "") + n.findtext("pitch/octave")
+                            lines.append(f"{place} {start} {pitch}")
+    if path.exists():
+        expected = [" ".join(l.split()) for l in path.read_text().splitlines() if l.strip() and not l.startswith("#")]
+        if sorted(expected) != sorted(lines):
+            problems.append(f"expected.small has {'; '.join(expected)}\nthe score has {'; '.join(lines) or 'nothing'}")
+    elif lines:
+        problems.append("the score prints small notes but expected.small is missing")
+    return result("5-small", not problems, "\n".join(problems[:10]))
 
 
 def printed_events(part) -> list[tuple[int, dict[str, list[dict]]]]:
@@ -2251,6 +2301,7 @@ def main() -> int:
     results.append(check_tempo(fixture, out))
     results.append(check_beams(fixture, out))
     results.append(check_tuplets(fixture, out))
+    results.append(check_small(fixture, out))
     results.append(check_stems(fixture, out))
     results.append(check_signs(out))
     results.append(check_pedal(fixture, out))

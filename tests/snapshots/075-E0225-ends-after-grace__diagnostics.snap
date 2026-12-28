@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0225",
+    "severity": "error",
+    "line": 1,
+    "column": 42,
+    "message": "`small` cannot end between grace notes and their note",
+    "help": "write the `}` after the note"
+  }
+]

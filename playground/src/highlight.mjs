@@ -30,7 +30,7 @@ const RULES = [
   ["note", /[A-G](?:##|bb|#|b|=)?\d?(?![A-Za-z0-9_-])/y],
   ["length", /\/\d+\.{0,2}/y],
   ["rest", /[rRq_](?![A-Za-z0-9_-])/y],
-  ["free", /free(?=\s*\{)/y], // `block 32 free {`
+  ["free", /(?:free|small)(?=\s*\{)/y], // `block 32 free {`, `small { C5/8 D }`
   ["word", /[a-z][A-Za-z0-9_-]*/y],
   ["number", /\d+(?:\/\d+|\.\.\d+)?/y],
   ["star", /\*/y], // the pedal comes up
