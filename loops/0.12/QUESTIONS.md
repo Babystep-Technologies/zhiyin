@@ -281,3 +281,5 @@ F105 is built and not committed: the heading says 0.12, All syntax has a 0.12 se
 | P80 | `style romantic` changes what Play plays, and not the score |
 
 **Recommendation:** all three as proposed.
+
+**Answer:** approved, all three (Marshall, 2026-12-28: "approve Q24, finish F105").

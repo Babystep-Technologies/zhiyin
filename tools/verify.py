@@ -10,7 +10,7 @@ Layers (see zhiyin-studio/loops/LOOP-DESIGN.md, section 6):
                     .tuplets, .small, .octaves and .clefs where those exist
   6 diagnostics     diagnostics.json equals expected.diagnostics
   7 render          Verovio renders every score (skipped with --no-render)
-  8 playground      browser tests P1-P72 in headless Chromium via Playwright
+  8 playground      browser tests P1-P80 in headless Chromium via Playwright
                     (playground/tests; skipped with --no-render, like layer 7)
   9 determinism     building twice gives byte-identical outputs
  10 wasm            compile() built for WebAssembly, run in Node, gives byte-identical
@@ -54,7 +54,7 @@ PY = ROOT / ".venv" / "bin" / "python"
 ZY = ROOT / "target" / "debug" / "zy"
 PLAYGROUND = ROOT / "playground"
 # The contract's browser tests (section 6); each must run in layer 8.
-REQUIRED_BROWSER_TESTS = [f"P{n}" for n in range(1, 73) if n != 6]  # P6 (Feedback) was removed in 0.2, F22
+REQUIRED_BROWSER_TESTS = [f"P{n}" for n in range(1, 81) if n != 6]  # P6 (Feedback) was removed in 0.2, F22
 WASM = ROOT / "target" / "wasm32-unknown-unknown" / "release" / "zy_wasm.wasm"
 
 

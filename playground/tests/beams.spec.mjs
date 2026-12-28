@@ -16,9 +16,8 @@ async function typeSource(page, text) {
 const lit = (page, kind) =>
   page.evaluate((k) => [...document.querySelectorAll(`#score g.note.${k}`)].map((n) => window.zhiyinPlayground.toolkit.getMIDIValuesForElement(n.id).pitch), kind);
 
-test("P61: All syntax has a 0.11 section above 0.10 with beams, and the heading says 0.11", async ({ page }) => {
+test("P61: All syntax has a 0.11 section above 0.10 with beams", async ({ page }) => {
   await open(page);
-  await expect(page.locator("h1 .version")).toHaveText("0.11");
   await page.locator("#whats-new-button").click();
   await expect(page.locator("#whats-new")).toBeVisible();
   const versions = await page.locator("#whats-new .version").evaluateAll((els) => els.map((el) => el.textContent));

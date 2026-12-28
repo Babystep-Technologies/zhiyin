@@ -392,6 +392,21 @@ All fixtures begin with `style romantic` and `tempo 60`, unless they say otherwi
 
 One fixture for each mistake: `084-E0119`, `084-E0203`, `084-E0201`, `084-E0118`.
 
+### Playground browser tests
+
+Written with F105, from D13 (Q24, approved by Marshall: "approve Q24, finish F105").
+
+| Test | What it checks |
+| --- | --- |
+| P73 | The heading says 0.12. All syntax has a 0.12 section above 0.11 with triplets, runs, two voices, pedal, free bars, small notes, `8va`, clefs, trill ends, ornaments with signs and `style romantic`; every example compiles without a message and is drawn |
+| P74 | Highlight, with each of these signs: a click on a note finds its word |
+| P75 | Highlight, with each of these signs: a selected word finds its note |
+| P76 | Spotlight, with each of these signs: each note and its word light up in their turn |
+| P77 | The line, with each of these signs: it stands on each full-size note when it sounds and never goes back. It passes over grace notes, as in 0.11, and so over the notes that end a trill |
+| P78 | *Für Elise*, the Nocturne, the cello Prelude and *La Cucaracha* are in "Try this music", the same texts as 079a to 082a, without a message |
+| P79 | Through each of the four, the bar number never goes back, and Follow keeps the line in view |
+| P80 | `style romantic` changes what Play plays, and not the score |
+
 ### Changed expectations
 
 | What | Before | After |
@@ -404,6 +419,7 @@ One fixture for each mistake: `084-E0119`, `084-E0203`, `084-E0201`, `084-E0118`
 | `066a`, its MIDI snapshot; `tools/oracle.py` (Q17) | the E4 in bar 13 that both hands strike is struck twice | struck once |
 | `crates/zy-wasm`, unit test `each_struck_note_knows_its_words` (Q17) | one key in both hands is two notes | one note with the words of both |
 | `080a`, `input.zy` and its `ir` snapshot; `tools/oracle.py` (Q21) | no style | `style romantic` in its second line; the oracle works out D15 and D16 |
+| `playground/tests/beams.spec.mjs`, P61; `tools/verify.py` (Q24) | P61 checks that the heading says 0.11; P1 to P72 are required | P73 checks the heading; P1 to P80 are required |
 | `spec/grammar-and-core-ir.md`, `spec/errors.md` | up to 0.11 | R34 onward, the new codes, A5 replaced (Q3b) |
 
 No other approved score or sound changes.

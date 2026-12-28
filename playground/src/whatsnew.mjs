@@ -3,6 +3,23 @@
 
 export const WHATS_NEW = [
   {
+    version: "0.12",
+    summary: "Whole pieces: two voices on a staff, triplets, runs, the pedal, and a cadenza in free time.",
+    items: [
+      { topic: "triplet", name: "Triplets", text: "triplet { } fits three notes in the time of two. For other groups write the numbers: tuplet 5:4 { } is five in the time of four.", example: "melody: triplet { C5/8 D E } F/4 tuplet 5:4 { G/16 A G F E } D/4" },
+      { topic: "run", name: "Runs", text: "run 1/2 { } spreads any number of notes evenly over a length, here a half note. zhiyin chooses the note values and the number to print.", example: "melody: run 1/2 { C5 D E F G A B } C6/2" },
+      { topic: "voices", name: "Two voices on a staff", text: "Write .1 for the upper voice and .2 for the lower one. Their stems point up and down. _ is a hidden rest: time that passes with nothing printed.", example: "melody.1: G5/2 F | E/1\nmelody.2: _/4 C5 D B4 | C5/1" },
+      { topic: "pedal", name: "Pedal", text: "ped puts the right pedal down and * lifts it. A new ped changes it. It holds the notes of both hands.", example: "part pno piano\npno.rh: E5/2 G | E/1\npno.lh: ped C3/8 G C4 E ped G2 D3 G B | ped C3/1 *" },
+      { topic: "free", name: "Free bars", text: "free after a block's number makes its bars as long as their notes, for a cadenza.", example: "block 1 free {\n  melody: C5/4 D E F G A\n}\nblock 2 {\n  melody: G5/1\n}" },
+      { topic: "small", name: "Small notes", text: "small { } prints notes in the small size of a cadenza. They keep their full length.", example: "melody: C5/2 small { D/8 E F G } | C5/1" },
+      { topic: "8va", name: "8va and 8vb", text: "Write the pitch you hear. 8va { } prints it an octave lower with a dashed line over it, so high notes are easy to read; 8vb { } does the same for low ones.", example: "melody: C6/4 8va { D7 E F } | C6/1" },
+      { topic: "clef", name: "Changes of clef", text: "clef treble and clef bass change the clef from the next note on.", example: "part pno piano\npno.rh: G5/1 | E5/1\npno.lh: C3/4 clef treble E5 D clef bass C3 | C/1" },
+      { topic: "trill-end", name: "The end of a trill", text: "trill-end { } after a trilled note adds the small notes that lead out of it, at the speed of the trill.", example: "melody: F5/2!tr trill-end { E5 F } G/2" },
+      { topic: "ornament-signs", name: "Ornaments with signs", text: "Brackets after an ornament give its neighbour notes signs of their own: !tr[Eb], !turn[Db B=].", example: "melody: D5/2!tr[Eb] C/2!turn[Db B=]" },
+      { topic: "romantic", name: "A Romantic performance", text: "style romantic at the top of the file plays the music more freely: it grows into a louder place, and a cadenza hurries and slows down. The score stays the same.", example: "style romantic\npart pno piano\npno.rh: p C5/8 D E F G A B C6 | f D6/1\npno.lh: p C3/2 G2 | f G2/1" },
+    ],
+  },
+  {
     version: "0.11",
     summary: "Scores now have beams and a final barline, as in print.",
     items: [
