@@ -145,3 +145,22 @@ It needs four protected changes:
 Tried with a copy of the oracle outside the repo: all 349 fixtures with notes agree, and so do the random piano pieces whose hands share a few keys, where the present version often disagrees.
 
 **Answer:** the recommendation (Marshall, 2026-12-28: "approve Q17, finish the bug fix"). One unit test of `zy-wasm`, `each_struck_note_knows_its_words`, said that such a key stays two notes, and was missing from the list above; it now expects one note with the words of both hands ("approve the unit test change, finish the bug fix").
+
+## Q18 · 2026-12-28 · F102 needs two protected changes that the contract does not list
+
+The Nocturne compiles as approved, without errors or hints. Its expected files, written from the contract's text by a script that never sees the compiler, agree with it in 17 of the oracle's 18 checks: 1,301 notes, their loudness, the tempo, the slurs, the signs, 73 pedals. The Mozart plays its two trill endings.
+
+**1. The pedal check, `check_pedal` in `tools/oracle.py`.** In bars 13, 20 and 21 the right hand holds a key while the left hand strikes it again: G4, A4 and G4. A MIDI file cannot say which of the two notes ends first, so the oracle's other checks of the MIDI file read the first one struck as the first to end (`first_ends_first`; Q17 left this as it is). `check_pedal` does not: it asks the score and the MIDI file for the same list, which no list can satisfy here.
+
+**Recommendation:** it uses `first_ends_first` too, for the MIDI file only. The comparison with the score stays exact. Tried with a copy of the oracle outside the repo: the Nocturne passes all 18 checks, the seven other pieces with a pedal pass as before, and the selftest's broken pedal is still caught.
+
+**2. `expected.loudness` of `067a`.** The contract lists its `input.zy`, `expected.notes` and snapshots for Q11, "nothing else". `expected.loudness` names every note that sounds, so the same two notes change there, and only in name:
+
+| Bar | Now | With the trill's end |
+| --- | --- | --- |
+| 25 | `pno.rh 25 249/10 B5 85` | `pno.rh 25 249/10 G5 85` |
+| 70 | `pno.rh 70 699/10 E5 83` | `pno.rh 70 699/10 C5 83` |
+
+**Recommendation:** change these two lines with the others.
+
+**Answer:** open.
