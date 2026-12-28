@@ -1,0 +1,8 @@
+# Contract 0.12, section 6, 080a.
+# staff bar start clef
+pno.rh 1 0 treble
+pno.lh 1 0 bass
+pno.lh 33 195/4 treble
+pno.lh 34 54 bass
+pno.lh 35 447/8 treble
+pno.lh 35 225/4 bass

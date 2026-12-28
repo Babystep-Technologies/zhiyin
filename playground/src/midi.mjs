@@ -73,7 +73,7 @@ function parse(bytes, seen = () => {}) {
     const end = u32() + at;
     let tick = 0;
     let status = 0;
-    const open = new Map(); // "channel:key" -> note
+    const open = new Map(); // "channel:key" -> its sounding notes: a key one hand holds can be struck by the other
     while (at < end) {
       tick += varlen();
       let byte = u8();
@@ -101,14 +101,15 @@ function parse(bytes, seen = () => {}) {
       const second = kind === 0xc0 || kind === 0xd0 ? null : u8();
       const id = `${channel}:${byte}`;
       if (kind === 0x90 && second > 0) {
-        open.set(id, { key: byte, velocity: second, channel, startTick: tick });
+        open.set(id, [...(open.get(id) ?? []), { key: byte, velocity: second, channel, startTick: tick }]);
         seen(true, tick, channel, byte, eventAt);
       } else if (kind === 0x80 || (kind === 0x90 && second === 0)) {
         seen(false, tick, channel, byte, eventAt);
-        const note = open.get(id);
+        // A MIDI file does not say which note ends: the first struck ends first, as the checks read it.
+        const [note, ...rest] = open.get(id) ?? [];
         if (note) {
           raw.push({ ...note, endTick: tick });
-          open.delete(id);
+          open.set(id, rest);
         }
       }
     }

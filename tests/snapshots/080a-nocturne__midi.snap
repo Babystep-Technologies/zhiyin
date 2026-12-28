@@ -1,0 +1,1517 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: zy_midi_dump(ir)
+---
+ticks-per-quarter 960
+tempo-us-per-quarter 909090
+tempo-us-per-quarter 911327 from 57600
+tempo-us-per-quarter 915858 from 57720
+tempo-us-per-quarter 920481 from 57840
+tempo-us-per-quarter 925198 from 57960
+tempo-us-per-quarter 930014 from 58080
+tempo-us-per-quarter 934931 from 58200
+tempo-us-per-quarter 939954 from 58320
+tempo-us-per-quarter 945087 from 58440
+tempo-us-per-quarter 950334 from 58560
+tempo-us-per-quarter 955700 from 58680
+tempo-us-per-quarter 961188 from 58800
+tempo-us-per-quarter 966805 from 58920
+tempo-us-per-quarter 972556 from 59040
+tempo-us-per-quarter 978446 from 59160
+tempo-us-per-quarter 984481 from 59280
+tempo-us-per-quarter 990668 from 59400
+tempo-us-per-quarter 997014 from 59520
+tempo-us-per-quarter 1003525 from 59640
+tempo-us-per-quarter 1010210 from 59760
+tempo-us-per-quarter 1017076 from 59880
+tempo-us-per-quarter 1024134 from 60000
+tempo-us-per-quarter 1031391 from 60120
+tempo-us-per-quarter 1038858 from 60240
+tempo-us-per-quarter 1046547 from 60360
+tempo-us-per-quarter 1054468 from 60480
+tempo-us-per-quarter 1062634 from 60600
+tempo-us-per-quarter 1071060 from 60720
+tempo-us-per-quarter 1079760 from 60840
+tempo-us-per-quarter 1088749 from 60960
+tempo-us-per-quarter 1098045 from 61080
+tempo-us-per-quarter 1107667 from 61200
+tempo-us-per-quarter 1117636 from 61320
+tempo-us-per-quarter 1127973 from 61440
+tempo-us-per-quarter 1138704 from 61560
+tempo-us-per-quarter 1149855 from 61680
+tempo-us-per-quarter 1161456 from 61800
+tempo-us-per-quarter 1173540 from 61920
+tempo-us-per-quarter 1186143 from 62040
+tempo-us-per-quarter 1199306 from 62160
+tempo-us-per-quarter 1213074 from 62280
+tempo-us-per-quarter 1227496 from 62400
+tempo-us-per-quarter 1242629 from 62520
+tempo-us-per-quarter 1258538 from 62640
+tempo-us-per-quarter 1275294 from 62760
+tempo-us-per-quarter 1292980 from 62880
+tempo-us-per-quarter 1311689 from 63000
+tempo-us-per-quarter 1331531 from 63120
+tempo-us-per-quarter 1352631 from 63240
+tempo-us-per-quarter 909090 from 63360
+tempo-us-per-quarter 913592 from 72000
+tempo-us-per-quarter 922839 from 72120
+tempo-us-per-quarter 932472 from 72240
+tempo-us-per-quarter 942521 from 72360
+tempo-us-per-quarter 953017 from 72480
+tempo-us-per-quarter 963997 from 72600
+tempo-us-per-quarter 975501 from 72720
+tempo-us-per-quarter 987575 from 72840
+tempo-us-per-quarter 1000269 from 72960
+tempo-us-per-quarter 1013643 from 73080
+tempo-us-per-quarter 1027762 from 73200
+tempo-us-per-quarter 1042702 from 73320
+tempo-us-per-quarter 1058551 from 73440
+tempo-us-per-quarter 1075410 from 73560
+tempo-us-per-quarter 1093397 from 73680
+tempo-us-per-quarter 1112651 from 73800
+tempo-us-per-quarter 1133338 from 73920
+tempo-us-per-quarter 1155655 from 74040
+tempo-us-per-quarter 1179842 from 74160
+tempo-us-per-quarter 1206190 from 74280
+tempo-us-per-quarter 1235063 from 74400
+tempo-us-per-quarter 1266916 from 74520
+tempo-us-per-quarter 1302334 from 74640
+tempo-us-per-quarter 1342081 from 74760
+tempo-us-per-quarter 909090 from 74880
+tempo-us-per-quarter 913592 from 118080
+tempo-us-per-quarter 922839 from 118200
+tempo-us-per-quarter 932472 from 118320
+tempo-us-per-quarter 942521 from 118440
+tempo-us-per-quarter 953017 from 118560
+tempo-us-per-quarter 963997 from 118680
+tempo-us-per-quarter 975501 from 118800
+tempo-us-per-quarter 987575 from 118920
+tempo-us-per-quarter 1000269 from 119040
+tempo-us-per-quarter 1013643 from 119160
+tempo-us-per-quarter 1027762 from 119280
+tempo-us-per-quarter 1042702 from 119400
+tempo-us-per-quarter 1058551 from 119520
+tempo-us-per-quarter 1075410 from 119640
+tempo-us-per-quarter 1093397 from 119760
+tempo-us-per-quarter 1112651 from 119880
+tempo-us-per-quarter 1133338 from 120000
+tempo-us-per-quarter 1155655 from 120120
+tempo-us-per-quarter 1179842 from 120240
+tempo-us-per-quarter 1206190 from 120360
+tempo-us-per-quarter 1235063 from 120480
+tempo-us-per-quarter 1266916 from 120600
+tempo-us-per-quarter 1302334 from 120720
+tempo-us-per-quarter 1342081 from 120840
+tempo-us-per-quarter 909090 from 120960
+tempo-us-per-quarter 1575727 from 188160
+tempo-us-per-quarter 909090 from 191040
+tempo-us-per-quarter 912456 from 203520
+tempo-us-per-quarter 919321 from 203640
+tempo-us-per-quarter 926398 from 203760
+tempo-us-per-quarter 933698 from 203880
+tempo-us-per-quarter 941233 from 204000
+tempo-us-per-quarter 949018 from 204120
+tempo-us-per-quarter 957067 from 204240
+tempo-us-per-quarter 965396 from 204360
+tempo-us-per-quarter 974023 from 204480
+tempo-us-per-quarter 982966 from 204600
+tempo-us-per-quarter 992248 from 204720
+tempo-us-per-quarter 1001890 from 204840
+tempo-us-per-quarter 1011919 from 204960
+tempo-us-per-quarter 1022361 from 205080
+tempo-us-per-quarter 1033249 from 205200
+tempo-us-per-quarter 1044615 from 205320
+tempo-us-per-quarter 1056499 from 205440
+tempo-us-per-quarter 1068943 from 205560
+tempo-us-per-quarter 1081994 from 205680
+tempo-us-per-quarter 1095708 from 205800
+tempo-us-per-quarter 1110144 from 205920
+tempo-us-per-quarter 1125373 from 206040
+tempo-us-per-quarter 1141473 from 206160
+tempo-us-per-quarter 1158537 from 206280
+tempo-us-per-quarter 1176668 from 206400
+tempo-us-per-quarter 1195992 from 206520
+tempo-us-per-quarter 1216650 from 206640
+tempo-us-per-quarter 1238815 from 206760
+tempo-us-per-quarter 1262690 from 206880
+tempo-us-per-quarter 1288518 from 207000
+tempo-us-per-quarter 1316600 from 207120
+tempo-us-per-quarter 1347302 from 207240
+tempo-us-per-quarter 909090 from 207360
+tempo-us-per-quarter 1575727 from 216000
+track pno channel 1 program 1
+note pno key 70 start 5280 length 480
+note pno key 79 start 5760 length 1920
+note pno key 77 start 7680 length 480
+note pno key 79 start 8160 length 480
+note pno key 77 start 8640 length 1440
+note pno key 75 start 10080 length 828
+note pno key 70 start 11040 length 480
+note pno key 79 start 11520 length 960
+note pno key 73 start 12480 length 88
+note pno key 72 start 12568 length 88
+note pno key 71 start 12656 length 88
+note pno key 72 start 12744 length 216
+note pno key 84 start 12960 length 960 velocity 85
+note pno key 79 start 13920 length 480 velocity 96
+note pno key 82 start 14400 length 1440 velocity 96
+note pno key 80 start 15840 length 960 velocity 96
+note pno key 79 start 16800 length 360 velocity 96
+note pno key 77 start 17280 length 1440 velocity 96
+note pno key 79 start 18720 length 960 velocity 96
+note pno key 74 start 19680 length 360 velocity 88
+note pno key 75 start 20160 length 1440 velocity 96
+note pno key 72 start 21600 length 1440 velocity 96
+note pno key 70 start 23040 length 480 velocity 96
+note pno key 86 start 23520 length 360 velocity 88
+note pno key 84 start 24000 length 480 velocity 96
+note pno key 82 start 24480 length 240 velocity 96
+note pno key 80 start 24720 length 240 velocity 96
+note pno key 79 start 24960 length 240 velocity 96
+note pno key 80 start 25200 length 180 velocity 96
+note pno key 72 start 25440 length 240 velocity 96
+note pno key 74 start 25680 length 240 velocity 96
+note pno key 75 start 25920 length 1308 velocity 96
+note pno key 70 start 28320 length 480 velocity 96
+note pno key 79 start 28800 length 1440 velocity 52
+note pno key 77 start 30240 length 180 velocity 52
+note pno key 79 start 30480 length 240 velocity 52
+note pno key 77 start 30720 length 60 velocity 52
+note pno key 79 start 30780 length 60 velocity 52
+note pno key 77 start 30840 length 120 velocity 52
+note pno key 76 start 30960 length 240 velocity 52
+note pno key 77 start 31200 length 240 velocity 52
+note pno key 79 start 31440 length 240 velocity 52
+note pno key 77 start 31680 length 360 velocity 52
+note pno key 75 start 32160 length 1200 velocity 68
+note pno key 77 start 33360 length 240 velocity 52
+note pno key 75 start 33600 length 60 velocity 52
+note pno key 77 start 33660 length 60 velocity 52
+note pno key 75 start 33720 length 120 velocity 52
+note pno key 74 start 33840 length 240 velocity 52
+note pno key 75 start 34080 length 240 velocity 52
+note pno key 77 start 34320 length 240 velocity 52
+note pno key 79 start 34560 length 180 velocity 52
+note pno key 71 start 34800 length 240 velocity 53
+note pno key 72 start 35040 length 180 velocity 46
+note pno key 73 start 35280 length 240 velocity 71
+note pno key 72 start 35520 length 180 velocity 48
+note pno key 77 start 35760 length 240 velocity 73
+note pno key 76 start 36000 length 180 velocity 51
+note pno key 80 start 36240 length 240 velocity 76
+note pno key 79 start 36480 length 180 velocity 53
+note pno key 85 start 36720 length 240 velocity 62
+note pno key 84 start 36960 length 180 velocity 55
+note pno key 79 start 37200 length 240 velocity 64
+note pno key 82 start 37440 length 1440 velocity 66
+note pno key 80 start 38880 length 960 velocity 52
+note pno key 79 start 39840 length 360 velocity 52
+note pno key 79 start 40320 length 90 velocity 52
+note pno key 77 start 40410 length 90 velocity 52
+note pno key 79 start 40500 length 90 velocity 52
+note pno key 77 start 40590 length 90 velocity 52
+note pno key 79 start 40680 length 90 velocity 52
+note pno key 77 start 40770 length 90 velocity 52
+note pno key 79 start 40860 length 90 velocity 52
+note pno key 77 start 40950 length 90 velocity 52
+note pno key 79 start 41040 length 90 velocity 52
+note pno key 77 start 41130 length 90 velocity 52
+note pno key 79 start 41220 length 90 velocity 52
+note pno key 77 start 41310 length 90 velocity 52
+note pno key 79 start 41400 length 90 velocity 52
+note pno key 77 start 41490 length 90 velocity 52
+note pno key 76 start 41580 length 90 velocity 52
+note pno key 77 start 41670 length 90 velocity 52
+note pno key 79 start 41760 length 240 velocity 52
+note pno key 79 start 42240 length 480 velocity 52
+note pno key 74 start 42720 length 360 velocity 44
+note pno key 75 start 43200 length 1440 velocity 52
+note pno key 72 start 44640 length 1308 velocity 44
+note pno key 70 start 46080 length 480 velocity 96
+note pno key 86 start 46560 length 360 velocity 88
+note pno key 84 start 47040 length 360 velocity 96
+note pno key 82 start 47520 length 180 velocity 100
+note pno key 80 start 47760 length 180 velocity 102
+note pno key 79 start 48000 length 180 velocity 104
+note pno key 80 start 48240 length 180 velocity 106
+note pno key 80 start 48480 length 66 velocity 108
+note pno key 72 start 48546 length 174 velocity 108
+note pno key 74 start 48720 length 180 velocity 110
+note pno key 75 start 48960 length 1920 velocity 112
+note pno key 74 start 50880 length 480 velocity 112
+note pno key 75 start 51360 length 480 velocity 112
+note pno key 77 start 51840 length 1440 velocity 52
+note pno key 79 start 53280 length 960 velocity 52
+note pno key 77 start 54240 length 360 velocity 36
+note pno key 77 start 54720 length 1440 velocity 40
+note pno key 72 start 56160 length 1308 velocity 32
+note pno key 75 start 57600 length 360 velocity 40
+note pno key 75 start 58080 length 360 velocity 40
+note pno key 75 start 58560 length 360 velocity 40
+note pno key 75 start 59040 length 360 velocity 40
+note pno key 74 start 59520 length 240 velocity 40
+note pno key 75 start 59760 length 240 velocity 40
+note pno key 77 start 60000 length 360 velocity 40
+note pno key 75 start 60360 length 90 velocity 40
+note pno key 75 start 60480 length 1440 velocity 40
+note pno key 70 start 61920 length 1351 velocity 32
+note pno key 82 start 63360 length 1440 velocity 96
+note pno key 81 start 64800 length 960 velocity 96
+note pno key 79 start 65760 length 360 velocity 96
+note pno key 69 start 66240 length 1440 velocity 96
+note pno key 77 start 66240 length 1440 velocity 96
+note pno key 70 start 67680 length 1440 velocity 96
+note pno key 74 start 67680 length 1440 velocity 96
+note pno key 67 start 69120 length 1440 velocity 96
+note pno key 75 start 69120 length 1440 velocity 96
+note pno key 69 start 70560 length 360 velocity 96
+note pno key 74 start 70560 length 360 velocity 96
+note pno key 69 start 71040 length 360 velocity 96
+note pno key 72 start 71040 length 360 velocity 96
+note pno key 69 start 71520 length 360 velocity 96
+note pno key 74 start 71520 length 360 velocity 96
+note pno key 65 start 72000 length 360 velocity 96
+note pno key 70 start 72000 length 360 velocity 96
+note pno key 66 start 72480 length 360 velocity 96
+note pno key 71 start 72480 length 360 velocity 96
+note pno key 64 start 72960 length 360 velocity 96
+note pno key 71 start 72960 length 360 velocity 96
+note pno key 64 start 73440 length 360 velocity 96
+note pno key 70 start 73440 length 360 velocity 96
+note pno key 72 start 73440 length 360 velocity 96
+note pno key 65 start 73920 length 360 velocity 96
+note pno key 69 start 73920 length 360 velocity 96
+note pno key 72 start 73920 length 360 velocity 96
+note pno key 68 start 74400 length 360 velocity 96
+note pno key 74 start 74400 length 360 velocity 96
+note pno key 67 start 74880 length 66 velocity 52
+note pno key 70 start 74946 length 66 velocity 52
+note pno key 75 start 75012 length 66 velocity 52
+note pno key 79 start 75078 length 762 velocity 84
+note pno key 69 start 75840 length 240 velocity 52
+note pno key 70 start 76080 length 240 velocity 52
+note pno key 71 start 76320 length 240 velocity 60
+note pno key 70 start 76560 length 240 velocity 52
+note pno key 73 start 76800 length 240 velocity 52
+note pno key 74 start 77040 length 240 velocity 52
+note pno key 79 start 77280 length 360 velocity 52
+note pno key 77 start 77640 length 90 velocity 52
+note pno key 77 start 77760 length 960 velocity 52
+note pno key 75 start 78720 length 720 velocity 68
+note pno key 77 start 79440 length 240 velocity 52
+note pno key 75 start 79680 length 60 velocity 52
+note pno key 77 start 79740 length 60 velocity 52
+note pno key 75 start 79800 length 120 velocity 52
+note pno key 74 start 79920 length 240 velocity 52
+note pno key 75 start 80160 length 240 velocity 52
+note pno key 77 start 80400 length 240 velocity 52
+note pno key 79 start 80640 length 180 velocity 52
+note pno key 71 start 80880 length 240 velocity 52
+note pno key 72 start 81120 length 180 velocity 45
+note pno key 73 start 81360 length 240 velocity 54
+note pno key 72 start 81600 length 180 velocity 47
+note pno key 77 start 81840 length 240 velocity 57
+note pno key 76 start 82080 length 180 velocity 50
+note pno key 80 start 82320 length 240 velocity 59
+note pno key 79 start 82560 length 180 velocity 52
+note pno key 85 start 82800 length 240 velocity 62
+note pno key 84 start 83040 length 240 velocity 63
+note pno key 79 start 83280 length 180 velocity 64
+note pno key 82 start 83520 length 1440 velocity 66
+note pno key 80 start 84960 length 960 velocity 66
+note pno key 79 start 85920 length 360 velocity 56
+note pno key 79 start 86400 length 90 velocity 52
+note pno key 77 start 86490 length 90 velocity 52
+note pno key 79 start 86580 length 90 velocity 52
+note pno key 77 start 86670 length 90 velocity 52
+note pno key 79 start 86760 length 90 velocity 52
+note pno key 77 start 86850 length 90 velocity 52
+note pno key 79 start 86940 length 90 velocity 52
+note pno key 77 start 87030 length 90 velocity 52
+note pno key 79 start 87120 length 90 velocity 52
+note pno key 77 start 87210 length 90 velocity 52
+note pno key 79 start 87300 length 90 velocity 52
+note pno key 77 start 87390 length 90 velocity 52
+note pno key 79 start 87480 length 90 velocity 52
+note pno key 77 start 87570 length 90 velocity 52
+note pno key 76 start 87660 length 90 velocity 52
+note pno key 77 start 87750 length 90 velocity 52
+note pno key 79 start 87840 length 240 velocity 52
+note pno key 79 start 88320 length 480 velocity 68
+note pno key 74 start 88800 length 360 velocity 44
+note pno key 75 start 89280 length 1440 velocity 52
+note pno key 72 start 90720 length 1440 velocity 52
+note pno key 70 start 92160 length 480 velocity 96
+note pno key 86 start 92640 length 360 velocity 88
+note pno key 85 start 93120 length 360 velocity 99
+note pno key 84 start 93600 length 90 velocity 102
+note pno key 83 start 93720 length 90 velocity 103
+note pno key 82 start 93840 length 90 velocity 104
+note pno key 81 start 93960 length 90 velocity 104
+note pno key 80 start 94080 length 90 velocity 105
+note pno key 77 start 94200 length 90 velocity 106
+note pno key 74 start 94320 length 90 velocity 107
+note pno key 71 start 94440 length 90 velocity 124
+note pno key 70 start 94560 length 120 velocity 108
+note pno key 74 start 94680 length 120 velocity 109
+note pno key 79 start 94800 length 80 velocity 110
+note pno key 77 start 94880 length 80 velocity 110
+note pno key 75 start 94960 length 80 velocity 111
+note pno key 75 start 95040 length 1920 velocity 112
+note pno key 74 start 96960 length 480 velocity 112
+note pno key 75 start 97440 length 480 velocity 112
+note pno key 77 start 97920 length 1440 velocity 52
+note pno key 79 start 99360 length 960 velocity 52
+note pno key 77 start 100320 length 360 velocity 52
+note pno key 77 start 100800 length 1440 velocity 52
+note pno key 72 start 102240 length 1308 velocity 44
+note pno key 75 start 103680 length 270 velocity 40
+note pno key 75 start 104040 length 270 velocity 40
+note pno key 75 start 104400 length 270 velocity 40
+note pno key 75 start 104760 length 270 velocity 40
+note pno key 75 start 105120 length 480 velocity 40
+note pno key 74 start 105600 length 240 velocity 40
+note pno key 75 start 105840 length 240 velocity 40
+note pno key 77 start 106080 length 360 velocity 40
+note pno key 75 start 106440 length 90 velocity 40
+note pno key 75 start 106560 length 1440 velocity 40
+note pno key 70 start 108000 length 1308 velocity 32
+note pno key 82 start 109440 length 1440 velocity 96
+note pno key 81 start 110880 length 960 velocity 96
+note pno key 79 start 111840 length 360 velocity 96
+note pno key 69 start 112320 length 1440 velocity 96
+note pno key 77 start 112320 length 1440 velocity 96
+note pno key 70 start 113760 length 1308 velocity 72
+note pno key 74 start 113760 length 1308 velocity 72
+note pno key 67 start 115200 length 1440
+note pno key 75 start 115200 length 1440
+note pno key 69 start 116640 length 360
+note pno key 74 start 116640 length 360
+note pno key 69 start 117120 length 360
+note pno key 72 start 117120 length 360
+note pno key 69 start 117600 length 360
+note pno key 74 start 117600 length 360
+note pno key 65 start 118080 length 360
+note pno key 70 start 118080 length 360
+note pno key 66 start 118560 length 360
+note pno key 71 start 118560 length 360
+note pno key 64 start 119040 length 360
+note pno key 71 start 119040 length 360
+note pno key 64 start 119520 length 360
+note pno key 70 start 119520 length 360
+note pno key 72 start 119520 length 360
+note pno key 65 start 120000 length 360
+note pno key 69 start 120000 length 360
+note pno key 72 start 120000 length 360
+note pno key 68 start 120480 length 360
+note pno key 74 start 120480 length 360
+note pno key 67 start 120960 length 66 velocity 52
+note pno key 70 start 121026 length 66 velocity 52
+note pno key 75 start 121092 length 66 velocity 52
+note pno key 79 start 121158 length 762 velocity 84
+note pno key 69 start 121920 length 240 velocity 52
+note pno key 70 start 122160 length 240 velocity 52
+note pno key 71 start 122400 length 240 velocity 68
+note pno key 70 start 122640 length 240 velocity 52
+note pno key 73 start 122880 length 240 velocity 52
+note pno key 74 start 123120 length 240 velocity 52
+note pno key 79 start 123360 length 360 velocity 68
+note pno key 77 start 123720 length 90 velocity 52
+note pno key 77 start 123840 length 960 velocity 52
+note pno key 75 start 124800 length 660 velocity 36
+note pno key 77 start 125520 length 240 velocity 40
+note pno key 77 start 125760 length 60 velocity 40
+note pno key 75 start 125820 length 60 velocity 40
+note pno key 77 start 125880 length 60 velocity 40
+note pno key 75 start 125940 length 60 velocity 40
+note pno key 74 start 126000 length 240 velocity 40
+note pno key 75 start 126240 length 240 velocity 40
+note pno key 77 start 126480 length 240 velocity 44
+note pno key 79 start 126720 length 180 velocity 48
+note pno key 71 start 126960 length 240 velocity 52
+note pno key 72 start 127200 length 180 velocity 44
+note pno key 73 start 127440 length 240 velocity 68
+note pno key 72 start 127680 length 180 velocity 44
+note pno key 77 start 127920 length 240 velocity 68
+note pno key 76 start 128160 length 180 velocity 44
+note pno key 80 start 128400 length 240 velocity 70
+note pno key 79 start 128640 length 180 velocity 48
+note pno key 85 start 128880 length 240 velocity 59
+note pno key 84 start 129120 length 240 velocity 61
+note pno key 79 start 129360 length 180 velocity 63
+note pno key 79 start 129600 length 66 velocity 66
+note pno key 82 start 129666 length 1374 velocity 66
+note pno key 80 start 131040 length 960 velocity 66
+note pno key 79 start 132000 length 360 velocity 66
+note pno key 79 start 132480 length 90 velocity 66
+note pno key 77 start 132570 length 90 velocity 66
+note pno key 79 start 132660 length 90 velocity 66
+note pno key 77 start 132750 length 90 velocity 66
+note pno key 79 start 132840 length 90 velocity 66
+note pno key 77 start 132930 length 90 velocity 66
+note pno key 79 start 133020 length 90 velocity 66
+note pno key 77 start 133110 length 90 velocity 66
+note pno key 79 start 133200 length 90 velocity 66
+note pno key 77 start 133290 length 90 velocity 66
+note pno key 79 start 133380 length 90 velocity 66
+note pno key 77 start 133470 length 90 velocity 66
+note pno key 79 start 133560 length 90 velocity 66
+note pno key 77 start 133650 length 90 velocity 66
+note pno key 76 start 133740 length 90 velocity 66
+note pno key 77 start 133830 length 90 velocity 66
+note pno key 79 start 133920 length 240 velocity 66
+note pno key 79 start 134400 length 480 velocity 66
+note pno key 74 start 134880 length 360 velocity 58
+note pno key 75 start 135360 length 1440 velocity 66
+note pno key 72 start 136800 length 1308 velocity 58
+note pno key 70 start 138240 length 180 velocity 96
+note pno key 86 start 138480 length 360 velocity 96
+note pno key 85 start 138960 length 180 velocity 96
+note pno key 84 start 139200 length 270 velocity 97
+note pno key 83 start 139560 length 90 velocity 100
+note pno key 82 start 139680 length 180 velocity 101
+note pno key 81 start 139920 length 180 velocity 103
+note pno key 80 start 140160 length 60 velocity 104
+note pno key 69 start 140280 length 120 velocity 105
+note pno key 70 start 140400 length 120 velocity 106
+note pno key 71 start 140520 length 120 velocity 107
+note pno key 72 start 140640 length 120 velocity 108
+note pno key 73 start 140760 length 120 velocity 109
+note pno key 74 start 140880 length 120 velocity 110
+note pno key 79 start 141000 length 40 velocity 111
+note pno key 77 start 141040 length 40 velocity 111
+note pno key 75 start 141080 length 40 velocity 111
+note pno key 75 start 141120 length 2748 velocity 127
+note pno key 75 start 144000 length 1440 velocity 52
+note pno key 77 start 145440 length 480 velocity 52
+note pno key 75 start 145920 length 480 velocity 52
+note pno key 77 start 146400 length 480 velocity 52
+note pno key 79 start 146880 length 2748 velocity 52
+note pno key 75 start 149760 length 1680 velocity 40
+note pno key 77 start 151440 length 240 velocity 40
+note pno key 75 start 151680 length 240 velocity 40
+note pno key 77 start 151920 length 240 velocity 40
+note pno key 75 start 152160 length 240 velocity 40
+note pno key 77 start 152400 length 240 velocity 40
+note pno key 79 start 152640 length 828 velocity 40
+note pno key 77 start 153600 length 88 velocity 40
+note pno key 75 start 153688 length 88 velocity 40
+note pno key 74 start 153776 length 88 velocity 40
+note pno key 75 start 153864 length 216 velocity 40
+note pno key 87 start 154080 length 360 velocity 40
+note pno key 86 start 154560 length 360 velocity 40
+note pno key 84 start 155040 length 360 velocity 40
+note pno key 82 start 155520 length 960 velocity 40
+note pno key 81 start 156480 length 480 velocity 40
+note pno key 80 start 156960 length 480 velocity 40
+note pno key 72 start 157440 length 480 velocity 40
+note pno key 74 start 157920 length 360 velocity 40
+note pno key 75 start 158400 length 480 velocity 40
+note pno key 77 start 158880 length 240 velocity 40
+note pno key 75 start 159120 length 60 velocity 40
+note pno key 77 start 159180 length 60 velocity 40
+note pno key 75 start 159240 length 120 velocity 40
+note pno key 74 start 159360 length 240 velocity 40
+note pno key 75 start 159600 length 180 velocity 40
+note pno key 75 start 159840 length 66 velocity 40
+note pno key 91 start 159906 length 207 velocity 40
+note pno key 89 start 160320 length 180 velocity 40
+note pno key 87 start 160560 length 180 velocity 40
+note pno key 86 start 160800 length 180 velocity 40
+note pno key 84 start 161040 length 180 velocity 40
+note pno key 83 start 161280 length 480 velocity 48
+note pno key 82 start 161760 length 480 velocity 48
+note pno key 81 start 162240 length 480 velocity 48
+note pno key 81 start 162720 length 240 velocity 40
+note pno key 80 start 162960 length 180 velocity 32
+note pno key 80 start 163200 length 240 velocity 40
+note pno key 79 start 163440 length 180 velocity 32
+note pno key 79 start 163680 length 360 velocity 40
+note pno key 77 start 164040 length 120 velocity 40
+note pno key 75 start 164160 length 2748 velocity 56
+note pno key 75 start 167040 length 1620 velocity 52
+note pno key 77 start 168660 length 180 velocity 52
+note pno key 75 start 168840 length 180 velocity 52
+note pno key 77 start 169020 length 180 velocity 52
+note pno key 75 start 169200 length 180 velocity 52
+note pno key 77 start 169380 length 180 velocity 52
+note pno key 75 start 169560 length 180 velocity 56
+note pno key 77 start 169740 length 180 velocity 61
+note pno key 79 start 169920 length 1308 velocity 66
+note pno key 75 start 172800 length 240 velocity 66
+note pno key 68 start 173280 length 240 velocity 66
+note pno key 70 start 173520 length 240 velocity 66
+note pno key 70 start 173760 length 60 velocity 66
+note pno key 68 start 173820 length 60 velocity 66
+note pno key 70 start 173880 length 60 velocity 66
+note pno key 68 start 173940 length 60 velocity 66
+note pno key 67 start 174000 length 240 velocity 66
+note pno key 68 start 174240 length 240 velocity 66
+note pno key 71 start 174480 length 240 velocity 66
+note pno key 75 start 174720 length 240 velocity 66
+note pno key 80 start 174960 length 240 velocity 66
+note pno key 87 start 175200 length 180 velocity 66
+note pno key 89 start 175560 length 120 velocity 66
+note pno key 91 start 175680 length 480 velocity 66
+note pno key 87 start 176160 length 360 velocity 66
+note pno key 87 start 176640 length 960 velocity 82
+note pno key 99 start 176640 length 960 velocity 82
+note pno key 86 start 177600 length 480 velocity 66
+note pno key 98 start 177600 length 480 velocity 66
+note pno key 84 start 178080 length 480 velocity 66
+note pno key 96 start 178080 length 480 velocity 66
+note pno key 83 start 178560 length 480 velocity 66
+note pno key 95 start 178560 length 480 velocity 66
+note pno key 82 start 179040 length 480 velocity 66
+note pno key 94 start 179040 length 480 velocity 66
+note pno key 81 start 179520 length 480 velocity 66
+note pno key 93 start 179520 length 480 velocity 66
+note pno key 80 start 180000 length 480 velocity 66
+note pno key 92 start 180000 length 480 velocity 66
+note pno key 79 start 180480 length 480 velocity 66
+note pno key 91 start 180480 length 480 velocity 66
+note pno key 74 start 180960 length 480 velocity 66
+note pno key 86 start 180960 length 480 velocity 66
+note pno key 75 start 181440 length 480 velocity 66
+note pno key 87 start 181440 length 480 velocity 66
+note pno key 87 start 181920 length 1440 velocity 82
+note pno key 99 start 181920 length 1440 velocity 82
+note pno key 77 start 183360 length 480 velocity 66
+note pno key 89 start 183360 length 480 velocity 66
+note pno key 84 start 183840 length 480 velocity 66
+note pno key 96 start 183840 length 480 velocity 66
+note pno key 83 start 184320 length 2880 velocity 127
+note pno key 95 start 184320 length 2880 velocity 127
+note pno key 82 start 188160 length 2880 velocity 127
+note pno key 94 start 188160 length 2880 velocity 127
+note pno key 95 start 191040 length 240 velocity 112
+note pno key 94 start 191280 length 240 velocity 112
+note pno key 96 start 191520 length 240 velocity 112
+note pno key 93 start 191760 length 240 velocity 113
+note pno key 95 start 192000 length 240 velocity 113
+note pno key 94 start 192240 length 240 velocity 114
+note pno key 96 start 192480 length 240 velocity 114
+note pno key 93 start 192720 length 240 velocity 115
+note pno key 95 start 192960 length 240 velocity 115
+note pno key 94 start 193200 length 240 velocity 116
+note pno key 96 start 193440 length 240 velocity 116
+note pno key 93 start 193680 length 240 velocity 117
+note pno key 95 start 193920 length 240 velocity 117
+note pno key 94 start 194160 length 240 velocity 118
+note pno key 96 start 194400 length 240 velocity 118
+note pno key 93 start 194640 length 240 velocity 119
+note pno key 95 start 194880 length 240 velocity 119
+note pno key 94 start 195120 length 240 velocity 119
+note pno key 96 start 195360 length 240 velocity 120
+note pno key 93 start 195600 length 240 velocity 120
+note pno key 95 start 195840 length 240 velocity 121
+note pno key 94 start 196080 length 240 velocity 121
+note pno key 96 start 196320 length 240 velocity 122
+note pno key 93 start 196560 length 240 velocity 122
+note pno key 95 start 196800 length 240 velocity 123
+note pno key 94 start 197040 length 240 velocity 123
+note pno key 96 start 197280 length 240 velocity 124
+note pno key 93 start 197520 length 240 velocity 124
+note pno key 95 start 197760 length 240 velocity 125
+note pno key 94 start 198000 length 240 velocity 125
+note pno key 96 start 198240 length 240 velocity 126
+note pno key 93 start 198480 length 240 velocity 126
+note pno key 95 start 198720 length 240 velocity 127
+note pno key 94 start 198960 length 240 velocity 127
+note pno key 96 start 199200 length 240 velocity 127
+note pno key 93 start 199440 length 240 velocity 127
+note pno key 95 start 199680 length 240 velocity 127
+note pno key 94 start 199920 length 240 velocity 127
+note pno key 96 start 200160 length 240 velocity 127
+note pno key 93 start 200400 length 240 velocity 127
+note pno key 95 start 200640 length 240 velocity 127
+note pno key 94 start 200880 length 240 velocity 127
+note pno key 96 start 201120 length 240 velocity 127
+note pno key 93 start 201360 length 240 velocity 127
+note pno key 95 start 201600 length 240 velocity 127
+note pno key 94 start 201840 length 240 velocity 123
+note pno key 96 start 202080 length 240 velocity 119
+note pno key 93 start 202320 length 240 velocity 116
+note pno key 95 start 202560 length 240 velocity 112
+note pno key 94 start 202800 length 240 velocity 108
+note pno key 98 start 203040 length 240 velocity 105
+note pno key 96 start 203280 length 240 velocity 101
+note pno key 94 start 203520 length 240 velocity 98
+note pno key 93 start 203760 length 240 velocity 94
+note pno key 92 start 204000 length 240 velocity 90
+note pno key 91 start 204240 length 240 velocity 87
+note pno key 89 start 204480 length 240 velocity 83
+note pno key 86 start 204720 length 240 velocity 79
+note pno key 87 start 204960 length 240 velocity 76
+note pno key 83 start 205200 length 240 velocity 72
+note pno key 82 start 205440 length 480 velocity 69
+note pno key 80 start 205920 length 480 velocity 61
+note pno key 72 start 206400 length 480 velocity 54
+note pno key 74 start 206880 length 391 velocity 47
+note pno key 67 start 207360 length 480 velocity 40
+note pno key 75 start 207360 length 480 velocity 40
+note pno key 70 start 207840 length 480 velocity 40
+note pno key 79 start 208320 length 480 velocity 40
+note pno key 67 start 208800 length 480 velocity 40
+note pno key 75 start 208800 length 480 velocity 40
+note pno key 70 start 209280 length 480 velocity 40
+note pno key 79 start 209760 length 480 velocity 40
+note pno key 67 start 210240 length 480 velocity 40
+note pno key 75 start 210240 length 480 velocity 40
+note pno key 70 start 210720 length 480 velocity 40
+note pno key 79 start 211200 length 480 velocity 40
+note pno key 67 start 211680 length 480 velocity 40
+note pno key 75 start 211680 length 480 velocity 40
+note pno key 70 start 212160 length 480 velocity 40
+note pno key 79 start 212640 length 480 velocity 40
+note pno key 67 start 213120 length 1308 velocity 30
+note pno key 75 start 213120 length 1308 velocity 30
+note pno key 79 start 214560 length 1440 velocity 30
+note pno key 87 start 214560 length 1440 velocity 30
+note pno key 55 start 216000 length 2880 velocity 30
+note pno key 63 start 216000 length 2880 velocity 30
+note pno key 39 start 5760 length 240
+note pno key 55 start 6240 length 480
+note pno key 63 start 6240 length 480
+note pno key 58 start 6720 length 360 velocity 72
+note pno key 63 start 6720 length 360 velocity 72
+note pno key 67 start 6720 length 360 velocity 72
+note pno key 51 start 7200 length 240
+note pno key 56 start 7680 length 480
+note pno key 62 start 7680 length 480
+note pno key 59 start 8160 length 360 velocity 72
+note pno key 62 start 8160 length 360 velocity 72
+note pno key 68 start 8160 length 360 velocity 72
+note pno key 39 start 8640 length 240
+note pno key 55 start 9120 length 480
+note pno key 63 start 9120 length 480
+note pno key 58 start 9600 length 360 velocity 72
+note pno key 63 start 9600 length 360 velocity 72
+note pno key 67 start 9600 length 360 velocity 72
+note pno key 38 start 10080 length 240
+note pno key 55 start 10560 length 480
+note pno key 63 start 10560 length 480
+note pno key 58 start 11040 length 360 velocity 72
+note pno key 63 start 11040 length 360 velocity 72
+note pno key 67 start 11040 length 360 velocity 72
+note pno key 36 start 11520 length 240
+note pno key 55 start 12000 length 480
+note pno key 64 start 12000 length 480
+note pno key 58 start 12480 length 360 velocity 72
+note pno key 64 start 12480 length 360 velocity 72
+note pno key 67 start 12480 length 360 velocity 72
+note pno key 48 start 12960 length 240
+note pno key 55 start 13440 length 480
+note pno key 64 start 13440 length 480
+note pno key 60 start 13920 length 360 velocity 72
+note pno key 64 start 13920 length 360 velocity 72
+note pno key 70 start 13920 length 360 velocity 72
+note pno key 41 start 14400 length 240
+note pno key 53 start 14880 length 480
+note pno key 61 start 14880 length 480
+note pno key 58 start 15360 length 360 velocity 72
+note pno key 61 start 15360 length 360 velocity 72
+note pno key 64 start 15360 length 360 velocity 72
+note pno key 41 start 15840 length 240
+note pno key 53 start 16320 length 480
+note pno key 60 start 16320 length 480
+note pno key 56 start 16800 length 360 velocity 72
+note pno key 60 start 16800 length 360 velocity 72
+note pno key 65 start 16800 length 360 velocity 72
+note pno key 46 start 17280 length 240
+note pno key 53 start 17760 length 480
+note pno key 62 start 17760 length 480
+note pno key 58 start 18240 length 360 velocity 72
+note pno key 62 start 18240 length 360 velocity 72
+note pno key 68 start 18240 length 360 velocity 72
+note pno key 47 start 18720 length 240
+note pno key 55 start 19200 length 480
+note pno key 65 start 19200 length 480
+note pno key 62 start 19680 length 360 velocity 72
+note pno key 65 start 19680 length 360 velocity 72
+note pno key 67 start 19680 length 360 velocity 72
+note pno key 48 start 20160 length 240
+note pno key 55 start 20640 length 480
+note pno key 63 start 20640 length 480
+note pno key 60 start 21120 length 360 velocity 72
+note pno key 63 start 21120 length 360 velocity 72
+note pno key 67 start 21120 length 360 velocity 72
+note pno key 45 start 21600 length 240
+note pno key 54 start 22080 length 480
+note pno key 63 start 22080 length 480
+note pno key 60 start 22560 length 360 velocity 72
+note pno key 63 start 22560 length 360 velocity 72
+note pno key 66 start 22560 length 360 velocity 72
+note pno key 46 start 23040 length 240 velocity 96
+note pno key 53 start 23520 length 480 velocity 96
+note pno key 63 start 23520 length 480 velocity 96
+note pno key 58 start 24000 length 360 velocity 88
+note pno key 63 start 24000 length 360 velocity 88
+note pno key 68 start 24000 length 360 velocity 88
+note pno key 34 start 24480 length 240 velocity 96
+note pno key 53 start 24960 length 480 velocity 96
+note pno key 62 start 24960 length 480 velocity 96
+note pno key 58 start 25440 length 360 velocity 88
+note pno key 68 start 25440 length 360 velocity 88
+note pno key 39 start 25920 length 240 velocity 96
+note pno key 55 start 26400 length 480 velocity 96
+note pno key 63 start 26400 length 480 velocity 96
+note pno key 58 start 26880 length 360 velocity 88
+note pno key 63 start 26880 length 360 velocity 88
+note pno key 67 start 26880 length 360 velocity 88
+note pno key 51 start 27360 length 240 velocity 96
+note pno key 55 start 27840 length 480 velocity 96
+note pno key 63 start 27840 length 480 velocity 96
+note pno key 58 start 28320 length 360 velocity 88
+note pno key 63 start 28320 length 360 velocity 88
+note pno key 67 start 28320 length 360 velocity 88
+note pno key 51 start 28800 length 240 velocity 52
+note pno key 55 start 29280 length 480 velocity 52
+note pno key 63 start 29280 length 480 velocity 52
+note pno key 58 start 29760 length 360 velocity 44
+note pno key 63 start 29760 length 360 velocity 44
+note pno key 67 start 29760 length 360 velocity 44
+note pno key 51 start 30240 length 240 velocity 52
+note pno key 56 start 30720 length 480 velocity 52
+note pno key 62 start 30720 length 480 velocity 52
+note pno key 59 start 31200 length 360 velocity 44
+note pno key 62 start 31200 length 360 velocity 44
+note pno key 68 start 31200 length 360 velocity 44
+note pno key 51 start 31680 length 240 velocity 52
+note pno key 55 start 32160 length 480 velocity 52
+note pno key 63 start 32160 length 480 velocity 52
+note pno key 58 start 32640 length 360 velocity 44
+note pno key 63 start 32640 length 360 velocity 44
+note pno key 67 start 32640 length 360 velocity 44
+note pno key 50 start 33120 length 240 velocity 52
+note pno key 55 start 33600 length 480 velocity 52
+note pno key 63 start 33600 length 480 velocity 52
+note pno key 58 start 34080 length 360 velocity 44
+note pno key 63 start 34080 length 360 velocity 44
+note pno key 67 start 34080 length 360 velocity 44
+note pno key 48 start 34560 length 240 velocity 52
+note pno key 55 start 35040 length 480 velocity 52
+note pno key 64 start 35040 length 480 velocity 52
+note pno key 58 start 35520 length 360 velocity 44
+note pno key 64 start 35520 length 360 velocity 44
+note pno key 67 start 35520 length 360 velocity 44
+note pno key 48 start 36000 length 240 velocity 52
+note pno key 55 start 36480 length 480 velocity 52
+note pno key 64 start 36480 length 480 velocity 52
+note pno key 60 start 36960 length 360 velocity 44
+note pno key 64 start 36960 length 360 velocity 44
+note pno key 70 start 36960 length 360 velocity 44
+note pno key 41 start 37440 length 240 velocity 52
+note pno key 53 start 37920 length 480 velocity 52
+note pno key 61 start 37920 length 480 velocity 52
+note pno key 58 start 38400 length 360 velocity 44
+note pno key 61 start 38400 length 360 velocity 44
+note pno key 64 start 38400 length 360 velocity 44
+note pno key 41 start 38880 length 240 velocity 52
+note pno key 53 start 39360 length 480 velocity 52
+note pno key 60 start 39360 length 480 velocity 52
+note pno key 56 start 39840 length 360 velocity 44
+note pno key 60 start 39840 length 360 velocity 44
+note pno key 65 start 39840 length 360 velocity 44
+note pno key 46 start 40320 length 240 velocity 52
+note pno key 53 start 40800 length 480 velocity 52
+note pno key 62 start 40800 length 480 velocity 52
+note pno key 58 start 41280 length 360 velocity 44
+note pno key 62 start 41280 length 360 velocity 44
+note pno key 68 start 41280 length 360 velocity 44
+note pno key 47 start 41760 length 240 velocity 52
+note pno key 55 start 42240 length 480 velocity 52
+note pno key 65 start 42240 length 480 velocity 52
+note pno key 62 start 42720 length 360 velocity 44
+note pno key 65 start 42720 length 360 velocity 44
+note pno key 67 start 42720 length 360 velocity 44
+note pno key 48 start 43200 length 240 velocity 52
+note pno key 55 start 43680 length 480 velocity 52
+note pno key 63 start 43680 length 480 velocity 52
+note pno key 60 start 44160 length 360 velocity 44
+note pno key 63 start 44160 length 360 velocity 44
+note pno key 67 start 44160 length 360 velocity 44
+note pno key 45 start 44640 length 240 velocity 52
+note pno key 54 start 45120 length 480 velocity 52
+note pno key 63 start 45120 length 480 velocity 52
+note pno key 60 start 45600 length 360 velocity 44
+note pno key 63 start 45600 length 360 velocity 44
+note pno key 66 start 45600 length 360 velocity 44
+note pno key 46 start 46080 length 240 velocity 96
+note pno key 53 start 46560 length 480 velocity 96
+note pno key 63 start 46560 length 480 velocity 96
+note pno key 58 start 47040 length 360 velocity 88
+note pno key 63 start 47040 length 360 velocity 88
+note pno key 68 start 47040 length 360 velocity 88
+note pno key 34 start 47520 length 240 velocity 96
+note pno key 53 start 48000 length 480 velocity 96
+note pno key 62 start 48000 length 480 velocity 96
+note pno key 58 start 48480 length 360 velocity 88
+note pno key 68 start 48480 length 360 velocity 88
+note pno key 39 start 48960 length 240 velocity 96
+note pno key 55 start 49440 length 480 velocity 96
+note pno key 63 start 49440 length 480 velocity 96
+note pno key 58 start 49920 length 360 velocity 88
+note pno key 63 start 49920 length 360 velocity 88
+note pno key 67 start 49920 length 360 velocity 88
+note pno key 51 start 50400 length 240 velocity 96
+note pno key 55 start 50880 length 480 velocity 96
+note pno key 63 start 50880 length 480 velocity 96
+note pno key 58 start 51360 length 360 velocity 88
+note pno key 63 start 51360 length 360 velocity 88
+note pno key 67 start 51360 length 360 velocity 88
+note pno key 46 start 51840 length 240 velocity 52
+note pno key 53 start 52320 length 480 velocity 52
+note pno key 62 start 52320 length 480 velocity 52
+note pno key 58 start 52800 length 360 velocity 44
+note pno key 62 start 52800 length 360 velocity 44
+note pno key 65 start 52800 length 360 velocity 44
+note pno key 46 start 53280 length 240 velocity 52
+note pno key 53 start 53760 length 480 velocity 52
+note pno key 62 start 53760 length 480 velocity 52
+note pno key 58 start 54240 length 360 velocity 44
+note pno key 62 start 54240 length 360 velocity 44
+note pno key 65 start 54240 length 360 velocity 44
+note pno key 45 start 54720 length 240 velocity 40
+note pno key 53 start 55200 length 480 velocity 40
+note pno key 60 start 55200 length 480 velocity 40
+note pno key 60 start 55680 length 360 velocity 32
+note pno key 65 start 55680 length 360 velocity 32
+note pno key 45 start 56160 length 240 velocity 40
+note pno key 53 start 56640 length 480 velocity 40
+note pno key 60 start 56640 length 480 velocity 40
+note pno key 60 start 57120 length 360 velocity 32
+note pno key 65 start 57120 length 360 velocity 32
+note pno key 44 start 57600 length 240 velocity 40
+note pno key 51 start 58080 length 480 velocity 40
+note pno key 60 start 58080 length 480 velocity 40
+note pno key 56 start 58560 length 360 velocity 32
+note pno key 60 start 58560 length 360 velocity 32
+note pno key 63 start 58560 length 360 velocity 32
+note pno key 32 start 59040 length 240 velocity 40
+note pno key 51 start 59520 length 480 velocity 40
+note pno key 59 start 59520 length 480 velocity 40
+note pno key 56 start 60000 length 365 velocity 32
+note pno key 59 start 60000 length 365 velocity 32
+note pno key 63 start 60000 length 365 velocity 32
+note pno key 39 start 60480 length 240 velocity 40
+note pno key 55 start 60960 length 480 velocity 40
+note pno key 63 start 60960 length 480 velocity 40
+note pno key 58 start 61440 length 376 velocity 32
+note pno key 63 start 61440 length 376 velocity 32
+note pno key 67 start 61440 length 376 velocity 32
+note pno key 51 start 61920 length 240 velocity 40
+note pno key 55 start 62400 length 480 velocity 40
+note pno key 63 start 62400 length 480 velocity 40
+note pno key 58 start 62880 length 391 velocity 32
+note pno key 63 start 62880 length 391 velocity 32
+note pno key 67 start 62880 length 391 velocity 32
+note pno key 40 start 63360 length 240 velocity 96
+note pno key 52 start 63840 length 480 velocity 96
+note pno key 61 start 63840 length 480 velocity 96
+note pno key 58 start 64320 length 360 velocity 88
+note pno key 61 start 64320 length 360 velocity 88
+note pno key 67 start 64320 length 360 velocity 88
+note pno key 40 start 64800 length 240 velocity 96
+note pno key 52 start 65280 length 480 velocity 96
+note pno key 60 start 65280 length 480 velocity 96
+note pno key 58 start 65760 length 360 velocity 88
+note pno key 60 start 65760 length 360 velocity 88
+note pno key 67 start 65760 length 360 velocity 88
+note pno key 41 start 66240 length 240 velocity 96
+note pno key 53 start 66720 length 480 velocity 96
+note pno key 63 start 66720 length 480 velocity 96
+note pno key 60 start 67200 length 360 velocity 88
+note pno key 63 start 67200 length 360 velocity 88
+note pno key 65 start 67200 length 360 velocity 88
+note pno key 43 start 67680 length 240 velocity 96
+note pno key 55 start 68160 length 480 velocity 96
+note pno key 62 start 68160 length 480 velocity 96
+note pno key 58 start 68640 length 360 velocity 88
+note pno key 62 start 68640 length 360 velocity 88
+note pno key 67 start 68640 length 360 velocity 88
+note pno key 36 start 69120 length 240 velocity 96
+note pno key 55 start 69600 length 480 velocity 96
+note pno key 63 start 69600 length 480 velocity 96
+note pno key 60 start 70080 length 360 velocity 88
+note pno key 63 start 70080 length 360 velocity 88
+note pno key 67 start 70080 length 360 velocity 88
+note pno key 41 start 70560 length 240 velocity 96
+note pno key 53 start 71040 length 480 velocity 96
+note pno key 63 start 71040 length 480 velocity 96
+note pno key 60 start 71520 length 360 velocity 88
+note pno key 63 start 71520 length 360 velocity 88
+note pno key 65 start 71520 length 360 velocity 88
+note pno key 58 start 72000 length 360 velocity 96
+note pno key 62 start 72000 length 360 velocity 96
+note pno key 57 start 72480 length 360 velocity 96
+note pno key 63 start 72480 length 360 velocity 96
+note pno key 56 start 72960 length 360 velocity 96
+note pno key 55 start 73440 length 360 velocity 96
+note pno key 53 start 73920 length 360 velocity 96
+note pno key 60 start 73920 length 360 velocity 96
+note pno key 63 start 73920 length 360 velocity 96
+note pno key 58 start 74400 length 360 velocity 96
+note pno key 65 start 74400 length 360 velocity 96
+note pno key 39 start 74880 length 240 velocity 52
+note pno key 55 start 75360 length 480 velocity 52
+note pno key 63 start 75360 length 480 velocity 52
+note pno key 58 start 75840 length 360 velocity 44
+note pno key 63 start 75840 length 360 velocity 44
+note pno key 67 start 75840 length 360 velocity 44
+note pno key 51 start 76320 length 240 velocity 52
+note pno key 56 start 76800 length 480 velocity 52
+note pno key 62 start 76800 length 480 velocity 52
+note pno key 58 start 77280 length 360 velocity 44
+note pno key 62 start 77280 length 360 velocity 44
+note pno key 68 start 77280 length 360 velocity 44
+note pno key 51 start 77760 length 240 velocity 52
+note pno key 55 start 78240 length 480 velocity 52
+note pno key 63 start 78240 length 480 velocity 52
+note pno key 58 start 78720 length 360 velocity 44
+note pno key 67 start 78720 length 360 velocity 44
+note pno key 50 start 79200 length 240 velocity 52
+note pno key 55 start 79680 length 480 velocity 52
+note pno key 63 start 79680 length 480 velocity 52
+note pno key 58 start 80160 length 360 velocity 44
+note pno key 63 start 80160 length 360 velocity 44
+note pno key 67 start 80160 length 360 velocity 44
+note pno key 48 start 80640 length 240 velocity 52
+note pno key 55 start 81120 length 480 velocity 52
+note pno key 64 start 81120 length 480 velocity 52
+note pno key 58 start 81600 length 360 velocity 44
+note pno key 64 start 81600 length 360 velocity 44
+note pno key 67 start 81600 length 360 velocity 44
+note pno key 48 start 82080 length 240 velocity 52
+note pno key 55 start 82560 length 480 velocity 52
+note pno key 64 start 82560 length 480 velocity 52
+note pno key 60 start 83040 length 360 velocity 44
+note pno key 64 start 83040 length 360 velocity 44
+note pno key 70 start 83040 length 360 velocity 44
+note pno key 41 start 83520 length 240 velocity 52
+note pno key 53 start 84000 length 480 velocity 52
+note pno key 61 start 84000 length 480 velocity 52
+note pno key 58 start 84480 length 360 velocity 44
+note pno key 61 start 84480 length 360 velocity 44
+note pno key 64 start 84480 length 360 velocity 44
+note pno key 41 start 84960 length 240 velocity 52
+note pno key 53 start 85440 length 480 velocity 52
+note pno key 60 start 85440 length 480 velocity 52
+note pno key 56 start 85920 length 360 velocity 44
+note pno key 60 start 85920 length 360 velocity 44
+note pno key 65 start 85920 length 360 velocity 44
+note pno key 46 start 86400 length 240 velocity 52
+note pno key 53 start 86880 length 480 velocity 52
+note pno key 62 start 86880 length 480 velocity 52
+note pno key 58 start 87360 length 360 velocity 44
+note pno key 62 start 87360 length 360 velocity 44
+note pno key 68 start 87360 length 360 velocity 44
+note pno key 47 start 87840 length 240 velocity 52
+note pno key 55 start 88320 length 480 velocity 52
+note pno key 65 start 88320 length 480 velocity 52
+note pno key 62 start 88800 length 360 velocity 44
+note pno key 65 start 88800 length 360 velocity 44
+note pno key 67 start 88800 length 360 velocity 44
+note pno key 48 start 89280 length 240 velocity 52
+note pno key 55 start 89760 length 480 velocity 52
+note pno key 63 start 89760 length 480 velocity 52
+note pno key 60 start 90240 length 360 velocity 44
+note pno key 63 start 90240 length 360 velocity 44
+note pno key 67 start 90240 length 360 velocity 44
+note pno key 45 start 90720 length 240 velocity 52
+note pno key 54 start 91200 length 480 velocity 52
+note pno key 63 start 91200 length 480 velocity 52
+note pno key 60 start 91680 length 360 velocity 44
+note pno key 63 start 91680 length 360 velocity 44
+note pno key 66 start 91680 length 360 velocity 44
+note pno key 46 start 92160 length 240 velocity 96
+note pno key 53 start 92640 length 480 velocity 96
+note pno key 63 start 92640 length 480 velocity 96
+note pno key 58 start 93120 length 360 velocity 88
+note pno key 63 start 93120 length 360 velocity 88
+note pno key 68 start 93120 length 360 velocity 88
+note pno key 34 start 93600 length 240 velocity 96
+note pno key 53 start 94080 length 480 velocity 96
+note pno key 62 start 94080 length 480 velocity 96
+note pno key 58 start 94560 length 360 velocity 88
+note pno key 62 start 94560 length 360 velocity 88
+note pno key 68 start 94560 length 360 velocity 88
+note pno key 39 start 95040 length 240 velocity 96
+note pno key 55 start 95520 length 480 velocity 96
+note pno key 63 start 95520 length 480 velocity 96
+note pno key 58 start 96000 length 360 velocity 88
+note pno key 67 start 96000 length 360 velocity 88
+note pno key 51 start 96480 length 240 velocity 96
+note pno key 55 start 96960 length 480 velocity 96
+note pno key 63 start 96960 length 480 velocity 96
+note pno key 58 start 97440 length 360 velocity 88
+note pno key 67 start 97440 length 360 velocity 88
+note pno key 46 start 97920 length 240 velocity 52
+note pno key 53 start 98400 length 480 velocity 52
+note pno key 62 start 98400 length 480 velocity 52
+note pno key 58 start 98880 length 360 velocity 44
+note pno key 62 start 98880 length 360 velocity 44
+note pno key 65 start 98880 length 360 velocity 44
+note pno key 46 start 99360 length 240 velocity 52
+note pno key 53 start 99840 length 480 velocity 52
+note pno key 62 start 99840 length 480 velocity 52
+note pno key 58 start 100320 length 360 velocity 44
+note pno key 62 start 100320 length 360 velocity 44
+note pno key 65 start 100320 length 360 velocity 44
+note pno key 45 start 100800 length 240 velocity 52
+note pno key 53 start 101280 length 480 velocity 52
+note pno key 60 start 101280 length 480 velocity 52
+note pno key 60 start 101760 length 360 velocity 44
+note pno key 65 start 101760 length 360 velocity 44
+note pno key 45 start 102240 length 240 velocity 52
+note pno key 53 start 102720 length 480 velocity 52
+note pno key 60 start 102720 length 480 velocity 52
+note pno key 60 start 103200 length 360 velocity 44
+note pno key 65 start 103200 length 360 velocity 44
+note pno key 44 start 103680 length 240 velocity 40
+note pno key 51 start 104160 length 480 velocity 40
+note pno key 60 start 104160 length 480 velocity 40
+note pno key 56 start 104640 length 360 velocity 32
+note pno key 60 start 104640 length 360 velocity 32
+note pno key 63 start 104640 length 360 velocity 32
+note pno key 32 start 105120 length 240 velocity 40
+note pno key 51 start 105600 length 480 velocity 40
+note pno key 59 start 105600 length 480 velocity 40
+note pno key 56 start 106080 length 360 velocity 32
+note pno key 59 start 106080 length 360 velocity 32
+note pno key 63 start 106080 length 360 velocity 32
+note pno key 39 start 106560 length 240 velocity 40
+note pno key 55 start 107040 length 480 velocity 40
+note pno key 63 start 107040 length 480 velocity 40
+note pno key 58 start 107520 length 360 velocity 32
+note pno key 63 start 107520 length 360 velocity 32
+note pno key 67 start 107520 length 360 velocity 32
+note pno key 51 start 108000 length 240 velocity 40
+note pno key 55 start 108480 length 480 velocity 40
+note pno key 63 start 108480 length 480 velocity 40
+note pno key 58 start 108960 length 360 velocity 32
+note pno key 63 start 108960 length 360 velocity 32
+note pno key 67 start 108960 length 360 velocity 32
+note pno key 40 start 109440 length 240 velocity 96
+note pno key 52 start 109920 length 480 velocity 96
+note pno key 61 start 109920 length 480 velocity 96
+note pno key 58 start 110400 length 360 velocity 88
+note pno key 61 start 110400 length 360 velocity 88
+note pno key 67 start 110400 length 360 velocity 88
+note pno key 40 start 110880 length 240 velocity 96
+note pno key 52 start 111360 length 480 velocity 96
+note pno key 60 start 111360 length 480 velocity 96
+note pno key 58 start 111840 length 360 velocity 88
+note pno key 60 start 111840 length 360 velocity 88
+note pno key 67 start 111840 length 360 velocity 88
+note pno key 41 start 112320 length 240 velocity 96
+note pno key 53 start 112800 length 480 velocity 96
+note pno key 63 start 112800 length 480 velocity 96
+note pno key 60 start 113280 length 360 velocity 88
+note pno key 63 start 113280 length 360 velocity 88
+note pno key 69 start 113280 length 360 velocity 88
+note pno key 43 start 113760 length 240 velocity 96
+note pno key 55 start 114240 length 480 velocity 96
+note pno key 62 start 114240 length 480 velocity 96
+note pno key 58 start 114720 length 360 velocity 88
+note pno key 62 start 114720 length 360 velocity 88
+note pno key 70 start 114720 length 360 velocity 88
+note pno key 36 start 115200 length 240 velocity 96
+note pno key 55 start 115680 length 480 velocity 96
+note pno key 63 start 115680 length 480 velocity 96
+note pno key 60 start 116160 length 360 velocity 88
+note pno key 63 start 116160 length 360 velocity 88
+note pno key 67 start 116160 length 360 velocity 88
+note pno key 41 start 116640 length 240 velocity 96
+note pno key 53 start 117120 length 480 velocity 96
+note pno key 63 start 117120 length 480 velocity 96
+note pno key 60 start 117600 length 360 velocity 88
+note pno key 63 start 117600 length 360 velocity 88
+note pno key 65 start 117600 length 360 velocity 88
+note pno key 58 start 118080 length 360 velocity 96
+note pno key 62 start 118080 length 360 velocity 96
+note pno key 57 start 118560 length 360 velocity 96
+note pno key 63 start 118560 length 360 velocity 96
+note pno key 56 start 119040 length 360 velocity 96
+note pno key 55 start 119520 length 360 velocity 96
+note pno key 53 start 120000 length 360 velocity 96
+note pno key 60 start 120000 length 360 velocity 96
+note pno key 63 start 120000 length 360 velocity 96
+note pno key 58 start 120480 length 360 velocity 96
+note pno key 65 start 120480 length 360 velocity 96
+note pno key 39 start 120960 length 240 velocity 52
+note pno key 55 start 121440 length 480 velocity 52
+note pno key 63 start 121440 length 480 velocity 52
+note pno key 58 start 121920 length 360 velocity 44
+note pno key 63 start 121920 length 360 velocity 44
+note pno key 67 start 121920 length 360 velocity 44
+note pno key 51 start 122400 length 240 velocity 52
+note pno key 56 start 122880 length 480 velocity 52
+note pno key 62 start 122880 length 480 velocity 52
+note pno key 58 start 123360 length 360 velocity 44
+note pno key 62 start 123360 length 360 velocity 44
+note pno key 68 start 123360 length 360 velocity 44
+note pno key 51 start 123840 length 240 velocity 52
+note pno key 55 start 124320 length 480 velocity 52
+note pno key 63 start 124320 length 480 velocity 52
+note pno key 58 start 124800 length 360 velocity 44
+note pno key 63 start 124800 length 360 velocity 44
+note pno key 67 start 124800 length 360 velocity 44
+note pno key 50 start 125280 length 240 velocity 52
+note pno key 55 start 125760 length 480 velocity 52
+note pno key 63 start 125760 length 480 velocity 52
+note pno key 58 start 126240 length 360 velocity 44
+note pno key 63 start 126240 length 360 velocity 44
+note pno key 67 start 126240 length 360 velocity 44
+note pno key 48 start 126720 length 240 velocity 52
+note pno key 55 start 127200 length 480 velocity 52
+note pno key 64 start 127200 length 480 velocity 52
+note pno key 58 start 127680 length 360 velocity 44
+note pno key 64 start 127680 length 360 velocity 44
+note pno key 67 start 127680 length 360 velocity 44
+note pno key 48 start 128160 length 240 velocity 52
+note pno key 55 start 128640 length 480 velocity 52
+note pno key 64 start 128640 length 480 velocity 52
+note pno key 60 start 129120 length 360 velocity 44
+note pno key 64 start 129120 length 360 velocity 44
+note pno key 70 start 129120 length 360 velocity 44
+note pno key 41 start 129600 length 240 velocity 52
+note pno key 53 start 130080 length 480 velocity 52
+note pno key 58 start 130080 length 480 velocity 52
+note pno key 61 start 130080 length 480 velocity 52
+note pno key 58 start 130560 length 360 velocity 44
+note pno key 61 start 130560 length 360 velocity 44
+note pno key 64 start 130560 length 360 velocity 44
+note pno key 41 start 131040 length 240 velocity 52
+note pno key 53 start 131520 length 480 velocity 52
+note pno key 60 start 131520 length 480 velocity 52
+note pno key 56 start 132000 length 360 velocity 44
+note pno key 60 start 132000 length 360 velocity 44
+note pno key 65 start 132000 length 360 velocity 44
+note pno key 46 start 132480 length 240 velocity 52
+note pno key 53 start 132960 length 480 velocity 52
+note pno key 62 start 132960 length 480 velocity 52
+note pno key 58 start 133440 length 360 velocity 44
+note pno key 62 start 133440 length 360 velocity 44
+note pno key 68 start 133440 length 360 velocity 44
+note pno key 47 start 133920 length 240 velocity 52
+note pno key 55 start 134400 length 480 velocity 52
+note pno key 65 start 134400 length 480 velocity 52
+note pno key 62 start 134880 length 360 velocity 44
+note pno key 65 start 134880 length 360 velocity 44
+note pno key 67 start 134880 length 360 velocity 44
+note pno key 48 start 135360 length 240 velocity 52
+note pno key 55 start 135840 length 480 velocity 52
+note pno key 63 start 135840 length 480 velocity 52
+note pno key 60 start 136320 length 360 velocity 44
+note pno key 63 start 136320 length 360 velocity 44
+note pno key 67 start 136320 length 360 velocity 44
+note pno key 45 start 136800 length 240 velocity 52
+note pno key 54 start 137280 length 480 velocity 52
+note pno key 63 start 137280 length 480 velocity 52
+note pno key 60 start 137760 length 360 velocity 44
+note pno key 63 start 137760 length 360 velocity 44
+note pno key 66 start 137760 length 360 velocity 44
+note pno key 46 start 138240 length 240 velocity 96
+note pno key 53 start 138720 length 480 velocity 96
+note pno key 63 start 138720 length 480 velocity 96
+note pno key 58 start 139200 length 360 velocity 88
+note pno key 63 start 139200 length 360 velocity 88
+note pno key 68 start 139200 length 360 velocity 88
+note pno key 34 start 139680 length 240 velocity 96
+note pno key 53 start 140160 length 480 velocity 96
+note pno key 62 start 140160 length 480 velocity 96
+note pno key 58 start 140640 length 360 velocity 88
+note pno key 62 start 140640 length 360 velocity 88
+note pno key 68 start 140640 length 360 velocity 88
+note pno key 39 start 141120 length 240 velocity 96
+note pno key 55 start 141600 length 480 velocity 96
+note pno key 63 start 141600 length 480 velocity 96
+note pno key 58 start 142080 length 360 velocity 88
+note pno key 63 start 142080 length 360 velocity 88
+note pno key 67 start 142080 length 360 velocity 88
+note pno key 51 start 142560 length 240 velocity 96
+note pno key 55 start 143040 length 480 velocity 96
+note pno key 63 start 143040 length 480 velocity 96
+note pno key 58 start 143520 length 360 velocity 88
+note pno key 63 start 143520 length 360 velocity 88
+note pno key 67 start 143520 length 360 velocity 88
+note pno key 39 start 144000 length 240 velocity 52
+note pno key 56 start 144480 length 480 velocity 52
+note pno key 59 start 144480 length 480 velocity 52
+note pno key 63 start 144480 length 480 velocity 52
+note pno key 59 start 144960 length 360 velocity 44
+note pno key 63 start 144960 length 360 velocity 44
+note pno key 68 start 144960 length 360 velocity 44
+note pno key 51 start 145440 length 240 velocity 52
+note pno key 56 start 145920 length 480 velocity 52
+note pno key 59 start 145920 length 480 velocity 52
+note pno key 63 start 145920 length 480 velocity 52
+note pno key 59 start 146400 length 360 velocity 44
+note pno key 63 start 146400 length 360 velocity 44
+note pno key 68 start 146400 length 360 velocity 44
+note pno key 39 start 146880 length 240 velocity 52
+note pno key 55 start 147360 length 480 velocity 52
+note pno key 63 start 147360 length 480 velocity 52
+note pno key 58 start 147840 length 360 velocity 44
+note pno key 63 start 147840 length 360 velocity 44
+note pno key 67 start 147840 length 360 velocity 44
+note pno key 51 start 148320 length 240 velocity 52
+note pno key 55 start 148800 length 480 velocity 52
+note pno key 63 start 148800 length 480 velocity 52
+note pno key 58 start 149280 length 360 velocity 44
+note pno key 63 start 149280 length 360 velocity 44
+note pno key 67 start 149280 length 360 velocity 44
+note pno key 39 start 149760 length 240 velocity 40
+note pno key 56 start 150240 length 480 velocity 40
+note pno key 59 start 150240 length 480 velocity 40
+note pno key 63 start 150240 length 480 velocity 40
+note pno key 59 start 150720 length 360 velocity 32
+note pno key 63 start 150720 length 360 velocity 32
+note pno key 68 start 150720 length 360 velocity 32
+note pno key 51 start 151200 length 240 velocity 40
+note pno key 56 start 151680 length 480 velocity 40
+note pno key 59 start 151680 length 480 velocity 40
+note pno key 63 start 151680 length 480 velocity 40
+note pno key 59 start 152160 length 360 velocity 32
+note pno key 63 start 152160 length 360 velocity 32
+note pno key 68 start 152160 length 360 velocity 32
+note pno key 39 start 152640 length 240 velocity 40
+note pno key 55 start 153120 length 480 velocity 40
+note pno key 58 start 153120 length 480 velocity 40
+note pno key 63 start 153120 length 480 velocity 40
+note pno key 58 start 153600 length 360 velocity 32
+note pno key 63 start 153600 length 360 velocity 32
+note pno key 67 start 153600 length 360 velocity 32
+note pno key 51 start 154080 length 240 velocity 40
+note pno key 55 start 154560 length 480 velocity 40
+note pno key 63 start 154560 length 480 velocity 40
+note pno key 58 start 155040 length 360 velocity 32
+note pno key 63 start 155040 length 360 velocity 32
+note pno key 67 start 155040 length 360 velocity 32
+note pno key 51 start 155520 length 240 velocity 40
+note pno key 53 start 156000 length 480 velocity 40
+note pno key 62 start 156000 length 480 velocity 40
+note pno key 58 start 156480 length 360 velocity 32
+note pno key 68 start 156480 length 360 velocity 32
+note pno key 51 start 156960 length 240 velocity 40
+note pno key 53 start 157440 length 480 velocity 40
+note pno key 62 start 157440 length 480 velocity 40
+note pno key 58 start 157920 length 360 velocity 32
+note pno key 68 start 157920 length 360 velocity 32
+note pno key 51 start 158400 length 240 velocity 40
+note pno key 55 start 158880 length 480 velocity 40
+note pno key 63 start 158880 length 480 velocity 40
+note pno key 58 start 159360 length 360 velocity 32
+note pno key 67 start 159360 length 360 velocity 32
+note pno key 45 start 159840 length 240 velocity 40
+note pno key 53 start 160320 length 480 velocity 40
+note pno key 63 start 160320 length 480 velocity 40
+note pno key 60 start 160800 length 360 velocity 32
+note pno key 63 start 160800 length 360 velocity 32
+note pno key 65 start 160800 length 360 velocity 32
+note pno key 46 start 161280 length 240 velocity 40
+note pno key 53 start 161760 length 480 velocity 40
+note pno key 63 start 161760 length 480 velocity 40
+note pno key 58 start 162240 length 360 velocity 32
+note pno key 63 start 162240 length 360 velocity 32
+note pno key 68 start 162240 length 360 velocity 32
+note pno key 34 start 162720 length 240 velocity 40
+note pno key 53 start 163200 length 480 velocity 40
+note pno key 62 start 163200 length 480 velocity 40
+note pno key 58 start 163680 length 360 velocity 32
+note pno key 62 start 163680 length 360 velocity 32
+note pno key 68 start 163680 length 360 velocity 32
+note pno key 39 start 164160 length 240 velocity 40
+note pno key 55 start 164640 length 480 velocity 40
+note pno key 63 start 164640 length 480 velocity 40
+note pno key 58 start 165120 length 360 velocity 32
+note pno key 63 start 165120 length 360 velocity 32
+note pno key 67 start 165120 length 360 velocity 32
+note pno key 51 start 165600 length 240 velocity 40
+note pno key 55 start 166080 length 480 velocity 40
+note pno key 63 start 166080 length 480 velocity 40
+note pno key 58 start 166560 length 360 velocity 32
+note pno key 63 start 166560 length 360 velocity 32
+note pno key 67 start 166560 length 360 velocity 32
+note pno key 32 start 167040 length 240 velocity 52
+note pno key 51 start 167520 length 480 velocity 52
+note pno key 56 start 167520 length 480 velocity 52
+note pno key 59 start 167520 length 480 velocity 52
+note pno key 56 start 168000 length 480 velocity 52
+note pno key 59 start 168000 length 480 velocity 52
+note pno key 63 start 168000 length 480 velocity 52
+note pno key 59 start 168480 length 480 velocity 52
+note pno key 63 start 168480 length 480 velocity 52
+note pno key 68 start 168480 length 480 velocity 52
+note pno key 56 start 168960 length 480 velocity 52
+note pno key 59 start 168960 length 480 velocity 52
+note pno key 63 start 168960 length 480 velocity 52
+note pno key 51 start 169440 length 480 velocity 52
+note pno key 56 start 169440 length 480 velocity 52
+note pno key 59 start 169440 length 480 velocity 52
+note pno key 39 start 169920 length 240 velocity 52
+note pno key 55 start 170400 length 480 velocity 52
+note pno key 63 start 170400 length 480 velocity 52
+note pno key 58 start 170880 length 360 velocity 44
+note pno key 63 start 170880 length 360 velocity 44
+note pno key 67 start 170880 length 360 velocity 44
+note pno key 51 start 171360 length 240 velocity 52
+note pno key 55 start 171840 length 480 velocity 52
+note pno key 63 start 171840 length 480 velocity 52
+note pno key 58 start 172320 length 360 velocity 44
+note pno key 63 start 172320 length 360 velocity 44
+note pno key 67 start 172320 length 360 velocity 44
+note pno key 32 start 172800 length 240 velocity 52
+note pno key 51 start 173280 length 480 velocity 52
+note pno key 56 start 173280 length 480 velocity 52
+note pno key 59 start 173280 length 480 velocity 52
+note pno key 56 start 173760 length 480 velocity 52
+note pno key 59 start 173760 length 480 velocity 52
+note pno key 63 start 173760 length 480 velocity 52
+note pno key 51 start 174240 length 480 velocity 52
+note pno key 56 start 174240 length 480 velocity 52
+note pno key 59 start 174240 length 480 velocity 52
+note pno key 56 start 174720 length 480 velocity 52
+note pno key 59 start 174720 length 480 velocity 52
+note pno key 63 start 174720 length 480 velocity 52
+note pno key 51 start 175200 length 480 velocity 52
+note pno key 56 start 175200 length 480 velocity 52
+note pno key 59 start 175200 length 480 velocity 52
+note pno key 39 start 175680 length 240 velocity 52
+note pno key 55 start 176160 length 480 velocity 52
+note pno key 63 start 176160 length 480 velocity 52
+note pno key 58 start 176640 length 360 velocity 44
+note pno key 63 start 176640 length 360 velocity 44
+note pno key 67 start 176640 length 360 velocity 44
+note pno key 45 start 177120 length 240 velocity 52
+note pno key 53 start 177600 length 480 velocity 52
+note pno key 63 start 177600 length 480 velocity 52
+note pno key 60 start 178080 length 360 velocity 44
+note pno key 63 start 178080 length 360 velocity 44
+note pno key 65 start 178080 length 360 velocity 44
+note pno key 46 start 178560 length 240 velocity 52
+note pno key 53 start 179040 length 480 velocity 52
+note pno key 58 start 179040 length 480 velocity 52
+note pno key 63 start 179040 length 480 velocity 52
+note pno key 58 start 179520 length 360 velocity 44
+note pno key 63 start 179520 length 360 velocity 44
+note pno key 68 start 179520 length 360 velocity 44
+note pno key 47 start 180000 length 240 velocity 52
+note pno key 55 start 180480 length 480 velocity 52
+note pno key 65 start 180480 length 480 velocity 52
+note pno key 62 start 180960 length 360 velocity 44
+note pno key 65 start 180960 length 360 velocity 44
+note pno key 67 start 180960 length 360 velocity 44
+note pno key 48 start 181440 length 240 velocity 52
+note pno key 55 start 181920 length 480 velocity 52
+note pno key 63 start 181920 length 480 velocity 52
+note pno key 60 start 182400 length 360 velocity 44
+note pno key 67 start 182400 length 360 velocity 44
+note pno key 45 start 182880 length 240 velocity 52
+note pno key 60 start 183360 length 480 velocity 52
+note pno key 63 start 183360 length 480 velocity 52
+note pno key 60 start 183840 length 480 velocity 52
+note pno key 63 start 183840 length 480 velocity 52
+note pno key 65 start 183840 length 480 velocity 52
+note pno key 34 start 184320 length 480 velocity 112
+note pno key 46 start 184800 length 480 velocity 112
+note pno key 53 start 185280 length 480 velocity 112
+note pno key 56 start 185760 length 480 velocity 112
+note pno key 62 start 186240 length 480 velocity 112
+note pno key 58 start 186720 length 480 velocity 112
+note pno key 65 start 187200 length 480 velocity 112
+note pno key 68 start 187680 length 360 velocity 112
+note pno key 74 start 188160 length 19200 velocity 112
+note pno key 58 start 207840 length 960 velocity 40
+note pno key 58 start 209280 length 960 velocity 40
+note pno key 58 start 210720 length 960 velocity 40
+note pno key 58 start 212160 length 2400 velocity 40
+note pno key 51 start 213120 length 1440 velocity 30
+note pno key 63 start 214560 length 1440 velocity 30
+note pno key 70 start 214560 length 1440 velocity 30
+note pno key 39 start 216000 length 2880 velocity 30
+note pno key 46 start 216000 length 2880 velocity 30
+note pno key 53 start 183360 length 960 velocity 52
+note pno key 39 start 207360 length 360 velocity 40
+note pno key 46 start 208320 length 480 velocity 40
+note pno key 51 start 208800 length 480 velocity 40
+note pno key 46 start 209760 length 360 velocity 40
+note pno key 39 start 210240 length 360 velocity 40
+note pno key 46 start 211200 length 480 velocity 40
+note pno key 51 start 211680 length 480 velocity 40
+note pno key 46 start 212640 length 360 velocity 40
+pedal pno down 5760 up 6720
+pedal pno down 7200 up 8160
+pedal pno down 8640 up 9600
+pedal pno down 10080 up 11040
+pedal pno down 11520 up 12480
+pedal pno down 12960 up 13920
+pedal pno down 14400 up 15360
+pedal pno down 15840 up 16800
+pedal pno down 17280 up 18240
+pedal pno down 18720 up 19680
+pedal pno down 20160 up 21120
+pedal pno down 21600 up 22560
+pedal pno down 23040 up 24000
+pedal pno down 24480 up 25440
+pedal pno down 25920 up 29760
+pedal pno down 30240 up 31200
+pedal pno down 31680 up 32640
+pedal pno down 33120 up 34080
+pedal pno down 34560 up 36960
+pedal pno down 37440 up 38400
+pedal pno down 38880 up 39840
+pedal pno down 40320 up 41280
+pedal pno down 41760 up 42720
+pedal pno down 43200 up 44160
+pedal pno down 44640 up 45600
+pedal pno down 46080 up 47040
+pedal pno down 47520 up 48480
+pedal pno down 48960 up 51360
+pedal pno down 51840 up 54240
+pedal pno down 54720 up 57120
+pedal pno down 57600 up 60000
+pedal pno down 60480 up 62880
+pedal pno down 63360 up 64320
+pedal pno down 64800 up 65760
+pedal pno down 66240 up 67200
+pedal pno down 67680 up 68640
+pedal pno down 69120 up 70080
+pedal pno down 70560 up 71520
+pedal pno down 74880 up 75840
+pedal pno down 86400 up 87360
+pedal pno down 87840 up 88800
+pedal pno down 89280 up 90240
+pedal pno down 90720 up 91680
+pedal pno down 93600 up 94080
+pedal pno down 95040 up 96000
+pedal pno down 105120 up 106080
+pedal pno down 109440 up 110400
+pedal pno down 112320 up 113280
+pedal pno down 113760 up 114720
+pedal pno down 115200 up 116160
+pedal pno down 120960 up 121920
+pedal pno down 139680 up 140640
+pedal pno down 141120 up 142080
+pedal pno down 144000 up 146400
+pedal pno down 146880 up 149280
+pedal pno down 149760 up 152160
+pedal pno down 152640 up 155040
+pedal pno down 155520 up 157920
+pedal pno down 158400 up 159360
+pedal pno down 159840 up 160800
+pedal pno down 161280 up 162240
+pedal pno down 162720 up 163680
+pedal pno down 164160 up 166560
+pedal pno down 167040 up 169440
+pedal pno down 169920 up 172320
+pedal pno down 175680 up 176640
+pedal pno down 177120 up 178080
+pedal pno down 178560 up 179520
+pedal pno down 180000 up 180960
+pedal pno down 181440 up 182400
+pedal pno down 182880 up 183840
+pedal pno down 184320 up 207360
+pedal pno down 207360 up 218880
+end 218880

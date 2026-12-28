@@ -2440,7 +2440,10 @@ def check_pedal(fixture: Path, out: Path) -> dict:
         sound = [(n["staff"], n["start"], n["length"], n["key"]) for n in notes_from_midi(out / "score.mid")]
         for what, notes in (("score", score), ("MIDI file", sound)):
             got = sorted((part, start, until_lifted(pedals.get(part, []), start + length) - start, key) for part, start, length, key in notes)
-            want = expected if what == "score" else sorted((part, *heard(start, length).values(), key) for part, start, length, key in expected)
+            want = expected
+            if what != "score":
+                want = first_ends_first([{"staff": part, "key": key} | heard(start, length) for part, start, length, key in expected])
+                want = sorted((n["staff"], n["start"], n["length"], n["key"]) for n in want)
             if want != got:
                 problems.append(f"{what}, with the pedal: expected {show(want)}\ngot {show(got)}")
     return result(layer, not problems, "\n".join(problems))

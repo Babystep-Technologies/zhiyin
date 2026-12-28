@@ -177,3 +177,5 @@ The Nocturne compiles as approved, without errors or hints. Its expected files, 
 **Recommendation:** make the change. Tried in a temporary copy: the Nocturne, the Mozart and the cello Prelude pass with it.
 
 The test also found a real mistake, which needs no approval and is part of F102: the page's MIDI reader lost a held note when the other hand struck the same key again (the G4 in bar 13 of the Nocturne). The files themselves were right. It has a test of its own now, `midi.spec.mjs`.
+
+**Answer:** the recommendation (Marshall, 2026-12-28: "approve Q19, finish F102").

@@ -225,7 +225,7 @@ note pno key 83 start 94848 length 192 velocity 85
 note pno key 81 start 95040 length 192 velocity 85
 note pno key 83 start 95232 length 192 velocity 85
 note pno key 81 start 95424 length 192 velocity 85
-note pno key 83 start 95616 length 192 velocity 85
+note pno key 79 start 95616 length 192 velocity 85
 note pno key 81 start 95808 length 192 velocity 85
 note pno key 79 start 96000 length 960 velocity 96
 note pno key 79 start 96960 length 240 velocity 96
@@ -628,7 +628,7 @@ note pno key 76 start 267648 length 192 velocity 83
 note pno key 74 start 267840 length 192 velocity 83
 note pno key 76 start 268032 length 192 velocity 83
 note pno key 74 start 268224 length 192 velocity 83
-note pno key 76 start 268416 length 192 velocity 83
+note pno key 72 start 268416 length 192 velocity 83
 note pno key 74 start 268608 length 192 velocity 83
 note pno key 72 start 268800 length 960 velocity 96
 note pno key 72 start 269760 length 240 velocity 96

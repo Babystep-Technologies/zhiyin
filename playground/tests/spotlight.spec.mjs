@@ -137,7 +137,10 @@ for (const [name, texts] of PIECES) {
       const score = document.getElementById("score");
       const frame = () => new Promise((done) => requestAnimationFrame(done));
       const wrong = [];
-      for (const text of texts) {
+      for (const whole of texts) {
+        // The notes that end a trill light up one by one (contract 0.12, D10), and a text without its
+        // trills cannot have them. So they go from both sides, and every other note is checked.
+        const text = whole.replace(/ trill-end \{[^}]*\}/g, "");
         const out = compile(text);
         if (!out.midi) continue;
         source.value = text;
@@ -147,7 +150,7 @@ for (const [name, texts] of PIECES) {
         // D12; P46). So the sound is read without the signs, and every printed note is still checked.
         // Nor does a note's light go out early when it sounds short (contract 0.9, D16), so the signs
         // that shorten a note go too: slurs, staccato, tenuto and portato.
-        const plain = text.replace(/!(tr|mordent|prall|turn)\b/g, "").replace(/[()]/g, "").replace(/(?<=\S)(-'|'|-)(?=\s|$)/g, "");
+        const plain = text.replace(/!(tr|mordent|prall|turn)\b(\[[^\]]*\])?/g, "").replace(/[()]/g, "").replace(/(?<=\S)(-'|'|-)(?=\s|$)/g, "");
         const written = compile(plain);
         const notes = readMidi(written.midi);
         // The page plays the performance (contract 0.10, D15), whose tempo bends. So each moment of the

@@ -3987,6 +3987,24 @@ expression: xml
         <staff>1</staff>
         <notations><ornaments><trill-mark placement="above"/></ornaments></notations>
       </note>
+      <note>
+        <grace steal-time-previous="20"/>
+        <pitch><step>G</step><octave>5</octave></pitch>
+        <voice>1</voice>
+        <type>16th</type>
+        <staff>1</staff>
+        <beam number="1">begin</beam>
+        <beam number="2">begin</beam>
+      </note>
+      <note>
+        <grace steal-time-previous="20"/>
+        <pitch><step>A</step><octave>5</octave></pitch>
+        <voice>1</voice>
+        <type>16th</type>
+        <staff>1</staff>
+        <beam number="1">end</beam>
+        <beam number="2">end</beam>
+      </note>
       <direction placement="below"><direction-type><wedge type="stop" number="1"/></direction-type><staff>1</staff></direction>
       <backup><duration>32</duration></backup>
       <note>
@@ -11576,6 +11594,24 @@ expression: xml
         <type>whole</type>
         <staff>1</staff>
         <notations><ornaments><trill-mark placement="above"/></ornaments></notations>
+      </note>
+      <note>
+        <grace steal-time-previous="20"/>
+        <pitch><step>C</step><octave>5</octave></pitch>
+        <voice>1</voice>
+        <type>16th</type>
+        <staff>1</staff>
+        <beam number="1">begin</beam>
+        <beam number="2">begin</beam>
+      </note>
+      <note>
+        <grace steal-time-previous="20"/>
+        <pitch><step>D</step><octave>5</octave></pitch>
+        <voice>1</voice>
+        <type>16th</type>
+        <staff>1</staff>
+        <beam number="1">end</beam>
+        <beam number="2">end</beam>
       </note>
       <direction placement="below"><direction-type><wedge type="stop" number="1"/></direction-type><staff>1</staff></direction>
       <backup><duration>32</duration></backup>
