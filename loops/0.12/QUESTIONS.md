@@ -163,4 +163,17 @@ The Nocturne compiles as approved, without errors or hints. Its expected files, 
 
 **Recommendation:** change these two lines with the others.
 
-**Answer:** open.
+**Answer:** the recommendation, both changes (Marshall, 2026-12-28: "approve Q18, finish F102").
+
+## Q19 · 2026-12-28 · The Spotlight test does not know two signs of 0.12, so F102 waits
+
+`playground/tests/spotlight.spec.mjs` plays every piece of "Try this music" and compares the lit notes with the sounding ones. An ornament plays notes that are not printed, so the test takes `!tr`, `!mordent`, `!prall` and `!turn` out of the text first. It does not take out what 0.12 added to them: the brackets of `!turn[Db B=]` (F100) and `trill-end { }` (F99). What is left does not compile, and the test stops. The Nocturne and the Mozart are the first pieces there that use these signs, so the full `./verify` of F102 failed on these two tests; its other 16,050 checks passed.
+
+**Proposed change**, in this one test:
+
+1. The brackets go with their ornament: `/!(tr|mordent|prall|turn)\b(\[[^\]]*\])?/g`.
+2. `trill-end { … }` is taken out of the piece before both sides are looked at, because a text without its trills cannot have it. Every other note is still checked, and `trill-end.spec.mjs` checks that the notes at the end of a trill light up.
+
+**Recommendation:** make the change. Tried in a temporary copy: the Nocturne, the Mozart and the cello Prelude pass with it.
+
+The test also found a real mistake, which needs no approval and is part of F102: the page's MIDI reader lost a held note when the other hand struck the same key again (the G4 in bar 13 of the Nocturne). The files themselves were right. It has a test of its own now, `midi.spec.mjs`.
