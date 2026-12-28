@@ -179,3 +179,22 @@ The Nocturne compiles as approved, without errors or hints. Its expected files, 
 The test also found a real mistake, which needs no approval and is part of F102: the page's MIDI reader lost a held note when the other hand struck the same key again (the G4 in bar 13 of the Nocturne). The files themselves were right. It has a test of its own now, `midi.spec.mjs`.
 
 **Answer:** the recommendation (Marshall, 2026-12-28: "approve Q19, finish F102").
+
+## Q20 · 2026-12-28 · A romantic style for the performance (draft, not approved)
+
+Marshall on the Nocturne: "when it goes from `p` to `f`, the change in volume is too drastic, almost feel like a volume jump, how can we make the transition smoother and human like?", and on the cadenza of bar 33: "this sounds very mechanical, I want the crescendals to sound lighters and more dynamic, light like a feather, that matches the romantic style of chopin". Of two ways, writing hairpins into this piece (A) or teaching the performance (B), Marshall chose B.
+
+**What happens now.** At bars 9, 12, 17, 20 and 25 both hands go from `p` or `pp` to `f` (from 44 or 32 to 96) from one note to the next. In the cadenza `ff` and the `cresc` reach 127, the top of MIDI, at once: its first 49 notes are equally loud, and up to the `rit` all are equally long.
+
+**Draft.** A header line, `style romantic`, for the performance only: the score and `score.mid` stay as they are, and nothing is printed. Without the line nothing changes, so the approved Bach, Mozart and *Für Elise* keep their sound. It adds two rules:
+
+1. **Leading in.** Where a dynamic is two words or more louder than the one before it, the notes of the half bar before it grow evenly toward it, in each hand from its own level, and arrive 15% short. A hairpin that is already there and at least half a bar long is the writer's own way, and the rule steps aside; a shorter one starts earlier in the performance. For the bar after it, the left hand plays 16 steps under the right, not 8.
+2. **A cadenza.** Small notes in a free bar are played as one gesture. They begin at about `mf` in place of `ff`, swell to about `f` where the writer's `cresc` ends, and die away; the first of each four notes stands out and the others are lighter. The tempo rises to 1.8 times in the middle and comes back. A `rit` keeps its curve.
+
+**Questions.**
+
+- **a. When?** Recommendation: in 0.12, as F107, because the Nocturne is its main piece. It changes the grammar, the spec, `tools/oracle.py`, which must work both rules out by itself, and `080a`: one more line in its text and new performance numbers.
+- **b. Only with the line, or always?** Recommendation: only with the line. Mozart and Beethoven often want a sudden change.
+- **c. Sudden drops, `f` to `p`?** Recommendation: leave them. In this piece they fall where a new phrase starts.
+
+The numbers in both rules are first guesses for the ear, not from a published source. They become exact in the contract after Marshall has heard the trial.
