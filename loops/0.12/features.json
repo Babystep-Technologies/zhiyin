@@ -17,8 +17,8 @@
         "070h"
       ],
       "depends_on": [],
-      "passes": false,
-      "evidence": null
+      "passes": true,
+      "evidence": "verify PASS 9423/9423 at b9f8583; selftest 20/20"
     },
     {
       "id": "F93",
