@@ -10,7 +10,7 @@ type Line = (Letter, i8);
 
 impl Placed {
     /// How long it lasts in the bar: nothing for a grace note.
-    fn length(&self) -> Time {
+    pub(crate) fn length(&self) -> Time {
         match self.what {
             Slot::Note { written, .. } => written.value(),
             Slot::Rest { length, .. } => length,

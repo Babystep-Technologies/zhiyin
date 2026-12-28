@@ -420,6 +420,8 @@ pub struct StaffLine {
 pub struct Block {
     pub keyword_span: Span,
     pub range: Option<BarRange>,
+    /// `block 32 free {`: its bars need not fill the time signature (contract 0.12, D6).
+    pub free: bool,
     pub lines: Vec<StaffLine>,
     /// The `key … { }` scope this block is inside, if any (K1).
     pub key: Option<Key>,
@@ -1095,9 +1097,60 @@ fn block(
         }
         _ => None,
     };
+    let is_free = |tok: Option<&(Tok, Span)>| matches!(tok, Some((Tok::Name(w), _)) if w == "free");
+    // `Free`: read as the word it is.
+    let capital = toks.get(*i).filter(|(tok, at)| {
+        let text = &source[at.start as usize..at.end as usize];
+        matches!(tok, Tok::Other(_) | Tok::Name(_))
+            && text != "free"
+            && text.eq_ignore_ascii_case("free")
+    });
+    if let Some((_, at)) = capital {
+        *i += 1;
+        let message = "`free` is written in small letters";
+        diags.push(err(
+            source,
+            "E0209",
+            *at,
+            message,
+            Some("such as `block 1 free {`"),
+        ));
+    }
+    let free = capital.is_some() || is_free(toks.get(*i));
+    if let Some((Tok::Name(word), span)) = toks.get(*i)
+        && matches!(
+            toks.get(*i + 1),
+            Some((Tok::LBrace | Tok::Int(_) | Tok::Range(..), _))
+        )
+    {
+        *i += 1;
+        // The wrong word, or the right one before the bar numbers: one error, then read on.
+        let numbers = toks.get(*i).filter(|(tok, _)| *tok != Tok::LBrace);
+        if let Some((_, at)) = numbers {
+            *i += 1;
+            is_free(toks.get(*i)).then(|| *i += 1);
+            let text = &source[at.start as usize..at.end as usize];
+            let message = format!("`{word}` goes after the bar numbers");
+            let help = format!("write `block {text} free {{`");
+            let known = free && range.is_none();
+            let (message, help) = match known {
+                true => (message.as_str(), help.as_str()),
+                false => (
+                    "`block` needs `{` at the end of its line",
+                    "such as `block 1..2 {`",
+                ),
+            };
+            diags.push(err(source, "E0209", *span, message, Some(help)));
+        } else if !free {
+            let message = format!("`{word}` is no kind of block");
+            let help = "a block in free time is `block 1 free {`, any other `block 1 {`";
+            diags.push(err(source, "E0209", *span, &message, Some(help)));
+        }
+    }
     let mut block = Block {
         keyword_span,
         range,
+        free,
         lines: Vec::new(),
         key: None,
         scope: None,

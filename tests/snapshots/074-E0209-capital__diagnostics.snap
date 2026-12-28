@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0209",
+    "severity": "error",
+    "line": 1,
+    "column": 9,
+    "message": "`free` is written in small letters",
+    "help": "such as `block 1 free {`"
+  }
+]

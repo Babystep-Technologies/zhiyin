@@ -1,0 +1,15 @@
+# staff bar start length pitch, each as long as it sounds with the pedal (contract 0.12, D5)
+pno.rh 1 0 1/4 C5
+pno.rh 1 1/4 1/4 D5
+pno.rh 1 1/2 1/4 E5
+pno.rh 2 3/4 7/8 E5
+pno.rh 2 3/2 1/2 F5
+pno.rh 2 2 1/4 G5
+pno.rh 4 11/4 3/4 C5
+pno.lh 1 0 3/4 C3
+pno.lh 2 3/4 7/8 C3
+pno.lh 2 7/8 3/4 E3
+pno.lh 2 1 5/8 G3
+pno.lh 2 9/8 1/2 C4
+pno.lh 3 9/4 1/2 G2
+pno.lh 4 11/4 3/4 C3

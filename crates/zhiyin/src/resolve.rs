@@ -15,7 +15,7 @@ use crate::syntax::{
     TempoSpeed, TempoSyntax, TupletSyntax,
 };
 use crate::{Diagnostic, Severity, diagnostic, error};
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::ops::Range;
 use zy_ir::{
     Bar, ChordNote, Clef, Duration, Dynamic, Event, EventKind, Hairpin, HairpinKind, Instrument,
@@ -58,6 +58,8 @@ struct BlockView<'a> {
     anchor: Span,
     range: Option<BarRange>,
     explicit: bool,
+    /// `block 32 free {`.
+    free: bool,
     lines: &'a [StaffLine],
     /// The key in force for the block: its scope's, else the header's, else none.
     key: Option<Key>,
@@ -75,6 +77,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
             anchor: file.lines[0].staff_span,
             range: None,
             explicit: false,
+            free: false,
             lines: &file.lines,
             key: file.key,
             scope: None,
@@ -86,6 +89,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                 anchor: b.keyword_span,
                 range: b.range,
                 explicit: true,
+                free: b.free,
                 lines: &b.lines,
                 key: b.key.or(file.key),
                 scope: b.scope,
@@ -123,6 +127,10 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
     // never has a key keeps it empty, as in 0.1.
     let mut keys: Vec<KeySpan> = Vec::new();
     let mut key_now: Option<Key> = None;
+    let mut layout = Layout {
+        time,
+        free: BTreeMap::new(),
+    };
     for block in &blocks {
         let start = next_bar;
         if block.key != key_now {
@@ -177,6 +185,25 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
             None if block.explicit => format!("block {}", bar_label(start, count)),
             None => "the music".to_string(),
         };
+
+        if block.free {
+            let mut longest: Vec<Time> = Vec::new();
+            for line in block.lines {
+                let items = lengths(source, line, &names, block, true).items;
+                for (n, bar) in items.iter().take(count as usize).enumerate() {
+                    let lasts: Time = bar
+                        .iter()
+                        .filter_map(Item::length)
+                        .map(Duration::value)
+                        .sum();
+                    match longest.get_mut(n) {
+                        Some(so_far) => *so_far = lasts.max(*so_far),
+                        None => longest.push(lasts),
+                    }
+                }
+            }
+            layout.add_free(start, longest);
+        }
 
         // The staves with a line, and which of their voices it is for, if it says so.
         let mut seen: Vec<(usize, Option<usize>, &StaffLine)> = Vec::new();
@@ -277,57 +304,19 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                 continue;
             };
             let v = if voice == Some(1) { k + second } else { k };
-            diags.extend(wrong_in_voice(source, line, voice));
+            diags.extend(wrong_in_voice(source, line, voice, block.free));
 
             diags.extend(no_fingering(source, line, &parts[k]));
-            let (mut full, mut found) = carry(source, line, &names, block.scope);
-            // After E0301 the line's lengths are stand-ins, so its bars are not checked.
-            let first_note_error = found.iter().any(|d| d.code == "E0301" || d.code == "E0317");
-            hints.extend(found.extract_if(.., |d| d.severity != Severity::Error));
+            let Lengths {
+                items: full,
+                groups,
+                unfilled,
+                first_note_error,
+                hints: more_hints,
+                diags: mut found,
+            } = lengths(source, line, &names, block, voice.is_none());
+            hints.extend(more_hints);
             diags.append(&mut found);
-            // Each tuplet's groups, as the bar and the items of it they hold.
-            let mut groups: Vec<(usize, Range<usize>, TupletRatio, Option<u8>)> = Vec::new();
-            // The bars with a tuplet that does not add up, which are not checked again.
-            let mut unfilled: HashSet<usize> = HashSet::new();
-            if voice.is_none() {
-                // Nor are those with a `_` that cannot be there.
-                let has_hidden = |bar: &[BarItem]| {
-                    let mut items = bar.iter();
-                    items.any(|i| matches!(i, BarItem::Rest(r) if r.hidden))
-                };
-                let bars = line.bars.iter().enumerate();
-                unfilled.extend(bars.filter(|(_, bar)| has_hidden(bar)).map(|(n, _)| n));
-            }
-            for t in line.tuplets.iter().filter(|_| !first_note_error) {
-                let ratio = match t.sharing {
-                    Sharing::Ratio(ratio) => ratio,
-                    Sharing::Run(length, number) => {
-                        // `carry` has given its notes their length. Without a ratio they print none.
-                        let notes = t.from.1..t.to.1;
-                        let first = notes
-                            .clone()
-                            .find(|&j| full[t.from.0][j].length().is_some());
-                        if let (Some(ratio), Some(first)) = (length.tuplet, first) {
-                            groups.push((t.from.0, first..notes.end, ratio, number));
-                        }
-                        continue;
-                    }
-                };
-                match tuplet_groups(source, line, t, ratio, &full) {
-                    Ok(found) => {
-                        for (bar, items) in found {
-                            for item in &mut full[bar][items.clone()] {
-                                item.set_length(|l| l.tuplet = Some(ratio));
-                            }
-                            groups.push((bar, items, ratio, None));
-                        }
-                    }
-                    Err(d) => {
-                        diags.push(d);
-                        unfilled.extend(t.from.0..=t.to.0);
-                    }
-                }
-            }
             // The note a `~` has just tied: its index in `events[v]` and its pitch.
             let mut pending: Vec<Tied> = Vec::new();
             // The trill still sounding on a tied note.
@@ -377,7 +366,8 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                 }
                 let whole_bar = matches!(written.as_slice(), [Item::BarRest(..)]);
                 let next = full.get(j + 1);
-                let unchecked = first_note_error || whole_bar || unfilled.contains(&j);
+                let unchecked =
+                    first_note_error || whole_bar || block.free || unfilled.contains(&j);
                 let split = if unchecked {
                     None
                 } else {
@@ -387,8 +377,8 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                     diags.extend(bar_check(source, &line.staff, number, time, held, written));
                 }
                 let incoming = std::mem::replace(&mut held, Time::from_integer(0));
-                let mut now =
-                    Time::from_integer((number - 1) as i64) * time.bar_length() + incoming;
+                let bar_length = layout.length(number.into());
+                let mut now = layout.start(number.into()) + incoming;
                 if let Some(s) = &split {
                     held = s.over;
                 }
@@ -400,7 +390,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                 for (at, item) in written.iter().enumerate() {
                     let dynamic = line.dynamics.iter().find(|d| (d.bar, d.item) == (j, at));
                     let lasts = match item {
-                        Item::BarRest(..) => time.bar_length(),
+                        Item::BarRest(..) => bar_length,
                         _ => item.length().map_or(Time::from_integer(0), Duration::value),
                     };
                     spans.push(((j, at), now, now + lasts, events[v].len()));
@@ -508,7 +498,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                                     order: 0,
                                 },
                                 kind: EventKind::Rest {
-                                    length: time.bar_length(),
+                                    length: bar_length,
                                     written: None,
                                     style: RestStyle::FullBar,
                                     marks: marks.iter().map(|(m, _)| *m).collect(),
@@ -516,7 +506,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                                 src: Some(*span),
                             });
                             next_id += 1;
-                            now += time.bar_length();
+                            now += bar_length;
                             continue;
                         }
                         Item::Rest(r, dur) => {
@@ -926,6 +916,13 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                         .collect();
                     now += dur.value();
                 }
+                // What is tied over the barline of a free bar must reach it.
+                let ends = layout.start(number.into()) + bar_length;
+                if block.free && now < ends && j + 1 < full.len() && !pending.is_empty() {
+                    let tie = pending[0].tie;
+                    pending.clear();
+                    diags.push(tied_too_early(source, number, &line.staff, tie));
+                }
             }
             for h in &line.hairpins {
                 let word = match h.kind {
@@ -1177,7 +1174,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
         for k in (0..parts.len()).filter(|&k| two[k] && diags.is_empty()) {
             if !seen.iter().any(|s| s.0 == k && s.1.is_some()) {
                 let bars = (start..start + count).map(|n| (n, RestStyle::Hidden, block.anchor));
-                let silent = bars.map(|bar| whole_bar(bar, time, &mut next_id));
+                let silent = bars.map(|bar| whole_bar(bar, &layout, &mut next_id));
                 events[k + second].extend(silent);
             }
         }
@@ -1213,7 +1210,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
             // range could make `count` huge).
             if diags.is_empty() {
                 let bars = (start..start + count).map(|n| (n, RestStyle::FullBar, block.anchor));
-                events[k].extend(bars.map(|bar| whole_bar(bar, time, &mut next_id)));
+                events[k].extend(bars.map(|bar| whole_bar(bar, &layout, &mut next_id)));
             }
         }
         next_bar = start + count;
@@ -1229,7 +1226,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
     if diags.is_empty() {
         for (k, part) in parts.iter().enumerate().filter(|(k, _)| two[*k]) {
             let voices = [&events[k][..], &events[k + second]];
-            diags.extend(holes(source, &part.id, voices, time));
+            diags.extend(holes(source, &part.id, voices, &layout));
         }
     }
     if !diags.is_empty() {
@@ -1289,14 +1286,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
         .into_iter()
         .map(|(k, n, at)| (parts[k].id.clone(), n, at))
         .collect();
-    let bars: Vec<Bar> = (1..next_bar as u32)
-        .map(|n| Bar {
-            number: n,
-            start: Time::from_integer((n - 1) as i64) * time.bar_length(),
-            length: time.bar_length(),
-            time,
-        })
-        .collect();
+    let bars = layout.bars((next_bar - 1) as u32);
     let pedals = pedals(source, presses)?;
     let piece = Piece {
         title: file.title.clone(),
@@ -1446,18 +1436,179 @@ fn two_voices(blocks: &[BlockView], parts: &[PartInfo]) -> Vec<bool> {
     parts.iter().map(has).collect()
 }
 
+/// One printed group of a tuplet: the bar and the items of it, the ratio, and the number if it is another.
+type Group = (usize, Range<usize>, TupletRatio, Option<u8>);
+
+/// A staff line with the length of everything in it.
+struct Lengths<'a> {
+    /// By bar.
+    items: Vec<Vec<Item<'a>>>,
+    groups: Vec<Group>,
+    /// The bars whose length is not checked, because of an error that is reported already.
+    unfilled: HashSet<usize>,
+    /// After E0301 the lengths are stand-ins, so no bar is checked.
+    first_note_error: bool,
+    hints: Vec<Diagnostic>,
+    diags: Vec<Diagnostic>,
+}
+
+/// Reads the lengths of a line: carried from note to note, and in tuplets and runs.
+fn lengths<'a>(
+    source: &str,
+    line: &'a StaffLine,
+    names: &'a Names<'a>,
+    block: &BlockView,
+    one_voice: bool,
+) -> Lengths<'a> {
+    let (mut full, mut found) = carry(source, line, names, block.scope);
+    // After E0301 the line's lengths are stand-ins, so its bars are not checked.
+    let first_note_error = found.iter().any(|d| d.code == "E0301" || d.code == "E0317");
+    let hints = found
+        .extract_if(.., |d| d.severity != Severity::Error)
+        .collect();
+    let mut diags = found;
+    // Each tuplet's groups, as the bar and the items of it they hold.
+    let mut groups: Vec<Group> = Vec::new();
+    // The bars with a tuplet that does not add up, which are not checked again.
+    let mut unfilled: HashSet<usize> = HashSet::new();
+    if one_voice && !block.free {
+        // Nor are those with a `_` that cannot be there.
+        let has_hidden = |bar: &[BarItem]| {
+            let mut items = bar.iter();
+            items.any(|i| matches!(i, BarItem::Rest(r) if r.hidden))
+        };
+        let bars = line.bars.iter().enumerate();
+        unfilled.extend(bars.filter(|(_, bar)| has_hidden(bar)).map(|(n, _)| n));
+    }
+    for t in line.tuplets.iter().filter(|_| !first_note_error) {
+        let ratio = match t.sharing {
+            Sharing::Ratio(ratio) => ratio,
+            Sharing::Run(length, number) => {
+                // `carry` has given its notes their length. Without a ratio they print none.
+                let notes = t.from.1..t.to.1;
+                let first = notes
+                    .clone()
+                    .find(|&j| full[t.from.0][j].length().is_some());
+                if let (Some(ratio), Some(first)) = (length.tuplet, first) {
+                    groups.push((t.from.0, first..notes.end, ratio, number));
+                }
+                continue;
+            }
+        };
+        match tuplet_groups(source, line, t, ratio, &full) {
+            Ok(found) => {
+                for (bar, items) in found {
+                    for item in &mut full[bar][items.clone()] {
+                        item.set_length(|l| l.tuplet = Some(ratio));
+                    }
+                    groups.push((bar, items, ratio, None));
+                }
+            }
+            Err(d) => {
+                diags.push(d);
+                unfilled.extend(t.from.0..=t.to.0);
+            }
+        }
+    }
+    Lengths {
+        items: full,
+        groups,
+        unfilled,
+        first_note_error,
+        hints,
+        diags,
+    }
+}
+
+/// Where each bar of the piece starts and how long it is: as the time signature says, or in a free block as
+/// long as the longest voice in it (contract 0.12, D6).
+struct Layout {
+    time: TimeSig,
+    /// For each free bar its length, and how much later everything after it starts than without it.
+    free: BTreeMap<u64, (Time, Time)>,
+}
+
+impl Layout {
+    fn length(&self, bar: u64) -> Time {
+        let free = self.free.get(&bar);
+        free.map_or(self.time.bar_length(), |(length, _)| *length)
+    }
+
+    fn start(&self, bar: u64) -> Time {
+        let before = self.free.range(..bar).next_back();
+        let later = before.map_or(Time::from_integer(0), |(_, (_, later))| *later);
+        self.time.bar_length() * (bar as i64 - 1) + later
+    }
+
+    /// Adds free bars, which come after all that are here. One in which every line rests is as long as
+    /// the time signature says.
+    fn add_free(&mut self, first: u64, longest: Vec<Time>) {
+        let usual = self.time.bar_length();
+        for (bar, length) in (first..).zip(longest) {
+            let length = if length > Time::from_integer(0) {
+                length
+            } else {
+                usual
+            };
+            let later = self.start(bar) - usual * (bar as i64 - 1) + length - usual;
+            self.free.insert(bar, (length, later));
+        }
+    }
+
+    /// The bar in which `at` lies, where that is not a free one.
+    fn number_at(&self, at: Time) -> u64 {
+        let free = self.free.keys().rev().find(|&&b| self.start(b) <= at);
+        let first = free.map_or(1, |b| b + 1);
+        let bars = (at - self.start(first)) / self.time.bar_length();
+        first + bars.to_integer() as u64
+    }
+
+    /// Whether what starts at `at` is in a free bar.
+    fn is_free(&self, at: Time) -> bool {
+        let mut bars = self.free.keys();
+        bars.any(|&b| self.start(b) <= at && at < self.start(b) + self.length(b))
+    }
+
+    fn bars(&self, count: u32) -> Vec<Bar> {
+        let bar = |n: u32| Bar {
+            number: n,
+            start: self.start(n.into()),
+            length: self.length(n.into()),
+            time: self.time,
+            free: self.free.contains_key(&n.into()),
+        };
+        (1..=count).map(bar).collect()
+    }
+}
+
+/// E0407: a tie out of a bar in free time that goes on when the note ends (contract 0.12, D6).
+fn tied_too_early(source: &str, number: u32, staff: &str, tie: Span) -> Diagnostic {
+    error(
+        source,
+        "E0407",
+        tie,
+        format!(
+            "`{staff}` ends before free bar {number} does, so this tie does not reach the barline"
+        ),
+        Some(
+            "leave the `~` out: the note sounds until the barline anyway; or write it longer"
+                .into(),
+        ),
+    )
+}
+
 /// A rest that lasts the whole of bar `n`.
-fn whole_bar((n, style, src): (u64, RestStyle, Span), time: TimeSig, next_id: &mut u32) -> Event {
+fn whole_bar((n, style, src): (u64, RestStyle, Span), layout: &Layout, next_id: &mut u32) -> Event {
     let id = *next_id;
     *next_id += 1;
     Event {
         id,
         at: Position {
-            time: Time::from_integer(n as i64 - 1) * time.bar_length(),
+            time: layout.start(n),
             order: 0,
         },
         kind: EventKind::Rest {
-            length: time.bar_length(),
+            length: layout.length(n),
             written: None,
             style,
             marks: Vec::new(),
@@ -1498,12 +1649,17 @@ fn one_voice_only(source: &str, line: &StaffLine) -> Diagnostic {
     )
 }
 
-/// What a line cannot have: `_` where the staff has one voice (E0329), and on the second line what is
+/// What a line cannot have: `_` where the staff has one voice and the bar is not free (E0329), and on the second line what is
 /// for the whole staff (E0219, contract 0.12, D3). Each is said once for a line.
-fn wrong_in_voice(source: &str, line: &StaffLine, voice: Option<usize>) -> Vec<Diagnostic> {
+fn wrong_in_voice(
+    source: &str,
+    line: &StaffLine,
+    voice: Option<usize>,
+    free: bool,
+) -> Vec<Diagnostic> {
     let mut found = Vec::new();
     let (staff, _) = voice_of(&line.staff);
-    if voice.is_none() {
+    if voice.is_none() && !free {
         let hidden = line.bars.iter().flatten().find_map(|item| match item {
             BarItem::Rest(r) if r.hidden => Some(r.span),
             _ => None,
@@ -1536,9 +1692,9 @@ fn wrong_in_voice(source: &str, line: &StaffLine, voice: Option<usize>) -> Vec<D
     found
 }
 
-/// E0406: a place where both voices of a staff are hidden, so the page has a hole. The first of each
+/// E0406: a place where both voices of a staff are hidden, so the page has a hole, but in a free bar. The first of each
 /// bar, at the lower voice's `_`.
-fn holes(source: &str, staff: &str, voices: [&[Event]; 2], time: TimeSig) -> Vec<Diagnostic> {
+fn holes(source: &str, staff: &str, voices: [&[Event]; 2], layout: &Layout) -> Vec<Diagnostic> {
     let hidden = |events: &[Event]| -> Vec<(Time, Time, Option<Span>)> {
         let rests = events.iter().filter_map(|e| match e.kind.as_rest() {
             Some((length, RestStyle::Hidden, _)) => Some((e.at.time, e.at.time + length, e.src)),
@@ -1549,9 +1705,9 @@ fn holes(source: &str, staff: &str, voices: [&[Event]; 2], time: TimeSig) -> Vec
     let [upper, lower] = voices.map(hidden);
     let mut found = Vec::new();
     let mut last_bar = 0;
-    for (from, to, src) in lower {
+    for (from, to, src) in lower.into_iter().filter(|l| !layout.is_free(l.0)) {
         let next = upper.partition_point(|(_, end, _)| *end <= from);
-        let bar = (from / time.bar_length()).floor().to_integer() + 1;
+        let bar = layout.number_at(from);
         if let (true, Some(at)) = (upper.get(next).is_some_and(|u| u.0 < to), src)
             && bar != last_bar
         {

@@ -1,0 +1,14 @@
+time 3/4
+part pno piano
+block 1 {
+  pno.rh: C5/4 D E
+  pno.lh: C3/2.
+}
+block 2..3 free {
+  pno.rh: E5/2 _/4 F/2 G/4 | R
+  pno.lh: ped C3/8 E G C4/2' * | G2/2
+}
+block 4 {
+  pno.rh: C5/2.
+  pno.lh: C3/2.
+}

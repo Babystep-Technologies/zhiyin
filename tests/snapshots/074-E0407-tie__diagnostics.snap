@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0407",
+    "severity": "error",
+    "line": 3,
+    "column": 17,
+    "message": "`melody.2` ends before free bar 1 does, so this tie does not reach the barline",
+    "help": "leave the `~` out: the note sounds until the barline anyway; or write it longer"
+  }
+]

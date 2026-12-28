@@ -74,10 +74,14 @@ pub(crate) fn mark_tuplets(tuplets: &[Tuplet], placed: &mut [Placed]) {
 fn runs(bar: &Bar, tuplets: &[Tuplet], columns: &[usize], placed: &[Placed]) -> Vec<Vec<usize>> {
     let group = |i: usize| tuplet_at(tuplets, placed[i].at);
     let beat_no = |i: usize| beat_number(bar.time, placed[i].at - bar.start);
-    let (length, count) = beat(bar.time);
-    let mut beats: Vec<Beat> = (0..count)
+    let last = columns
+        .iter()
+        .map(|&i| beat_no(i))
+        .max()
+        .map_or(0, |n| n + 1);
+    let mut beats: Vec<Beat> = (0..last)
         .map(|n| Beat {
-            start: length * n as i64,
+            start: beat_start(bar.time, n),
             plain: true,
             flagged: 0,
         })
@@ -153,10 +157,19 @@ fn beat(time: TimeSig) -> (Time, usize) {
     (length, (usize::from(time.beats) / per_beat as usize).max(1))
 }
 
-/// The beat a place in the bar belongs to, counted from 0.
+/// The beat a place in the bar belongs to, counted from 0. A free bar longer than its time signature counts
+/// on as if another bar began there (contract 0.12, D6).
 fn beat_number(time: TimeSig, at: Time) -> usize {
     let (length, count) = beat(time);
-    ((at / length).to_integer() as usize).min(count - 1)
+    let bars = (at / time.bar_length()).to_integer();
+    let at = at - time.bar_length() * bars;
+    bars as usize * count + ((at / length).to_integer() as usize).min(count - 1)
+}
+
+/// Where beat `n` starts in the bar.
+fn beat_start(time: TimeSig, n: usize) -> Time {
+    let (length, count) = beat(time);
+    time.bar_length() * (n / count) as i64 + length * (n % count) as i64
 }
 
 /// The stretch in which plain eighths join across beats (rule 3), if this time has one.

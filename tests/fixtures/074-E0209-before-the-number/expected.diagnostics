@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0209",
+    "severity": "error",
+    "line": 1,
+    "column": 7,
+    "message": "`free` goes after the bar numbers",
+    "help": "write `block 1 free {`"
+  }
+]

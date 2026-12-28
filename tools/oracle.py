@@ -28,6 +28,7 @@ Prints one JSON object per layer to stdout.
 
 from __future__ import annotations
 
+import copy
 import json
 import math
 import re
@@ -155,7 +156,7 @@ def page(xml: Path) -> ET.Element:
             continue
         number = {at: str(k) for k, at in enumerate(lines, 1)}
         first = {n: next(number[at] for at in lines if at[0] == n) for n in voices}
-        for el in [*part.iter("note"), *part.iter("direction")]:
+        for el in [*part.iter("note"), *part.iter("direction"), *part.iter("forward")]:
             staff, voice = int(el.findtext("staff") or 1), el.findtext("voice")
             if el.find("staff") is None:
                 # After what comes before it by the schema, which music21 does not mind.
@@ -179,9 +180,30 @@ def page(xml: Path) -> ET.Element:
 
 
 def page_file(xml: Path) -> Path:
-    """The same as a file, for music21; the score itself when no staff has two voices."""
-    root = page(xml)
-    if not has_two_voices(xml):
+    """The same as a file, for music21; the score itself when no staff has two voices and no bar is in free
+    time. Music21 takes a rest for the whole bar, and a whole rest alone in one, to be as long as the time
+    signature, whatever its `<duration>`, so in a bar of another length (contract 0.12, D6) it reads
+    any other rest of that duration."""
+    root = copy.deepcopy(page(xml))
+    odd = False
+    for part in root.iter("part"):
+        divisions = whole = 1
+        for measure in part.findall("measure"):
+            divisions = int(measure.findtext("attributes/divisions") or divisions)
+            if measure.find("attributes/time") is not None:
+                whole = Fraction(4 * int(measure.findtext("attributes/time/beats")), int(measure.findtext("attributes/time/beat-type")))
+            for note in measure.findall("note"):
+                rest = note.find("rest")
+                kind = note.find("type")
+                full = rest is not None and (rest.get("measure") == "yes" or kind is not None and kind.text == "whole")
+                if full and int(note.findtext("duration")) != whole * divisions:
+                    rest.attrib.pop("measure", None)
+                    if kind is None:
+                        kind = ET.Element("type")
+                        note.insert(list(note).index(note.find("voice")) + 1, kind)
+                    kind.text = "half"
+                    odd = True
+    if not has_two_voices(xml) and not odd:
         return xml
     path = xml.with_name("score.voices.musicxml")
     path.write_text(ET.tostring(root, encoding="unicode"))
@@ -222,9 +244,38 @@ def part_of(staff: str) -> str:
     return staff.split(".")[0]
 
 
-def notes_from_musicxml(xml: Path, modern: bool = False, performed: bool = False) -> list[dict]:
+def rings_on(xml: Path) -> dict[tuple[str, Fraction], Fraction]:
+    """The last note of a voice that ends before its bar does, in free time, sounds until the barline
+    (contract 0.12, D6): how much longer than printed, by voice and place, both in whole notes. Not a rest, nor
+    a note with a dot, which is played short."""
+    out = {}
+    for part in page(xml).iter("part"):
+        divisions, start = 1, 0
+        for measure in part.findall("measure"):
+            divisions = int(measure.findtext("attributes/divisions") or divisions)
+            pos = longest = start
+            last: dict[str, tuple] = {}
+            for el in measure:
+                length = int(el.findtext("duration") or 0)
+                if el.tag == "backup":
+                    pos -= length
+                elif el.tag == "forward":
+                    pos += length
+                elif el.tag == "note" and el.find("grace") is None and el.find("chord") is None:
+                    silent = el.find("rest") is not None or el.find("notations/articulations/staccato") is not None
+                    last[line_of(part, el)] = (pos, pos + length, silent)
+                    pos += length
+                longest = max(longest, pos)
+            for line, (at, end, silent) in last.items():
+                if end < longest and not silent:
+                    out[line, Fraction(at, 4 * divisions)] = Fraction(longest - end, 4 * divisions)
+            start = longest
+    return out
+
+
+def notes_from_musicxml(xml: Path, modern: bool = False, performed: bool = False, rings: bool = True) -> list[dict]:
     """The notes a reader of the score plays: exactly as printed, or `performed`, by the rules of
-    contract 0.10."""
+    contract 0.10. Without `rings`, each is only as long as it is printed (`rings_on`)."""
     import music21  # imported here so layers 4 and 6 run without it
 
     score = music21.converter.parse(str(page_file(xml)), format="musicxml")
@@ -232,6 +283,7 @@ def notes_from_musicxml(xml: Path, modern: bool = False, performed: bool = False
     # music21 renames parts after their part-name, so take the ids from the file itself, in order.
     part_ids = staff_names(page(xml))
     all_rests = rests_from_musicxml(xml) if modern else []
+    longer = rings_on(xml) if rings else {}
     tempos = tempos_of(xml)
     rows = []
     for part, staff in zip(score.parts, part_ids):
@@ -245,7 +297,7 @@ def notes_from_musicxml(xml: Path, modern: bool = False, performed: bool = False
             for single in (n.notes if n.isChord else [n]):
                 single.editorial.written_at = where[1]
                 notes.append((single, where))
-        notes = time_graces(notes, tempos, printed_graces(xml).get(staff, []), modern, [r for r in all_rests if r["line"] == staff])
+        notes = time_graces(notes, tempos, printed_graces(xml).get(staff, []), modern, [r for r in all_rests if r["line"] == staff], {at: more for (line, at), more in longer.items() if line == staff})
         signs = printed.get(staff, [])
         ornaments = printed_ornaments(xml).get(staff, [])
         touches = printed_touches(xml).get(staff, [])
@@ -261,7 +313,8 @@ def notes_from_musicxml(xml: Path, modern: bool = False, performed: bool = False
             touch = {t for t, _ in touches[i]} if i < len(touches) else set()
             touch |= slurs[i] if i < len(slurs) else set()
             touch |= {"gap"} if i < len(plain) and plain[i] else set()
-            cut = early(length, touch, tempos, start + length)
+            on = Fraction(0) if n.duration.isGrace else longer.get((staff, n.editorial.written_at), Fraction(0))
+            cut = early(length, touch, tempos, start + length + on) - on
             # A note that continues a tie is the same sound as the note before it (contract 0.4,
             # T6): one row, from the first piece's start, as long as all the pieces together.
             if n.tie is not None and n.tie.type in ("stop", "continue") and rows:
@@ -363,14 +416,18 @@ def as_performed(written: int, key: int, under: bool) -> int:
 
 
 def bar_starts(xml: Path) -> list[tuple[Fraction, int]]:
-    """Where each bar starts, in whole notes, and its number, from the time signatures."""
-    out, at, length = [], Fraction(0), Fraction(1)
+    """Where each bar starts, in whole notes, and its number, from what is in the bars: one in free time
+    may be longer or shorter than its time signature (contract 0.12, D6)."""
+    out, at, divisions = [], Fraction(0), 1
     for measure in ET.parse(xml).getroot().find("part").findall("measure"):
-        time = measure.find("attributes/time")
-        if time is not None:
-            length = Fraction(int(time.findtext("beats")), int(time.findtext("beat-type")))
+        divisions = int(measure.findtext("attributes/divisions") or divisions)
         out.append((at, int(measure.get("number"))))
-        at += length
+        pos = longest = 0
+        for el in measure:
+            length = int(el.findtext("duration") or 0) if el.find("chord") is None else 0
+            pos += -length if el.tag == "backup" else length
+            longest = max(longest, pos)
+        at += Fraction(longest, 4 * divisions)
     return out
 
 
@@ -1131,7 +1188,7 @@ def has_final_rit(fixture: Path) -> bool:
     return json.loads((fixture / "input.ir.json").read_text()).get("final_rit", False)
 
 
-def time_graces(notes: list, tempos: list, printed: list, modern: bool, rests: list) -> list:
+def time_graces(notes: list, tempos: list, printed: list, modern: bool, rests: list, longer: dict) -> list:
     """When grace notes sound (contract 0.7, D6), worked out here from the score alone.
 
     A grace note has no time in the bar, so music21 gives it length 0 at its main note's offset.
@@ -1144,7 +1201,10 @@ def time_graces(notes: list, tempos: list, printed: list, modern: bool, rests: l
 
     With `modern`, acciaccaturas end where the main note starts, and the note, chord or rest before
     them on the staff is that much shorter (never by more than half of what it still sounds). With
-    nothing before them, or no time there to borrow, they stay on the beat."""
+    nothing before them, or no time there to borrow, they stay on the beat.
+
+    `longer` is how much longer than printed the last note before a free bar's end sounds, by its place. After one
+    that does not go on, or a rest, the empty end of the bar gives the time (contract 0.12, D6)."""
     ticks_per_quarter = TICKS_PER_WHOLE // 4
     out, waiting = [], []
     printed = list(printed)
@@ -1174,9 +1234,13 @@ def time_graces(notes: list, tempos: list, printed: list, modern: bool, rests: l
                     k -= 1
                     since = out[k][1][1]
                     source += out[k][1][2]
-                source = on_tick(since + source) - on_tick(since)
+                source = on_tick(since + source + longer.get(last_note, 0)) - on_tick(since)
             else:
                 source = on_tick(start + length) - on_tick(start)
+            if before:
+                empty = start - max([o[1][1] + o[1][2] + longer.get(w, 0) for o, w in zip(out, written) if w is not None and w < start] + [r["start"] + r["length"] for r in rests if r["start"] < start])
+                if empty > 0:
+                    lender, source = [], on_tick(start) - on_tick(start - empty)
             first = int(source * TICKS_PER_WHOLE)
             # Before the beat the old tempo still holds, on the beat a new one that starts there.
             tempo = tempo_at(tempos, start, ends=bool(before))
@@ -1228,11 +1292,13 @@ def rests_from_musicxml(xml: Path) -> list[dict]:
     lines = [(part, name) for part in page(xml).iter("part") for name in staff_names_of(part)]
     for part, (part_el, line) in zip(score.parts, lines):
         styles = [
-            "hidden" if n.get("print-object") == "no" else "fullbar" if n.find("rest").get("measure") == "yes" else "normal"
-            for n in part_el.iter("note")
-            if n.find("rest") is not None and line_of(part_el, n) == line
+            None if n.tag == "forward" else "hidden" if n.get("print-object") == "no" else "fullbar" if n.find("rest").get("measure") == "yes" else "normal"
+            for n in part_el.iter()
+            if (n.tag == "forward" or n.tag == "note" and n.find("rest") is not None) and line_of(part_el, n) == line
         ]
         for i, r in enumerate(part.flatten().getElementsByClass(music21.note.Rest)):
+            if i < len(styles) and styles[i] is None:
+                continue  # music21 has a rest for the empty end of a voice in a free bar; the page has nothing
             rows.append({
                 "staff": staff_of(line),
                 "line": line,
@@ -1297,7 +1363,7 @@ def score_end(xml: Path) -> Fraction:
     """Where the score ends, in whole notes: the end of its last bar (contract 0.4, T8)."""
     import music21
 
-    score = music21.converter.parse(str(xml), format="musicxml")
+    score = music21.converter.parse(str(page_file(xml)), format="musicxml")
     return Fraction(score.highestTime) / 4
 
 
@@ -1379,6 +1445,14 @@ def check_reader(fixture: Path, out: Path) -> dict:
         if any(e[k] != g[k] for k in keys):
             g_show = {k: g[k] for k in [*keys, "pitch"]}
             problems.append(f"MusicXML note {i + 1}: expected {fmt_row(e)}, got {fmt_row(g_show)}")
+
+    # As long as each note is printed, where that is not how long it sounds (contract 0.12, D6).
+    if (fixture / "expected.printed").exists():
+        want = load_expected(fixture / "expected.printed")
+        show = lambda rows: "; ".join(fmt_row(r) for r in rows)
+        read = [{k: r[k] for k in want[0]} for r in notes_from_musicxml(xml, modern_ornaments(fixture), rings=False)]
+        if want != read:
+            problems.append(f"the score prints {show(read)}, expected {show(want)}")
 
     midi = notes_from_midi(mid)
     exp_midi = sorted(
@@ -1697,15 +1771,18 @@ BEAM_LINES = {"eighth": 1, "16th": 2, "32nd": 3, "64th": 4}
 
 
 def beat_of(at: Fraction, beats: int, unit: int) -> tuple[int, Fraction, Fraction]:
-    """The beat a place in the bar belongs to: its number, its start and its length."""
+    """The beat a place in the bar belongs to: its number, its start and its length. A bar in free time that
+    is longer than its time signature counts on as if another began there (contract 0.12, D6)."""
     if unit >= 8:
         size = Fraction(3 if beats % 3 == 0 else 2, unit)
         count = max(1, beats // (3 if beats % 3 == 0 else 2))
     else:
         size, count = Fraction(1, 4), beats * 4 // unit
-    number = min(int(at / size), count - 1)  # an odd eighth or sixteenth belongs to the last beat
     whole = Fraction(beats, unit)
-    return number, number * size, (whole - number * size if number == count - 1 else size)
+    before = at // whole
+    at -= before * whole
+    number = min(int(at / size), count - 1)  # an odd eighth or sixteenth belongs to the last beat
+    return before * count + number, before * whole + number * size, (whole - number * size if number == count - 1 else size)
 
 
 def joined(a: dict, b: dict, bar: list[dict], beats: int, unit: int) -> bool:
@@ -1900,6 +1977,8 @@ def printed_events(part) -> list[tuple[int, dict[str, list[dict]]]]:
             length = int(el.findtext("duration") or 0)
             if el.tag == "backup":
                 pos -= length
+            elif el.tag == "forward":
+                pos += length
             elif el.tag == "note" and el.find("chord") is not None:
                 lines[line_of(part, el)][-1]["notes"].append(el)
             elif el.tag == "note":

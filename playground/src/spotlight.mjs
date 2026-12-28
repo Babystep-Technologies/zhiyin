@@ -55,7 +55,26 @@ export function printedNotes(toolkit, timeline) {
       }
     }
   }
+  soundOn(printed, timeline);
   return printed;
+}
+
+/** In a free bar the last note of a voice may sound for longer than it is printed, until the barline
+ * (contract 0.12, D6): it stays lit as long as its word, when no printed note comes before that. */
+function soundOn(printed, timeline) {
+  for (const one of printed.filter((n, i) => printed.findIndex((p) => sameVoice(p, n)) === i)) {
+    const inVoice = (n) => sameVoice(n, one) && !n.grace;
+    const words = timeline.notes.filter(inVoice);
+    const notes = printed.filter(inVoice);
+    let at = 0;
+    for (const [i, note] of notes.entries()) {
+      while (at < words.length && words[at].end <= note.start + EPS) at += 1;
+      const word = words[at];
+      if (!word || word.start > note.start + EPS || word.end <= note.end + EPS) continue;
+      const next = notes.slice(i).find((n) => n.start > note.start + EPS);
+      if (!next || next.start >= word.end - EPS) note.end = word.end;
+    }
+  }
 }
 
 /** Which voice a layer of a bar is: by its place, or where a voice is not printed in the bar, by what

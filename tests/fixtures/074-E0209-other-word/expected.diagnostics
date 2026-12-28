@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0209",
+    "severity": "error",
+    "line": 1,
+    "column": 9,
+    "message": "`slow` is no kind of block",
+    "help": "a block in free time is `block 1 free {`, any other `block 1 {`"
+  }
+]

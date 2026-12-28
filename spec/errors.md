@@ -1096,6 +1096,22 @@ E0406: Error 2:11 both voices of `melody` have `_` here, so bar 1 has a hole in 
 help: write a rest the score draws, such as `r/4`, in one of them
 ```
 
+### E0407
+
+In a free bar, a line that is shorter than the bar ends with a tie, which cannot reach the next bar.
+
+```zy
+block 1..2 free {
+  melody.1: C5/4 D E F G | C5/1
+  melody.2: G4/2~ | G4/4 A
+}
+```
+
+```text
+E0407: Error 3:17 `melody.2` ends before free bar 1 does, so this tie does not reach the barline
+help: leave the `~` out: the note sounds until the barline anyway; or write it longer
+```
+
 ## Pitches
 
 ### E0501

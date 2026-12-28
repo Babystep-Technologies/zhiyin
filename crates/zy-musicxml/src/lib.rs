@@ -191,7 +191,7 @@ pub fn write(piece: &Piece) -> String {
                     let _ = writeln!(
                         out,
                         "      <backup><duration>{}</duration></backup>",
-                        ticks(bar.length, divisions)
+                        ticks_from(bar.start, bar.length, divisions)
                     );
                 }
                 let slots = &all_slots[si][vi];
@@ -202,6 +202,8 @@ pub fn write(piece: &Piece) -> String {
                     String::new()
                 };
                 let in_bar = || slots.iter().filter(|e| e.at >= bar.start && e.at < end);
+                // Where this voice ends: in a free bar perhaps before the bar does.
+                let filled = in_bar().map(|e| e.at + e.length()).max().unwrap_or(end);
                 for slot in in_bar() {
                     // Before the grace notes, which are at their main note's time.
                     // A tempo may change while the top staff holds a note: it stands before that
@@ -210,7 +212,9 @@ pub fn write(piece: &Piece) -> String {
                     while let Some(tempo) = tempos.pop_front_if(|t| t.at < next.unwrap_or(end)) {
                         out.push_str(&tempo.direction(ticks(tempo.at - slot.at, divisions)));
                     }
-                    while let Some(sign) = signs[nth].pop_front_if(|p| p.at < next.unwrap_or(end)) {
+                    while let Some(sign) =
+                        signs[nth].pop_front_if(|p| p.at < next.unwrap_or(filled))
+                    {
                         out.push_str(&sign.direction(slot.at, divisions, part.staves.len()));
                     }
                     // A dynamic that shares its sign with an `sfz` waits for the note itself.
@@ -373,6 +377,21 @@ pub fn write(piece: &Piece) -> String {
                         }
                         out.push_str("      </note>\n");
                     }
+                }
+                if filled < end {
+                    while let Some(sign) = signs[nth].pop_front_if(|p| p.at < end) {
+                        out.push_str(&sign.direction(filled, divisions, part.staves.len()));
+                    }
+                    while let Some((_, _, direction)) = directions[si].pop_if(|d| d.0 < end) {
+                        out.push_str(&direction);
+                    }
+                    // The rest of the bar is empty for this voice (contract 0.12, D6).
+                    let staff = staff_tag.trim();
+                    let rest = ticks_from(filled, end - filled, divisions);
+                    let _ = writeln!(
+                        out,
+                        "      <forward><duration>{rest}</duration><voice>{voice_no}</voice>{staff}</forward>"
+                    );
                 }
                 // A star at a barline prints before it.
                 for sign in &signs[nth] {

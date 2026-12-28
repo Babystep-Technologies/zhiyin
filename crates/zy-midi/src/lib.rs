@@ -650,7 +650,7 @@ fn struck_notes(piece: &Piece, reading: Reading) -> Struck {
                 // The event before this one: its notes, as indexes into `out` (none for a rest),
                 // and how long it sounds after its own grace notes, in ticks.
                 let mut before: Option<(Vec<usize>, i64)> = None;
-                for (event, slurred) in voice.events.iter().zip(slurred) {
+                for (n, (event, slurred)) in voice.events.iter().zip(slurred).enumerate() {
                     if let Some((pitch, written, long)) = event.kind.as_grace() {
                         graces.push((pitch, long.then_some(written), event.id));
                         continue;
@@ -672,7 +672,7 @@ fn struck_notes(piece: &Piece, reading: Reading) -> Struck {
                     // Grace notes take the dynamic of their main note, but not its marks.
                     let level = velocity_at(part.loudness_at(si, event.at.time));
                     let mut start = to_ticks(event.at.time);
-                    let ends = event.at.time + event.kind.length();
+                    let ends = staff.sounds_until(voice, n);
                     let mut length = ticks_between(event.at.time, ends);
                     let modern = piece.ornaments == OrnamentStyle::Modern
                         && !matches!(graces.first(), Some((_, Some(_), _)));
@@ -788,9 +788,13 @@ fn struck_notes(piece: &Piece, reading: Reading) -> Struck {
                         None => None,
                     };
                     if let Some(why) = why {
-                        let last = event.kind.as_note_pieces().map_or(length, |(_, pieces)| {
-                            ticks_between(ends - pieces[pieces.len() - 1].value(), ends).min(length)
-                        });
+                        let last = event.kind.as_note_pieces().map_or_else(
+                            || event.kind.length(),
+                            |(_, pieces)| pieces[pieces.len() - 1].value(),
+                        );
+                        // What sounds on to the end of a free bar was not written.
+                        let more = ticks_between(event.at.time + event.kind.length(), ends);
+                        let last = ticks_between(ends - last, ends).min(length - more);
                         // What a tie holds on into the next chord does not lift.
                         let lifted = sounding.iter().filter(|index| !tied_on.contains(index));
                         early.extend(lifted.map(|&index| (index, why, last)));
@@ -807,7 +811,13 @@ fn struck_notes(piece: &Piece, reading: Reading) -> Struck {
                     under.resize(out.len(), softer);
                     shared.resize(out.len(), (staff.voices.len() > 1).then_some(staff_no));
                     open = next_open;
-                    before = Some((sounding, length));
+                    // In a free bar there may be nothing between its end and the next note (contract
+                    // 0.12, D6).
+                    let next = voice.events.get(n + 1).map_or(ends, |e| e.at.time);
+                    before = Some(match ticks_between(ends, next) {
+                        0 => (sounding, length),
+                        empty => (Vec::new(), empty),
+                    });
                 }
             }
         }

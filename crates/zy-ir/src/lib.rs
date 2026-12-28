@@ -447,6 +447,24 @@ pub struct Slur {
     pub last: u32,
 }
 
+impl Staff {
+    /// Where event `i` of a voice of this staff stops sounding. The last note of a voice that ends before
+    /// its free bar does sounds until the barline, unless it is marked short (contract 0.12, D6).
+    pub fn sounds_until(&self, voice: &Voice, i: usize) -> Time {
+        let event = &voice.events[i];
+        let end = event.at.time + event.kind.length();
+        let short = |m: &Mark| m.is_touch() && *m != Mark::Tenuto;
+        let is_last = voice.events.get(i + 1).is_none_or(|e| e.at.time > end);
+        let silent = event.kind.as_rest().is_some() || event.kind.as_grace().is_some();
+        if silent || !is_last || event.kind.marks().iter().any(short) {
+            return end;
+        }
+        let mut free = self.bars.iter().filter(|b| b.free);
+        free.find(|b| b.start < end && end < b.end())
+            .map_or(end, Bar::end)
+    }
+}
+
 /// Whether event `i` is a note or chord with something struck: not a rest, a grace note, or one that
 /// ties from the event before hold whole.
 pub fn is_struck(events: &[Event], i: usize) -> bool {
@@ -599,6 +617,16 @@ pub struct Bar {
     #[serde(with = "time_serde")]
     pub length: Time,
     pub time: TimeSig,
+    /// In free time (contract 0.12, D6): as long as the longest voice in it, whatever `time` says. A
+    /// voice may end before the bar does.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub free: bool,
+}
+
+impl Bar {
+    pub fn end(&self) -> Time {
+        self.start + self.length
+    }
 }
 
 /// A time signature is a pair, not a fraction: 3/4 and 6/8 are different meters.
@@ -1350,8 +1378,30 @@ impl Piece {
         }
     }
 
+    /// Invariant 4, for free bars (contract 0.12, D6): each is as long as the longest voice in it. Where every
+    /// staff rests all bar, its length is the time signature's.
+    fn validate_free_bars(&self) -> Result<(), Invalid> {
+        let staves = || self.parts.iter().flat_map(|p| &p.staves);
+        let bars = staves().next().map_or(&[][..], |s| &s.bars);
+        for bar in bars.iter().filter(|b| b.free) {
+            let mut events = staves().flat_map(|s| &s.voices).flat_map(|v| &v.events);
+            let fills = |e: &Event| {
+                let whole_rest = matches!(e.kind, EventKind::Rest { written: None, .. });
+                !whole_rest && e.at.time < bar.end() && e.at.time + e.kind.length() >= bar.end()
+            };
+            if bar.length != bar.time.bar_length() && !events.any(fills) {
+                return Err(Invalid(format!(
+                    "free bar {} is longer than everything in it",
+                    bar.number
+                )));
+            }
+        }
+        Ok(())
+    }
+
     pub fn validate(&self) -> Result<(), Invalid> {
         self.validate_tempo()?;
+        self.validate_free_bars()?;
         let mut ids = std::collections::HashSet::new();
         for part in &self.parts {
             if part.staves.is_empty() {
@@ -1418,7 +1468,8 @@ fn validate_pedals(part: &Part) -> Result<(), String> {
 
 fn validate_staff(staff: &Staff, ids: &mut std::collections::HashSet<u32>) -> Result<(), Invalid> {
     let err = |msg: String| Err(Invalid(format!("staff {}: {msg}", staff.id)));
-    // Invariant 4: bars are contiguous, numbered from 1, and each bar has its signature's length.
+    // Invariant 4: bars are contiguous, numbered from 1, and each bar has its signature's length,
+    // unless it is free (contract 0.12, D6).
     let mut expected_start = Ratio::from_integer(0);
     for (i, bar) in staff.bars.iter().enumerate() {
         if bar.number != i as u32 + 1 {
@@ -1432,7 +1483,10 @@ fn validate_staff(staff: &Staff, ids: &mut std::collections::HashSet<u32>) -> Re
                 fmt_time(expected_start)
             ));
         }
-        if bar.length != bar.time.bar_length() {
+        if bar.free && bar.length <= Ratio::from_integer(0) {
+            return err(format!("free bar {} is empty", bar.number));
+        }
+        if !bar.free && bar.length != bar.time.bar_length() {
             return err(format!(
                 "bar {} is {} long but its time signature needs {}",
                 bar.number,
@@ -1507,8 +1561,13 @@ fn validate_staff(staff: &Staff, ids: &mut std::collections::HashSet<u32>) -> Re
             staff.voices.len()
         ));
     }
+    let free_bar_at = |at: Time| {
+        let here = |b: &&Bar| b.free && b.start <= at && at < b.end();
+        staff.bars.iter().find(here)
+    };
     for (n, voice) in staff.voices.iter().enumerate() {
         let mut cursor = Ratio::from_integer(0);
+        let mut tied = false;
         for event in &voice.events {
             // Invariant 5: unique ids.
             if !ids.insert(event.id) {
@@ -1627,8 +1686,10 @@ fn validate_staff(staff: &Staff, ids: &mut std::collections::HashSet<u32>) -> Re
                             event.id
                         ));
                     }
-                    // Invariant 21: nothing is hidden on a staff with one voice.
-                    (RestStyle::Hidden, _) if staff.voices.len() < 2 => {
+                    // Invariant 21: nothing is hidden on a staff with one voice, but in a free bar.
+                    (RestStyle::Hidden, _)
+                        if staff.voices.len() < 2 && free_bar_at(event.at.time).is_none() =>
+                    {
                         return err(format!(
                             "rest {} is hidden, but its staff has no other voice",
                             event.id
@@ -1651,7 +1712,24 @@ fn validate_staff(staff: &Staff, ids: &mut std::collections::HashSet<u32>) -> Re
                     }
                 },
             }
-            // Invariants 1 and 3: sorted, no overlap, no gaps within a single voice.
+            // Invariants 1 and 3: sorted, no overlap, no gaps within a single voice, but at the end of a
+            // free bar, over which no tie goes.
+            let early =
+                free_bar_at(cursor).filter(|b| cursor > b.start && event.at.time == b.end());
+            if let Some(bar) = early {
+                if tied {
+                    return err(format!(
+                        "a tie goes on from bar {}, before its end",
+                        bar.number
+                    ));
+                }
+                cursor = bar.end();
+            }
+            tied = match &event.kind {
+                EventKind::Note { tie_next, .. } => *tie_next,
+                EventKind::Chord { notes, .. } => notes.iter().any(|n| n.tie_next),
+                _ => false,
+            };
             if event.at.time != cursor {
                 return err(format!(
                     "event {} starts at {}, expected {}",
@@ -1781,6 +1859,9 @@ fn validate_staff(staff: &Staff, ids: &mut std::collections::HashSet<u32>) -> Re
         validate_tuplets(voice, &staff.bars)
             .map_err(|msg| Invalid(format!("staff {}: {msg}", staff.id)))?;
         // Invariant 3: the bars are filled exactly, by each voice.
+        if let Some(last) = free_bar_at(cursor).filter(|b| cursor > b.start) {
+            cursor = last.end();
+        }
         if cursor != expected_start {
             return err(format!(
                 "events end at {}, bars end at {}",
@@ -2104,6 +2185,7 @@ mod tests {
                         start: Ratio::from_integer(0),
                         length: time.bar_length(),
                         time,
+                        free: false,
                     }],
                     keys: Vec::new(),
                     dynamics: Vec::new(),
@@ -3055,6 +3137,31 @@ mod tests {
         assert!(third.validate().is_err());
         third.parts[0].staves[0].voices.clear();
         assert!(third.validate().is_err());
+    }
+
+    /// Two voices of quarter rests in one bar of `length` quarters, free or not.
+    fn in_time(free: bool, length: i64, upper: usize, lower: usize) -> Piece {
+        let rests = |n: usize| (0..n).map(|_| quarter_rest()).collect::<Vec<_>>();
+        let mut piece = two_voices(rests(upper), rests(lower));
+        let bar = &mut piece.parts[0].staves[0].bars[0];
+        (bar.free, bar.length) = (free, Ratio::new(length, 4));
+        piece
+    }
+
+    #[test]
+    fn invariants_1_3_and_4_a_free_bar_is_as_long_as_its_longest_voice() {
+        assert!(in_time(true, 6, 6, 2).validate().is_ok());
+        assert!(in_time(true, 3, 1, 3).validate().is_ok());
+        assert!(in_time(false, 6, 6, 6).validate().is_err());
+        // Longer than both voices, shorter than one, and with an empty voice.
+        assert!(in_time(true, 7, 6, 2).validate().is_err());
+        assert!(in_time(true, 5, 6, 2).validate().is_err());
+        assert!(in_time(true, 6, 6, 0).validate().is_err());
+        // Only a free bar says that it is.
+        let json = in_time(true, 6, 6, 2).to_json();
+        assert_eq!(Piece::from_json(&json).ok(), Some(in_time(true, 6, 6, 2)));
+        assert!(json.contains("\"free\": true"));
+        assert!(!in_time(false, 4, 4, 4).to_json().contains("free"));
     }
 
     #[test]

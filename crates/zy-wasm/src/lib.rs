@@ -208,7 +208,9 @@ fn timeline(source: &str, piece: &zy_ir::Piece) -> Timeline {
     let mut words_of: HashMap<u32, Vec<usize>> = HashMap::new();
     for (staff, s) in piece.parts.iter().flat_map(|p| &p.staves).enumerate() {
         let voices = s.voices.iter().enumerate();
-        for (voice, e) in voices.flat_map(|(n, v)| v.events.iter().map(move |e| (n, e))) {
+        let events = voices.flat_map(|(n, v)| (0..v.events.len()).map(move |i| (n, v, i)));
+        for (voice, v, i) in events {
+            let e = &v.events[i];
             let time = e.kind.as_grace().and_then(|_| graces.next());
             let (Some(src), None) = (e.src, e.kind.as_rest()) else {
                 continue;
@@ -233,7 +235,12 @@ fn timeline(source: &str, piece: &zy_ir::Piece) -> Timeline {
                 None => None,
             };
             let mut at = e.at.time;
-            for (length, src) in words.unwrap_or_else(|| vec![(length, src)]) {
+            let mut words = words.unwrap_or_else(|| vec![(length, src)]);
+            // In a free bar the last word may sound for longer than is written.
+            if let Some((last, _)) = words.last_mut() {
+                *last += s.sounds_until(v, i) - at - length;
+            }
+            for (length, src) in words {
                 notes.push(Sounding {
                     start: quarters(at),
                     end: quarters(at + length),

@@ -1,0 +1,4 @@
+block 1..2 free {
+  melody.1: C5/4 D E F G | C5/1
+  melody.2: G4/2~ | G4/4 A
+}

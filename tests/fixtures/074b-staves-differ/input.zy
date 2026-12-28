@@ -1,0 +1,5 @@
+part pno piano
+block 1 free {
+  pno.rh: C5/4 D E F G A
+  pno.lh: C3/2
+}
