@@ -1,10 +1,10 @@
 [
   {
-    "code": "E0208",
+    "code": "E0329",
     "severity": "error",
     "line": 1,
     "column": 9,
-    "message": "hidden rests arrive in 0.12",
+    "message": "`_` is for a staff with two voices",
     "help": "write `r/4` for a rest the score draws"
   }
 ]

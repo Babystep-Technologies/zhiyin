@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0406",
+    "severity": "error",
+    "line": 2,
+    "column": 20,
+    "message": "both voices of `melody` have `_` here, so bar 1 has a hole in it",
+    "help": "write a rest the score draws, such as `r/4`, in one of them"
+  }
+]

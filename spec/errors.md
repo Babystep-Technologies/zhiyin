@@ -385,19 +385,6 @@ E0207: Error 1:1 a line starts with a header item, `block` or a staff name
 help: such as `melody: C4/4 D E F`
 ```
 
-### E0208
-
-Something is written that a later version will bring.
-
-```zy
-melody: C4/4 _/4 E/2
-```
-
-```text
-E0208: Error 1:14 hidden rests arrive in 0.12
-help: write `r/4` for a rest the score draws
-```
-
 ### E0209
 
 A block is written wrongly: its bars, its braces, or a line inside it.
@@ -959,6 +946,32 @@ E0327: Error 3:14 `pno.rh` already changes the tempo here
 help: the tempo is for everyone, so write it once
 ```
 
+### E0328
+
+A staff has a numbered line for a voice without the other one, both ways of writing it in one block, or a third voice.
+
+```zy
+melody.1: G5/2 F
+```
+
+```text
+E0328: Error 1:1 `melody.1` needs a line for the other voice, `melody.2`
+help: write both, or `melody:` where there is one voice
+```
+
+### E0329
+
+A hidden rest is on a line that has no other voice beside it.
+
+```zy
+melody: C5/4 _ E/2
+```
+
+```text
+E0329: Error 1:14 `_` is for a staff with two voices
+help: write `r` for a rest the score draws
+```
+
 ## Bars
 
 ### E0401
@@ -1024,6 +1037,20 @@ melody: triplet { C5/8 D } E/4 F/2
 ```text
 E0405: Error 1:26 this triplet needs an eighth note more
 help: add a note, or a rest such as `r/8`
+```
+
+### E0406
+
+Both voices of a staff have a hidden rest at the same moment, so nothing would be printed there.
+
+```zy
+melody.1: _/2 G5
+melody.2: _/4 D5 E/2
+```
+
+```text
+E0406: Error 2:11 both voices of `melody` have `_` here, so bar 1 has a hole in it
+help: write a rest the score draws, such as `r/4`, in one of them
 ```
 
 ## Pitches

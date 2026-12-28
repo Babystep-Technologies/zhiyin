@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0216",
+    "severity": "error",
+    "line": 2,
+    "column": 14,
+    "message": "`_` prints nothing, so it cannot have a fermata",
+    "help": "write it on a note or rest that is printed"
+  }
+]

@@ -38,9 +38,11 @@ pub struct NoteSyntax {
     pub span: Span,
 }
 
-/// A rest exactly as written: `r` (the length carries) or `r/4`.
+/// A rest exactly as written: `r` (the length carries) or `r/4`, or `_` and `_/4`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RestSyntax {
+    /// `_`: the score draws nothing (contract 0.12, D4).
+    pub hidden: bool,
     /// Base and dots.
     pub length: Option<(u8, u8)>,
     /// Only `!fermata` (contract 0.9, D12).
@@ -2073,6 +2075,7 @@ fn staff_line(
                     .last_mut()
                     .expect("one bar")
                     .push(BarItem::Rest(RestSyntax {
+                        hidden: false,
                         length: None,
                         marks: Vec::new(),
                         span: *span,
@@ -2102,6 +2105,7 @@ fn staff_line(
                     .last_mut()
                     .expect("one bar")
                     .push(BarItem::Rest(RestSyntax {
+                        hidden: false,
                         length: None,
                         marks: Vec::new(),
                         span: *span,
@@ -2164,6 +2168,14 @@ fn staff_line(
                         Sort::Ornament(_) => {
                             let message = "a rest cannot have an ornament";
                             err(source, "E0216", *span, message, None)
+                        }
+                        Sort::Played(Mark::Fermata)
+                            if matches!(
+                                line.bars.last().and_then(|bar| bar.last()),
+                                Some(BarItem::Rest(RestSyntax { hidden: true, .. }))
+                            ) =>
+                        {
+                            hidden_fermata(source, *span)
                         }
                         Sort::Played(Mark::Fermata) => {
                             let rest = line.bars.last().and_then(|bar| bar.last());
@@ -3504,7 +3516,7 @@ fn dynamic_places(
 /// dynamic, or a rest with a wrong length or an octave (`r/3`, `r4`).
 fn may_be_note(text: &str) -> bool {
     let rest = text
-        .strip_prefix(['r', 'R'])
+        .strip_prefix(['r', 'R', '_'])
         .is_some_and(|after| !after.starts_with(char::is_alphabetic));
     !(text.starts_with(['!', '~']) || playing_word(text).is_some() || rest)
 }
@@ -4023,32 +4035,6 @@ fn unknown_word(source: &str, word: &str, span: Span) -> Diagnostic {
     )
 }
 
-/// E0208: a construct from a later version (contract section 3).
-fn later(source: &str, span: Span, message: &str, help: Option<&str>) -> Diagnostic {
-    err(source, "E0208", span, message, help)
-}
-
-/// The version in which each construct that is not built yet arrives. Every "arrives in"
-/// message takes its version from here, so the numbers are changed in one place.
-const ARRIVES: &[(&str, &str)] = &[
-    ("hidden rests", "0.12"),
-    ("ornaments", "0.8"),
-    ("marks and slurs", "0.9"),
-];
-
-fn version_of(what: &str) -> &'static str {
-    ARRIVES
-        .iter()
-        .find(|(name, _)| *name == what)
-        .expect("a construct in the table")
-        .1
-}
-
-/// "ornaments arrive in 0.8", for a construct in the table.
-fn arrives(what: &str) -> String {
-    format!("{what} arrive in {}", version_of(what))
-}
-
 /// The eight dynamic words (contract 0.7, D12; 0.9, D4).
 fn is_dynamic(word: &str) -> bool {
     level(word).is_some()
@@ -4093,18 +4079,6 @@ fn moved_out(source: &str, from: u32, to: u32, at: Span) -> String {
         before,
         after.trim_start()
     )
-}
-
-/// Where in `word` a construct from a later version starts, and its message.
-fn later_in_word(word: &str) -> Option<(usize, String)> {
-    let base = word.split('/').next().unwrap_or(word);
-    if base == "_" {
-        return Some((0, arrives("hidden rests")));
-    }
-    if word.starts_with('!') {
-        return Some((0, arrives("marks and slurs")));
-    }
-    None
 }
 
 fn sub_span(span: Span, from: usize, to: usize) -> Span {
@@ -4177,13 +4151,15 @@ fn in_word(b: u8) -> bool {
 }
 
 /// `NAME = lower { lower | digit } { "-" ( lower | digit ) { lower | digit } }`.
-/// `NAME "." NAME`, a staff of a part: `pno.rh`.
+/// `NAME "." NAME`, a staff of a part: `pno.rh`, maybe with a voice: `pno.lh.1`, `melody.2`.
 fn is_staff_ref(word: &str) -> bool {
     // `pno.rh.x` is read as a staff too, so the resolver can say it is not one (E0315).
     let mut segments = word.split('.');
     segments.next().is_some_and(is_name) && {
         let rest: Vec<&str> = segments.collect();
-        !rest.is_empty() && rest.iter().all(|s| is_name(s))
+        // `.1` and `.2` at the end are the voices of a staff (contract 0.12, D3).
+        let is_number = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
+        !rest.is_empty() && rest.iter().all(|s| is_name(s) || is_number(s))
     }
 }
 
@@ -4401,6 +4377,9 @@ impl Marks {
                 if let Some(d) = on_a_rest() {
                     return Err(d);
                 }
+                if let Some((_, at)) = self.marks.first().filter(|_| self.word.starts_with('_')) {
+                    return Err(Box::new(hidden_fermata(source, *at)));
+                }
                 marks.clone_from(&self.marks);
             }
             // `r!fermata`: with the running length.
@@ -4408,6 +4387,7 @@ impl Marks {
                 return on_a_rest().map_or_else(
                     || {
                         Ok(Tok::Rest(RestSyntax {
+                            hidden: false,
                             length: None,
                             marks: self.marks.clone(),
                             span: word,
@@ -4892,6 +4872,13 @@ fn second_finger(source: &str, at: Span) -> Diagnostic {
     )
 }
 
+/// E0216: `_/1!fermata`.
+fn hidden_fermata(source: &str, at: Span) -> Diagnostic {
+    let message = "`_` prints nothing, so it cannot have a fermata";
+    let help = "write it on a note or rest that is printed";
+    err(source, "E0216", at, message, Some(help))
+}
+
 /// E0217: `r/1^3`.
 fn rest_finger(source: &str, at: Span) -> Diagnostic {
     err(source, "E0217", at, "a rest cannot have a finger", None)
@@ -5353,14 +5340,16 @@ fn lex(source: &str, lets: &HashSet<String>) -> (Vec<(Tok, Span)>, Vec<Diagnosti
                 {
                     // `r4/4`: a rest has no octave. It keeps its length, so the bar still adds up.
                     // (A bare `r4` is a valid name; the parser reads it inside a bar.)
+                    let sign = &word[..1];
                     diags.push(err(
                         source,
                         "E0107",
                         span(i),
                         "a rest has no octave",
-                        Some(&format!("write `r{suffix}`")),
+                        Some(&format!("write `{sign}{suffix}`")),
                     ));
                     Tok::Rest(RestSyntax {
+                        hidden: sign == "_",
                         length: rest_length(&format!("r{suffix}")).and_then(Result::ok),
                         marks: Vec::new(),
                         span: span(i),
@@ -5399,6 +5388,13 @@ fn lex(source: &str, lets: &HashSet<String>) -> (Vec<(Tok, Span)>, Vec<Diagnosti
                 {
                     // `#11`, `#9`, `#5`: alterations of a named chord (contract 0.6, D4).
                     Tok::Name(word.to_string())
+                } else if word == "_" {
+                    Tok::Rest(RestSyntax {
+                        hidden: true,
+                        length: None,
+                        marks: Vec::new(),
+                        span: span(i),
+                    })
                 } else if word == "R" || word.starts_with("R/") {
                     if word != "R" {
                         // `R/1`: the length is a mistake, but the bar is still read as one bar of silence.
@@ -5414,6 +5410,7 @@ fn lex(source: &str, lets: &HashSet<String>) -> (Vec<(Tok, Span)>, Vec<Diagnosti
                 } else if let Some(length) = rest_length(word) {
                     match length {
                         Ok(length) => Tok::Rest(RestSyntax {
+                            hidden: word.starts_with('_'),
                             length: Some(length),
                             marks: Vec::new(),
                             span: span(i),
@@ -5434,6 +5431,7 @@ fn lex(source: &str, lets: &HashSet<String>) -> (Vec<(Tok, Span)>, Vec<Diagnosti
                             diags.push(*d);
                         }
                         Tok::Rest(RestSyntax {
+                            hidden: word.starts_with('_'),
                             length: rest_length(word).and_then(Result::ok),
                             marks: Vec::new(),
                             span: span(i),
@@ -5483,23 +5481,6 @@ enum NoteError {
 
 /// The diagnostic for a word the lexer could not read.
 fn word_error(source: &str, word: &str, span: Span, e: NoteError) -> Diagnostic {
-    if let Some((at, message)) = later_in_word(word) {
-        let c = word[at..].chars().next().map_or(1, char::len_utf8);
-        // A hidden rest has a stand-in today, written with the person's own length; the
-        // other constructs have nothing to do yet.
-        let help = message.starts_with("hidden rests").then(|| {
-            let length = word
-                .split_once('/')
-                .map_or("/4".to_string(), |(_, l)| format!("/{l}"));
-            format!("write `r{length}` for a rest the score draws")
-        });
-        return later(
-            source,
-            sub_span(span, at, at + c),
-            &message,
-            help.as_deref(),
-        );
-    }
     let first = word.chars().next().unwrap_or(' ');
     match e {
         NoteError::Length { at, help } => crate::error(
@@ -5606,10 +5587,13 @@ fn tilde_word(
     let tildes = word.len() - stem.len();
     if !stem.contains('~') {
         let tilde = |k: usize| at(stem.len() + k, stem.len() + k + 1);
-        if stem == "r" || stem == "R" || matches!(rest_length(stem), Some(Ok(_))) {
+        let hidden = stem.starts_with('_');
+        if matches!(stem, "r" | "R" | "_") || matches!(rest_length(stem), Some(Ok(_))) {
             // E0109: a rest cannot be tied. It is read as the rest.
             let help = if stem == "R" {
                 "remove the `~`"
+            } else if hidden {
+                "remove the `~`, or write one longer rest, such as `_/2`"
             } else {
                 "remove the `~`, or write one longer rest, such as `r/2`"
             };
@@ -5624,6 +5608,7 @@ fn tilde_word(
                 Tok::BarRest(Vec::new())
             } else {
                 Tok::Rest(RestSyntax {
+                    hidden,
                     length: rest_length(stem).and_then(Result::ok),
                     marks: Vec::new(),
                     span: at(0, word.len()),
@@ -5707,15 +5692,15 @@ fn tilde_word(
 /// What follows the octave digit of a rest written with one (`r4/4` gives `/4`, `r4` gives
 /// nothing), or `None` if the word is not a rest with an octave.
 fn rest_octave_suffix(word: &str) -> Option<&str> {
-    let after = word.strip_prefix('r')?;
+    let after = word.strip_prefix(['r', '_'])?;
     let rest = after.strip_prefix(|c: char| c.is_ascii_digit())?;
     (rest.is_empty() || rest.starts_with('/')).then_some(rest)
 }
 
-/// The length of a rest word `r/4` or `r/8.`: `None` if the word is not a rest. The
+/// The length of a rest word `r/4`, `r/8.` or `_/4`: `None` if the word is not a rest. The
 /// length part reads exactly as a note's does, so the word is read as a C with that length.
 fn rest_length(word: &str) -> Option<Result<(u8, u8), NoteError>> {
-    let after = word.strip_prefix("r/")?;
+    let after = word.strip_prefix(['r', '_'])?.strip_prefix('/')?;
     let as_note = format!("C/{after}");
     Some(note(&as_note, Span { start: 0, end: 0 }).map(|n| n.length.expect("a length was written")))
 }

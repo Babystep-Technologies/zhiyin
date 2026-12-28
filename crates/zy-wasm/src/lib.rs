@@ -37,8 +37,10 @@ struct Sounding {
     to: u32,
     /// Counted from the top of the score.
     staff: usize,
+    /// 0, or 1 for the lower of two voices on that staff.
+    voice: usize,
     /// A grace note has its true time; the notes around it have the times they are written with.
-    /// While a grace note sounds, it is the only one its staff sounds.
+    /// While a grace note sounds, it is the only one its voice sounds.
     grace: bool,
 }
 
@@ -205,7 +207,8 @@ fn timeline(source: &str, piece: &zy_ir::Piece) -> Timeline {
     // The words of each event, by its id.
     let mut words_of: HashMap<u32, Vec<usize>> = HashMap::new();
     for (staff, s) in piece.parts.iter().flat_map(|p| &p.staves).enumerate() {
-        for e in s.voices.iter().flat_map(|v| &v.events) {
+        let voices = s.voices.iter().enumerate();
+        for (voice, e) in voices.flat_map(|(n, v)| v.events.iter().map(move |e| (n, e))) {
             let time = e.kind.as_grace().and_then(|_| graces.next());
             let (Some(src), None) = (e.src, e.kind.as_rest()) else {
                 continue;
@@ -219,6 +222,7 @@ fn timeline(source: &str, piece: &zy_ir::Piece) -> Timeline {
                     from: src.start,
                     to: src.end,
                     staff,
+                    voice,
                     grace: true,
                 });
                 continue;
@@ -236,6 +240,7 @@ fn timeline(source: &str, piece: &zy_ir::Piece) -> Timeline {
                     from: src.start,
                     to: src.end,
                     staff,
+                    voice,
                     grace: false,
                 });
                 at += length;

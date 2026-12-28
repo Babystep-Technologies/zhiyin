@@ -21,15 +21,15 @@ const DYNAMICS = new Set(["ppp", "pp", "p", "mp", "mf", "f", "ff", "fff", "fp", 
 const RULES = [
   ["comment", /\/\/[^\n]*/y],
   ["string", /"[^"\n]*"?/y],
-  // A line's label: `melody:` or `pno.rh:`.
-  ["label", /[a-z][A-Za-z0-9_-]*(?:\.[a-z]+)?(?=:)/y],
+  // A line's label: `melody:`, `pno.rh:` or, for one of two voices, `pno.lh.1:`.
+  ["label", /[a-z][A-Za-z0-9_-]*(?:\.[a-z]+)?(?:\.\d+)?(?=:)/y],
   ["mark", /![a-z]+/y], // !tr, !accent, !sym
   ["mark", /\^\d/y], // a finger
   // A note: letter, sign, octave. A flat `b` is only a sign after a capital letter, so `Bb4` is one
   // note and a name such as `bass` is not.
   ["note", /[A-G](?:##|bb|#|b|=)?\d?(?![A-Za-z0-9_-])/y],
   ["length", /\/\d+\.{0,2}/y],
-  ["rest", /[rRq](?![A-Za-z0-9_-])/y],
+  ["rest", /[rRq_](?![A-Za-z0-9_-])/y],
   ["word", /[a-z][A-Za-z0-9_-]*/y],
   ["number", /\d+(?:\/\d+|\.\.\d+)?/y],
   ["bar", /\|/y],

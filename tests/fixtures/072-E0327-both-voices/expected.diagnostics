@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0327",
+    "severity": "error",
+    "line": 2,
+    "column": 16,
+    "message": "`melody.1` already changes the tempo here",
+    "help": "the tempo is for everyone, so write it once"
+  }
+]

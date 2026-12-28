@@ -292,7 +292,7 @@ pub struct Staff {
     /// The slurs written on this staff, in order (contract 0.9, D13).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub slurs: Vec<Slur>,
-    /// Exactly one voice per staff until 0.12.
+    /// One voice, or two: the upper one first (contract 0.12, D3).
     pub voices: Vec<Voice>,
 }
 
@@ -300,7 +300,7 @@ pub struct Staff {
 /// for the hand that writes it (contract 0.11, Q10), and `one_hand` says so.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Dynamic {
-    /// Where an event of its staff starts, or a hairpin of its staff ends (Q14).
+    /// Where an event of its staff's first voice starts, or a hairpin of its staff ends (Q14).
     #[serde(with = "time_serde")]
     pub at: Time,
     pub level: Level,
@@ -889,7 +889,7 @@ pub struct ChordNote {
     pub finger: Option<Finger>,
 }
 
-/// How a rest is drawn. Both sound the same: silence is the absence of notes.
+/// How a rest is drawn. All sound the same: silence is the absence of notes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum RestStyle {
@@ -897,6 +897,9 @@ pub enum RestStyle {
     Normal,
     /// One bar of silence, drawn centred whatever the time signature.
     FullBar,
+    /// `_` (contract 0.12, D4): nothing is drawn, because the other voice of the staff plays. Without
+    /// a written length it is a whole bar in which this voice is not written.
+    Hidden,
 }
 
 impl EventKind {
@@ -1413,7 +1416,7 @@ fn validate_staff(staff: &Staff, ids: &mut std::collections::HashSet<u32>) -> Re
         return err("its dynamics are not in order, one at a time".into());
     }
     for d in &staff.dynamics {
-        let mut events = staff.voices.iter().flat_map(|v| &v.events);
+        let mut events = staff.voices.first().into_iter().flat_map(|v| &v.events);
         if !events.any(|e| e.at.time == d.at) && !staff.hairpins.iter().any(|h| h.to == d.at) {
             return err(format!(
                 "the dynamic at {} is not where an event starts or a hairpin ends",
@@ -1432,13 +1435,13 @@ fn validate_staff(staff: &Staff, ids: &mut std::collections::HashSet<u32>) -> Re
     }) {
         return err("a hairpin is empty, outside the staff, or overlaps the one before it".into());
     }
-    if staff.voices.len() != 1 {
+    if !(1..=2).contains(&staff.voices.len()) {
         return err(format!(
-            "has {} voices; exactly one is allowed until 1.1",
+            "has {} voices; a staff has one or two",
             staff.voices.len()
         ));
     }
-    for voice in &staff.voices {
+    for (n, voice) in staff.voices.iter().enumerate() {
         let mut cursor = Ratio::from_integer(0);
         for event in &voice.events {
             // Invariant 5: unique ids.
@@ -1558,8 +1561,23 @@ fn validate_staff(staff: &Staff, ids: &mut std::collections::HashSet<u32>) -> Re
                             event.id
                         ));
                     }
-                    (RestStyle::FullBar, None) if *length > Ratio::from_integer(0) => {}
-                    (RestStyle::FullBar, _) => {
+                    // Invariant 21: nothing is hidden on a staff with one voice.
+                    (RestStyle::Hidden, _) if staff.voices.len() < 2 => {
+                        return err(format!(
+                            "rest {} is hidden, but its staff has no other voice",
+                            event.id
+                        ));
+                    }
+                    (RestStyle::Hidden, Some(w)) if supported(w) && w.value() == *length => {}
+                    (RestStyle::Hidden, Some(_)) => {
+                        return err(format!(
+                            "hidden rest {} has a written length that is not its length",
+                            event.id
+                        ));
+                    }
+                    (RestStyle::FullBar | RestStyle::Hidden, None)
+                        if *length > Ratio::from_integer(0) => {}
+                    (RestStyle::FullBar | RestStyle::Hidden, _) => {
                         return err(format!(
                             "full-bar rest {} must have no written length and a length above zero",
                             event.id
@@ -1598,7 +1616,8 @@ fn validate_staff(staff: &Staff, ids: &mut std::collections::HashSet<u32>) -> Re
                     Some(b) if at + piece <= b.start + b.length => {
                         // Invariant 7: a full-bar rest is its bar's only event, and as long as the bar.
                         if let EventKind::Rest {
-                            style: RestStyle::FullBar,
+                            style: RestStyle::FullBar | RestStyle::Hidden,
+                            written: None,
                             length,
                             ..
                         } = &event.kind
@@ -1689,13 +1708,13 @@ fn validate_staff(staff: &Staff, ids: &mut std::collections::HashSet<u32>) -> Re
         if !wanted.is_empty() {
             return err("the last event is tied to nothing".to_string());
         }
-        validate_slurs(&staff.slurs, &voice.events)
+        validate_slurs(&slurs_of(staff, n), &voice.events)
             .map_err(|msg| Invalid(format!("staff {}: {msg}", staff.id)))?;
         validate_graces(&voice.events)
             .map_err(|msg| Invalid(format!("staff {}: {msg}", staff.id)))?;
         validate_tuplets(voice, &staff.bars)
             .map_err(|msg| Invalid(format!("staff {}: {msg}", staff.id)))?;
-        // Invariant 3: the bars are filled exactly.
+        // Invariant 3: the bars are filled exactly, by each voice.
         if cursor != expected_start {
             return err(format!(
                 "events end at {}, bars end at {}",
@@ -1705,6 +1724,25 @@ fn validate_staff(staff: &Staff, ids: &mut std::collections::HashSet<u32>) -> Re
         }
     }
     Ok(())
+}
+
+/// The slurs of voice `n` of a staff, in order: each belongs to the voice it starts in. One that starts
+/// nowhere is left to the first voice, where it is reported.
+fn slurs_of(staff: &Staff, n: usize) -> Vec<Slur> {
+    let starts_in = |s: &Slur, v: &Voice| v.events.iter().any(|e| e.id == s.first);
+    let owner = |s: &Slur| {
+        staff
+            .voices
+            .iter()
+            .position(|v| starts_in(s, v))
+            .unwrap_or(0)
+    };
+    staff
+        .slurs
+        .iter()
+        .filter(|s| owner(s) == n)
+        .copied()
+        .collect()
 }
 
 /// Invariant 20 (contract 0.12, D1): tuplets are in order, do not overlap, and each lies in one bar.
@@ -2909,6 +2947,105 @@ mod tests {
         assert!(!ok(&[(id(1), id(2))]));
         assert!(!ok(&[(id(0), 999)]));
         assert!(!ok(&[(id(0), id(2)), (id(2), id(3))]));
+    }
+
+    /// One bar of 4/4 with a second voice of these events.
+    fn two_voices(upper: Vec<EventKind>, lower: Vec<EventKind>) -> Piece {
+        let mut piece = one_bar(upper);
+        let mut voice = one_bar(lower)
+            .parts
+            .remove(0)
+            .staves
+            .remove(0)
+            .voices
+            .remove(0);
+        for e in &mut voice.events {
+            e.id += 100;
+        }
+        piece.parts[0].staves[0].voices.push(voice);
+        piece
+    }
+
+    fn hidden(length: Ratio<i64>, written: Option<Duration>) -> EventKind {
+        EventKind::Rest {
+            length,
+            written,
+            style: RestStyle::Hidden,
+            marks: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn invariants_1_and_3_a_staff_has_one_or_two_voices_and_each_fills_its_bars() {
+        let four = || (0..4).map(|_| quarter_rest()).collect::<Vec<_>>();
+        assert!(two_voices(four(), four()).validate().is_ok());
+        assert!(two_voices(four(), four()[..3].to_vec()).validate().is_err());
+        let mut third = two_voices(four(), four());
+        third.parts[0].staves[0].voices.push(Voice {
+            events: Vec::new(),
+            tuplets: Vec::new(),
+        });
+        assert!(third.validate().is_err());
+        third.parts[0].staves[0].voices.clear();
+        assert!(third.validate().is_err());
+    }
+
+    #[test]
+    fn invariant_21_a_hidden_rest_needs_another_voice() {
+        let whole = Ratio::from_integer(1);
+        let bar = || vec![full_bar(whole)];
+        assert!(
+            two_voices(vec![hidden(whole, None)], bar())
+                .validate()
+                .is_ok()
+        );
+        let written = |length| vec![hidden(length, Some(Duration::new(1, 0)))];
+        assert!(two_voices(written(whole), bar()).validate().is_ok());
+        assert!(
+            two_voices(written(Ratio::new(1, 2)), bar())
+                .validate()
+                .is_err()
+        );
+        assert!(one_bar(vec![hidden(whole, None)]).validate().is_err());
+        assert!(one_bar(written(whole)).validate().is_err());
+        // Without a written length it is a whole bar, not a part of one.
+        let halves = vec![
+            hidden(Ratio::new(1, 2), None),
+            hidden(Ratio::new(1, 2), None),
+        ];
+        assert!(two_voices(halves, bar()).validate().is_err());
+    }
+
+    #[test]
+    fn invariant_18_slurs_belong_to_a_voice() {
+        let quarter = || EventKind::Note {
+            pitch: Pitch {
+                letter: Letter::C,
+                alter: 0,
+                octave: 4,
+            },
+            written: Duration::new(4, 0),
+            tied: Vec::new(),
+            tie_next: false,
+            ornament: None,
+            finger: None,
+            marks: Vec::new(),
+        };
+        let four = || (0..4).map(|_| quarter()).collect::<Vec<_>>();
+        let piece = two_voices(four(), four());
+        let id = |v: usize, i: usize| piece.parts[0].staves[0].voices[v].events[i].id;
+        let ok = |slurs: &[(u32, u32)]| {
+            let mut piece = piece.clone();
+            piece.parts[0].staves[0].slurs = slurs
+                .iter()
+                .map(|&(first, last)| Slur { first, last })
+                .collect();
+            piece.validate().is_ok()
+        };
+        // At the same time, one in each voice; but not from one voice to the other.
+        assert!(ok(&[(id(0, 0), id(0, 2)), (id(1, 1), id(1, 3))]));
+        assert!(!ok(&[(id(0, 0), id(1, 2))]));
+        assert!(!ok(&[(id(1, 0), id(1, 2)), (id(1, 1), id(1, 3))]));
     }
 
     #[test]

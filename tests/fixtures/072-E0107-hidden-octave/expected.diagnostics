@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0107",
+    "severity": "error",
+    "line": 2,
+    "column": 11,
+    "message": "a rest has no octave",
+    "help": "write `_/4`"
+  }
+]

@@ -3,7 +3,7 @@
 // rectangle drawn round several. The compiler's timeline joins the two: it says which words
 // make the notes that start at a time in a staff.
 import { clearView, scrollToLine } from "./follow.mjs";
-import { drawOver, printedNotes } from "./spotlight.mjs";
+import { drawOver, printedNotes, sameVoice } from "./spotlight.mjs";
 
 const SVG = "http://www.w3.org/2000/svg";
 const EPS = 1e-4; // quarter notes; Verovio rounds its times
@@ -169,10 +169,10 @@ export class Link {
 
   /** The printed notes with the words that made them. */
   #notes() {
-    this.#printed ??= printedNotes(this.#toolkit, this.#timeline).map(({ id, start, staff, grace }) => ({
+    this.#printed ??= printedNotes(this.#toolkit, this.#timeline).map(({ id, start, staff, voice, grace }) => ({
       id,
       word: this.#timeline.notes.findIndex(
-        (n) => n.staff === staff && n.grace === grace && n.start - EPS <= start && start < n.end - EPS,
+        (n) => sameVoice(n, { staff, voice }) && n.grace === grace && n.start - EPS <= start && start < n.end - EPS,
       ),
     }));
     return this.#printed;

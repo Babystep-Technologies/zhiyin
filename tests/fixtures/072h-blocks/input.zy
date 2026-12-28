@@ -1,0 +1,11 @@
+block 1 {
+  melody.1: (E5/2 G
+  melody.2: C5/1
+}
+block 2..3 {
+  melody: A5/2) G | F/1
+}
+block 4 {
+  melody.1: triplet { E5/8 F G } E/4 r/2
+  melody.2: _/4 C5/8 D B4/2
+}

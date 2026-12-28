@@ -8,15 +8,17 @@
 //! letter in another octave after it was altered in the bar.
 
 mod beams;
+mod voices;
 
 use beams::{Beams, beam_bars, beam_group, mark_tuplets};
 use num_integer::Integer;
-use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
+use std::collections::{BTreeSet, HashSet, VecDeque};
 use std::fmt::Write;
+use voices::{print_signs, share_staff};
 use zy_ir::{
-    ChordName, Clef, Duration, Event, EventKind, Finger, Hairpin, HairpinKind, Letter, Mark, Mode,
-    Part, Piece, Pitch, PitchClass, Place, RestStyle, Sign, Slur, Staff, TempoKind, TempoMark,
-    Time, midi_channel,
+    ChordName, Clef, Duration, Event, EventKind, Finger, Hairpin, HairpinKind, Mark, Mode,
+    Ornament, Part, Piece, Pitch, PitchClass, Place, RestStyle, Sign, Slur, Staff, TempoKind,
+    TempoMark, Time, midi_channel,
 };
 
 /// Lowers a piece to a MusicXML 4.0 document.
@@ -65,24 +67,27 @@ pub fn write(piece: &Piece) -> String {
         let staff = &part.staves[0];
         let multi = part.staves.len() > 1;
         let _ = writeln!(out, "  <part id=\"{}\">", escape(&part.id));
-        let all_slots: Vec<Vec<Placed>> = part
+        // By staff, then by voice.
+        let all_slots: Vec<Vec<Vec<Placed>>> = part
             .staves
             .iter()
-            .zip(1..)
-            .map(|(s, number)| {
-                let voice = &s.voices[0];
-                let mut placed = slots(&voice.events, &s.slurs, number);
-                beam_bars(&s.bars, &voice.tuplets, &mut placed);
-                mark_tuplets(&voice.tuplets, &mut placed);
-                placed
+            .enumerate()
+            .map(|(si, s)| {
+                let voices = s.voices.iter().enumerate().map(|(vi, voice)| {
+                    let mut placed = slots(&voice.events, &s.slurs, voice_number(part, si, vi));
+                    beam_bars(&s.bars, &voice.tuplets, &mut placed);
+                    mark_tuplets(&voice.tuplets, &mut placed);
+                    placed
+                });
+                let mut voices = voices.collect::<Vec<_>>();
+                share_staff(&mut voices);
+                print_signs(s, &mut voices);
+                voices
             })
             .collect();
         // Each staff's dynamics and hairpins still to print, first ones last.
         let (mut directions, joined) = printed_directions(part, divisions);
         let mut prev_time_sig = None;
-        // Letters and octaves that ended the previous bar altered away from their
-        // key, which earns a courtesy sign in the next bar (C1), for each staff.
-        let mut ended: Vec<HashSet<(Letter, i8)>> = vec![HashSet::new(); part.staves.len()];
         for bar in &staff.bars {
             let _ = writeln!(out, "    <measure number=\"{}\">", bar.number);
             // The key in force: the last span that starts at or before this bar.
@@ -150,36 +155,37 @@ pub fn write(piece: &Piece) -> String {
             if bar.number == 1 {
                 let _ = writeln!(out, "      <sound tempo=\"{}\"/>", decimal(piece.tempo));
             }
-            for (si, staff) in part.staves.iter().enumerate() {
-                if si > 0 {
+            // What each voice has in this bar. One that is hidden all bar is not written, unless it
+            // carries the staff's dynamics or nothing else is there.
+            let end = bar.start + bar.length;
+            let mut written: Vec<(usize, usize)> = Vec::new();
+            for (si, voices) in all_slots.iter().enumerate() {
+                let shows = |(vi, slots): (usize, &Vec<Placed>)| {
+                    let mut here = slots.iter().filter(|s| s.at >= bar.start && s.at < end);
+                    let carries = || directions[si].iter().any(|d| d.0 >= bar.start && d.0 < end);
+                    (here.any(|s| !s.is_hidden()) || vi == 0 && carries()).then_some((si, vi))
+                };
+                let before = written.len();
+                written.extend(voices.iter().enumerate().filter_map(shows));
+                if written.len() == before {
+                    written.push((si, 0));
+                }
+            }
+            for (nth, &(si, vi)) in written.iter().enumerate() {
+                if nth > 0 {
                     let _ = writeln!(
                         out,
                         "      <backup><duration>{}</duration></backup>",
                         ticks(bar.length, divisions)
                     );
                 }
-                let slots = &all_slots[si];
-                let ended_altered = &ended[si];
-                let key = staff
-                    .keys
-                    .iter()
-                    .rfind(|k| k.from_bar <= bar.number)
-                    .and_then(|k| k.key);
-                let voice_no = si + 1;
-                // Finger numbers go above the right hand and below the left (0.8, D8).
-                let side = if si > 0 { Place::Below } else { Place::Above };
+                let slots = &all_slots[si][vi];
+                let voice_no = voice_number(part, si, vi);
                 let staff_tag = if multi {
                     format!("        <staff>{}</staff>\n", si + 1)
                 } else {
                     String::new()
                 };
-                let end = bar.start + bar.length;
-                // Alteration in force per letter and octave; the barline resets it (A4).
-                // A plain letter starts with the key's alteration (A1).
-                let mut in_force: HashMap<(Letter, i8), i8> = HashMap::new();
-                // Tied-over notes that sound away from the key: they count as altered at the
-                // barline, so the next bar's first plain note of that letter gets a reminder.
-                let mut carried: HashSet<(Letter, i8)> = HashSet::new();
                 let in_bar = || slots.iter().filter(|e| e.at >= bar.start && e.at < end);
                 for slot in in_bar() {
                     // Before the grace notes, which are at their main note's time.
@@ -215,19 +221,18 @@ pub fn write(piece: &Piece) -> String {
                             ..marks
                         };
                         let in_time = time_modification(written);
-                        if marks.sfz && !joined[si].contains(&slot.at) {
+                        if marks.sfz && !joined[si].contains(&(vi, slot.at)) {
                             let staff = if multi {
                                 format!("<staff>{}</staff>", si + 1)
                             } else {
                                 String::new()
                             };
-                            let place = match sfz_place(part, slot.at) {
-                                Some((_, place)) => place,
-                                None => "below",
-                            };
+                            let mut places = sfz_places(part, slot.at).into_iter();
+                            let place = places.find(|p| p.0 == si).map_or("below", |p| p.1);
+                            let voice = sfz_voice(part, si, slot.at);
                             let _ = writeln!(
                                 out,
-                                "      <direction placement=\"{place}\"><direction-type><dynamics><sfz/></dynamics></direction-type>{staff}</direction>"
+                                "      <direction placement=\"{place}\"><direction-type><dynamics><sfz/></dynamics></direction-type>{voice}{staff}</direction>"
                             );
                         }
                         out.push_str("      <note>\n");
@@ -256,29 +261,19 @@ pub fn write(piece: &Piece) -> String {
                         for _ in 0..written.dots {
                             out.push_str("        <dot/>\n");
                         }
-                        let at = (pitch.letter, pitch.octave);
-                        let from_key = key.map_or(0, |k| k.alter_for(pitch.letter));
-                        if tie_stop {
-                            // The tie carries the sign: this piece prints none and changes
-                            // nothing about the signs in force (A4).
-                            if pitch.alter != key.map_or(0, |k| k.alter_for(pitch.letter)) {
-                                carried.insert(at);
-                            }
-                            out.push_str(&in_time);
-                            out.push_str(&staff_tag);
-                            write_beams(&mut out, &slot.beams);
-                            write_notations(
-                                &mut out, tie_start, tie_stop, ornament, finger, side, marks,
-                            );
-                            out.push_str("      </note>\n");
-                            continue;
-                        }
-                        out.push_str(&accidental(pitch, from_key, &mut in_force, ended_altered));
+                        out.push_str(&slot.sign);
                         out.push_str(&in_time);
+                        write_stem(&mut out, slot.stem, written);
                         out.push_str(&staff_tag);
                         write_beams(&mut out, &slot.beams);
                         write_notations(
-                            &mut out, tie_start, tie_stop, ornament, finger, side, marks,
+                            &mut out,
+                            (tie_start, tie_stop),
+                            ornament.map(|o| (o, slot.small)),
+                            finger,
+                            slot.side(si),
+                            slot.stem,
+                            marks,
                         );
                         out.push_str("      </note>\n");
                     } else if let Slot::Grace {
@@ -307,17 +302,17 @@ pub fn write(piece: &Piece) -> String {
                         for _ in 0..written.dots {
                             out.push_str("        <dot/>\n");
                         }
-                        let from_key = key.map_or(0, |k| k.alter_for(pitch.letter));
-                        out.push_str(&accidental(pitch, from_key, &mut in_force, ended_altered));
+                        out.push_str(&slot.sign);
+                        write_stem(&mut out, slot.stem, written);
                         out.push_str(&staff_tag);
                         write_beams(&mut out, &slot.beams);
                         write_notations(
                             &mut out,
-                            false,
-                            false,
+                            (false, false),
                             None,
                             finger,
-                            side,
+                            slot.side(si),
+                            slot.stem,
                             Printed::default(),
                         );
                         out.push_str("      </note>\n");
@@ -325,14 +320,17 @@ pub fn write(piece: &Piece) -> String {
                         length,
                         style,
                         written,
-                        fermata,
+                        fermata: has_fermata,
                     } = slot.what
                     {
                         // Silence: no pitch, and no accidental state to update (L7).
-                        out.push_str("      <note>\n");
+                        out.push_str(match style {
+                            RestStyle::Hidden => "      <note print-object=\"no\">\n",
+                            _ => "      <note>\n",
+                        });
                         out.push_str(match style {
                             RestStyle::FullBar => "        <rest measure=\"yes\"/>\n",
-                            RestStyle::Normal => "        <rest/>\n",
+                            _ => "        <rest/>\n",
                         });
                         let _ = writeln!(
                             out,
@@ -349,8 +347,8 @@ pub fn write(piece: &Piece) -> String {
                         }
                         out.push_str(&staff_tag);
                         let mut notations = slot.tuplet.xml();
-                        if fermata {
-                            notations.push_str("<fermata/>");
+                        if has_fermata {
+                            notations.push_str(fermata(slot.stem));
                         }
                         if !notations.is_empty() {
                             let _ = writeln!(out, "        <notations>{notations}</notations>");
@@ -366,12 +364,6 @@ pub fn write(piece: &Piece) -> String {
                 }) {
                     out.push_str(&direction);
                 }
-                ended[si] = in_force
-                    .iter()
-                    .filter(|&(&(l, _), &a)| a != key.map_or(0, |k| k.alter_for(l)))
-                    .map(|(&at, _)| at)
-                    .chain(carried)
-                    .collect();
             }
             // The piece ends with a thin and a thick line, on every part (contract 0.11, D2).
             if staff.bars.last().is_some_and(|b| b.number == bar.number) {
@@ -385,30 +377,9 @@ pub fn write(piece: &Piece) -> String {
     out
 }
 
-/// The `<accidental>` line a note or grace note prints, if any, and the alteration it leaves in
-/// force for its letter and octave: required where the pitch differs from what a plain letter
-/// gives here (P1), a reminder in parentheses where K5 asks for one.
-fn accidental(
-    pitch: Pitch,
-    from_key: i8,
-    in_force: &mut HashMap<(Letter, i8), i8>,
-    ended_altered: &HashSet<(Letter, i8)>,
-) -> String {
-    let at = (pitch.letter, pitch.octave);
-    let first_here = !in_force.contains_key(&at);
-    // C2: an earlier note of this letter, in another octave, was altered.
-    let other_octave_altered = in_force
-        .iter()
-        .any(|(&(l, o), &a)| l == pitch.letter && o != pitch.octave && a != from_key);
-    let current = in_force.insert(at, pitch.alter);
-    let sign = accidental_name(pitch.alter);
-    if current.unwrap_or(from_key) != pitch.alter {
-        format!("        <accidental>{sign}</accidental>\n")
-    } else if first_here && (ended_altered.contains(&at) || other_octave_altered) {
-        format!("        <accidental parentheses=\"yes\">{sign}</accidental>\n")
-    } else {
-        String::new()
-    }
+/// The number of a voice in the file: every staff's first voice, then their second ones.
+fn voice_number(part: &Part, staff: usize, voice: usize) -> usize {
+    voice * part.staves.len() + staff + 1
 }
 
 /// A chord name as MusicXML (contract 0.6, D12): the root, the kind with the text the score
@@ -462,6 +433,63 @@ struct Placed {
     /// What each of its beams does; nothing for a note alone, a rest or a chord's later notes.
     beams: Beams,
     tuplet: TupletSign,
+    /// The `<accidental>` it prints, ready to write.
+    sign: String,
+    /// The small signs of its ornament.
+    small: SmallSigns,
+    /// The side its stem is on, where two voices share the staff.
+    stem: Option<Stem>,
+}
+
+/// The alterations of the notes above and below an ornament that the page would not say without a sign
+/// of their own: another voice has changed that line of the staff (contract 0.12, D3).
+type SmallSigns = [Option<i8>; 2];
+
+/// A stem's direction, and the side on which everything of that voice is drawn (contract 0.12, D3).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Stem {
+    Up,
+    Down,
+}
+
+impl Stem {
+    fn as_str(self) -> &'static str {
+        match self {
+            Stem::Up => "up",
+            Stem::Down => "down",
+        }
+    }
+}
+
+impl Placed {
+    fn new(at: Time, what: Slot) -> Placed {
+        Placed {
+            at,
+            what,
+            harmony: None,
+            beams: Beams::default(),
+            tuplet: TupletSign::default(),
+            sign: String::new(),
+            small: SmallSigns::default(),
+            stem: None,
+        }
+    }
+
+    fn is_hidden(&self) -> bool {
+        let hidden = RestStyle::Hidden;
+        matches!(self.what, Slot::Rest { style, .. } if style == hidden)
+    }
+
+    /// Where its finger number goes, and its sign and fermata when it shares the staff: above the
+    /// right hand and below the left (0.8, D8), but outside the two voices of one staff.
+    fn side(&self, staff: usize) -> Place {
+        match self.stem {
+            Some(Stem::Up) => Place::Above,
+            Some(Stem::Down) => Place::Below,
+            None if staff > 0 => Place::Below,
+            None => Place::Above,
+        }
+    }
 }
 
 /// Whether a tuplet starts or ends at a written note or rest, and whether it prints a bracket too
@@ -517,7 +545,7 @@ enum Slot {
         tie_stop: bool,
         /// A later note of a chord: it starts with `<chord/>`.
         chord: bool,
-        ornament: Option<Sign>,
+        ornament: Option<Ornament>,
         finger: Option<Finger>,
         marks: Printed,
     },
@@ -687,7 +715,7 @@ fn closing_offset(part: &Part) -> Option<Time> {
 /// hairpin.
 fn arrival_offset(staff: &Staff, h: &Hairpin) -> Option<Time> {
     h.arrives?;
-    let mut events = staff.voices.iter().flat_map(|v| &v.events);
+    let mut events = staff.voices.first()?.events.iter();
     let last = events.rfind(|e| e.at.time < h.to && e.kind.as_grace().is_none())?;
     let length = match last.kind.as_note_pieces() {
         Some((_, pieces)) => pieces[pieces.len() - 1].value(),
@@ -697,37 +725,76 @@ fn arrival_offset(staff: &Staff, h: &Hairpin) -> Option<Time> {
     Some(earlier.min((h.to - h.from) * 3 / 4))
 }
 
-/// The staff and the side of the `sfz` printed at `at`, placed as a dynamic is (contract 0.11, Q14):
-/// one for both hands between the staves, the right hand's own above its staff, the left hand's below.
-fn sfz_place(part: &Part, at: Time) -> Option<(usize, &'static str)> {
-    let has = |staff: &Staff| {
-        let mut events = staff.voices.iter().flat_map(|v| &v.events);
-        events.any(|e| e.at.time == at && e.kind.marks().contains(&Mark::Sforzando))
-    };
-    let first = part.staves.iter().position(has)?;
-    let both = part.staves[first + 1..].iter().any(has);
-    let above = first == 0 && !both && part.staves.len() > 1;
-    Some((first, if above { "above" } else { "below" }))
+/// Of the voices of a staff with a note at `at`, those whose note is `!sfz`, and those whose is not.
+fn sfz_voices(staff: &Staff, at: Time) -> (Vec<usize>, Vec<usize>) {
+    let mut found: Vec<(usize, &Event)> = Vec::new();
+    for (n, voice) in staff.voices.iter().enumerate() {
+        let is_note = |e: &&Event| e.kind.as_grace().is_none() && e.kind.as_rest().is_none();
+        let mut here = voice.events.iter().filter(|e| e.at.time == at);
+        found.extend(here.find(is_note).map(|e| (n, e)));
+    }
+    let (with, without): (Vec<_>, Vec<_>) = found
+        .into_iter()
+        .partition(|(_, e)| e.kind.marks().contains(&Mark::Sforzando));
+    let numbers = |found: Vec<(usize, &Event)>| found.into_iter().map(|(n, _)| n).collect();
+    (numbers(with), numbers(without))
 }
+
+/// The staves and the sides of the `sfz` printed at `at`, placed as a dynamic is (contract 0.11, Q14):
+/// one for both hands between the staves, the right hand's own above its staff, the left hand's below.
+fn sfz_places(part: &Part, at: Time) -> Vec<(usize, &'static str)> {
+    let voices: Vec<_> = part.staves.iter().map(|s| sfz_voices(s, at)).collect();
+    let has: Vec<usize> = (0..voices.len())
+        .filter(|&i| !voices[i].0.is_empty())
+        .collect();
+    // One for both hands is for every note there.
+    if has.len() > 1 && voices.iter().all(|(_, without)| without.is_empty()) {
+        return vec![(0, "below")];
+    }
+    let above = |si: usize| si == 0 && part.staves.len() > 1;
+    let places = has
+        .into_iter()
+        .map(|si| (si, if above(si) { "above" } else { "below" }));
+    places.collect()
+}
+
+/// The `<voice>` of an `sfz` that is for one of the two voices only, while the other has a note too.
+fn sfz_voice(part: &Part, staff: usize, at: Time) -> String {
+    match sfz_voices(&part.staves[staff], at) {
+        (with, without) if !with.is_empty() && !without.is_empty() => {
+            format!("<voice>{}</voice>", voice_number(part, staff, with[0]))
+        }
+        _ => String::new(),
+    }
+}
+
+/// Places in the voices of one staff.
+type VoicePlaces = HashSet<(usize, Time)>;
 
 /// Every dynamic and hairpin of a part, for the staff it is written on, latest first (contract 0.9,
 /// D14). One for both hands prints between the staves, once if both hands have the same; one
 /// hand's own prints above the right hand's staff or below the left's. A dynamic that stands where
-/// an `sfz` goes is written with it, side by side (Q17). Second, for each staff, the places where its
-/// notes print no `sfz` of their own: it is with a dynamic, or with the other hand's (0.11, Q14).
-fn printed_directions(part: &Part, divisions: i64) -> (Vec<Vec<Direction>>, Vec<HashSet<Time>>) {
+/// an `sfz` goes is written with it, side by side (Q17). Second, for each staff, the voices and places
+/// where a note prints no `sfz` of its own: it is with a dynamic, with the other hand's (0.11, Q14), or
+/// with the other voice's.
+fn printed_directions(part: &Part, divisions: i64) -> (Vec<Vec<Direction>>, Vec<VoicePlaces>) {
     let multi = part.staves.len() > 1;
     let end = part.staves[0].bars.last().map(|b| b.start + b.length);
     let earlier = closing_offset(part);
     let mut out: Vec<Vec<Direction>> = vec![Vec::new(); part.staves.len()];
     let mut joined = vec![HashSet::new(); part.staves.len()];
-    for si in 1..part.staves.len() {
-        let times = part.staves[si].voices.iter().flat_map(|v| &v.events);
-        let shared = times
-            .filter(|e| e.kind.marks().contains(&Mark::Sforzando))
-            .map(|e| e.at.time)
-            .filter(|at| sfz_place(part, *at) == Some((0, "below")));
-        joined[si].extend(shared);
+    for (si, staff) in part.staves.iter().enumerate() {
+        for (vi, voice) in staff.voices.iter().enumerate() {
+            for e in &voice.events {
+                let at = e.at.time;
+                let first = || sfz_voices(staff, at).0.first() == Some(&vi);
+                if e.kind.marks().contains(&Mark::Sforzando)
+                    && !(first() && sfz_places(part, at).iter().any(|p| p.0 == si))
+                {
+                    joined[si].insert((vi, at));
+                }
+            }
+        }
     }
     for (si, staff) in part.staves.iter().enumerate() {
         // `twin`: the other hand has the very same. `own`: it is for this hand alone.
@@ -766,9 +833,10 @@ fn printed_directions(part: &Part, divisions: i64) -> (Vec<Vec<Direction>>, Vec<
             } else {
                 "below"
             };
-            let with_sfz = sfz_place(part, d.at) == Some((on, place));
+            let with_sfz = sfz_places(part, d.at).contains(&(on, place));
             let word = if with_sfz {
-                format!("<dynamics><{}/><sfz/></dynamics>", d.level.as_str())
+                let level = d.level.as_str();
+                format!("<dynamics><{level}/><sfz/></dynamics>")
             } else {
                 format!("<dynamics><{}/></dynamics>", d.level.as_str())
             };
@@ -776,7 +844,9 @@ fn printed_directions(part: &Part, divisions: i64) -> (Vec<Vec<Direction>>, Vec<
                 continue;
             };
             if with_sfz {
-                joined[on].insert(d.at);
+                let voice = sfz_voice(part, on, d.at);
+                let xml = xml.replace("</direction-type>", &format!("</direction-type>{voice}"));
+                joined[on].extend((0..part.staves[on].voices.len()).map(|vi| (vi, d.at)));
                 out[on].push((d.at, Order::WithSfz, xml));
             } else {
                 printed.push((d.at, Order::Dynamic, xml));
@@ -888,16 +958,16 @@ fn slots(events: &[Event], slurs: &[Slur], slur_no: usize) -> Vec<Placed> {
     let mut tied_in: Vec<Pitch> = Vec::new();
     for event in events {
         let mut tied_out: Vec<Pitch> = Vec::new();
-        let ornament = event.kind.as_ornament().map(|(o, _)| o.sign);
+        let ornament = event.kind.as_ornament().map(|(o, _)| o);
         let finger = event.kind.as_finger();
         if let Some((pitch, pieces)) = event.kind.as_note_pieces() {
             let tie_next = matches!(event.kind, EventKind::Note { tie_next: true, .. });
             let mut at = event.at.time;
             let last = pieces.len() - 1;
             for (i, written) in pieces.into_iter().enumerate() {
-                out.push(Placed {
+                out.push(Placed::new(
                     at,
-                    what: Slot::Note {
+                    Slot::Note {
                         pitch,
                         written,
                         tie_start: i < last || tie_next,
@@ -908,10 +978,7 @@ fn slots(events: &[Event], slurs: &[Slur], slur_no: usize) -> Vec<Placed> {
                         finger: finger.filter(|_| i == 0),
                         marks: marks_on(event, i == 0, i == last),
                     },
-                    harmony: None,
-                    beams: Beams::default(),
-                    tuplet: TupletSign::default(),
-                });
+                ));
                 at += written.value();
             }
             if tie_next {
@@ -925,22 +992,21 @@ fn slots(events: &[Event], slurs: &[Slur], slur_no: usize) -> Vec<Placed> {
                 _ => None,
             };
             for (i, n) in notes.iter().enumerate() {
+                let harmony = harmony.clone().filter(|_| i == 0);
+                let note = Slot::Note {
+                    pitch: n.pitch,
+                    written,
+                    tie_start: n.tie_next,
+                    tie_stop: tied_in.contains(&n.pitch),
+                    chord: i > 0,
+                    ornament: ornament.filter(|_| i + 1 == notes.len()),
+                    finger: n.finger,
+                    // Once for the chord, at its first note.
+                    marks: marks_on(event, i == 0, i == 0),
+                };
                 out.push(Placed {
-                    at: event.at.time,
-                    what: Slot::Note {
-                        pitch: n.pitch,
-                        written,
-                        tie_start: n.tie_next,
-                        tie_stop: tied_in.contains(&n.pitch),
-                        chord: i > 0,
-                        ornament: ornament.filter(|_| i + 1 == notes.len()),
-                        finger: n.finger,
-                        // Once for the chord, at its first note.
-                        marks: marks_on(event, i == 0, i == 0),
-                    },
-                    harmony: if i == 0 { harmony.clone() } else { None },
-                    beams: Beams::default(),
-                    tuplet: TupletSign::default(),
+                    harmony,
+                    ..Placed::new(event.at.time, note)
                 });
                 if n.tie_next {
                     tied_out.push(n.pitch);
@@ -948,31 +1014,27 @@ fn slots(events: &[Event], slurs: &[Slur], slur_no: usize) -> Vec<Placed> {
             }
         } else if let Some((pitch, written, _)) = event.kind.as_grace() {
             // Slash and beams are decided per group, in `group_graces`.
-            out.push(Placed {
-                at: event.at.time,
-                what: Slot::Grace {
+            let slash = false;
+            out.push(Placed::new(
+                event.at.time,
+                Slot::Grace {
                     pitch,
                     written,
-                    slash: false,
+                    slash,
                     finger,
                 },
-                harmony: None,
-                beams: Beams::default(),
-                tuplet: TupletSign::default(),
-            });
+            ));
         } else if let Some((length, style, written)) = event.kind.as_rest() {
-            out.push(Placed {
-                at: event.at.time,
-                what: Slot::Rest {
+            let fermata = event.kind.marks().contains(&Mark::Fermata);
+            out.push(Placed::new(
+                event.at.time,
+                Slot::Rest {
                     length,
                     style,
                     written,
-                    fermata: event.kind.marks().contains(&Mark::Fermata),
+                    fermata,
                 },
-                harmony: None,
-                beams: Beams::default(),
-                tuplet: TupletSign::default(),
-            });
+            ));
         }
         tied_in = tied_out;
     }
@@ -1022,18 +1084,34 @@ fn write_beams(out: &mut String, beams: &Beams) {
     }
 }
 
+/// The `<stem>` of a note where two voices share the staff; a whole note has none.
+fn write_stem(out: &mut String, stem: Option<Stem>, written: Duration) {
+    if let Some(stem) = stem.filter(|_| written.base > 1) {
+        let _ = writeln!(out, "        <stem>{}</stem>", stem.as_str());
+    }
+}
+
+/// A fermata; the lower of two voices has it upside down, below.
+fn fermata(stem: Option<Stem>) -> &'static str {
+    match stem {
+        Some(Stem::Down) => "<fermata type=\"inverted\"/>",
+        _ => "<fermata/>",
+    }
+}
+
 /// The `<notations>` of a note that starts or ends a tie or has an ornament or a finger number,
 /// which prints on `side` unless it says otherwise. MusicXML's `<mordent>` is the sign with the
 /// vertical line, which goes to the note below.
 fn write_notations(
     out: &mut String,
-    tie_start: bool,
-    tie_stop: bool,
-    ornament: Option<Sign>,
+    (tie_start, tie_stop): (bool, bool),
+    ornament: Option<(Ornament, SmallSigns)>,
     finger: Option<Finger>,
     side: Place,
+    stem: Option<Stem>,
     marks: Printed,
 ) {
+    let lower = stem == Some(Stem::Down);
     let articulations = marks.articulations();
     let slurred = marks.slur_start || marks.slur_end;
     let decorated =
@@ -1054,17 +1132,25 @@ fn write_notations(
             let _ = write!(out, "<slur type=\"start\" number=\"{}\"/>", marks.slur_no);
         }
         out.push_str(&tuplet);
-        if let Some(sign) = ornament {
-            let element = match sign {
+        if let Some((ornament, small)) = ornament {
+            let element = match ornament.sign {
                 Sign::Trill => "trill-mark",
                 Sign::Mordent => "mordent",
                 Sign::Prall => "inverted-mordent",
                 Sign::Turn => "turn",
             };
-            let _ = write!(
-                out,
-                "<ornaments><{element} placement=\"above\"/></ornaments>"
-            );
+            // The lower of two voices has its signs below it, out of the way of the upper one.
+            let place = if lower { "below" } else { "above" };
+            let _ = write!(out, "<ornaments><{element} placement=\"{place}\"/>");
+            for (alter, side) in small.iter().zip(["above", "below"]) {
+                if let Some(sign) = alter.map(accidental_name) {
+                    let _ = write!(
+                        out,
+                        "<accidental-mark placement=\"{side}\">{sign}</accidental-mark>"
+                    );
+                }
+            }
+            out.push_str("</ornaments>");
         }
         if let Some(f) = finger {
             let place = match f.place.unwrap_or(side) {
@@ -1081,7 +1167,7 @@ fn write_notations(
         }
         out.push_str(&articulations);
         if marks.fermata {
-            out.push_str("<fermata/>");
+            out.push_str(fermata(stem));
         }
         out.push_str("</notations>\n");
     }

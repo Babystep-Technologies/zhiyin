@@ -6,14 +6,17 @@ import { quartersAt } from "./transport.mjs";
 const SVG = "http://www.w3.org/2000/svg";
 const EPS = 1e-4; // quarter notes; Verovio rounds its times
 
-/** The notes sounding at `now`. A grace note takes its time from the notes beside it. */
+/** Whether two notes, of the text or the score, are in one voice of one staff. */
+export const sameVoice = (a, b) => a.staff === b.staff && a.voice === b.voice;
+
+/** The notes sounding at `now`. A grace note takes its time from the notes beside it in its voice. */
 function soundingAt(notes, now) {
   const active = notes.filter((n) => n.start <= now && now < n.end);
-  const graced = new Set(active.filter((n) => n.grace).map((n) => n.staff));
-  return active.filter((n) => n.grace || !graced.has(n.staff));
+  const graces = active.filter((n) => n.grace);
+  return active.filter((n) => n.grace || !graces.some((g) => sameVoice(g, n)));
 }
 
-/** The printed notes in time order: { id, start, end, staff, grace }, in quarter notes. */
+/** The printed notes in time order: { id, start, end, staff, voice, grace }, in quarter notes. */
 export function printedNotes(toolkit, timeline) {
   const notes = new Map();
   for (const { qstamp, on = [], off = [] } of toolkit.renderToTimemap()) {
@@ -23,17 +26,24 @@ export function printedNotes(toolkit, timeline) {
       if (!staff) continue;
       const staves = [...staff.parentNode.children].filter((g) => g.classList.contains("staff"));
       const grace = Boolean(toolkit.getElementAttr(id).grace);
-      notes.set(id, { id, start: qstamp, end: Infinity, staff: staves.indexOf(staff), grace });
+      const layer = document.getElementById(id).closest("g.layer");
+      notes.set(id, { id, start: qstamp, end: Infinity, staff: staves.indexOf(staff), layer, grace });
     }
+  }
+  const voices = new Map();
+  for (const note of notes.values()) {
+    if (!voices.has(note.layer)) voices.set(note.layer, voiceOf(note, [...notes.values()], timeline));
+    note.voice = voices.get(note.layer);
   }
   // Verovio gives grace notes rough times of its own, on the beat or a little before it, and may
   // start the note after them late. Both take the compiler's times instead.
   const printed = [...notes.values()];
-  for (const staff of new Set(timeline.notes.filter((n) => n.grace).map((n) => n.staff))) {
-    const words = timeline.notes.filter((n) => n.staff === staff);
+  const graces = timeline.notes.filter((n) => n.grace);
+  for (const one of graces.filter((n, i) => graces.findIndex((g) => sameVoice(g, n)) === i)) {
+    const words = timeline.notes.filter((n) => sameVoice(n, one));
     let at = -1; // the last grace note's word
     let end = null; // when Verovio ends the grace notes just passed
-    for (const note of printed.filter((n) => n.staff === staff)) {
+    for (const note of printed.filter((n) => sameVoice(n, one))) {
       if (note.grace) {
         end = note.end;
         at = words.findIndex((n, i) => i > at && n.grace);
@@ -46,6 +56,16 @@ export function printedNotes(toolkit, timeline) {
     }
   }
   return printed;
+}
+
+/** Which voice a layer of a bar is: by its place, or where a voice is not printed in the bar, by what
+ * the text has there. */
+function voiceOf({ layer, staff }, notes, timeline) {
+  const layers = [...layer.parentNode.children].filter((g) => g.classList.contains("layer"));
+  if (layers.length > 1) return layers.indexOf(layer);
+  const note = notes.find((n) => n.layer === layer && !n.grace);
+  const there = (n) => n.staff === staff && !n.grace && n.start - EPS <= note.start && note.start < n.end - EPS;
+  return (note && timeline.notes.find(there)?.voice) ?? 0;
 }
 
 /** Fills `layer`, which lies over the editor, with the text and a <mark> round each word. */
@@ -152,7 +172,7 @@ export class Spotlight {
   #printedNotes() {
     const printed = printedNotes(this.#toolkit, this.#timeline);
     if (this.#sounding === this.#timeline.notes) return printed;
-    const within = (n) => (w) => w.staff === n.staff && w.start <= n.start + EPS && n.start + EPS < w.end;
+    const within = (n) => (w) => sameVoice(w, n) && w.start <= n.start + EPS && n.start + EPS < w.end;
     return printed.filter((n) => this.#sounding.some(within(n)));
   }
 

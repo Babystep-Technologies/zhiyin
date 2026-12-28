@@ -1,0 +1,14 @@
+# staff   bar  start  length  pitch
+melody    1    0      1      C5
+melody    1    0      1/2    E5
+melody    1    1/2    1/2    G5
+melody    2    1      7/16   A5
+melody    2    3/2    1/2    G5
+melody    3    2      1      F5
+melody    4    3      1/12   E5
+melody    4    37/12  1/12   F5
+melody    4    19/6   1/12   G5
+melody    4    13/4   1/8    C5
+melody    4    13/4   1/4    E5
+melody    4    27/8   1/8    D5
+melody    4    7/2    1/2    B4

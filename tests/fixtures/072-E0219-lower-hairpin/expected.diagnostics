@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0219",
+    "severity": "error",
+    "line": 2,
+    "column": 11,
+    "message": "dynamics are for both voices, so they go on `melody.1`",
+    "help": "a hidden rest can carry one there, such as `p _/4`"
+  }
+]

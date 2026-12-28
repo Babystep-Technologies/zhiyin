@@ -1,0 +1,11 @@
+# staff bar start pitch mark place
+melody 1 0 G5 staccato -
+melody 1 0 G5 slur-start -
+melody 1 1/4 A5 slur-end -
+melody 1 1/2 C6 sfz below
+melody 1 0 E5 finger=2 below
+melody 1 1/4 D5 slur-start -
+melody 1 1/2 C5 slur-end -
+melody 2 1 A5 finger=4 above
+melody 2 3/2 G5 fermata -
+melody 2 3/2 C5 fermata inverted

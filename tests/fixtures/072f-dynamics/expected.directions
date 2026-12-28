@@ -1,0 +1,5 @@
+# staff bar start mark place
+pno.rh 1 0 p above
+pno.rh 2 1 cresc above
+pno.rh 2 2 cresc-end above
+pno.rh 2 2 f above

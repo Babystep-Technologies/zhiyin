@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0310",
+    "severity": "error",
+    "line": 2,
+    "column": 1,
+    "message": "melody.1 already has a line in this block",
+    "help": "the upper voice is `melody.1:` and the lower one `melody.2:`"
+  }
+]

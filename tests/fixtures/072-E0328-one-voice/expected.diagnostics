@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0328",
+    "severity": "error",
+    "line": 1,
+    "column": 1,
+    "message": "`melody.1` needs a line for the other voice, `melody.2`",
+    "help": "write both, or `melody:` where there is one voice"
+  }
+]

@@ -137,8 +137,8 @@ MODE        = "major" | "minor" ;
 block       = "block" [ range ] "{" { NL } { staff_line } "}" ;
 range       = INT [ ".." INT ] ;                  (* block 1..8, or block 9 *)
 staff_line  = staff_ref ":" bar { "|" bar } [ "|" ] NL { NL } ;
-staff_ref   = NAME [ "." NAME ] ;                 (* pno.rh, or vln for a one-staff part *)
-bar         = { ( HAIRPIN | BEND | TUPLET | RUN ) "{" bar { "|" bar } "}" | [ TEMPO | "a-tempo" ] [ DYNAMIC ] ( [ grace ] ( NOTE | chord | NAME [ LENGTH ] { ORNAMENT | MARK } [ "~" ] ) | REST ) } ;                   (* REST: r, r/4, or R (a whole bar, alone in its bar); an empty bar is still a checker error (E0403). A "(" may stand before a NOTE, chord or NAME and a ")" after one: a slur may cross any of these, so it is not a rule of its own (0.9, R28). TEMPO and DYNAMIC may come in either order, and TEMPO may also stand before a REST (0.9, R29) *)
+staff_ref   = NAME [ "." NAME ] [ "." ( "1" | "2" ) ] ;   (* pno.rh, or vln for a one-staff part; pno.lh.1 and pno.lh.2 are its two voices (0.12, R37) *)
+bar         = { ( HAIRPIN | BEND | TUPLET | RUN ) "{" bar { "|" bar } "}" | [ TEMPO | "a-tempo" ] [ DYNAMIC ] ( [ grace ] ( NOTE | chord | NAME [ LENGTH ] { ORNAMENT | MARK } [ "~" ] ) | REST ) } ;                   (* REST: r, r/4, or R (a whole bar, alone in its bar); from 0.12 also _ and _/4, which print nothing (R37); an empty bar is still a checker error (E0403). A "(" may stand before a NOTE, chord or NAME and a ")" after one: a slur may cross any of these, so it is not a rule of its own (0.9, R28). TEMPO and DYNAMIC may come in either order, and TEMPO may also stand before a REST (0.9, R29) *)
 chord       = "[" NOTE { NOTE } "]" [ LENGTH ] { ORNAMENT | MARK } [ "~" ] ;   (* [G3 B D4]/2. ; each NOTE has no length, no ORNAMENT and no MARK, but may have its own FINGERING (0.8); 0.5 *)
 grace       = "acciaccatura" "{" NOTE { NOTE } "}"        (* one to eight notes, with no ORNAMENT; 0.7, R19 *)
             | "appoggiatura" "{" NOTE "}" ;               (* 0.7, R20; no NOTE in the braces has a "~" *)
@@ -227,6 +227,7 @@ The resolver and checker walk the tree and enforce the rules that a context-free
 | R34 | The final barline (0.11). There is nothing to write. The last bar of the piece ends with a thin and a thick line, on every part; every other barline is a plain one | the end of any piece |
 | R35 | Tuplets (0.12). `triplet { … }` around the notes is three in the time of two, and `tuplet 5:4 { … }` five in the time of four: the numbers go from 2 to 64 and differ. The lengths inside are the printed ones, and carry in and out as usual. **Groups:** notes of one written length make as many groups as they fill, so `triplet { A3/16 C4 E A C5 E }` is two triplets; with other lengths the braces are one group, `triplet { G5/4 F/8 }`. A group lasts as long as three notes of one length (or as many as the first number says), or a multiple; else it is E0405. It stays inside one bar, and only groups of one written length may go on after a barline in the same braces. Rests, chords, ties, marks, ornaments, slurs, dynamics, hairpins, tempos and grace notes work inside, and a hairpin or slur may start there and end later; braces close in the order they opened. `R` and another tuplet cannot stand inside (E0222). **Score:** each group has a beam of its own, its number, the first of the two, and a bracket when no one beam joins all of its notes and rests. **Sound:** each length times the second number, divided by the first, exact; an appoggiatura shares the tuplet of its note. The words are special only before a `{` or a number, so a chord may still have one as its name | `triplet { C5/8 D }`; `tuplet 5 { … }` |
 | R36 | Runs (0.12). `run 3/8 { … }`: 2 to 64 notes share the written length evenly, whatever their number. A chord counts as one; there are no rests, and no note has a length of its own (E0223). The running length waits outside: the next note takes the one from before the run, or needs its own (E0301). The octave goes in and out as usual. A run stays inside one bar, and what works inside a tuplet works here, but neither stands inside the other. **Score:** the notes have the plain length with which they would take at least the length of the run and less than twice it, so eleven in `3/4` are eighths. When they fit exactly, they print no number; else they are a tuplet with the number of the notes. Where the length of the run is not a whole number of those plain notes, dotted notes that fit exactly are printed instead: two in `3/8` are dotted eighths. If the length would have to be shorter than a 64th or longer than a whole note, it is E0223. **Sound:** each note lasts the length of the run divided by their number, exact | `run 1/2 { C5/8 D }` |
+| R37 | Two voices on a staff (0.12). One line for each: `pno.lh.1:` is the upper voice and `pno.lh.2:` the lower; for a part with one staff, `melody.1:` and `melody.2:`. A block has the plain line or both numbered ones (E0328), each once (E0310); two voices at most. **Each line reads by itself:** its own running octave and length, `q`, ties, slurs, tuplets and marks, and a sign written on one does not reach the other (A5). Dynamics and hairpins are for both voices and stand on line 1 (E0219). **Hidden rests:** `_` is silent and prints nothing; its length works as that of `r`. It can carry a dynamic (`p _/4`), but no fermata (E0216) and no tie. It is only for a numbered line (E0329), and the two voices may not both have it at one moment (E0406). **Score:** where both voices have a note or a printed rest, stems point up for line 1 and down for line 2; fingers and ornaments of line 2, and its fermatas, turned over, stand below the staff. Where one has `_`, the other prints as if it were alone, and a bar in which one has only `_` prints as a bar with one voice. **Sound:** both voices are equally loud. A key that both strike at one moment sounds once, as long as the longer note | `melody.1: G5/2 F` ⏎ `melody.2: C5/4 D E F`; `pno.lh.1: _/8 G3 C4 _`; `melody.1:` alone (E0328) |
 | R12 | A part whose instrument has two staves (the piano) is written with one line per staff, `pno.rh:` and `pno.lh:`; a bare `pno:` or an unknown staff is an error. A staff left out of a block rests, as in R5. In the score the two staves are one part (a grand staff); in the sound they are one track | `pno:` alone; `pno.ll:` |
 | R11 | A note that is the last in its bar and runs past the barline, but not past the whole of the next bar, is split at the barline and tied, each side written with the fewest notes that add up exactly; the held part counts first in the next bar, and the hint H0401 says how to write the tie. A note in the last bar of a line, one that would pass two barlines, a rest, or a note that starts at or after the barline is a bar-length error as before (0.4) | `time 3/4` ⏎ `C4/4 D/2. \| E/2` (H0401); `C4/1. \| D/2` in 2/4 (E0402) |
 
@@ -271,13 +272,14 @@ Outside any key scope there is no signature, so plain letters are naturals. A ti
 | A2 | A written accidental (`#`, `##`, `b`, `bb`, `=`) applies to that note and to every later note of the same letter and octave on the same staff until the barline, unless another accidental replaces it: in G major, `F=/8 G A F` is F-natural twice, and `F=/8 F#` returns to F-sharp |
 | A3 | It does not apply in another octave or on another staff: a natural on the right hand's F4 leaves F5, and the left hand's F3, as F-sharp |
 | A4 | The barline cancels it, except that a tie carries it into the next bar for the tied note only: the joined note keeps the tied note's alteration, prints no sign, and starts no new alteration for later notes (0.4) A sign written on the joined note itself (`F#4/2 F#/2~ \| F#/4 F/4`) starts no alteration for later notes: they read the key again, as T4 says |
-| A5 | From 0.12, it applies to every voice on the same staff, as in printed scores |
+| A5 | From 0.12, a sign written on the line of one voice does not reach the other voice of the staff: each line reads by itself (R37). On the page a sign holds for the whole staff, so the engraver prints every sign its reader needs, below |
 
 **Printing accidentals.** The engraving step prints a sign wherever a note's pitch differs from what A1–A4 would give a plain letter at that point, so a reader of the score always arrives at the same pitch as the compiler:
 
 1. **Required signs.** In G major an F-natural always gets a printed natural the first time it occurs in a bar, because F is sharp by default; an F-sharp needs no sign. The worked example below shows both.
 2. **No repeated signs.** A later note in the same bar, same letter and octave, gets no sign when it keeps the alteration already in force.
 3. **Courtesy signs** (reminders, in brackets or plain): in the bar after an alteration, on the first note of that letter and octave; on the same letter in another octave within the bar; and after a tie that carried an alteration across the barline. Publishers differ here, so these are defaults that a later version may let the author switch off.
+4. **Two voices on a staff** (0.12) are read together, from left to right, whichever line a note comes from: a note gets a sign when the one last printed at its place, in either voice, says something else. Where both voices strike a letter and octave at one moment with different alterations, both print their sign, and so does the next note there. When a sign of one voice would change how the neighbour note of an ornament in the other is read, a small sign stands at the ornament.
 
 In MusicXML a printed sign is an explicit `<accidental>` element; the pitch itself is always given in full by `<step>`, `<alter>` and `<octave>`.
 
@@ -363,7 +365,7 @@ pub struct Staff {
     pub dynamics: Vec<Dynamic>,          // 0.9, R26; left out of the JSON when empty (invariant 16)
     pub hairpins: Vec<Hairpin>,          // 0.9, R27; left out of the JSON when empty (invariant 17)
     pub slurs: Vec<Slur>,                // 0.9, R28; left out of the JSON when empty (invariant 18)
-    pub voices: Vec<Voice>,              // exactly one voice per staff until 0.12
+    pub voices: Vec<Voice>,              // one, or two since 0.12: the upper one first (R37)
 }
 
 pub struct Dynamic { pub at: Ratio, pub level: Level, pub one_hand: bool }   // 0.9; Level is Ppp to Fff; `one_hand` is true for every one on a piano (0.11), and left out of the JSON when false
@@ -398,7 +400,7 @@ pub enum EventKind {
     Note { pitch: Pitch, written: Duration, tied: Vec<Duration>, ornament: Option<Ornament>, finger: Option<Finger>, marks: Vec<Mark> },  // 0.4: `written` is the first piece, `tied` the pieces tied on after it (empty if untied); the sound is one note as long as all of them. Chords extend this enum
     Chord { notes: Vec<ChordNote>, written: Duration, name: Option<ChordName>, ornament: Option<Ornament>, marks: Vec<Mark> },  // 0.5; the name since 0.6; the ornament (on the highest note) since 0.8
     Grace { pitch: Pitch, written: Duration, long: bool, finger: Option<Finger> },  // 0.7: one grace note; `long` is an appoggiatura (invariant 12)
-    Rest { length: Ratio, written: Option<Duration>, style: RestStyle, marks: Vec<Mark> },  // `marks` since 0.9: only a Fermata; 0.3: Normal (written length, dots print) or FullBar (no written length; fills its bar)
+    Rest { length: Ratio, written: Option<Duration>, style: RestStyle, marks: Vec<Mark> },  // `marks` since 0.9: only a Fermata; 0.3: Normal (written length, dots print) or FullBar (no written length; fills its bar); 0.12: Hidden (prints nothing; without a written length it fills its bar; invariant 21)
 }
 
 pub enum Mark { Staccato, Tenuto, Portato, Accent, Sforzando, Fermata }   // 0.9: how a note is played (R25, invariant 15); left out of the JSON when there is none
@@ -442,9 +444,9 @@ pub struct Duration { pub base: Base, pub dots: u8, pub tuplet: Option<TupletRat
 
 **Invariants** are properties every valid Core IR value has. Some are enforced by the types; the rest are checked once, when the IR is built, by a single `validate()` function that the tests also call:
 
-1. Events in a voice are sorted by position and do not overlap.
+1. A staff has one voice or two (0.12). Events in a voice are sorted by position and do not overlap.
 2. Every written piece lies inside one bar; a note reaches the next bar only through a tie (changed in 0.4).
-3. A bar's events fill it exactly.
+3. A bar's events fill it exactly, in each voice.
 4. Bars are contiguous: each starts where the previous one ends.
 5. Event ids are unique within the piece.
 6. Key spans are in increasing bar order, each starts within the staff's bars, and each key needs at most 7 sharps or flats (added in 0.2).
@@ -457,11 +459,12 @@ pub struct Duration { pub base: Base, pub dots: u8, pub tuplet: Option<TupletRat
 13. An ornament has exactly the neighbour notes its sign needs (above for a trill and a prall, below for a mordent, both for a turn), each on the next letter and at least a semitone away on the right side, and none of them a note of its own chord. It decorates a note, or a chord's highest note, that is struck and not held by a tie from the event before; and no chord that a trill is tied into holds its upper note (0.8).
 14. Fingers are 1 to 5, and a finger change is to another finger (0.8).
 15. Each mark is at most once on an event, with at most one of staccato, tenuto and portato. An accent, `sfz` or tenuto is on an event that is struck: not a note, or a chord all of whose notes, held by a tie from before. A staccato, portato or fermata is on an event that ties nothing on. A rest has no mark but a fermata (0.9).
-16. A staff's `dynamics` are in order, one at a time, each at a time where an event of that staff starts or a hairpin of it ends; `one_hand` only on a part with two staves (0.9).
+16. A staff's `dynamics` are in order, one at a time, each at a time where an event of that staff's first voice starts or a hairpin of it ends; `one_hand` only on a part with two staves (0.9).
 17. A staff's `hairpins` are in order, each longer than nothing, inside the staff, and do not overlap; `one_hand` only on a part with two staves (0.9). `arrives` lies the way the hairpin goes, and only where a dynamic of the staff starts at the hairpin's end (0.10).
-18. A slur's `first` and `last` are two different notes or chords of its staff, in order, and a staff's slurs are in order and do not overlap (0.9).
+18. A slur's `first` and `last` are two different notes or chords of its staff, in order, and both in one voice; the slurs of a voice are in order and do not overlap (0.9, 0.12).
 19. `tempo_changes` are in order, do not overlap, and lie inside the piece; a `Rit` or `Accel` is longer than nothing and may start with the piece or on another change, the others come after the start; every tempo is 4 to 999 quarter notes a minute (0.9).
 20. A voice's `tuplets` are in order, do not overlap, and each lies inside one bar. The written pieces that start inside one end inside it, fill it, and have its ratio; every other piece has none. The two numbers of a ratio go from 2 to 64 and differ. A length, in invariants 1 to 3 too, is the printed one times `time / notes` (0.12). A grace note's `written` has the ratio of its main note.
+21. A hidden rest is on a staff with two voices. Its written length, if it has one, is its length; without one it is a full-bar rest (invariant 7) (0.12).
 
 **CS concept: immutability and pure functions.** Once built, a Core IR value is never changed; every transformation returns a new value. This is the coding rule taken from the study of Overtone and Leipzig, and it makes the two output steps independent and safe to test.
 
@@ -625,7 +628,7 @@ Each later version should add rules and types without changing the meaning of an
 
 | Version | Grammar adds | Core IR adds |
 | --- | --- | --- |
-| 0.3 Rests | `r` and `R` as events (the hidden rest `_` waits for voices, 0.12); an omitted staff becomes full-bar rests, with a hint | `EventKind::Rest { length, written, style }`, `RestStyle::{Normal, FullBar}` |
+| 0.3 Rests | `r` and `R` as events (the hidden rest `_` came with voices, 0.12); an omitted staff becomes full-bar rests, with a hint | `EventKind::Rest { length, written, style }`, `RestStyle::{Normal, FullBar}`, and `Hidden` since 0.12 |
 | 0.4 Ties | `~` after a note | `tied: Vec<Duration>` on a note: one sounding note, several written pieces (`written` is the first); accidentals carried through ties |
 | 0.5 Piano and chords | `part pno piano` with `pno.rh:` and `pno.lh:`; `[G3 B D4]/2.`, `q`; ties per pitch; sound from a SoundFont (`let` moves to 0.6) | A `Chord` event with per-pitch ties; a part with two staves |
 | 0.6 Named chords | \[C4 maj7 bass E\] (absolute roots, short quality names, alterations such as b9); the header line chord-symbols on; the marks !sym and !nosym | An optional written chord name on the chord, used only to print it; an interval speller that stacks chord tones by letter name |

@@ -15,6 +15,8 @@ None of these checks use zhiyin's own code to read the outputs:
                 and expected.beams lists which notes are under one;
                 every tuplet is read here from the printed lengths, by the rules of contract 0.12, and
                 expected.tuplets lists them;
+                each voice of a staff is read by itself, and which way the stems must point and which
+                signs a reader of the staff needs is worked out here; expected.stems lists the stems;
                 every part ends with a final barline and has no other;
                 a guitar, and nothing else, has a treble clef with an 8 below
   6. diagnostics diagnostics.json must equal expected.diagnostics (error fixtures)
@@ -130,21 +132,89 @@ def check_schema(xml: Path) -> dict:
 
 # ---------- layer 5: independent readers ----------
 
+PAGES: dict[Path, ET.Element] = {}
+
+
+def page(xml: Path) -> ET.Element:
+    """The score with a staff for each voice (contract 0.12, D3), so that every voice is read by itself:
+    where a staff of the file has two voices, its notes get a staff number each. What belongs to the
+    staff, a dynamic or a clef, goes with the upper voice, except a sign that says its voice. Each part
+    says the names of its staves: `pno.rh`, `pno.lh` and, for the lower voice, `pno.lh.2`."""
+    if xml in PAGES:
+        return PAGES[xml]
+    root = ET.parse(xml).getroot()
+    for part in root.iter("part"):
+        staves = int(part.findtext(".//staves") or 1)
+        voices: dict[int, set[int]] = {n: set() for n in range(1, staves + 1)}
+        for note in part.iter("note"):
+            voices[int(note.findtext("staff") or 1)].add(int(note.findtext("voice") or 1))
+        lines = [(n, v) for n in voices for v in sorted(voices[n]) or [0]]
+        hands = [part.get("id")] if staves == 1 else [f"{part.get('id')}.{'rh' if n == 1 else 'lh'}" for n in voices]
+        part.set("lines", " ".join(hands[n - 1] + ("" if v in (0, min(voices[n])) else ".2") for n, v in lines))
+        if len(lines) == staves:
+            continue
+        number = {at: str(k) for k, at in enumerate(lines, 1)}
+        first = {n: next(number[at] for at in lines if at[0] == n) for n in voices}
+        for el in [*part.iter("note"), *part.iter("direction")]:
+            staff, voice = int(el.findtext("staff") or 1), el.findtext("voice")
+            if el.find("staff") is None:
+                # After what comes before it by the schema, which music21 does not mind.
+                ET.SubElement(el, "staff")
+            el.find("staff").text = first[staff] if voice is None else number[staff, int(voice)]
+        for attributes in part.iter("attributes"):
+            clefs = attributes.findall("clef")
+            if attributes.find("staves") is not None:
+                attributes.find("staves").text = str(len(lines))
+            elif clefs:
+                attributes.insert(list(attributes).index(clefs[0]), ET.fromstring(f"<staves>{len(lines)}</staves>"))
+            for clef in clefs:
+                at = list(attributes).index(clef)
+                attributes.remove(clef)
+                for n, v in reversed(lines):
+                    if n == int(clef.get("number") or 1):
+                        attributes.insert(at, ET.fromstring(ET.tostring(clef)))
+                        attributes[at].set("number", number[n, v])
+    PAGES[xml] = root
+    return root
+
+
+def page_file(xml: Path) -> Path:
+    """The same as a file, for music21; the score itself when no staff has two voices."""
+    root = page(xml)
+    if not has_two_voices(xml):
+        return xml
+    path = xml.with_name("score.voices.musicxml")
+    path.write_text(ET.tostring(root, encoding="unicode"))
+    return path
+
+
+def has_two_voices(xml: Path) -> bool:
+    return any(line != staff_of(line) for line in staff_names(page(xml)))
+
+
 def staff_names(root) -> list[str]:
-    """One name per staff, in the order music21 lists them: a part with `<staves>2</staves>` (the
-    piano) gives `id.rh` and `id.lh` for its staves 1 and 2 (contract 0.5, D3)."""
-    names = []
-    for part_el in root.iter("part"):
-        staves = part_el.find(".//staves")
-        count = int(staves.text) if staves is not None else 1
-        pid = part_el.get("id")
-        names += [pid] if count == 1 else [f"{pid}.{'rh' if k == 1 else 'lh'}" for k in range(1, count + 1)]
-    return names
+    """One name per staff and voice, in the order music21 lists them: a part with `<staves>2</staves>`
+    (the piano) gives `id.rh` and `id.lh` for its staves 1 and 2 (contract 0.5, D3)."""
+    return [name for part_el in root.iter("part") for name in staff_names_of(part_el)]
 
 
 def staff_names_of(part_el) -> list[str]:
-    staves = part_el.find(".//staves")
-    return ["x"] * (int(staves.text) if staves is not None else 1)
+    return part_el.get("lines").split()
+
+
+def line_of(part_el, el) -> str:
+    """The name of the staff and voice a note stands in, or a direction."""
+    return staff_names_of(part_el)[int(el.findtext("staff") or 1) - 1]
+
+
+def staff_of(line: str) -> str:
+    """The staff a voice stands on: `pno.lh` for `pno.lh` and `pno.lh.2`."""
+    return line.removesuffix(".2")
+
+
+def label(line: str, names: list[str]) -> str:
+    """How the expected files call a voice: `pno.lh`, or `pno.lh.1` and `pno.lh.2` where there are two."""
+    return line + ".1" if f"{line}.2" in names else line
 
 
 def part_of(staff: str) -> str:
@@ -157,10 +227,10 @@ def notes_from_musicxml(xml: Path, modern: bool = False, performed: bool = False
     contract 0.10."""
     import music21  # imported here so layers 4 and 6 run without it
 
-    score = music21.converter.parse(str(xml), format="musicxml")
+    score = music21.converter.parse(str(page_file(xml)), format="musicxml")
     printed = printed_accidentals(xml)
     # music21 renames parts after their part-name, so take the ids from the file itself, in order.
-    part_ids = staff_names(ET.parse(xml).getroot())
+    part_ids = staff_names(page(xml))
     all_rests = rests_from_musicxml(xml) if modern else []
     tempos = tempos_of(xml)
     rows = []
@@ -175,14 +245,14 @@ def notes_from_musicxml(xml: Path, modern: bool = False, performed: bool = False
             for single in (n.notes if n.isChord else [n]):
                 single.editorial.written_at = where[1]
                 notes.append((single, where))
-        notes = time_graces(notes, tempos, printed_graces(xml).get(staff, []), modern, [r for r in all_rests if r["staff"] == staff])
+        notes = time_graces(notes, tempos, printed_graces(xml).get(staff, []), modern, [r for r in all_rests if r["line"] == staff])
         signs = printed.get(staff, [])
         ornaments = printed_ornaments(xml).get(staff, [])
         touches = printed_touches(xml).get(staff, [])
         slurs = printed_slurs(xml).get(staff, [])
         plain = printed_plain(xml).get(staff, []) if performed else []
         dynamics = directions_from_musicxml(xml)
-        under = under_the_melody(xml).get(staff, set()) if performed else set()
+        under = under_the_melody(xml).get(staff_of(staff), set()) if performed else set()
         for i, (n, (bar, start, length)) in enumerate(notes):
             p = n.pitch
             alter = int(p.accidental.alter) if p.accidental is not None else 0
@@ -199,7 +269,7 @@ def notes_from_musicxml(xml: Path, modern: bool = False, performed: bool = False
                 # starts (a chord has several rows to choose from); failing that, the row before,
                 # which a tie between different notes then reports.
                 target = next(
-                    (r for r in reversed(rows) if r["staff"] == staff and r["pitch"] == (p.step, alter, p.octave) and r["start"] + r["length"] == start),
+                    (r for r in reversed(rows) if r["line"] == staff and r["pitch"] == (p.step, alter, p.octave) and r["start"] + r["length"] == start),
                     rows[-1],
                 )
                 target["length"] += length - cut
@@ -211,11 +281,12 @@ def notes_from_musicxml(xml: Path, modern: bool = False, performed: bool = False
                     target.setdefault("bad_tie", []).append(f"a tied piece prints the sign {signs[i]}")
                 continue
             row = {
-                "staff": staff,
+                "staff": staff_of(staff),
+                "line": staff,
                 "bar": bar,
                 "start": start,
                 "length": length - cut,
-                "loudness": louder(touch, level_at(dynamics, staff, n.editorial.written_at)),
+                "loudness": louder(touch, level_at(dynamics, staff_of(staff), n.editorial.written_at)),
                 "pitch": (p.step, alter, p.octave),
                 "sign": signs[i] if i < len(signs) else None,
             }
@@ -230,7 +301,23 @@ def notes_from_musicxml(xml: Path, modern: bool = False, performed: bool = False
     if performed:
         for row in rows:
             row["loudness"] = as_performed(row["loudness"], row.get("key", midi_of(*row["pitch"])), row.pop("under"))
-    return rows
+    return struck_once(rows) if has_two_voices(xml) else rows
+
+
+def struck_once(rows: list[dict]) -> list[dict]:
+    """A key that both voices of a staff strike at one moment sounds once: as long as the longer note,
+    and as loud as the louder one (contract 0.12, D3). The rows by staff, start and key."""
+    out: dict[tuple, dict] = {}
+    staves = list(dict.fromkeys(r["staff"] for r in rows))
+    for row in rows:
+        key = (staves.index(row["staff"]), on_tick(row["start"]), row.get("key", midi_of(*row["pitch"])))
+        other = out.get(key)
+        if other is None or other["line"] == row["line"]:
+            out[key if other is None else (*key, len(out))] = row
+        else:
+            ends = max(r["start"] + r["length"] for r in (other, row))
+            out[key] = {**other, "length": ends - other["start"], "loudness": max(other["loudness"], row["loudness"])}
+    return [out[key] for key in sorted(out)]
 
 
 def under_the_melody(xml: Path) -> dict[str, set[tuple[int, Fraction]]]:
@@ -240,8 +327,8 @@ def under_the_melody(xml: Path) -> dict[str, set[tuple[int, Fraction]]]:
     out: dict[str, set[tuple[int, Fraction]]] = {}
     directions = directions_from_musicxml(xml)
     starts = {number: start for start, number in bar_starts(xml)}
-    for part in ET.parse(xml).getroot().iter("part"):
-        if part.find(".//staves") is None:
+    for part in page(xml).iter("part"):
+        if not any(name.endswith(".rh") for name in staff_names_of(part)):
             continue
         right, left = part.get("id") + ".rh", part.get("id") + ".lh"
         divisions = 1
@@ -255,7 +342,7 @@ def under_the_melody(xml: Path) -> dict[str, set[tuple[int, Fraction]]]:
                 elif el.tag == "forward":
                     at += length
                 elif el.tag == "note":
-                    if el.find("rest") is None and el.findtext("staff") == "2":
+                    if el.find("rest") is None and staff_of(line_of(part, el)) == left:
                         places.add(starts[number] + Fraction(at, 4 * divisions))
                     elif el.find("rest") is None:
                         melody = True
@@ -292,42 +379,54 @@ ORNAMENTS = {"trill-mark": "tr", "mordent": "mordent", "inverted-mordent": "pral
 
 
 def printed_ornaments(xml: Path) -> dict[str, list[dict | None]]:
-    """For each printed note, per staff in document order, its ornament and the keys of the notes
-    above and below it (contract 0.8, D5), worked out as a player reads them off the page: the next
-    line or space, with the key signature and the signs printed before it in the bar."""
+    """For each printed note, per staff and voice in document order, its ornament and the keys of the
+    notes above and below it (contract 0.8, D5), worked out as a player reads them off the page: the next
+    line or space, with the key signature and the signs printed before it in the bar, in either voice
+    (contract 0.12, D3). A small sign over or under the ornament says it instead."""
     out: dict[str, list[dict | None]] = {}
     order = "CDEFGAB"
-    for part in ET.parse(xml).getroot().iter("part"):
-        multi = part.find(".//staves") is not None
-        fifths = 0
-        for measure in part.findall("measure"):
-            in_force: dict[tuple[str, str, int], int] = {}
-            for el in measure:
-                if el.tag == "attributes" and el.find("key") is not None:
-                    fifths = int(el.findtext("key/fifths"))
-                if el.tag != "note" or el.find("rest") is not None:
-                    continue
-                name = part.get("id")
-                if multi:
-                    name += ".rh" if (el.findtext("staff") or "1") == "1" else ".lh"
-                step, octave = el.findtext("pitch/step"), int(el.findtext("pitch/octave"))
-                alter = int(el.findtext("pitch/alter") or 0)
-                if el.find("accidental") is not None:
-                    in_force[(name, step, octave)] = alter
-                sharps, flats = "FCGDAEB"[: max(fifths, 0)], "BEADGCF"[: max(-fifths, 0)]
-                main = midi_of(step, alter, octave)
+    for part in page(xml).iter("part"):
+        fifths, found = 0, {}
+        names = staff_names_of(part)
+        keys = {int(m.get("number")): m.findtext("attributes/key/fifths") for m in part.findall("measure")}
+        for number, bar in printed_events(part):
+            fifths = int(keys[number] or fifths)
+            sharps, flats = "FCGDAEB"[: max(fifths, 0)], "BEADGCF"[: max(-fifths, 0)]
+            in_force: dict[tuple[str, str, int], int | None] = {}
+            # From left to right, grace notes before the notes at their place, the upper voice first.
+            events = [((e["from"], not e["grace"], names.index(name), k), name, e) for name in names for k, e in enumerate(bar[name]) if not e["rest"]]
+            last_signs: dict[tuple, tuple] = {}
+            for (at, main_note, *_), name, e in sorted(events, key=lambda x: x[0]):
+                for el in e["notes"]:
+                    step, octave = el.findtext("pitch/step"), int(el.findtext("pitch/octave"))
+                    alter = int(el.findtext("pitch/alter") or 0)
+                    place = (staff_of(name), step, octave)
+                    if el.find("accidental") is not None:
+                        # Two voices with two signs at one moment leave the line open.
+                        clash = main_note and last_signs.get(place, (None, alter))[0] == at and last_signs[place][1] != alter
+                        in_force[place] = None if clash else alter
+                        if main_note:
+                            last_signs[place] = (at, alter)
+                    main = midi_of(step, alter, octave)
+                    small = {m.get("placement"): SIGNS[m.text] for m in el.findall("notations/ornaments/accidental-mark")}
 
-                def next_note(direction: int) -> int:
-                    place = 7 * octave + order.index(step) + direction
-                    letter, its_octave = order[place % 7], place // 7
-                    plain = (letter in sharps) - (letter in flats)
-                    key = midi_of(letter, in_force.get((name, letter, its_octave), plain), its_octave)
-                    # Never the same key as the note, nor on its other side: a semitone at least.
-                    return max(key, main + 1) if direction > 0 else min(key, main - 1)
+                    def next_note(direction: int) -> int:
+                        there = 7 * octave + order.index(step) + direction
+                        letter, its_octave = order[there % 7], there // 7
+                        plain = (letter in sharps) - (letter in flats)
+                        read = in_force.get((staff_of(name), letter, its_octave), plain)
+                        said = small.get("above" if direction > 0 else "below", read)
+                        if said is None:
+                            return -1  # the page does not say
+                        key = midi_of(letter, said, its_octave)
+                        # Never the same key as the note, nor on its other side: a semitone at least.
+                        return max(key, main + 1) if direction > 0 else min(key, main - 1)
 
-                kinds = [ORNAMENTS[o.tag] for o in el.findall("notations/ornaments/*") if o.tag in ORNAMENTS]
-                found = {"kind": kinds[0], "above": next_note(1), "below": next_note(-1)} if kinds else None
-                out.setdefault(name, []).append(found)
+                    kinds = [ORNAMENTS[o.tag] for o in el.findall("notations/ornaments/*") if o.tag in ORNAMENTS]
+                    found[el] = {"kind": kinds[0], "above": next_note(1), "below": next_note(-1)} if kinds else None
+        for el in part.iter("note"):
+            if el.find("rest") is None:
+                out.setdefault(line_of(part, el), []).append(found[el])
     return out
 
 
@@ -343,22 +442,24 @@ def printed_touches(xml: Path) -> dict[str, list[list[tuple[str, str]]]]:
     piano it is for both hands (contract 0.11, Q14): the left hand's note there has it too, `between`.
     """
     out: dict[str, list[list[tuple[str, str]]]] = {}
-    for part in ET.parse(xml).getroot().iter("part"):
-        multi = part.find(".//staves") is not None
-        hand = lambda el: part.get("id") + ((".rh" if (el.findtext("staff") or "1") == "1" else ".lh") if multi else "")
-        waiting: dict[str, list[tuple[str, str]]] = {}
+    for part in page(xml).iter("part"):
+        hand = lambda el: line_of(part, el)
+        waiting: dict[tuple[str, int], list[tuple[str, str]]] = {}  # by voice and place in the bar
         pos, between = 0, set()  # where we are in the bar, and where an `sfz` for both hands is
         for el in part.iter():
             if el.tag == "measure":
-                pos, between = 0, set()
+                pos, between, waiting = 0, set(), {}
             if el.tag in ("backup", "forward"):
                 pos += int(el.findtext("duration")) * (1 if el.tag == "forward" else -1)
             here_at = pos
             if el.tag == "note" and el.find("chord") is None:
                 pos += int(el.findtext("duration") or 0)
             if el.tag == "direction" and el.find("direction-type/dynamics/sfz") is not None:
-                waiting.setdefault(hand(el), []).append(("sfz", el.get("placement") or "unplaced"))
-                if hand(el).endswith(".rh") and el.get("placement") == "below":
+                # One that says no voice is for both (contract 0.12, D3).
+                both = [hand(el)] if el.find("voice") is not None else [n for n in staff_names_of(part) if staff_of(n) == hand(el)]
+                for name in both:
+                    waiting.setdefault((name, here_at), []).append(("sfz", el.get("placement") or "unplaced"))
+                if staff_of(hand(el)).endswith(".rh") and el.get("placement") == "below":
                     between.add(here_at)
             if el.tag != "note" or el.find("rest") is not None:
                 continue
@@ -370,11 +471,18 @@ def printed_touches(xml: Path) -> dict[str, list[list[tuple[str, str]]]]:
             marks = [(ARTICULATIONS.get(a.tag, a.tag), a.get("placement") or "-") for a in el.findall("notations/articulations/*")]
             if {("staccato", "-"), ("tenuto", "-")} <= set(marks):
                 marks = [m for m in marks if m[0] not in ("staccato", "tenuto")] + [("portato", "-")]
-            marks += [("fermata", f.get("placement") or "-") for f in el.findall("notations/fermata")]
-            if name.endswith(".lh") and here_at in between and el.find("grace") is None:
+            marks += [("fermata", fermata_side(f)) for f in el.findall("notations/fermata")]
+            if staff_of(name).endswith(".lh") and here_at in between and el.find("grace") is None:
                 marks.append(("sfz", "between"))
-            here.append(marks + waiting.pop(name, []))
+            # The upper voice's place for a sign may be before the lower one's grace notes, which it is not for.
+            alone = f"{staff_of(name)}.2" not in staff_names_of(part)
+            here.append(marks + (waiting.pop((name, here_at), []) if alone or el.find("grace") is None else []))
     return out
+
+
+def fermata_side(sign) -> str:
+    """`-` for an upright fermata, whose side the engraver knows, `inverted` for a lower voice's."""
+    return "inverted" if sign.get("type") == "inverted" else sign.get("placement") or "-"
 
 
 def printed_slurs(xml: Path) -> dict[str, list[set[str]]]:
@@ -383,12 +491,11 @@ def printed_slurs(xml: Path) -> dict[str, list[set[str]]]:
     last, unless a tie takes it on or it is held long by a tenuto; `softer` on the second of exactly
     two notes. What ties join is one note."""
     out: dict[str, list[set[str]]] = {}
-    for part in ET.parse(xml).getroot().iter("part"):
-        multi = part.find(".//staves") is not None
+    for part in page(xml).iter("part"):
         # The notes of each staff, a chord together: where each is in `out`, and its element.
         staves: dict[str, list[list]] = {}
         for el in part.iter("note"):
-            name = part.get("id") + ((".rh" if (el.findtext("staff") or "1") == "1" else ".lh") if multi else "")
+            name = line_of(part, el)
             groups = staves.setdefault(name, [])
             if el.find("rest") is not None:
                 continue
@@ -430,13 +537,12 @@ def printed_plain(xml: Path) -> dict[str, list[bool]]:
     it (contract 0.10, D6): not a grace note, not under a slur, not tied on, and with no staccato,
     tenuto or fermata on it, nor a tenuto on the note its tie comes from."""
     out: dict[str, list[bool]] = {}
-    for part in ET.parse(xml).getroot().iter("part"):
-        multi = part.find(".//staves") is not None
+    for part in page(xml).iter("part"):
         slur_open: dict[str, bool] = {}
         long: dict[str, bool] = {}  # whether what sounds now began with a tenuto
         chord: dict[str, bool] = {}  # what holds for every note of the chord being read
         for el in part.iter("note"):
-            name = part.get("id") + ((".rh" if (el.findtext("staff") or "1") == "1" else ".lh") if multi else "")
+            name = line_of(part, el)
             if el.find("rest") is not None:
                 continue
             here = out.setdefault(name, [])
@@ -468,8 +574,7 @@ def directions_from_musicxml(xml: Path, drawn: bool = False) -> list[tuple]:
     here, is only where it goes. With `drawn`, both are where they are drawn, a little earlier
     (contract 0.10, D3). At the end of the piece the place is always the barline (0.9, Q14)."""
     rows = []
-    for part in ET.parse(xml).getroot().iter("part"):
-        multi = part.find(".//staves") is not None
+    for part in page(xml).iter("part"):
         divisions, measure_start = 1, 0
         open_wedges: dict[tuple, str] = {}
         for measure in part.findall("measure"):
@@ -486,9 +591,7 @@ def directions_from_musicxml(xml: Path, drawn: bool = False) -> list[tuple]:
                 elif child.tag == "direction":
                     earlier = int(child.findtext("offset") or 0) if not closes_the_piece(part, measure, n) else 0
                     place = Fraction(pos + (earlier if drawn else 0), 4 * divisions)
-                    staff = part.get("id")
-                    if multi:
-                        staff += ".rh" if (child.findtext("staff") or "1") == "1" else ".lh"
+                    staff = staff_of(line_of(part, child))
                     for mark in child.findall("direction-type/*"):
                         if mark.tag == "words":
                             italic = mark.get("font-style") == "italic"
@@ -840,9 +943,9 @@ def holds_of(xml: Path, tempos: Tempos) -> list[tuple[Fraction, Fraction, Fracti
     2^24 - 1 microseconds a quarter note, so a very short last note waits less."""
     starts: set[Fraction] = set()
     held: dict[Fraction, Fraction] = {}
-    for part in ET.parse(xml).getroot().iter("part"):
+    for part in page(xml).iter("part"):
         divisions, measure_start = 1, 0
-        # By staff: the grace notes waiting for their note, and how much later that note starts.
+        # By staff and voice: the grace notes waiting for their note, and how much later that note starts.
         graces: dict[str, list[tuple[bool, Fraction]]] = {}
         later: dict[str, Fraction] = {}
         for measure in part.findall("measure"):
@@ -987,13 +1090,10 @@ def printed_graces(xml: Path) -> dict[str, list[tuple[bool, Fraction]]]:
     """Each grace note's slash and printed length (in whole notes), per staff, in document order.
     Read from the file itself: music21 reports every grace note as slashed."""
     out: dict[str, list[tuple[bool, Fraction]]] = {}
-    for part in ET.parse(xml).getroot().iter("part"):
-        multi = part.find(".//staves") is not None
+    for part in page(xml).iter("part"):
         waiting: dict[str, list[tuple[bool, Fraction]]] = {}
         for note in part.iter("note"):
-            name = part.get("id")
-            if multi:
-                name += ".rh" if (note.findtext("staff") or "1") == "1" else ".lh"
+            name = line_of(part, note)
             if note.find("grace") is not None:
                 waiting.setdefault(name, []).append(printed_grace(note))
             elif note.find("chord") is None:
@@ -1119,46 +1219,47 @@ def time_graces(notes: list, tempos: list, printed: list, modern: bool, rests: l
 
 
 def rests_from_musicxml(xml: Path) -> list[dict]:
-    """The rests music21 finds, with the style the file declares (`measure="yes"` is fullbar)."""
+    """The rests music21 finds, with the style the file declares (`measure="yes"` is fullbar), and
+    `hidden` for those that print nothing (contract 0.12, D4)."""
     import music21
 
-    score = music21.converter.parse(str(xml), format="musicxml")
-    root = ET.parse(xml).getroot()
-    part_ids = staff_names(root)
-    part_els = [p for p in root.iter("part") for _ in staff_names_of(p)]
+    score = music21.converter.parse(str(page_file(xml)), format="musicxml")
     rows = []
-    for part, part_el, staff in zip(score.parts, part_els, part_ids):
-        number = "2" if staff.endswith(".lh") else "1"
+    lines = [(part, name) for part in page(xml).iter("part") for name in staff_names_of(part)]
+    for part, (part_el, line) in zip(score.parts, lines):
         styles = [
-            "fullbar" if n.find("rest").get("measure") == "yes" else "normal"
+            "hidden" if n.get("print-object") == "no" else "fullbar" if n.find("rest").get("measure") == "yes" else "normal"
             for n in part_el.iter("note")
-            if n.find("rest") is not None and (n.findtext("staff") or "1") == number
+            if n.find("rest") is not None and line_of(part_el, n) == line
         ]
         for i, r in enumerate(part.flatten().getElementsByClass(music21.note.Rest)):
             rows.append({
-                "staff": staff,
+                "staff": staff_of(line),
+                "line": line,
                 "bar": r.measureNumber,
                 "start": exact(r.getOffsetInHierarchy(part)),
                 "length": exact(r.quarterLength),
                 "style": styles[i] if i < len(styles) else "?",
             })
+        # A voice that is silent for a whole bar may not be in the file at all.
+        written = [m for m in part_el.findall("measure") if any(line_of(part_el, n) == line for n in m.findall("note"))]
+        there = {int(m.get("number")) for m in written}
+        ends = [start for start, _ in bar_starts(xml)][1:] + [score_end(xml)]
+        for (start, number), end in zip(bar_starts(xml), ends):
+            if number not in there:
+                rows.append({"staff": staff_of(line), "line": line, "bar": number, "start": start, "length": end - start, "style": "hidden"})
     return rows
 
 
 def printed_accidentals(xml: Path) -> dict[str, list[str | None]]:
-    """The <accidental> printed on each note, per part, in document order."""
-    tree = ET.parse(xml)
+    """The <accidental> printed on each note, per staff and voice, in document order."""
     out: dict[str, list[str | None]] = {}
-    for part in tree.getroot().iter("part"):
-        multi = part.find(".//staves") is not None
+    for part in page(xml).iter("part"):
         for note in part.iter("note"):
             if note.find("rest") is not None:
                 continue
             acc = note.find("accidental")
-            name = part.get("id")
-            if multi:
-                name += ".rh" if (note.findtext("staff") or "1") == "1" else ".lh"
-            out.setdefault(name, []).append(acc.text if acc is not None else None)
+            out.setdefault(line_of(part, note), []).append(acc.text if acc is not None else None)
     return out
 
 
@@ -1206,6 +1307,21 @@ def heard(start: Fraction, length: Fraction) -> dict:
     return {"start": on_tick(start), "length": on_tick(start + length) - on_tick(start)}
 
 
+def first_ends_first(notes: list[dict]) -> list[dict]:
+    """What a MIDI file can say of a key that one voice or hand strikes while the other holds it: which
+    start and which end belong together it does not say, so the first struck is the first to end, as
+    `notes_from_midi` reads it. Each note has a `staff`, `start`, `length` and `key`."""
+    out: list[dict] = []
+    by_key: dict[tuple, list[dict]] = {}
+    for n in notes:
+        by_key.setdefault((n["staff"], n["key"]), []).append(n)
+    for same in by_key.values():
+        same.sort(key=lambda n: n["start"])
+        ends = sorted(n["start"] + n["length"] for n in same)
+        out += [{**n, "length": end - n["start"]} for n, end in zip(same, ends)]
+    return out
+
+
 def check_reader(fixture: Path, out: Path) -> dict:
     expected_path = fixture / "expected.notes"
     rests_path = fixture / "expected.rests"
@@ -1222,8 +1338,16 @@ def check_reader(fixture: Path, out: Path) -> dict:
 
     # Rests (contract 0.3, L8): the score's rests must equal expected.rests, and a score with
     # rests needs the file. No MIDI note may sound inside a rest.
-    got_rests = rests_from_musicxml(xml)
+    two = has_two_voices(xml)
+    of_line = [r for r in rests_from_musicxml(xml) if r["style"] != "hidden"]
+    got_rests = [{k: r[k] for k in r if k != "line"} for r in of_line]
     exp_rests = load_expected_rests(rests_path) if rests_path.exists() else []
+    if two:
+        # Two voices: by staff and place, whichever voice a rest is in.
+        names = [staff_of(n) for n in staff_names(page(xml))]
+        in_order = lambda r: (names.index(r["staff"]) if r["staff"] in names else 0, r["start"], r["length"])
+        of_line, got_rests, exp_rests = (sorted(rows, key=in_order) for rows in (of_line, got_rests, exp_rests))
+        expected.sort(key=lambda e: (*in_order(e)[:2], midi_of(*e["pitch"])))
     if got_rests and not rests_path.exists():
         problems.append("the score has rests but expected.rests is missing")
     for i in range(max(len(exp_rests), len(got_rests))):
@@ -1258,7 +1382,7 @@ def check_reader(fixture: Path, out: Path) -> dict:
 
     midi = notes_from_midi(mid)
     exp_midi = sorted(
-        ({"staff": part_of(e["staff"]), "key": midi_of(*e["pitch"])} | heard(e["start"], e["length"]) for e in expected),
+        first_ends_first([{"staff": part_of(e["staff"]), "key": midi_of(*e["pitch"])} | heard(e["start"], e["length"]) for e in expected]),
         key=lambda r: (r["staff"], r["start"], r["key"]),
     )
     if midi != exp_midi:
@@ -1275,22 +1399,25 @@ def check_reader(fixture: Path, out: Path) -> dict:
         problems.append(f"the MIDI file ends at {sound_ends} but the score ends at {score_ends}")
 
     pools = {}
-    for staff in {r["staff"] for r in exp_rests}:
-        # The sound has one track per part, so for a staff of a two-staff part, first take away
-        # the notes the other staff of that part is expected to play (contract 0.5, D3).
-        as_heard = lambda n: (n["start"], n["length"], n["key"])
-        others = Counter((*heard(e["start"], e["length"]).values(), midi_of(*e["pitch"])) for e in expected if part_of(e["staff"]) == part_of(staff) and e["staff"] != staff)
-        pools[staff] = []
-        for n in midi:
-            if n["staff"] == part_of(staff):
-                if others[as_heard(n)] > 0:
-                    others[as_heard(n)] -= 1
-                else:
-                    pools[staff].append(n)
-    for r in exp_rests:
-        pool = pools[r["staff"]]
+    for line in {r["line"] for r in of_line}:
+        # The sound has one track per part, so for one staff of two, or one voice, first take away
+        # the notes the others of that part are expected to play (contract 0.5, D3).
+        staff = staff_of(line)
+        others = [(*heard(e["start"], e["length"]).values(), midi_of(*e["pitch"])) for e in expected if part_of(e["staff"]) == part_of(staff) and e["staff"] != staff]
+        others += [(*heard(g["start"], g["length"]).values(), g.get("key", midi_of(*g["pitch"]))) for g in got if g["staff"] == staff and g["line"] != line]
+        left = [n for n in midi if n["staff"] == part_of(staff)]
+        # Those that overlap another note of their key may have its length (`first_ends_first`).
+        for exactly in (True, False):
+            missed = []
+            for start, length, key in others:
+                same = [n for n in left if (n["start"], n["key"]) == (start, key) and (n["length"] == length or not exactly)]
+                left.remove(same[0]) if same else missed.append((start, length, key))
+            others = missed
+        pools[line] = left
+    for r in of_line:
+        pool = pools[r["line"]]
         # Grace notes before the beat after a rest take their time from its end (contract 0.7, D6).
-        borrowed = [g["start"] for g in got if g.get("before_beat") and g["staff"] == r["staff"] and r["start"] < g["start"] < r["start"] + r["length"]]
+        borrowed = [g["start"] for g in got if g.get("before_beat") and g["line"] == r["line"] and r["start"] < g["start"] < r["start"] + r["length"]]
         silent_until = min(borrowed, default=r["start"] + r["length"])
         for n in pool:
             if n["start"] < on_tick(silent_until) and on_tick(r["start"]) < n["start"] + n["length"]:
@@ -1328,7 +1455,8 @@ def check_performance(fixture: Path, out: Path) -> dict:
             problems.append("expected.performance is not what the score gives by the rules")
     show = lambda r: " ".join(map(str, r)) if r else "nothing"
     for what, wanted in lists:
-        want = sorted((part_of(staff), *heard(start, length).values(), key, v) for staff, _, start, length, key, v in wanted)
+        want = [{"staff": part_of(staff), "key": key, "loudness": v} | heard(start, length) for staff, _, start, length, key, v in wanted]
+        want = sorted((n["staff"], n["start"], n["length"], n["key"], n["loudness"]) for n in first_ends_first(want))
         for i in range(max(len(want), len(sound))):
             e, g = (r[i] if i < len(r) else None for r in (want, sound))
             if e != g:
@@ -1486,8 +1614,7 @@ def marks_from_musicxml(xml: Path) -> list[tuple]:
     sign = {-2: "bb", -1: "b", 0: "", 1: "#", 2: "##"}
     rows = []
     touches = {staff: iter(notes) for staff, notes in printed_touches(xml).items()}
-    for part_el in ET.parse(xml).getroot().iter("part"):
-        multi = part_el.find(".//staves") is not None
+    for part_el in page(xml).iter("part"):
         divisions, measure_start = 1, 0
         # Where each slur that is open started: a reader joins a start and a stop by their number,
         # so two open at once need two numbers, and a slur has both ends on one staff.
@@ -1506,10 +1633,8 @@ def marks_from_musicxml(xml: Path) -> list[tuple]:
                         onset = pos
                         pos += int(child.findtext("duration") or 0)
                     longest = max(longest, pos)
-                    staff = part_el.get("id")
-                    if multi:
-                        staff += ".rh" if (child.findtext("staff") or "1") == "1" else ".lh"
-                    marks = [(ORNAMENTS.get(o.tag, o.tag), o.get("placement") or "unplaced") for o in child.findall("notations/ornaments/*")]
+                    staff = line_of(part_el, child)
+                    marks = [(ORNAMENTS.get(o.tag, o.tag if o.tag != "accidental-mark" else f"small-{o.text}"), o.get("placement") or "unplaced") for o in child.findall("notations/ornaments/*")]
                     marks += [(f"finger={f.text}", f.get("placement") or "unplaced") for f in child.findall("notations/technical/fingering")]
                     for slur in child.findall("notations/slur"):
                         number, starts = slur.get("number") or "1", slur.get("type") == "start"
@@ -1522,10 +1647,10 @@ def marks_from_musicxml(xml: Path) -> list[tuple]:
                         touch = next(touches[staff])
                         marks += [t for t in touch if t[1] != "between"] if child.find("chord") is None else []
                     else:  # a rest has no pitch; it is written `r`
-                        marks += [("fermata", f.get("placement") or "-") for f in child.findall("notations/fermata")]
+                        marks += [("fermata", fermata_side(f)) for f in child.findall("notations/fermata")]
                     for mark, place in marks:
                         pitch = "r" if child.find("rest") is not None else child.findtext("pitch/step") + sign[int(child.findtext("pitch/alter") or 0)] + child.findtext("pitch/octave")
-                        rows.append((staff, int(measure.get("number")), Fraction(onset, 4 * divisions), pitch, mark, place))
+                        rows.append((staff_of(staff), int(measure.get("number")), Fraction(onset, 4 * divisions), pitch, mark, place))
             measure_start = longest
     return rows
 
@@ -1634,7 +1759,7 @@ def check_beams(fixture: Path, out: Path) -> dict:
         return result("5-beams", not path.exists(), "expected.beams exists but there is no score" if path.exists() else "")
     problems, lines = [], []
     sign = {"-2": "bb", "-1": "b", "1": "#", "2": "##"}
-    for part in ET.parse(xml).getroot().iter("part"):
+    for part in page(xml).iter("part"):
         divisions, beats, unit = 1, 4, 4
         names = staff_names_of(part)
         for measure in part.findall("measure"):
@@ -1642,19 +1767,19 @@ def check_beams(fixture: Path, out: Path) -> dict:
             beats = int(measure.findtext("attributes/time/beats") or beats)
             unit = int(measure.findtext("attributes/time/beat-type") or unit)
             for number in range(1, len(names) + 1):
-                staff = part.get("id") + ("" if len(names) == 1 else ".rh" if number == 1 else ".lh")
+                staff = label(names[number - 1], names)
                 place, at, bar, graces = f"{staff} bar {measure.get('number')}", Fraction(0), [], [[]]
                 tuplet, count = None, 0
                 for note in measure.findall("note"):
                     if int(note.findtext("staff") or 1) != number:
                         continue
-                    name = "r" if note.find("rest") is not None else note.findtext("pitch/step") + sign.get(note.findtext("pitch/alter"), "")
+                    name = "_" if note.get("print-object") == "no" else "r" if note.find("rest") is not None else note.findtext("pitch/step") + sign.get(note.findtext("pitch/alter"), "")
                     got = [(b.get("number"), b.text) for b in note.findall("beam")]
                     if note.find("chord") is not None:
                         bar[-1]["name"] = f"[{bar[-1]['name'].strip('[]')} {name}]"
                         problems += [f"{place}: a beam on a later note of a chord"] if got else []
                         continue
-                    lines_here = BEAM_LINES.get(note.findtext("type"), 0) if name != "r" else 0
+                    lines_here = BEAM_LINES.get(note.findtext("type"), 0) if name not in ("r", "_") else 0
                     if note.find("grace") is not None:
                         graces[-1].append({"lines": lines_here, "got": got, "name": name})
                         continue
@@ -1676,6 +1801,8 @@ def check_beams(fixture: Path, out: Path) -> dict:
                     for note, want in zip(run, beams_for([n["lines"] for n in run])):
                         if note["got"] != want:
                             problems.append(f"{place}: {note['name']} has the beams {note['got']}, the rules give {want}")
+                if all(n["name"] == "_" for n in bar):
+                    continue  # this voice is not printed in this bar
                 text = [" ".join(n["name"] for n in run) for run in runs]
                 lines.append(f"{staff} {measure.get('number')} " + " ".join(f"[{t}]" if len(run) > 1 else t for t, run in zip(text, runs)))
     if path.exists():
@@ -1698,12 +1825,12 @@ def check_tuplets(fixture: Path, out: Path) -> dict:
     base = {"whole": 1, "half": 2, "quarter": 4, "eighth": 8, "16th": 16, "32nd": 32, "64th": 64}
     problems, lines = [], []
     starts = {number: start for start, number in bar_starts(xml)}
-    for part in ET.parse(xml).getroot().iter("part"):
+    for part in page(xml).iter("part"):
         divisions, names = 1, staff_names_of(part)
         for measure in part.findall("measure"):
             divisions, number = int(measure.findtext("attributes/divisions") or divisions), int(measure.get("number"))
             for hand in range(1, len(names) + 1):
-                staff = part.get("id") + ("" if len(names) == 1 else ".rh" if hand == 1 else ".lh")
+                staff = label(names[hand - 1], names)
                 place, at, group = f"{staff} bar {number}", starts[number], None
                 for note in measure.findall("note"):
                     if int(note.findtext("staff") or 1) != hand:
@@ -1756,6 +1883,113 @@ def check_tuplets(fixture: Path, out: Path) -> dict:
     elif lines:
         problems.append("the score has tuplets but expected.tuplets is missing")
     return result("5-tuplets", not problems, "\n".join(problems[:10]))
+
+
+# ---------- two voices (contract 0.12, D3) ----------
+
+SIGNS = {"flat-flat": -2, "flat": -1, "natural": 0, "sharp": 1, "double-sharp": 2}
+
+
+def printed_events(part) -> list[tuple[int, dict[str, list[dict]]]]:
+    """By bar, and by staff and voice: every printed note, chord and rest, in order, with its place in the
+    bar in divisions. A grace note stands at its note's place and lasts no time."""
+    out = []
+    for measure in part.findall("measure"):
+        pos, lines = 0, {name: [] for name in staff_names_of(part)}
+        for el in measure:
+            length = int(el.findtext("duration") or 0)
+            if el.tag == "backup":
+                pos -= length
+            elif el.tag == "note" and el.find("chord") is not None:
+                lines[line_of(part, el)][-1]["notes"].append(el)
+            elif el.tag == "note":
+                event = {"from": pos, "to": pos + length, "notes": [el], "rest": el.find("rest") is not None, "grace": el.find("grace") is not None}
+                if el.get("print-object") != "no":
+                    lines[line_of(part, el)].append(event)
+                pos += length
+        out.append((int(measure.get("number")), lines))
+    return out
+
+
+def check_stems(fixture: Path, out: Path) -> dict:
+    """Where both voices of a staff print something at one time, the upper one's stems go up and the lower
+    one's down; everywhere else the score leaves them to the engraver. Notes under one beam go
+    together, and a grace note goes with its note. expected.stems, needed when a staff has two voices, has
+    `staff bar` and the stem of each note or chord, `-` for none."""
+    xml, path = out / "score.musicxml", fixture / "expected.stems"
+    if not xml.exists():
+        return result("5-stems", not path.exists(), "expected.stems exists but there is no score" if path.exists() else "")
+    problems, lines = [], []
+    for part in page(xml).iter("part"):
+        names = staff_names_of(part)
+        for number, bar in printed_events(part):
+            for name, events in bar.items():
+                partner = [e for n in names if n != name and staff_of(n) == staff_of(name) for e in bar[n] if not e["grace"]]
+                crosses = lambda e: any(o["from"] < e["to"] and e["from"] < o["to"] for o in partner)
+                groups, group = [], []
+                for e in events:
+                    group.append(e)
+                    if not e["grace"] and e["notes"][0].findtext("beam[@number='1']") not in ("begin", "continue"):
+                        groups.append(group)
+                        group = []
+                for group in groups + [group]:
+                    side = ("down" if name.endswith(".2") else "up") if any(map(crosses, group)) else None
+                    for e in group:
+                        want = None if e["rest"] or e["notes"][0].findtext("type") == "whole" else side
+                        got = {n.findtext("stem") for n in e["notes"]}
+                        if got != {want}:
+                            problems.append(f"{label(name, names)} bar {number}: a stem at {e['from']} is {got}, the rules give {want}")
+                stems = [e["notes"][0].findtext("stem") or "-" for e in events if not e["rest"] and not e["grace"]]
+                if stems and f"{staff_of(name)}.2" in names:
+                    lines.append(f"{label(name, names)} {number} {' '.join(stems)}")
+    if path.exists():
+        expected = [l.strip() for l in path.read_text().splitlines() if l.strip() and not l.startswith("#")]
+        if sorted(expected) != sorted(lines):
+            problems.append(f"expected.stems has {'; '.join(expected)}\nthe score has {'; '.join(lines)}")
+    elif lines:
+        problems.append("a staff has two voices but expected.stems is missing")
+    return result("5-stems", not problems, "\n".join(problems[:10]))
+
+
+def check_signs(out: Path) -> dict:
+    """The page says every pitch: a reader goes through a staff from left to right, whichever voice a note
+    is in, and takes it as the last sign on its line or space in this bar says, or else the key. Two notes
+    of one name that sound together and differ need a sign each, and so does the next one after them. A
+    tied-on note is known already."""
+    xml = out / "score.musicxml"
+    if not xml.exists():
+        return result("5-signs", True, "skipped: no score")
+    problems = []
+    for part in page(xml).iter("part"):
+        fifths = {}
+        for measure in part.findall("measure"):
+            before = list(fifths.values())[-1] if fifths else 0
+            fifths[int(measure.get("number"))] = int(measure.findtext("attributes/key/fifths") or before)
+        for number, bar in printed_events(part):
+            n = fifths[number]
+            key = {step: 1 for step in "FCGDAEB"[: max(n, 0)]} | {step: -1 for step in "BEADGCF"[: max(-n, 0)]}
+            for staff in dict.fromkeys(map(staff_of, bar)):
+                notes = []
+                for name, events in bar.items():
+                    for k, e in enumerate(events if staff_of(name) == staff else []):
+                        for el in e["notes"] if not e["rest"] else []:
+                            place = (el.findtext("pitch/step"), int(el.findtext("pitch/octave")))
+                            tied = "stop" in {t.get("type") for t in el.findall("tie")}
+                            notes.append({"order": (e["from"], not e["grace"], k if e["grace"] else 0), "to": e["to"], "line": name, "grace": e["grace"], "place": place, "alter": int(el.findtext("pitch/alter") or 0), "sign": SIGNS.get(el.findtext("accidental")), "tied": tied})
+                read: dict[tuple, int | None] = {}
+                notes.sort(key=lambda x: x["order"])
+                for x in notes:
+                    if x["tied"]:
+                        continue
+                    at = x["order"][0]
+                    beside = [o for o in notes if o["line"] != x["line"] and o["grace"] == x["grace"] and o["place"] == x["place"] and (o["order"][0] <= at < o["to"] or o["order"][0] == at)]
+                    disagree = [o for o in beside if o["alter"] != x["alter"]]
+                    said = x["sign"] if x["sign"] is not None else None if disagree else read.get(x["place"], key.get(x["place"][0], 0))
+                    if said != x["alter"]:
+                        problems.append(f"{x['line']} bar {number}: {x['place'][0]}{x['place'][1]} at {at} is {x['alter']:+d}, but the page says {'nothing clear' if said is None else f'{said:+d}'}")
+                    together = [o for o in disagree if o["order"][0] == at and not o["tied"]]
+                    read[x["place"]] = None if together else x["alter"]
+    return result("5-signs", not problems, "\n".join(problems[:10]))
 
 
 def check_final_barline(out: Path) -> dict:
@@ -1825,6 +2059,8 @@ def main() -> int:
     results.append(check_tempo(fixture, out))
     results.append(check_beams(fixture, out))
     results.append(check_tuplets(fixture, out))
+    results.append(check_stems(fixture, out))
+    results.append(check_signs(out))
     results.append(check_final_barline(out))
     results.append(check_diagnostics(fixture, out))
     if render:

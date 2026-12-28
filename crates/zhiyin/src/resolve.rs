@@ -95,14 +95,18 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
 
     let names = define_lets(source, file, &mut diags);
     let mut hints = Vec::new();
-    let mut events: Vec<Vec<Event>> = parts.iter().map(|_| Vec::new()).collect();
+    // What a voice has is kept at its staff's index `k`, or for a second voice at `k` after the last
+    // staff (contract 0.12, D3); what belongs to the staff, at `k`.
+    let second = parts.len();
+    let two = two_voices(&blocks, &parts);
+    let mut events: Vec<Vec<Event>> = vec![Vec::new(); 2 * second];
     let mut dynamics: Vec<Vec<Dynamic>> = vec![Vec::new(); parts.len()];
-    let mut slurs: Vec<Vec<Slur>> = vec![Vec::new(); parts.len()];
-    let mut tuplets: Vec<Vec<Tuplet>> = vec![Vec::new(); parts.len()];
+    let mut slurs: Vec<Vec<Slur>> = vec![Vec::new(); 2 * second];
+    let mut tuplets: Vec<Vec<Tuplet>> = vec![Vec::new(); 2 * second];
     // Every new tempo, with the staff it is written on: it is for all of them (0.9, D10).
     let mut tempos: Vec<Pace> = Vec::new();
-    // The slur still open on each staff: it may close on a later line (0.9, D7).
-    let mut open_slurs: Vec<Option<OpenSlur>> = vec![None; parts.len()];
+    // The slur still open in each voice: it may close on a later line (0.9, D7).
+    let mut open_slurs: Vec<Option<OpenSlur>> = vec![None; 2 * second];
     // True after a line that was not read, whose `(` or `)` another line may need.
     let mut slurs_unread = false;
     let mut hairpins: Vec<Vec<Hairpin>> = vec![Vec::new(); parts.len()];
@@ -172,10 +176,13 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
             None => "the music".to_string(),
         };
 
-        let mut seen: HashSet<usize> = HashSet::new();
+        // The staves with a line, and which of their voices it is for, if it says so.
+        let mut seen: Vec<(usize, Option<usize>, &StaffLine)> = Vec::new();
+        let mut mixed: Vec<Option<usize>> = Vec::new();
         // A line whose staff name is wrong may be the "missing" staff: no E0309 then.
         let mut unknown_line = false;
         for line in block.lines {
+            let (_, voice) = voice_of(&line.staff);
             let target = match line_part(source, line, &parts, &declared, file.parts.is_empty()) {
                 Ok(t) => t,
                 Err(d) => {
@@ -185,22 +192,39 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                 }
             };
             let unread = !line.slurs.is_empty();
-            if let Some(k) = target
-                && !seen.insert(k)
-            {
+            let of_staff = seen.iter().filter(|(k, ..)| Some(*k) == target);
+            let voices: Vec<Option<usize>> = of_staff.map(|(_, voice, _)| *voice).collect();
+            if voices.iter().any(|v| v.is_none() != voice.is_none()) {
+                // `melody:` with `melody.1:` and `melody.2:` is one mistake.
+                if !mixed.contains(&target) {
+                    diags.push(both_ways(source, line));
+                }
+                mixed.push(target);
+                unknown_line = true;
                 slurs_unread |= unread;
+                continue;
+            }
+            if voices.contains(&voice) {
+                slurs_unread |= unread;
+                unknown_line |= voice.is_some();
                 diags.push(error(
                     source,
                     "E0310",
                     line.staff_span,
                     format!("{} already has a line in this block", line.staff),
-                    Some(
-                        "write the staff once and put all its bars on one line, separated by `|`"
-                            .into(),
-                    ),
+                    Some(match voice_of(&line.staff) {
+                        (staff, Some(_)) => {
+                            format!("the upper voice is `{staff}.1:` and the lower one `{staff}.2:`")
+                        }
+                        _ => {
+                            "write the staff once and put all its bars on one line, separated by `|`"
+                                .into()
+                        }
+                    }),
                 ));
                 continue;
             }
+            seen.extend(target.map(|k| (k, voice, line)));
             let bars = line.bars.len() as u64;
             if bars != count {
                 let message = match block.range {
@@ -250,6 +274,8 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                 slurs_unread |= unread;
                 continue;
             };
+            let v = if voice == Some(1) { k + second } else { k };
+            diags.extend(wrong_in_voice(source, line, voice));
 
             diags.extend(no_fingering(source, line, &parts[k]));
             let (mut full, mut found) = carry(source, line, &names, block.scope);
@@ -261,6 +287,15 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
             let mut groups: Vec<(usize, Range<usize>, TupletRatio, Option<u8>)> = Vec::new();
             // The bars with a tuplet that does not add up, which are not checked again.
             let mut unfilled: HashSet<usize> = HashSet::new();
+            if voice.is_none() {
+                // Nor are those with a `_` that cannot be there.
+                let has_hidden = |bar: &[BarItem]| {
+                    let mut items = bar.iter();
+                    items.any(|i| matches!(i, BarItem::Rest(r) if r.hidden))
+                };
+                let bars = line.bars.iter().enumerate();
+                unfilled.extend(bars.filter(|(_, bar)| has_hidden(bar)).map(|(n, _)| n));
+            }
             for t in line.tuplets.iter().filter(|_| !first_note_error) {
                 let ratio = match t.sharing {
                     Sharing::Ratio(ratio) => ratio,
@@ -291,7 +326,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                     }
                 }
             }
-            // The note a `~` has just tied: its index in `events[k]` and its pitch.
+            // The note a `~` has just tied: its index in `events[v]` and its pitch.
             let mut pending: Vec<Tied> = Vec::new();
             // The trill still sounding on a tied note.
             let mut trill: Option<TiedTrill> = None;
@@ -366,7 +401,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                         Item::BarRest(..) => time.bar_length(),
                         _ => item.length().map_or(Time::from_integer(0), Duration::value),
                     };
-                    spans.push(((j, at), now, now + lasts, events[k].len()));
+                    spans.push(((j, at), now, now + lasts, events[v].len()));
                     if let Some(d) = dynamic {
                         diags.extend(wrong_hand(
                             source,
@@ -441,7 +476,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                                 };
                                 diags.extend(midi_range(source, n.span, pitch));
                                 on_page.insert((n.letter, *octave), alter);
-                                events[k].push(Event {
+                                events[v].push(Event {
                                     id: next_id,
                                     at: Position {
                                         time: now,
@@ -464,7 +499,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                         }
                         Item::BarRest(span, marks) => {
                             diags.extend(no_note_to_join(source, std::mem::take(&mut pending)));
-                            events[k].push(Event {
+                            events[v].push(Event {
                                 id: next_id,
                                 at: Position {
                                     time: now,
@@ -485,7 +520,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                         Item::Rest(r, dur) => {
                             let dur = *dur;
                             diags.extend(no_note_to_join(source, std::mem::take(&mut pending)));
-                            events[k].push(Event {
+                            events[v].push(Event {
                                 id: next_id,
                                 at: Position {
                                     time: now,
@@ -494,7 +529,11 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                                 kind: EventKind::Rest {
                                     length: dur.value(),
                                     written: Some(dur),
-                                    style: RestStyle::Normal,
+                                    style: if r.hidden {
+                                        RestStyle::Hidden
+                                    } else {
+                                        RestStyle::Normal
+                                    },
                                     marks: r.marks.iter().map(|(m, _)| *m).collect(),
                                 },
                                 src: Some(r.span),
@@ -601,7 +640,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                             );
                             // The ties waiting for this chord must find their pitch in it (D8).
                             diags.extend(match_ties(source, &pending, &seen, true, c.span));
-                            set_note_ties(&pending, &seen, &mut events[k]);
+                            set_note_ties(&pending, &seen, &mut events[v]);
                             pending.clear();
                             // The ties this chord starts, one per tied pitch.
                             let chord_text = source[c.span.start as usize..c.span.end as usize]
@@ -614,7 +653,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                                     .find(|(p, _)| p.letter == n.letter && p.octave == *octave)
                                 {
                                     pending.push(Tied {
-                                        event: events[k].len(),
+                                        event: events[v].len(),
                                         pitch: *pitch,
                                         name: name.clone(),
                                         tie,
@@ -638,7 +677,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                                     })
                                     .collect(),
                             );
-                            events[k].push(Event {
+                            events[v].push(Event {
                                 id: next_id,
                                 at: Position {
                                     time: now,
@@ -702,7 +741,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                             diags.extend(held_dynamic(source, dynamic, held_over));
                             let marks =
                                 played(source, &r.marks, held_over, r.tie.is_some(), &mut diags);
-                            set_note_ties(&pending, &names, &mut events[k]);
+                            set_note_ties(&pending, &names, &mut events[v]);
                             pending.clear();
                             if let Some(tie) = r.tie {
                                 let text = source[r.span.start as usize..r.span.end as usize]
@@ -710,7 +749,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                                     .to_string();
                                 for (pitch, name) in &names {
                                     pending.push(Tied {
-                                        event: events[k].len(),
+                                        event: events[v].len(),
                                         pitch: *pitch,
                                         name: name.clone(),
                                         tie,
@@ -719,7 +758,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                                     });
                                 }
                             }
-                            events[k].push(Event {
+                            events[v].push(Event {
                                 id: next_id,
                                 at: Position {
                                     time: now,
@@ -802,7 +841,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                     let name = spell(pitch, n.accidental == Some(0), key_alter);
                     let joined = match pending.as_slice() {
                         [t] if t.from_note && t.pitch == pitch => {
-                            if let EventKind::Note { tied, .. } = &mut events[k][t.event].kind {
+                            if let EventKind::Note { tied, .. } = &mut events[v][t.event].kind {
                                 tied.push(dur);
                                 tied.extend(&more);
                             }
@@ -827,7 +866,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                     diags.extend(held_dynamic(source, dynamic, held));
                     let marks = played(source, &n.marks, held, n.tie.is_some(), &mut diags);
                     if let Some(t) = pending.first().filter(|_| joined)
-                        && let EventKind::Note { marks: before, .. } = &mut events[k][t.event].kind
+                        && let EventKind::Note { marks: before, .. } = &mut events[v][t.event].kind
                     {
                         // The tied note is one event with one touch: `C4/2-~ C4/2'` is Q11 of 0.9.
                         let touch = |m: &Mark| m.is_touch() && marks.contains(m);
@@ -845,7 +884,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                         }
                     }
                     if !joined {
-                        events[k].push(Event {
+                        events[v].push(Event {
                             id: next_id,
                             at: Position {
                                 time: now,
@@ -872,7 +911,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                     pending = n
                         .tie
                         .map(|tie| Tied {
-                            event: events[k].len() - 1,
+                            event: events[v].len() - 1,
                             pitch,
                             name: chain_name,
                             tie,
@@ -911,7 +950,9 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                 }
             }
             // A dynamic after the last `}` of the line stands where that hairpin ends (Q14).
-            line_ends[k] = None;
+            if voice != Some(1) {
+                line_ends[k] = None;
+            }
             for d in &line.dynamics {
                 let at_end = full.get(d.bar).is_some_and(|bar| bar.len() == d.item);
                 if let Some(last) = spans.iter().rfind(|s| s.0.0 == d.bar).filter(|_| at_end) {
@@ -925,7 +966,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                     line_ends[k] = Some(d);
                 }
             }
-            tuplets[k].extend(groups.iter().filter_map(|(bar, items, ratio, number)| {
+            tuplets[v].extend(groups.iter().filter_map(|(bar, items, ratio, number)| {
                 let place = |item| spans.iter().find(|s| s.0 == (*bar, item));
                 Some(Tuplet {
                     from: place(items.start)?.1,
@@ -1002,10 +1043,10 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
             for paren in &line.slurs {
                 let place = |item| {
                     let at = spans.iter().position(|s| s.0 == (paren.bar, item))?;
-                    let to = spans.get(at + 1).map_or(events[k].len(), |s| s.3);
+                    let to = spans.get(at + 1).map_or(events[v].len(), |s| s.3);
                     Some((full[paren.bar].get(item)?, spans[at].3, to))
                 };
-                let open = &mut open_slurs[k];
+                let open = &mut open_slurs[v];
                 if paren.open && slurs_unread {
                     *open = None;
                 }
@@ -1031,7 +1072,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                             }
                             // It could not be read, and that is reported already.
                             Item::Chord(..) | Item::Repeat(..) if from == to => return None,
-                            _ if from == to || !is_struck(&events[k], from) => {
+                            _ if from == to || !is_struck(&events[v], from) => {
                                 "a slur starts on the first note of a tie"
                             }
                             _ => return Some(from),
@@ -1083,13 +1124,13 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                             _ => {
                                 // A tied note that goes on added no event of its own.
                                 let last = if from == to { from - 1 } else { from };
-                                if (first + 1..=last).all(|e| !is_struck(&events[k], e)) {
+                                if (first + 1..=last).all(|e| !is_struck(&events[v], e)) {
                                     let message = "a slur needs two notes or more";
                                     diags.push(slur_error(source, at, message, None));
                                 } else {
-                                    slurs[k].push(Slur {
-                                        first: events[k][first].id,
-                                        last: events[k][last].id,
+                                    slurs[v].push(Slur {
+                                        first: events[v][first].id,
+                                        last: events[v][last].id,
                                     });
                                 }
                                 continue;
@@ -1100,9 +1141,24 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                 }
             }
         }
+        // A block has one line for a staff, or both of its voices.
+        for &(k, voice, line) in seen.iter().filter(|_| !unknown_line) {
+            let lines = seen.iter().filter(|s| s.0 == k).count();
+            if voice.is_some() && lines == 1 {
+                diags.push(one_voice_only(source, line));
+            }
+        }
+        // Where only one line is written, the staff's second voice is hidden.
+        for k in (0..parts.len()).filter(|&k| two[k] && diags.is_empty()) {
+            if !seen.iter().any(|s| s.0 == k && s.1.is_some()) {
+                let bars = (start..start + count).map(|n| (n, RestStyle::Hidden, block.anchor));
+                let silent = bars.map(|bar| whole_bar(bar, time, &mut next_id));
+                events[k + second].extend(silent);
+            }
+        }
         // R5: a staff left out of a block rests (L6): one whole-bar rest per bar, and a hint.
         for (k, part) in parts.iter().enumerate() {
-            if seen.contains(&k) || unknown_line {
+            if seen.iter().any(|s| s.0 == k) || unknown_line {
                 continue;
             }
             if block.lines.is_empty() {
@@ -1131,23 +1187,8 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
             // After an error the piece is not built, so the rests are not needed (and a bad
             // range could make `count` huge).
             if diags.is_empty() {
-                for j in 0..count {
-                    events[k].push(Event {
-                        id: next_id,
-                        at: Position {
-                            time: Time::from_integer((start + j) as i64 - 1) * time.bar_length(),
-                            order: 0,
-                        },
-                        kind: EventKind::Rest {
-                            length: time.bar_length(),
-                            written: None,
-                            style: RestStyle::FullBar,
-                            marks: Vec::new(),
-                        },
-                        src: Some(block.anchor),
-                    });
-                    next_id += 1;
-                }
+                let bars = (start..start + count).map(|n| (n, RestStyle::FullBar, block.anchor));
+                events[k].extend(bars.map(|bar| whole_bar(bar, time, &mut next_id)));
             }
         }
         next_bar = start + count;
@@ -1158,6 +1199,12 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
             let help = "write `)` after its last note";
             let message = "this slur is never closed";
             diags.push(slur_error(source, open.at, message, Some(help)));
+        }
+    }
+    if diags.is_empty() {
+        for (k, part) in parts.iter().enumerate().filter(|(k, _)| two[*k]) {
+            let voices = [&events[k][..], &events[k + second]];
+            diags.extend(holes(source, &part.id, voices, time));
         }
     }
     if !diags.is_empty() {
@@ -1235,11 +1282,19 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
         parts: {
             // A piano's two staves are one part (R12).
             let mut out: Vec<Part> = Vec::new();
+            let voices = events.into_iter().zip(tuplets);
+            let mut voices: Vec<Voice> = voices
+                .map(|(events, tuplets)| Voice { events, tuplets })
+                .collect();
+            let lower = voices.split_off(second);
+            let lower_slurs = slurs.split_off(second);
+            let voices = voices.into_iter().zip(lower).zip(two);
+            let slurs = slurs.into_iter().zip(lower_slurs);
             let marks = dynamics.into_iter().zip(hairpins).zip(slurs);
-            let events = events.into_iter().zip(tuplets);
-            for ((p, (events, tuplets)), ((dynamics, hairpins), slurs)) in
-                parts.into_iter().zip(events).zip(marks)
+            for ((p, ((upper, lower), two)), ((dynamics, hairpins), (mut slurs, lower_slurs))) in
+                parts.into_iter().zip(voices).zip(marks)
             {
+                slurs.extend(lower_slurs);
                 let staff = Staff {
                     id: p.id,
                     clef: p.clef,
@@ -1248,7 +1303,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                     dynamics,
                     hairpins,
                     slurs,
-                    voices: vec![Voice { events, tuplets }],
+                    voices: if two { vec![upper, lower] } else { vec![upper] },
                 };
                 match out.last_mut() {
                     Some(last) if p.two_staff && last.id == p.part => last.staves.push(staff),
@@ -1281,6 +1336,151 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
             Some("this is a bug in zhiyin; please report it with the source that caused it".into()),
         )]),
     }
+}
+
+/// The staff a line is for, and which of its voices: 0 for `pno.lh.1`, 1 for `pno.lh.2`, a number past
+/// that for another one, and none for `pno.lh`.
+fn voice_of(staff: &str) -> (&str, Option<usize>) {
+    match staff.rsplit_once('.') {
+        Some((base, n)) if n.bytes().all(|b| b.is_ascii_digit()) => {
+            let which = ["1", "2"].iter().position(|v| *v == n);
+            (base, Some(which.unwrap_or(2)))
+        }
+        _ => (staff, None),
+    }
+}
+
+/// Which staves have two voices somewhere in the piece.
+fn two_voices(blocks: &[BlockView], parts: &[PartInfo]) -> Vec<bool> {
+    let lines = blocks.iter().flat_map(|b| b.lines);
+    let numbered: HashSet<&str> = lines
+        .map(|line| voice_of(&line.staff))
+        .filter_map(|(staff, voice)| voice.map(|_| staff))
+        .collect();
+    let has = |p: &PartInfo| numbered.contains(p.id.as_str());
+    parts.iter().map(has).collect()
+}
+
+/// A rest that lasts the whole of bar `n`.
+fn whole_bar((n, style, src): (u64, RestStyle, Span), time: TimeSig, next_id: &mut u32) -> Event {
+    let id = *next_id;
+    *next_id += 1;
+    Event {
+        id,
+        at: Position {
+            time: Time::from_integer(n as i64 - 1) * time.bar_length(),
+            order: 0,
+        },
+        kind: EventKind::Rest {
+            length: time.bar_length(),
+            written: None,
+            style,
+            marks: Vec::new(),
+        },
+        src: Some(src),
+    }
+}
+
+/// E0328: `pno.lh:` and `pno.lh.1:` in one block (contract 0.12, D3).
+fn both_ways(source: &str, line: &StaffLine) -> Diagnostic {
+    let (staff, _) = voice_of(&line.staff);
+    error(
+        source,
+        "E0328",
+        line.staff_span,
+        format!("this block has a line for all of `{staff}` and one for a voice of it"),
+        Some(format!(
+            "write `{staff}:`, or `{staff}.1:` and `{staff}.2:` for two voices"
+        )),
+    )
+}
+
+/// E0328: `pno.lh.1:` in a block without `pno.lh.2:`.
+fn one_voice_only(source: &str, line: &StaffLine) -> Diagnostic {
+    let (staff, voice) = voice_of(&line.staff);
+    let other = if voice == Some(0) { 2 } else { 1 };
+    error(
+        source,
+        "E0328",
+        line.staff_span,
+        format!(
+            "`{}` needs a line for the other voice, `{staff}.{other}`",
+            line.staff
+        ),
+        Some(format!(
+            "write both, or `{staff}:` where there is one voice"
+        )),
+    )
+}
+
+/// What a line cannot have: `_` where the staff has one voice (E0329), and on the second line what is
+/// for the whole staff (E0219, contract 0.12, D3). Each is said once for a line.
+fn wrong_in_voice(source: &str, line: &StaffLine, voice: Option<usize>) -> Vec<Diagnostic> {
+    let mut found = Vec::new();
+    let (staff, _) = voice_of(&line.staff);
+    if voice.is_none() {
+        let hidden = line.bars.iter().flatten().find_map(|item| match item {
+            BarItem::Rest(r) if r.hidden => Some(r.span),
+            _ => None,
+        });
+        found.extend(hidden.map(|at| {
+            let rest = source[at.start as usize..at.end as usize].replace(['_', '~'], "");
+            error(
+                source,
+                "E0329",
+                at,
+                "`_` is for a staff with two voices".into(),
+                Some(format!("write `r{rest}` for a rest the score draws")),
+            )
+        }));
+    }
+    if voice == Some(1) {
+        let dynamics = line.dynamics.iter().map(|d| d.span);
+        let hairpins = line.hairpins.iter().map(|h| h.span);
+        let first = dynamics.chain(hairpins).min_by_key(|at| at.start);
+        found.extend(first.map(|at| {
+            error(
+                source,
+                "E0219",
+                at,
+                format!("dynamics are for both voices, so they go on `{staff}.1`"),
+                Some("a hidden rest can carry one there, such as `p _/4`".into()),
+            )
+        }));
+    }
+    found
+}
+
+/// E0406: a place where both voices of a staff are hidden, so the page has a hole. The first of each
+/// bar, at the lower voice's `_`.
+fn holes(source: &str, staff: &str, voices: [&[Event]; 2], time: TimeSig) -> Vec<Diagnostic> {
+    let hidden = |events: &[Event]| -> Vec<(Time, Time, Option<Span>)> {
+        let rests = events.iter().filter_map(|e| match e.kind.as_rest() {
+            Some((length, RestStyle::Hidden, _)) => Some((e.at.time, e.at.time + length, e.src)),
+            _ => None,
+        });
+        rests.collect()
+    };
+    let [upper, lower] = voices.map(hidden);
+    let mut found = Vec::new();
+    let mut last_bar = 0;
+    for (from, to, src) in lower {
+        let next = upper.partition_point(|(_, end, _)| *end <= from);
+        let bar = (from / time.bar_length()).floor().to_integer() + 1;
+        if let (true, Some(at)) = (upper.get(next).is_some_and(|u| u.0 < to), src)
+            && bar != last_bar
+        {
+            last_bar = bar;
+            found.push(error(
+                source,
+                "E0406",
+                at,
+                format!("both voices of `{staff}` have `_` here, so bar {bar} has a hole in it"),
+                Some("write a rest the score draws, such as `r/4`, in one of them".into()),
+            ));
+        }
+    }
+    found
 }
 
 /// A change of the tempo, and the staff it is written on.
@@ -1845,11 +2045,22 @@ fn line_part(
     let fail = |code: &str, message: String, help: String| {
         error(source, code, line.staff_span, message, Some(help))
     };
-    let (part_name, staff_name) = match line.staff.split_once('.') {
+    let (staff, voice) = voice_of(&line.staff);
+    let (part_name, staff_name) = match staff.split_once('.') {
         Some((part, staff)) => (part, Some(staff)),
-        None => (line.staff.as_str(), None),
+        None => (staff, None),
     };
-    if let Some(k) = parts.iter().position(|p| p.id == line.staff) {
+    if let Some(k) = parts.iter().position(|p| p.id == staff) {
+        if voice.is_some_and(|v| v > 1) {
+            return Err(fail(
+                "E0328",
+                format!(
+                    "a staff has two voices at most, so there is no `{}`",
+                    line.staff
+                ),
+                format!("`{staff}.1:` is the upper one and `{staff}.2:` the lower"),
+            ));
+        }
         return Ok(Some(k));
     }
     if let Some(k) = parts.iter().position(|p| p.part == part_name) {
@@ -1884,7 +2095,7 @@ fn line_part(
     if default_part {
         return Err(fail(
             "E0307",
-            format!("there is no staff `{}`", line.staff),
+            format!("there is no staff `{staff}`"),
             "with no `part` line, the piece has one staff, `melody`".into(),
         ));
     }
@@ -2278,13 +2489,15 @@ fn carry<'a>(
                         Item::Grace(g, notes)
                     }
                     BarItem::Rest(r) => {
-                        if r.length.is_none() && running.is_none() {
+                        // `_` on a staff with one voice is reported already.
+                        let misplaced = r.hidden && voice_of(&line.staff).1.is_none();
+                        if r.length.is_none() && running.is_none() && !misplaced {
                             diags.push(error(
                                 source,
                                 "E0301",
                                 r.span,
                                 "the first rest of a staff line needs a length".into(),
-                                Some("write `r/4`".into()),
+                                Some(if r.hidden { "write `_/4`" } else { "write `r/4`" }.into()),
                             ));
                         }
                         let length = r.length.or(running).unwrap_or((4, 0));
@@ -2457,6 +2670,7 @@ fn define_lets<'a>(source: &str, file: &'a File, diags: &mut Vec<Diagnostic>) ->
         defs,
         scopes: &file.scopes,
         stand_in: RestSyntax {
+            hidden: false,
             length: None,
             marks: Vec::new(),
             span: Span { start: 0, end: 0 },

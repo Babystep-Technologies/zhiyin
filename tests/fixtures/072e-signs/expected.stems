@@ -1,0 +1,9 @@
+# staff bar, and the stem of each note or chord, - where the engraver chooses (contract 0.12, D3)
+melody.1 1 up up up up
+melody.2 1 down down down down
+melody.1 2 up up
+melody.2 2 down down down
+melody.1 3 -
+melody.2 3 down down down
+melody.1 4 up up
+melody.2 4 down down down

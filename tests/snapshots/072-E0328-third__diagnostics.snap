@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0328",
+    "severity": "error",
+    "line": 3,
+    "column": 1,
+    "message": "a staff has two voices at most, so there is no `melody.3`",
+    "help": "`melody.1:` is the upper one and `melody.2:` the lower"
+  }
+]
