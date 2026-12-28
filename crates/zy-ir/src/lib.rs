@@ -28,6 +28,27 @@ pub mod time_serde {
     }
 }
 
+/// The same for a `Time` that may be missing.
+pub mod optional_time_serde {
+    use super::Time;
+    use serde::{Deserialize, Deserializer, Serializer, de::Error};
+
+    pub fn serialize<S: Serializer>(t: &Option<Time>, s: S) -> Result<S::Ok, S::Error> {
+        match t {
+            Some(t) => super::time_serde::serialize(t, s),
+            None => s.serialize_none(),
+        }
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Option<Time>, D::Error> {
+        let read = |text: String| {
+            super::parse_time(&text)
+                .ok_or_else(|| D::Error::custom(format!("not a fraction: {text}")))
+        };
+        Option::<String>::deserialize(d)?.map(read).transpose()
+    }
+}
+
 /// Serialises a tempo as a number when it is whole, as it always was, else as `"n/d"`.
 pub mod tempo_serde {
     use super::{Time, fmt_time, parse_time};
@@ -252,6 +273,24 @@ pub struct Part {
     pub id: String,
     pub instrument: Instrument,
     pub staves: Vec<Staff>,
+    /// Each time the pedal of a piano is down, in order (contract 0.12, D5).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub pedals: Vec<Pedal>,
+}
+
+/// The pedal goes down at one place and comes up at another (contract 0.12, D5). Where the next one
+/// goes down just as this one comes up, the pedal is changed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Pedal {
+    #[serde(with = "time_serde")]
+    pub down: Time,
+    /// None when nothing is written: it comes up where the piece ends.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "optional_time_serde"
+    )]
+    pub up: Option<Time>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -1329,6 +1368,7 @@ impl Piece {
                     )));
                 }
             }
+            validate_pedals(part).map_err(|msg| Invalid(format!("part {}: {msg}", part.id)))?;
             // Invariant 17 (contract 0.10, D13): where a hairpin `arrives` is the way it goes, and
             // another dynamic of the staff starts there.
             for (i, staff) in part.staves.iter().enumerate() {
@@ -1348,6 +1388,32 @@ impl Piece {
         }
         Ok(())
     }
+}
+
+/// Invariant 22 (contract 0.12, D5): pedals are for a part with two staves, in order, inside the piece,
+/// each longer than nothing, and do not overlap. Only the last may have no end.
+fn validate_pedals(part: &Part) -> Result<(), String> {
+    if part.pedals.is_empty() {
+        return Ok(());
+    }
+    if part.staves.len() < 2 {
+        return Err("it has a pedal, but only one staff".into());
+    }
+    let last = part.staves[0].bars.last();
+    let end = last.map_or(Ratio::from_integer(0), |b| b.start + b.length);
+    let mut free = Ratio::from_integer(0);
+    for (i, pedal) in part.pedals.iter().enumerate() {
+        let is_last = i + 1 == part.pedals.len();
+        let up = pedal.up.unwrap_or(end);
+        if pedal.down < free || up <= pedal.down || up > end || pedal.up.is_none() && !is_last {
+            return Err(format!(
+                "the pedal pressed at {} is empty, outside the piece, or overlaps another",
+                fmt_time(pedal.down)
+            ));
+        }
+        free = up;
+    }
+    Ok(())
 }
 
 fn validate_staff(staff: &Staff, ids: &mut std::collections::HashSet<u32>) -> Result<(), Invalid> {
@@ -2024,6 +2090,7 @@ mod tests {
             ornaments: OrnamentStyle::Baroque,
             final_rit: false,
             parts: vec![Part {
+                pedals: Vec::new(),
                 id: "melody".into(),
                 instrument: Instrument {
                     name: "Melody".into(),
@@ -3014,6 +3081,38 @@ mod tests {
             hidden(Ratio::new(1, 2), None),
         ];
         assert!(two_voices(halves, bar()).validate().is_err());
+    }
+
+    #[test]
+    fn invariant_22_pedals_are_in_order_on_a_piano() {
+        let mut piece = one_bar(vec![full_bar(Ratio::from_integer(1))]);
+        let mut lower = piece.parts[0].staves[0].clone();
+        lower.voices[0].events[0].id += 100;
+        piece.parts[0].staves.push(lower);
+        let ok = |staves: usize, pedals: &[(i64, Option<i64>)]| {
+            let mut piece = piece.clone();
+            piece.parts[0].staves.truncate(staves);
+            piece.parts[0].pedals = pedals
+                .iter()
+                .map(|&(down, up)| Pedal {
+                    down: Ratio::new(down, 4),
+                    up: up.map(|up| Ratio::new(up, 4)),
+                })
+                .collect();
+            let json = piece.to_json();
+            assert_eq!(Piece::from_json(&json).ok(), Some(piece.clone()));
+            piece.validate().is_ok()
+        };
+        assert!(!piece.to_json().contains("pedals"));
+        assert!(ok(2, &[(0, Some(1)), (1, Some(2)), (3, Some(4))]));
+        assert!(ok(2, &[(0, Some(1)), (3, None)]));
+        // Empty, overlapping, past the end, with an open one that is not the last, and on one staff.
+        assert!(!ok(2, &[(1, Some(1))]));
+        assert!(!ok(2, &[(0, Some(2)), (1, Some(3))]));
+        assert!(!ok(2, &[(3, Some(5))]));
+        assert!(!ok(2, &[(4, None)]));
+        assert!(!ok(2, &[(0, None), (3, Some(4))]));
+        assert!(!ok(1, &[(0, Some(1))]));
     }
 
     #[test]

@@ -1,0 +1,10 @@
+part pno piano
+block 1..2 {
+  pno.rh: ped E5/4 G * A ped B | C6/2 * G5
+  pno.lh: C3/1 | triplet { C3/8 E ped G } C4/4 C3/2
+}
+block 3 {
+  pno.rh: A5/1
+  pno.lh.1: _/4 ped E4 D/2
+  pno.lh.2: F3/2 G
+}

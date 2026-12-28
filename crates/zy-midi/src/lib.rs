@@ -8,11 +8,13 @@
 
 use std::collections::BTreeMap;
 use zy_ir::{
-    Duration, Event, EventKind, Level, Loudness, Mark, Ornament, OrnamentStyle, Part, Piece, Pitch,
-    Sign, Slur, Stretch, Time, is_struck, midi_channel,
+    Duration, Event, EventKind, Level, Loudness, Mark, Ornament, OrnamentStyle, Part, Pedal, Piece,
+    Pitch, Sign, Slur, Stretch, Time, is_struck, midi_channel,
 };
 
 pub const TICKS_PER_QUARTER: i64 = 960;
+/// The controller of the pedal that holds every note: 127 is down, 0 up.
+const HOLD_PEDAL: u8 = 64;
 /// How often the tempo changes in a bend.
 const THIRTY_SECOND: i64 = TICKS_PER_QUARTER / 8;
 /// How loud a note is with no mark and no dynamic: `mf` (contract 0.9, D4).
@@ -924,6 +926,16 @@ pub fn end_tick(piece: &Piece) -> i64 {
         .unwrap_or(0)
 }
 
+/// Where the pedal of a part goes down and comes up, in ticks (contract 0.12, D5). One that nothing
+/// lifts comes up where the file ends.
+fn pedal_ticks(piece: &Piece, part: &Part) -> Vec<(i64, i64)> {
+    let up = |p: &Pedal| p.up.map_or_else(|| end_tick(piece), to_ticks);
+    part.pedals
+        .iter()
+        .map(|p| (to_ticks(p.down), up(p)))
+        .collect()
+}
+
 /// A readable dump of the file's musical content, for snapshots.
 pub fn dump(piece: &Piece) -> String {
     let mut s = format!("ticks-per-quarter {TICKS_PER_QUARTER}\n");
@@ -952,6 +964,11 @@ pub fn dump(piece: &Piece) -> String {
             "note {} key {} start {} length {}{velocity}\n",
             n.track, n.key, n.start, n.length
         ));
+    }
+    for part in &piece.parts {
+        for (down, up) in pedal_ticks(piece, part) {
+            s.push_str(&format!("pedal {} down {down} up {up}\n", part.id));
+        }
     }
     s.push_str(&format!("end {}\n", end_tick(piece)));
     s
@@ -993,10 +1010,16 @@ pub fn write(piece: &Piece, reading: Reading) -> Vec<u8> {
     let all = notes_of(piece, reading);
     for (i, part) in piece.parts.iter().enumerate() {
         let channel = midi_channel(i);
-        let mut events: Vec<(i64, u8, u8, u8, u8)> = Vec::new(); // (tick, order, status, key, velocity): note-offs sort before note-ons
+        // (tick, order, status, key, velocity). At one moment old notes end, the pedal comes up, it goes
+        // down, and new notes start.
+        let mut events: Vec<(i64, u8, u8, u8, u8)> = Vec::new();
         for n in all.iter().filter(|n| n.track == part.id) {
-            events.push((n.start, 1, 0x90 | channel, n.key, n.velocity));
+            events.push((n.start, 3, 0x90 | channel, n.key, n.velocity));
             events.push((n.start + n.length, 0, 0x80 | channel, n.key, 0));
+        }
+        for (down, up) in pedal_ticks(piece, part) {
+            events.push((down, 2, 0xB0 | channel, HOLD_PEDAL, 127));
+            events.push((up, 1, 0xB0 | channel, HOLD_PEDAL, 0));
         }
         events.sort();
         let mut track = Vec::new();

@@ -1,0 +1,139 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: ir.to_json()
+---
+{
+  "title": null,
+  "tempo": 120,
+  "parts": [
+    {
+      "id": "pno",
+      "instrument": {
+        "name": "Piano",
+        "midi_program": 1
+      },
+      "staves": [
+        {
+          "id": "pno.rh",
+          "clef": "treble",
+          "bars": [
+            {
+              "number": 1,
+              "start": "0",
+              "length": "1",
+              "time": {
+                "beats": 4,
+                "unit": 4
+              }
+            }
+          ],
+          "keys": [],
+          "voices": [
+            {
+              "events": [
+                {
+                  "id": 1,
+                  "at": {
+                    "time": "0",
+                    "order": 0
+                  },
+                  "kind": {
+                    "type": "rest",
+                    "length": "1",
+                    "written": {
+                      "base": 1,
+                      "dots": 0
+                    },
+                    "style": "normal"
+                  },
+                  "src": {
+                    "start": 23,
+                    "end": 26
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "pno.lh",
+          "clef": "bass",
+          "bars": [
+            {
+              "number": 1,
+              "start": "0",
+              "length": "1",
+              "time": {
+                "beats": 4,
+                "unit": 4
+              }
+            }
+          ],
+          "keys": [],
+          "voices": [
+            {
+              "events": [
+                {
+                  "id": 2,
+                  "at": {
+                    "time": "0",
+                    "order": 0
+                  },
+                  "kind": {
+                    "type": "note",
+                    "pitch": {
+                      "letter": "C",
+                      "alter": 0,
+                      "octave": 3
+                    },
+                    "written": {
+                      "base": 2,
+                      "dots": 0
+                    }
+                  },
+                  "src": {
+                    "start": 39,
+                    "end": 43
+                  }
+                },
+                {
+                  "id": 3,
+                  "at": {
+                    "time": "1/2",
+                    "order": 0
+                  },
+                  "kind": {
+                    "type": "note",
+                    "pitch": {
+                      "letter": "G",
+                      "alter": 0,
+                      "octave": 2
+                    },
+                    "written": {
+                      "base": 2,
+                      "dots": 0
+                    }
+                  },
+                  "src": {
+                    "start": 48,
+                    "end": 52
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "pedals": [
+        {
+          "down": "0",
+          "up": "1/2"
+        },
+        {
+          "down": "1/2",
+          "up": "1"
+        }
+      ]
+    }
+  ]
+}

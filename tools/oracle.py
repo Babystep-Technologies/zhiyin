@@ -1992,6 +1992,119 @@ def check_signs(out: Path) -> dict:
     return result("5-signs", not problems, "\n".join(problems[:10]))
 
 
+# ---------- the pedal (contract 0.12, D5) ----------
+
+def pedal_signs(xml: Path) -> list[tuple]:
+    """Every sign of the pedal: the part, the staff it prints at, the bar it is printed in, its place in
+    whole notes, `ped` or `star`, and its side. A star drawn a little earlier, beside a `ped`, stands
+    where the `ped` does: only an offset that says so moves the sound."""
+    rows = []
+    for part in page(xml).iter("part"):
+        divisions, measure_start = 1, 0
+        for measure in part.findall("measure"):
+            pos = longest = measure_start
+            for child in measure:
+                if child.tag == "attributes":
+                    divisions = int(child.findtext("divisions") or divisions)
+                elif child.tag == "backup":
+                    pos -= int(child.findtext("duration"))
+                elif child.tag == "forward":
+                    pos += int(child.findtext("duration"))
+                elif child.tag == "note" and child.find("chord") is None:
+                    pos += int(child.findtext("duration") or 0)
+                elif child.tag == "direction" and child.find("direction-type/pedal") is not None:
+                    pedal = child.find("direction-type/pedal")
+                    name = {"start": "ped", "stop": "star"}.get(pedal.get("type"), "?")
+                    if pedal.get("sign") != "yes" or pedal.get("line") != "no":
+                        name = "?"
+                    at = Fraction(pos + sounding_offset(child), 4 * divisions)
+                    rows.append((part.get("id"), staff_of(line_of(part, child)), int(measure.get("number")), at, name, child.get("placement") or "unplaced"))
+                longest = max(longest, pos)
+            measure_start = longest
+    return sorted(rows, key=lambda r: (r[0], r[3], r[4] == "ped"))
+
+
+def pedals_of(xml: Path) -> dict[str, list[tuple[Fraction, Fraction]]]:
+    """Where each part's pedal goes down and comes up, as a player reads the signs. One that no star
+    lifts comes up where the piece ends."""
+    out: dict[str, list[tuple[Fraction, Fraction]]] = {}
+    down: dict[str, Fraction] = {}
+    for part, _, _, at, name, _ in pedal_signs(xml):
+        if name == "ped":
+            assert part not in down, f"the pedal of {part} is pressed twice, at {down.get(part)} and {at}"
+            down[part] = at
+        else:
+            assert part in down, f"the star at {at} has no pedal to lift"
+            out.setdefault(part, []).append((down.pop(part), at))
+    for part, at in down.items():
+        out.setdefault(part, []).append((at, score_end(xml)))
+    return out
+
+
+def until_lifted(pedals: list[tuple], end: Fraction) -> Fraction:
+    """Where a note stops sounding whose key comes up at `end`. A key that comes up just as the pedal
+    goes down has come up before it."""
+    return next((up for down, up in pedals if down < end < up), end)
+
+
+def check_pedal(fixture: Path, out: Path) -> dict:
+    """expected.pedal: `staff bar start ped|star place` for every sign. expected.heard: `staff bar start
+    length pitch` for every note, as long as it sounds with the pedal. The score's signs and both MIDI
+    files must agree with them, and with each other."""
+    import mido
+
+    layer = "5-pedal"
+    xml, signs_path, heard_path = out / "score.musicxml", fixture / "expected.pedal", fixture / "expected.heard"
+    if not xml.exists():
+        return result(layer, not signs_path.exists(), "expected.pedal exists but there is no score" if signs_path.exists() else "")
+    signs = pedal_signs(xml)
+    show = lambda rows: "; ".join(" ".join(map(str, r)) for r in rows) or "nothing"
+    rows_of = lambda path: [line.split() for line in path.read_text().splitlines() if line.strip() and not line.startswith("#")]
+    if not signs_path.exists() and signs:
+        return result(layer, False, "the score prints signs of the pedal but expected.pedal is missing")
+    problems = []
+    if signs_path.exists():
+        expected = [(staff, int(bar), Fraction(start), name, place) for staff, bar, start, name, place in rows_of(signs_path)]
+        if expected != [s[1:] for s in signs]:
+            problems.append(f"expected {show(expected)}\ngot {show(s[1:] for s in signs)}")
+    try:
+        pedals = pedals_of(xml)
+    except AssertionError as e:
+        return result(layer, False, f"{e}")
+    for name in ("score.mid", "performance.mid"):
+        found: dict[str, list] = {}
+        for track in mido.MidiFile(str(out / name)).tracks:
+            part, now, here = None, 0, []
+            for msg in track:
+                now, here = now + msg.time, here if msg.time == 0 else []
+                if msg.type == "track_name":
+                    part = msg.name
+                kind = {"note_off": 0, "note_on": 3}.get(msg.type)
+                if msg.type == "control_change":
+                    kind = 2 if msg.value >= 64 else 1
+                    if msg.control != 64:
+                        problems.append(f"{name}: controller {msg.control} is not the pedal")
+                    found.setdefault(part, []).append((Fraction(now, TICKS_PER_WHOLE), kind == 2))
+                if kind is not None:
+                    # At one moment: old notes end, pedal up, pedal down, new notes.
+                    if here and here[-1] > kind:
+                        problems.append(f"{name}: at {Fraction(now, TICKS_PER_WHOLE)} the pedal and the notes are in the wrong order")
+                    here.append(kind)
+        wanted = {part: [(on_tick(at), down) for pair in rows for at, down in zip(pair, (True, False))] for part, rows in pedals.items()}
+        if found != wanted:
+            problems.append(f"{name}: the pedal goes {found}, but the signs say {wanted}")
+    if heard_path.exists():
+        expected = sorted((part_of(staff), Fraction(start), Fraction(length), midi_of(*parse_pitch(pitch))) for staff, _, start, length, pitch in rows_of(heard_path))
+        score = [(part_of(n["staff"]), n["start"], n["length"], n.get("key", midi_of(*n["pitch"]))) for n in notes_from_musicxml(xml, modern_ornaments(fixture))]
+        sound = [(n["staff"], n["start"], n["length"], n["key"]) for n in notes_from_midi(out / "score.mid")]
+        for what, notes in (("score", score), ("MIDI file", sound)):
+            got = sorted((part, start, until_lifted(pedals.get(part, []), start + length) - start, key) for part, start, length, key in notes)
+            want = expected if what == "score" else sorted((part, *heard(start, length).values(), key) for part, start, length, key in expected)
+            if want != got:
+                problems.append(f"{what}, with the pedal: expected {show(want)}\ngot {show(got)}")
+    return result(layer, not problems, "\n".join(problems))
+
+
 def check_final_barline(out: Path) -> dict:
     """The last bar of every part ends with a thin and a thick line, and no other barline is written
     (contract 0.11, D2)."""
@@ -2061,6 +2174,7 @@ def main() -> int:
     results.append(check_tuplets(fixture, out))
     results.append(check_stems(fixture, out))
     results.append(check_signs(out))
+    results.append(check_pedal(fixture, out))
     results.append(check_final_barline(out))
     results.append(check_diagnostics(fixture, out))
     if render:

@@ -360,6 +360,22 @@ pub struct ParenSyntax {
     pub span: Span,
 }
 
+/// `ped` or `*` as written (contract 0.12, D5).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PedalSyntax {
+    pub down: bool,
+    /// The bar and the item of `StaffLine::bars` it stands before; a `*` may come after the last.
+    pub bar: usize,
+    pub item: usize,
+    pub span: Span,
+}
+
+impl PedalSyntax {
+    pub fn word(&self) -> &'static str {
+        if self.down { "ped" } else { "*" }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Hand {
     Right,
@@ -395,6 +411,8 @@ pub struct StaffLine {
     pub bends: Vec<BendSyntax>,
     /// Every tuplet, in order.
     pub tuplets: Vec<TupletSyntax>,
+    /// Every `ped` and `*`, as written.
+    pub pedals: Vec<PedalSyntax>,
 }
 
 /// `block [range] { staff lines }`.
@@ -487,6 +505,8 @@ enum Tok {
     Loose(Sort, bool),
     /// `=` on its own.
     Equals,
+    /// `*` on its own: the pedal comes up.
+    Star,
     /// `(` (true) or `)` (false): a slur opens or closes.
     Paren(bool),
     /// `[`: a chord opens.
@@ -1479,6 +1499,13 @@ fn parse_chord(
                     Some(&help),
                 ));
             }
+            // E0224: `[C3 ped E3]/1`.
+            Tok::Name(_) | Tok::Star if matches!(text_of(source, *sp), "ped" | "*") => {
+                let word = text_of(source, *sp);
+                let message = format!("`{word}` goes before the chord");
+                let help = format!("such as `{word} [C3 E3]/1`");
+                diags.push(err(source, "E0224", *sp, &message, Some(&help)));
+            }
             // E0219: `[C4 a-tempo E4]/1`.
             Tok::Name(word) if word == "a-tempo" => {
                 let message = "`a-tempo` goes before the chord";
@@ -1862,6 +1889,7 @@ fn staff_line(
         tempos: Vec::new(),
         bends: Vec::new(),
         tuplets: Vec::new(),
+        pedals: Vec::new(),
     };
     // Where each token would go, with the number of errors before it was read: a place whose
     // token gave an error holds a note that could not be read (see `grace_places`), unless the
@@ -2559,6 +2587,42 @@ fn staff_line(
                     }),
                 }
             }
+            Tok::Star => line.pedals.push(PedalSyntax {
+                down: false,
+                bar,
+                item: line.bars[bar].len(),
+                span: *span,
+            }),
+            Tok::Name(word) if word == "ped" => {
+                let next = toks.get(*i + 1).map(|(tok, _)| tok);
+                match next {
+                    Some(Tok::LBrace) => {
+                        let message = "`ped` takes no braces: `*` lifts the pedal";
+                        let help = "such as `ped C3/4 E G *`";
+                        diags.push(err(source, "E0224", *span, message, Some(help)));
+                        *i = line_end(toks, *i);
+                        skipped = true;
+                        break;
+                    }
+                    Some(Tok::Colon) => {
+                        let _ = hand_after(source, toks, i, *span);
+                        let message = "the pedal is for both hands, so `ped` takes no hand";
+                        let help = "such as `ped C3/4 E G *`";
+                        diags.push(err(source, "E0224", *span, message, Some(help)));
+                    }
+                    _ => line.pedals.push(PedalSyntax {
+                        down: true,
+                        bar,
+                        item: line.bars[bar].len(),
+                        span: *span,
+                    }),
+                }
+            }
+            Tok::Name(_) | Tok::Other(_) if near_ped(text) && !known.contains(text) => {
+                let message = format!("`{text}` is written `ped`");
+                let help = "such as `ped C3/4 E G *`";
+                diags.push(err(source, "E0224", *span, &message, Some(help)));
+            }
             Tok::Name(_) | Tok::Other(_) if near_a_tempo(text) && !known.contains(text) => {
                 let message = format!("`{text}` is written `a-tempo`");
                 let help = "such as `a-tempo C5/1`";
@@ -2799,6 +2863,12 @@ fn staff_line(
     }
     dynamic_places(source, &line, &unread, diags);
     tempo_places(source, &line, &unread, diags);
+    // `C3/1 | *`: a `*` after the last barline is at that barline.
+    let last_bar = line.bars.len() - 1;
+    for p in line.pedals.iter_mut().filter(|p| p.bar > last_bar) {
+        (p.bar, p.item) = (last_bar, line.bars[last_bar].len());
+    }
+    pedal_places(source, &line, &unread, diags);
     if !skipped {
         slur_places(source, &line, &unread, diags);
     }
@@ -3001,6 +3071,49 @@ fn tempo_places(
             continue;
         };
         diags.push(err(source, code, t.span, &message, Some(&help)));
+    }
+}
+
+/// Checks where each `ped` and `*` stands (E0224, contract 0.12, D5). `unread` is as in `grace_places`.
+fn pedal_places(
+    source: &str,
+    line: &StaffLine,
+    unread: &HashSet<(usize, usize)>,
+    diags: &mut Vec<Diagnostic>,
+) {
+    for (k, p) in line.pedals.iter().enumerate() {
+        let word = p.word();
+        let bar = line.bars.get(p.bar).map_or(&[][..], Vec::as_slice);
+        let before = p.item.checked_sub(1).and_then(|j| bar.get(j));
+        // At one place the pedal may come up and go down again, once.
+        let mut here = line.pedals[..k].iter();
+        let earlier = here.rfind(|e| (e.bar, e.item) == (p.bar, p.item));
+        let (message, help) = if unread.contains(&(p.bar, p.item)) {
+            continue;
+        } else if let Some(e) = earlier.filter(|e| e.down || !p.down) {
+            if e.down == p.down {
+                let help = "keep one of the two".to_string();
+                (format!("there is a `{word}` here already"), Some(help))
+            } else {
+                let help =
+                    "write a `*` after the notes that the pedal holds, such as `ped C3/4 E G *`";
+                let message = "the pedal goes down and up at the same place";
+                (message.into(), Some(help.to_string()))
+            }
+        } else if let Some(BarItem::Grace(g)) = before {
+            let graces = &source[g.span.start as usize..p.span.start as usize];
+            let help = format!("`{word} {}`", graces.trim_end());
+            (format!("`{word}` goes before the grace notes"), Some(help))
+        } else if p.down && p.item >= bar.len() {
+            let on = before.map_or("C3/1", |b| text_of(source, b.span()));
+            (
+                "`ped` has no note after it in this bar".into(),
+                Some(format!("it goes before the note it starts on: `ped {on}`")),
+            )
+        } else {
+            continue;
+        };
+        diags.push(err(source, "E0224", p.span, &message, help.as_deref()));
     }
 }
 
@@ -3518,7 +3631,7 @@ fn may_be_note(text: &str) -> bool {
     let rest = text
         .strip_prefix(['r', 'R', '_'])
         .is_some_and(|after| !after.starts_with(char::is_alphabetic));
-    !(text.starts_with(['!', '~']) || playing_word(text).is_some() || rest)
+    !(text.starts_with(['!', '~']) || text == "*" || playing_word(text).is_some() || rest)
 }
 
 /// The most notes one `acciaccatura { }` may have (contract 0.7, section 8).
@@ -4044,6 +4157,7 @@ fn is_dynamic(word: &str) -> bool {
 fn playing_word(word: &str) -> Option<&'static str> {
     match word {
         "a-tempo" => Some("a tempo mark"),
+        "ped" => Some("the pedal"),
         _ => is_dynamic(word).then_some("a dynamic"),
     }
 }
@@ -4057,6 +4171,12 @@ fn bend_word(word: &str) -> Option<(Bend, bool)> {
         _ => return None,
     };
     Some((kind, word == kind.word()))
+}
+
+/// True for `ped` written almost right: `Ped.`, `Ped`, `pedal`.
+fn near_ped(word: &str) -> bool {
+    let lower = word.to_lowercase();
+    word != "ped" && matches!(lower.trim_end_matches('.'), "ped" | "pedal" | "pedale")
 }
 
 /// True for `a-tempo` written almost right: `atempo`, `A-tempo`, `a_tempo`.
@@ -5331,6 +5451,13 @@ fn lex(source: &str, lets: &HashSet<String>) -> (Vec<(Tok, Span)>, Vec<Diagnosti
                     Tok::Loose(Sort::Played(mark), touching)
                 } else if word == "=" {
                     Tok::Equals
+                } else if word == "*" {
+                    Tok::Star
+                } else if word.contains('*') && !in_brackets(source, start) {
+                    // `C3/1*`: E0224.
+                    let message = "`*` is a word of its own";
+                    let help = "write a space on each side of it, such as `ped C3/4 E G *`";
+                    Tok::Other(Box::new(err(source, "E0224", span(i), message, Some(help))))
                 } else if let Some(mut many) = tilde_word(source, word, start, &mut diags) {
                     let (last, _) = many.pop().expect("at least one token");
                     toks.extend(many);

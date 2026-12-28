@@ -87,6 +87,7 @@ pub fn write(piece: &Piece) -> String {
             .collect();
         // Each staff's dynamics and hairpins still to print, first ones last.
         let (mut directions, joined) = printed_directions(part, divisions);
+        let mut pedals = printed_pedals(part);
         let mut prev_time_sig = None;
         for bar in &staff.bars {
             let _ = writeln!(out, "    <measure number=\"{}\">", bar.number);
@@ -171,6 +172,20 @@ pub fn write(piece: &Piece) -> String {
                     written.push((si, 0));
                 }
             }
+            // The pedal's signs of this bar, by the voice they are written with: one that has a note or
+            // rest starting there, of the last staff if it can be, or the last staff's first one.
+            let mut signs: Vec<VecDeque<PedalSign>> =
+                written.iter().map(|_| VecDeque::new()).collect();
+            while let Some(sign) = pedals.pop_front_if(|p| p.at < end || p.closes(end)) {
+                let starts = |&(si, vi): &(usize, usize)| {
+                    all_slots[si][vi].iter().any(|s| s.at == sign.at) && !sign.closes(end)
+                };
+                let last = |&(si, _): &(usize, usize)| si + 1 == part.staves.len();
+                let host = (written.iter().position(|w| last(w) && starts(w)))
+                    .or_else(|| written.iter().position(starts))
+                    .or_else(|| written.iter().position(last));
+                signs[host.unwrap_or(0)].push_back(sign);
+            }
             for (nth, &(si, vi)) in written.iter().enumerate() {
                 if nth > 0 {
                     let _ = writeln!(
@@ -194,6 +209,9 @@ pub fn write(piece: &Piece) -> String {
                     let next = in_bar().map(|e| e.at).find(|at| *at > slot.at);
                     while let Some(tempo) = tempos.pop_front_if(|t| t.at < next.unwrap_or(end)) {
                         out.push_str(&tempo.direction(ticks(tempo.at - slot.at, divisions)));
+                    }
+                    while let Some(sign) = signs[nth].pop_front_if(|p| p.at < next.unwrap_or(end)) {
+                        out.push_str(&sign.direction(slot.at, divisions, part.staves.len()));
                     }
                     // A dynamic that shares its sign with an `sfz` waits for the note itself.
                     let is_grace = matches!(slot.what, Slot::Grace { .. });
@@ -355,6 +373,10 @@ pub fn write(piece: &Piece) -> String {
                         }
                         out.push_str("      </note>\n");
                     }
+                }
+                // A star at a barline prints before it.
+                for sign in &signs[nth] {
+                    out.push_str(&sign.direction(end, divisions, part.staves.len()));
                 }
                 // A hairpin that ends with the bar stops before the barline, with the dynamic it
                 // arrives at if another follows, and in the last bar so does the only one.
@@ -887,6 +909,59 @@ fn printed_directions(part: &Part, divisions: i64) -> (Vec<Vec<Direction>>, Vec<
     (out, joined)
 }
 
+/// One of the two signs of the pedal (contract 0.12, D5).
+struct PedalSign {
+    at: Time,
+    down: bool,
+    /// How much earlier a star is drawn where the pedal goes down again, so that the two signs do not
+    /// cover each other: an eighth, or less where the pedal was down for less than a half.
+    earlier: Time,
+}
+
+impl PedalSign {
+    /// True for a star at the barline that ends a bar at `end`.
+    fn closes(&self, end: Time) -> bool {
+        !self.down && self.at == end
+    }
+
+    /// The `<direction>`, written where the note or rest at `here` starts, for the last staff.
+    fn direction(&self, here: Time, divisions: i64, staff: usize) -> String {
+        let kind = if self.down { "start" } else { "stop" };
+        let offset = match ticks(self.at - here, divisions) {
+            0 if self.earlier > Time::from_integer(0) => {
+                format!("<offset>-{}</offset>", ticks(self.earlier, divisions))
+            }
+            0 => String::new(),
+            by => format!("<offset sound=\"yes\">{by}</offset>"),
+        };
+        format!(
+            "      <direction placement=\"below\"><direction-type><pedal type=\"{kind}\" line=\"no\" sign=\"yes\"/></direction-type>{offset}<staff>{staff}</staff></direction>\n"
+        )
+    }
+}
+
+/// Every sign of the pedal, in order.
+fn printed_pedals(part: &Part) -> VecDeque<PedalSign> {
+    let again = |up: Time| part.pedals.iter().any(|p| p.down == up);
+    let signs = part.pedals.iter().flat_map(|p| {
+        let down = PedalSign {
+            at: p.down,
+            down: true,
+            earlier: Time::from_integer(0),
+        };
+        let up = p.up.map(|at| PedalSign {
+            at,
+            down: false,
+            earlier: match again(at) {
+                true => Time::new(1, 8).min((at - p.down) / 4),
+                false => Time::from_integer(0),
+            },
+        });
+        [Some(down), up]
+    });
+    signs.flatten().collect()
+}
+
 /// The marks printed at one written note (contract 0.9, D14).
 #[derive(Clone, Copy, Default)]
 struct Printed {
@@ -1183,6 +1258,7 @@ fn divisions(piece: &Piece) -> i64 {
     let mut lengths: Vec<Time> = Vec::new();
     for part in &piece.parts {
         lengths.extend(closing_offset(part));
+        lengths.extend(printed_pedals(part).iter().map(|p| p.earlier));
         for staff in &part.staves {
             lengths.extend(
                 staff

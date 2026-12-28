@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0331",
+    "severity": "error",
+    "line": 3,
+    "column": 16,
+    "message": "the pedal is up here, so `*` has nothing to lift",
+    "help": "`ped` before an earlier note presses it"
+  }
+]

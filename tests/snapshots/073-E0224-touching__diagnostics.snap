@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0224",
+    "severity": "error",
+    "line": 3,
+    "column": 18,
+    "message": "`*` is a word of its own",
+    "help": "write a space on each side of it, such as `ped C3/4 E G *`"
+  }
+]

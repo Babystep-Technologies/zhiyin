@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0331",
+    "severity": "error",
+    "line": 3,
+    "column": 9,
+    "message": "`pno.rh` already presses the pedal here",
+    "help": "the pedal is for both hands, so write it once"
+  }
+]

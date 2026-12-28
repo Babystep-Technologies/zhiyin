@@ -228,6 +228,7 @@ def check_sound_wav(d: Path, out: Path, wav: bytes) -> dict:
     try:
         left = read_wav(wav)[3]
         tempos = oracle.performed_tempos(out / "score.musicxml", oracle.has_final_rit(d))
+        pedals = oracle.pedals_of(out / "score.musicxml")
     except Exception as e:  # noqa: BLE001
         return {"layer": layer, "ok": False, "detail": f"cannot read the sound: {e}"}
     seconds = functools.cache(lambda whole: oracle.seconds_at(tempos, whole))  # asked for every rest and note
@@ -259,14 +260,21 @@ def check_sound_wav(d: Path, out: Path, wav: bytes) -> dict:
         loud = rms(left, t + 0.05, end)
         if loud < floor:
             problems.append(f"{n['staff']} bar {n['bar']}: the note at {t:.2f} s is not heard (loudness {loud:.4f}, needs {floor:.4f})")
+    # Where each note stops sounding: the pedal holds it after its key comes up (contract 0.12, D5).
+    ends = [oracle.until_lifted(pedals.get(oracle.part_of(n["staff"]), []), n["start"] + n["length"]) for n in notes]
     for r in rests:
         t = seconds(r["start"])
         length = seconds(r["start"] + r["length"]) - t
         if length < 0.4:
             continue
-        if any(seconds(n["start"]) < t + length and t < seconds(n["start"] + n["length"]) for n in notes):
-            continue  # something else sounds in this rest
+        sounding = [(n, end) for n, end in zip(notes, ends) if seconds(n["start"]) < t + length and t < seconds(end)]
         loud = rms(left, t + 0.3, t + 0.4)
+        if sounding:
+            # Something else sounds in this rest. What only the pedal holds, and has not held for long, is heard.
+            held = all(n["start"] + n["length"] <= r["start"] and t - seconds(n["start"]) < 2 and t + 0.4 < seconds(end) for n, end in sounding)
+            if held and loud < REST_CEILING:
+                problems.append(f"{r['staff']} bar {r['bar']}: the pedal is down in the rest at {t:.2f} s, but nothing is heard (loudness {loud:.4f})")
+            continue
         if loud >= REST_CEILING:
             problems.append(f"{r['staff']} bar {r['bar']}: the rest at {t:.2f} s is not quiet (loudness {loud:.4f}, needs below {REST_CEILING})")
     return {"layer": layer, "ok": not problems, "detail": "\n".join(problems[:6])}

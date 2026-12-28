@@ -1,0 +1,3 @@
+part pno piano
+pno.rh: r/1
+pno.lh: acciaccatura { D3 } ped C3/1 *

@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0330",
+    "severity": "error",
+    "line": 1,
+    "column": 9,
+    "message": "`ped` is for a piano",
+    "help": "declare one, `part pno piano`, and write its lines `pno.rh:` and `pno.lh:`"
+  }
+]

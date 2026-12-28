@@ -581,6 +581,21 @@ E0223: Error 1:19 a note in a run has no length of its own
 help: `run 1/2` is the length of all its notes together
 ```
 
+### E0224
+
+`ped` or `*`, the pedal, is written wrongly or stands in the wrong place.
+
+```zy
+part pno piano
+pno.rh: r/1
+pno.lh: ped C3/4 E G* C4
+```
+
+```text
+E0224: Error 3:20 `*` is a word of its own
+help: write a space on each side of it, such as `ped C3/4 E G *`
+```
+
 ## Names and structure
 
 ### E0301
@@ -970,6 +985,34 @@ melody: C5/4 _ E/2
 ```text
 E0329: Error 1:14 `_` is for a staff with two voices
 help: write `r` for a rest the score draws
+```
+
+### E0330
+
+Only a piano has the pedal that `ped` presses.
+
+```zy
+melody: ped C4/2 E *
+```
+
+```text
+E0330: Error 1:9 `ped` is for a piano
+help: declare one, `part pno piano`, and write its lines `pno.rh:` and `pno.lh:`
+```
+
+### E0331
+
+A `*` has no pedal to lift, or both hands write the same sign at one moment.
+
+```zy
+part pno piano
+pno.rh: r/1
+pno.lh: C3/4 E * G C4
+```
+
+```text
+E0331: Error 3:16 the pedal is up here, so `*` has nothing to lift
+help: `ped` before an earlier note presses it
 ```
 
 ## Bars

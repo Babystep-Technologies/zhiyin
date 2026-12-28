@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0224",
+    "severity": "error",
+    "line": 3,
+    "column": 9,
+    "message": "the pedal is for both hands, so `ped` takes no hand",
+    "help": "such as `ped C3/4 E G *`"
+  }
+]

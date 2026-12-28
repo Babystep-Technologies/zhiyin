@@ -1,0 +1,4 @@
+tempo 60
+part pno piano
+pno.rh: R | R
+pno.lh: ped C3/4 r ped r/2 | R *

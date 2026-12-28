@@ -1,0 +1,3 @@
+part pno piano
+pno.rh: ped C5/4 E G C6 *
+pno.lh: C3/1

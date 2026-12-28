@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0224",
+    "severity": "error",
+    "line": 3,
+    "column": 14,
+    "message": "`ped` has no note after it in this bar",
+    "help": "it goes before the note it starts on: `ped C3/1`"
+  }
+]

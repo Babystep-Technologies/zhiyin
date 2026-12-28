@@ -19,9 +19,9 @@ use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 use zy_ir::{
     Bar, ChordNote, Clef, Duration, Dynamic, Event, EventKind, Hairpin, HairpinKind, Instrument,
-    Key, KeySpan, Letter, Mark, Metronome, Ornament, Part, Piece, Pitch, Position, RestStyle, Sign,
-    Slur, Span, Staff, TempoChange, TempoKind, TempoMark, Time, TimeSig, Tuplet, TupletRatio,
-    Voice, fmt_time, is_struck,
+    Key, KeySpan, Letter, Mark, Metronome, Ornament, Part, Pedal, Piece, Pitch, Position,
+    RestStyle, Sign, Slur, Span, Staff, TempoChange, TempoKind, TempoMark, Time, TimeSig, Tuplet,
+    TupletRatio, Voice, fmt_time, is_struck,
 };
 
 const DEFAULT_TIME: TimeSig = TimeSig { beats: 4, unit: 4 };
@@ -105,6 +105,8 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
     let mut tuplets: Vec<Vec<Tuplet>> = vec![Vec::new(); 2 * second];
     // Every new tempo, with the staff it is written on: it is for all of them (0.9, D10).
     let mut tempos: Vec<Pace> = Vec::new();
+    // Every `ped` and `*`, on whichever line of its part it is written (0.12, D5).
+    let mut presses: Vec<Press> = Vec::new();
     // The slur still open in each voice: it may close on a later line (0.9, D7).
     let mut open_slurs: Vec<Option<OpenSlur>> = vec![None; 2 * second];
     // True after a line that was not read, whose `(` or `)` another line may need.
@@ -1020,6 +1022,29 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                     tempos.push(pace);
                 }
             }
+            if let Some(p) = line.pedals.first().filter(|_| !parts[k].two_staff) {
+                diags.push(error(
+                    source,
+                    "E0330",
+                    p.span,
+                    format!("`{}` is for a piano", p.word()),
+                    Some("declare one, `part pno piano`, and write its lines `pno.rh:` and `pno.lh:`".into()),
+                ));
+            } else {
+                presses.extend(line.pedals.iter().filter_map(|p| {
+                    // After the last note of its bar, a `*` is where that note ends. None after an
+                    // error in the line's bars.
+                    let on = spans.iter().find(|s| s.0 == (p.bar, p.item)).map(|s| s.1);
+                    let ends = || spans.iter().rfind(|s| s.0.0 == p.bar).map(|s| s.2);
+                    Some(Press {
+                        part: &parts[k].part,
+                        at: on.or_else(ends)?,
+                        down: p.down,
+                        staff: &line.staff,
+                        span: p.span,
+                    })
+                }));
+            }
             for b in &line.bends {
                 let inside = || spans.iter().filter(|s| b.from <= s.0 && s.0 < b.to);
                 let (Some(first), Some(last)) = (inside().next(), inside().next_back()) else {
@@ -1272,6 +1297,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
             time,
         })
         .collect();
+    let pedals = pedals(source, presses)?;
     let piece = Piece {
         title: file.title.clone(),
         tempo,
@@ -1308,6 +1334,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                 match out.last_mut() {
                     Some(last) if p.two_staff && last.id == p.part => last.staves.push(staff),
                     _ => out.push(Part {
+                        pedals: pedals.get(&p.part).cloned().unwrap_or_default(),
                         id: p.part,
                         instrument: p.instrument,
                         staves: vec![staff],
@@ -1335,6 +1362,64 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
             format!("internal error: {e}"),
             Some("this is a bug in zhiyin; please report it with the source that caused it".into()),
         )]),
+    }
+}
+
+/// A `ped` or a `*`, where it happens (contract 0.12, D5).
+struct Press<'a> {
+    part: &'a str,
+    at: Time,
+    down: bool,
+    /// The line it is written on.
+    staff: &'a str,
+    span: Span,
+}
+
+/// Each time a pedal is down, by part. At one moment it comes up before it goes down, so a `ped` while
+/// it is down is a change. E0331: a `*` with no pedal to lift, and one the other line has already.
+fn pedals(
+    source: &str,
+    mut presses: Vec<Press>,
+) -> Result<HashMap<String, Vec<Pedal>>, Vec<Diagnostic>> {
+    let mut out: HashMap<String, Vec<Pedal>> = HashMap::new();
+    let mut diags = Vec::new();
+    presses.sort_by_key(|p| (p.at, p.down));
+    for (i, p) in presses.iter().enumerate() {
+        let earlier = presses[..i].iter().rfind(|e| e.part == p.part);
+        let twin = earlier.filter(|e| (e.at, e.down) == (p.at, p.down));
+        let pedals = out.entry(p.part.to_string()).or_default();
+        let is_down = pedals.last_mut().filter(|pedal| pedal.up.is_none());
+        let word = if p.down { "presses" } else { "lifts" };
+        let wrong =
+            |message, help: &str| error(source, "E0331", p.span, message, Some(help.into()));
+        if let Some(twin) = twin {
+            diags.push(wrong(
+                format!("`{}` already {word} the pedal here", twin.staff),
+                "the pedal is for both hands, so write it once",
+            ));
+            continue;
+        }
+        match is_down {
+            Some(pedal) => pedal.up = Some(p.at),
+            None if !p.down => {
+                diags.push(wrong(
+                    "the pedal is up here, so `*` has nothing to lift".into(),
+                    "`ped` before an earlier note presses it",
+                ));
+            }
+            None => {}
+        }
+        if p.down {
+            pedals.push(Pedal {
+                down: p.at,
+                up: None,
+            });
+        }
+    }
+    if diags.is_empty() {
+        Ok(out)
+    } else {
+        Err(diags)
     }
 }
 

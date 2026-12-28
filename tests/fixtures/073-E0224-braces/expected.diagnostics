@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0224",
+    "severity": "error",
+    "line": 3,
+    "column": 9,
+    "message": "`ped` takes no braces: `*` lifts the pedal",
+    "help": "such as `ped C3/4 E G *`"
+  }
+]

@@ -1,0 +1,6 @@
+# staff bar start length style
+pno.rh 1 0 1 fullbar
+pno.rh 2 1 1 fullbar
+pno.lh 1 1/4 1/4 normal
+pno.lh 1 1/2 1/2 normal
+pno.lh 2 1 1 fullbar

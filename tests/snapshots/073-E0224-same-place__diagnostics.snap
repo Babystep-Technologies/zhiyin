@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0224",
+    "severity": "error",
+    "line": 3,
+    "column": 13,
+    "message": "the pedal goes down and up at the same place",
+    "help": "write a `*` after the notes that the pedal holds, such as `ped C3/4 E G *`"
+  }
+]

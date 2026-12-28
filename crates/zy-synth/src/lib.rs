@@ -8,6 +8,7 @@ use rustysynth::{MidiFile, MidiFileSequencer, SoundFont, Synthesizer, Synthesize
 use std::io::{Cursor, Read};
 use std::sync::Arc;
 
+mod pedal;
 mod voicing;
 
 /// Samples per second, left and right.
@@ -33,6 +34,8 @@ pub fn render(soundfont: &[u8], midi: &[u8]) -> Result<Audio, String> {
     let settings = SynthesizerSettings::new(RATE as i32);
     let synth = Synthesizer::new(&Arc::new(font), &settings)
         .map_err(|e| format!("the sound file cannot be used: {e}"))?;
+    let changed = pedal::changes_apart(midi);
+    let midi = changed.as_deref().unwrap_or(midi);
     let file = MidiFile::new(&mut Cursor::new(midi)).map_err(|e| format!("bad MIDI file: {e}"))?;
     let frames = ((file.get_length() + TAIL_SECONDS) * f64::from(RATE)).round() as usize;
     let mut sequencer = MidiFileSequencer::new(synth);

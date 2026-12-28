@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0224",
+    "severity": "error",
+    "line": 3,
+    "column": 22,
+    "message": "there is a `*` here already",
+    "help": "keep one of the two"
+  }
+]

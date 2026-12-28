@@ -10,7 +10,7 @@ const HEADERS = new Set(["title", "key", "time", "tempo", "part", "let", "block"
 const WORDS = new Set([
   "major", "minor", "on", "off", "baroque", "modern",
   "piano", "violin", "cello", "flute", "guitar",
-  "acciaccatura", "appoggiatura", "a-tempo",
+  "acciaccatura", "appoggiatura", "a-tempo", "ped",
   "triplet", "tuplet", "run",
   "cresc", "crescendo", "cres", "dim", "diminuendo", "decrescendo", "decresc", "decres",
   "rit", "ritard", "ritardando", "ritenuto", "rall", "rallentando", "accel", "accelerando",
@@ -32,12 +32,14 @@ const RULES = [
   ["rest", /[rRq_](?![A-Za-z0-9_-])/y],
   ["word", /[a-z][A-Za-z0-9_-]*/y],
   ["number", /\d+(?:\/\d+|\.\.\d+)?/y],
+  ["star", /\*/y], // the pedal comes up
   ["bar", /\|/y],
   ["brace", /[[\](){}]/y],
   ["tie", /[~'-]/y],
 ];
 
 function classify(kind, text) {
+  if (kind === "star") return "key";
   if (kind !== "word") return kind;
   if (HEADERS.has(text)) return "key";
   if (WORDS.has(text)) return "key";

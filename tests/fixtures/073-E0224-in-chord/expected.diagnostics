@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0224",
+    "severity": "error",
+    "line": 3,
+    "column": 13,
+    "message": "`ped` goes before the chord",
+    "help": "such as `ped [C3 E3]/1`"
+  }
+]

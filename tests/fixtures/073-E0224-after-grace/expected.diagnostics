@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0224",
+    "severity": "error",
+    "line": 3,
+    "column": 29,
+    "message": "`ped` goes before the grace notes",
+    "help": "`ped acciaccatura { D3 }`"
+  }
+]
