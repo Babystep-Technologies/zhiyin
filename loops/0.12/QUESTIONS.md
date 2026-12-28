@@ -124,3 +124,24 @@ The check asks for 0.0030.
 **Recommendation:** measure both channels and take the louder one, for notes and for rests. The two limits stay as they are. For notes the check becomes fairer to sounds on the right; for rests it becomes stricter, because a sound left on the right is now found too. Tried outside the repo on all 363 fixtures with sound: these three pass, the other 360 pass as before. B7 and C8 at the usual loudness would still be under the limit; no fixture has them.
 
 **Answer:** the recommendation (Marshall, 2026-12-28: "approve the listening check change").
+
+## Q17 · 2026-12-28 · A key that both hands strike at one moment
+
+Marshall asked for the older loudness mismatch of F98's log to be fixed and documented as a bug fix in 0.12. The cause is larger than the loudness: when both hands strike the same key at the same moment, both MIDI files strike it twice. In `pno.rh: C4/2 C5`, `pno.lh: C4/1`:
+
+- the note starts almost twice as loud as it should (0.0226, and 0.0124 for one strike);
+- it stops when the first hand lets go, so the held whole note is cut off after a half (0.10 lists this as a known limit);
+- a MIDI file cannot say which of the two notes ends first, so the oracle and the compiler pair them differently. That is the mismatch, 80 and 72.
+
+**Recommendation:** the rule that 0.12 already has for two voices on one staff (D3): one key makes one sound, as long as the longer note and as loud as the louder one. The score does not change; both notes are printed. A key that one hand strikes while the other already holds it stays as it is.
+
+It needs four protected changes:
+
+1. `tools/oracle.py`: `first_ends_first` joins two notes that start together on one key of one part.
+2. The snapshot `066a-bach-invention-1__midi`: one line goes, the second E4 in bar 13, which both hands strike.
+3. The contract of 0.12: a section "Bug fixes" with this one, as feature F106 with fixture `083a` (the example above).
+4. `spec/grammar-and-core-ir.md`: the rule, for both hands.
+
+Tried with a copy of the oracle outside the repo: all 349 fixtures with notes agree, and so do the random piano pieces whose hands share a few keys, where the present version often disagrees.
+
+**Answer:** (waiting for Marshall)
