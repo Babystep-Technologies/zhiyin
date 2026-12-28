@@ -128,8 +128,8 @@
         "078d"
       ],
       "depends_on": [],
-      "passes": false,
-      "evidence": null
+      "passes": true,
+      "evidence": "verify PASS 16006/16006 at 082407e; selftest 22/22"
     },
     {
       "id": "F101",
