@@ -115,8 +115,8 @@
         "077c"
       ],
       "depends_on": [],
-      "passes": false,
-      "evidence": null
+      "passes": true,
+      "evidence": "verify PASS 15430/15430 at fdc8915; selftest 22/22"
     },
     {
       "id": "F100",
