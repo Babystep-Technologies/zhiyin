@@ -201,7 +201,7 @@ The numbers in both rules are first guesses for the ear, not from a published so
 
 **Answer:** the recommendations: in 0.12 as F107, only with the line `style romantic`, and sudden drops stay as they are (Marshall, 2026-12-28: "approve Q20 with your recommendations"). The exact text for the contract is Q21.
 
-## Q21 · 2026-12-28 · The exact text of `style romantic` for the contract (waits for approval)
+## Q21 · 2026-12-28 · The exact text of `style romantic` for the contract
 
 **D14, the header line.** `style romantic`, once, before the music. It changes only the performance: the score and `score.mid` are the same with and without it, and nothing is printed. Without it every performance stays as it is. Any other value is E0119, a second line is E0203, one after the music starts is E0201, and `style` cannot name a chord (E0118), as for `ornaments` and `final-rit`. It stays usable as the name of a part. In the Core IR, `Piece` gains `style`, left out of the JSON when there is none.
 
@@ -235,3 +235,26 @@ One fixture for each mistake: `084-E0119`, `084-E0203`, `084-E0201`, `084-E0118`
 **What changes beside new files:** `080a`: `style romantic` is the second line of its `input.zy`, and its `ir` snapshot gains the style; its score, `score.mid` and other expected files stay. `tools/oracle.py` works D15 and D16 out by itself. `spec/grammar-and-core-ir.md` gains R45, and `spec/errors.md` the new values. Section 7 says F92 to F107. No other approved score or sound changes.
 
 **Differences from the trial Marshall heard:** small ones. The top of the cadenza is where the hairpin ends, a sixteenth or two earlier, and the left hand comes in a little less loud. Marshall hears the finished piece before F107 is closed.
+
+**Answer:** approved, and in the contract (Marshall, 2026-12-28: "approve Q21, build F107").
+
+## Q22 · 2026-12-28 · A cadenza that is not loud becomes too soft
+
+Marshall on F107: "`style romantic` makes the sound so far away when it's `mp`, it doesn't sound right". Measured with the Nocturne's cadenza written at `mp`: its first note goes from 83 without the style to 44 with it, and the lighter notes to 33, about 15 to 20 decibels quieter. The numbers of D16 were tuned at `ff`, and as shares of *d* they do not fit a softer dynamic; and high notes lose what a high note usually has.
+
+**Proposed change to D16, Loudness:** it goes evenly from 22 + 0.33 · *d* at the first note to 28 + 0.55 · *d* at the top and to 33 + 0.14 · *d* at the end, rounded down. Of each four, the second and fourth are 3 · *d* / 28 softer and the third *d* / 16, rounded down (12 and 7 at `ff`, 7 and 4 at `mp`). High notes are louder as everywhere else (0.10, D7). The rest of D16 stays, and D14 and D15 too.
+
+At `ff` the Nocturne's cadenza stays within a few steps of what it was. At `mp` it goes from 60 to 81 to 50, about 7 decibels under the same notes without the style.
+
+| Fixture | Source | Loudness in the performance |
+| --- | --- | --- |
+| 084f (changed) | as it is | 58 50 59 58 74 66 74 73 89 72 72 62 69 52 51 41; the times as they are |
+| 084h at `mp` (new) | 084f with `mp` for `ff` and C7 for C4 | 61 57 62 62 72 67 73 72 82 72 72 67 71 61 61 55; the same times |
+
+**Answer:** approved, and in the contract (Marshall, 2026-12-28: "approve Q22, finish F107").
+
+## Q23 · 2026-12-28 · The note of fixture 084h is too high for the listening check, so F107 waits
+
+`084h` is the cadenza of `084f` at `mp`, on C7. Its numbers agree with the contract, in the compiler and in the oracle. But `./verify` also listens to the sound file, and asks of every note the same least loudness. Our piano plays C7 very softly at `mp`: six of the sixteen notes miss that by a little (0.0015 where 0.0018 is needed, at worst). The other 16,334 checks pass.
+
+**Proposed change:** C6 in place of C7. It is still a high note, so the fixture still shows that high notes are louder; each number is 6 less, as rule D7 of 0.10 has it: 55 51 56 56 66 61 67 66 76 66 66 61 65 55 55 49. The listening check stays as it is. Tried outside the repo: every check passes.
