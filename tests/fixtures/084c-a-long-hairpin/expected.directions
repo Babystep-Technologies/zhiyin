@@ -1,0 +1,6 @@
+# Contract 0.12, section 6, 084c-a-long-hairpin.
+# staff bar start mark place
+melody 1 0 p below
+melody 1 0 cresc below
+melody 1 1 cresc-end below
+melody 2 1 f below

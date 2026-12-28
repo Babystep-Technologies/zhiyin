@@ -376,9 +376,9 @@ def rings_on(xml: Path) -> dict[tuple[str, Fraction], Fraction]:
     return out
 
 
-def notes_from_musicxml(xml: Path, modern: bool = False, performed: bool = False, rings: bool = True) -> list[dict]:
+def notes_from_musicxml(xml: Path, modern: bool = False, performed: bool = False, rings: bool = True, romantic: Romantic | None = None) -> list[dict]:
     """The notes a reader of the score plays: exactly as printed, or `performed`, by the rules of
-    contract 0.10. Without `rings`, each is only as long as it is printed (`rings_on`)."""
+    contract 0.10, and with `romantic` by those of 0.12 (D15, D16) too. Without `rings`, each is only as long as it is printed (`rings_on`)."""
     import music21  # imported here so layers 4 and 6 run without it
 
     score = music21.converter.parse(str(page_file(xml)), format="musicxml")
@@ -454,7 +454,13 @@ def notes_from_musicxml(xml: Path, modern: bool = False, performed: bool = False
                 "sign": signs[i] if i < len(signs) else None,
             }
             if performed:
-                row["under"] = (bar, n.editorial.written_at) in under
+                row["under"] = 8 if (bar, n.editorial.written_at) in under else 0
+                if romantic is not None:
+                    at = n.editorial.written_at
+                    row["gesture"], level = romantic.level_at(staff, at, level_at(dynamics, staff_of(staff), at))
+                    row["loudness"] = louder(touch, level)
+                    if row["under"] and romantic.is_after_a_lead(staff_of(staff), at):
+                        row["under"] = 16
             if n.duration.isGrace and "taken_from_before" in n.editorial:
                 row["before_beat"] = True
             if i < len(ornaments) and ornaments[i] is not None:
@@ -471,7 +477,7 @@ def notes_from_musicxml(xml: Path, modern: bool = False, performed: bool = False
     rows = play_ornaments(rows, tempos, bar_starts(xml), modern)
     if performed:
         for row in rows:
-            row["loudness"] = as_performed(row["loudness"], row.get("key", midi_of(*row["pitch"])), row.pop("under"))
+            row["loudness"] = as_performed(row["loudness"], row.get("key", midi_of(*row["pitch"])), row.pop("under"), row.pop("gesture", False))
     return struck_once(rows) if has_two_voices(xml) else rows
 
 
@@ -560,13 +566,14 @@ def under_the_melody(xml: Path) -> dict[str, set[tuple[int, Fraction]]]:
     return out
 
 
-def as_performed(written: int, key: int, under: bool) -> int:
+def as_performed(written: int, key: int, under: int, gesture: bool = False) -> int:
     """How loud a player gives a note (contract 0.10, D7, D8, D11): a step for every whole two
-    semitones from C4, up or down, and 8 less for a left hand `under` the melody, within 30 to 127
-    together; a note written softer than 30 is left alone."""
+    semitones from C4, up or down, and `under` less for a left hand under the melody, within 30 to 127
+    together; a note written softer than 30 is left alone. In a `gesture` no
+    note is softer than 30 (contract 0.12, D16)."""
     steps = abs(key - midi_of("C", 0, 4)) // 2
-    louder_by = (steps if key > midi_of("C", 0, 4) else -steps) - (8 if under else 0)
-    return written if written < 30 else min(127, max(30, written + louder_by))
+    louder_by = (steps if key > midi_of("C", 0, 4) else -steps) - under
+    return written if written < 30 and not gesture else min(127, max(30, written + louder_by))
 
 
 def bar_starts(xml: Path) -> list[tuple[Fraction, int]]:
@@ -895,6 +902,172 @@ def balance_at(directions: list[tuple], staff: str, at: Fraction) -> tuple:
     return (LEVELS[level],)
 
 
+# ---------- style romantic (contract 0.12, D14 to D16) ----------
+
+class Romantic:
+    """How a player shapes what the page says when the piece begins with `style romantic`: which loudness
+    leads into a much louder dynamic, and how the small notes of a free bar go. `free` has the numbers of the
+    bars in free time, which a page does not always show."""
+
+    def __init__(self, xml: Path, free: set[int]):
+        self.free = free
+        self.directions = directions_from_musicxml(xml)
+        self.bars = [at for at, _ in bar_starts(xml)] + [score_end(xml)]
+        self.leads: dict[str, list[tuple]] = {}
+        self.gestures: dict[str, list[dict]] = {}
+        order = {number: n for n, (_, number) in enumerate(bar_starts(xml))}
+        for part in page(xml).iter("part"):
+            names = staff_names_of(part)
+            for staff in dict.fromkeys(staff_of(n) for n in names):
+                self.leads[staff] = self.leads_of(staff)
+            divisions = int(part.findtext("measure/attributes/divisions"))
+            for number, lines in printed_events(part):
+                for line, events in lines.items() if number in free else ():
+                    self.gestures.setdefault(line, []).extend(self.gestures_in(staff_of(line), events, self.bars[order[number]], 4 * divisions))
+
+    def for_hand(self, staff: str) -> tuple[dict, list[tuple]]:
+        """The dynamics one hand reads, by place, and its hairpins: start, end, kind, and whether a dynamic of its
+        own tells where it arrives."""
+        right = part_of(staff) + ".rh"
+        alone = [d for d in self.directions if d[0] == staff and (d[4] == "above" or staff != right)]
+        both = [d for d in self.directions if d[0] == right and d[4] == "below"]
+        spans, words = [], {}
+        for group in (both, alone):
+            for _, _, at, kind, _ in group:
+                if kind in ("cresc", "dim"):
+                    end = min(a for _, _, a, w, _ in group if w == f"{kind}-end" and a > at)
+                    spans.append((at, end, kind, any(a == end and w.startswith("arrive:") for _, _, a, w, _ in group), group is alone))
+        for _, _, at, word, _ in both:
+            if word in LEVELS and not any(a < at < b and own for a, b, _, _, own in spans):
+                words[at] = word
+        words |= {at: word for _, _, at, word, _ in alone if word in LEVELS}
+        return words, spans
+
+    def leads_of(self, staff: str) -> list[tuple]:
+        """Every way into a dynamic two words or more louder (D15): from, to, the loudness before, how much louder
+        it gets, and until where a left hand is further under the melody."""
+        words, spans = self.for_hand(staff)
+        order, out = list(LEVELS), []
+        for at, word in sorted(words.items()):
+            if at == 0:
+                continue
+            into = [s for s in spans if s[1] == at]
+            if any(s[3] for s in into):
+                continue  # `cresc { } ff | fff`: the second one is sudden
+            # What was there before: where a hairpin began, or else a moment before the new one.
+            moment = into[-1][0] if into else max([a for a in words if a < at] + [e for _, e, *_ in spans if e < at] + [Fraction(0)])
+            before = balance_at(self.directions, staff, moment)
+            before = before[0] if len(before) == 1 else before[1]
+            if order.index(word) - [LEVELS[w] for w in order].index(before) < 2:
+                continue
+            begin, end = max((a, b) for a, b in zip(self.bars, self.bars[1:]) if a < at)
+            start = max([at - (end - begin) / 2] + [a for a in words if a < at] + [e for _, e, *_ in spans if e < at])
+            if into and into[-1][0] <= start:
+                continue
+            with_right = staff.endswith(".lh") and self.for_hand(part_of(staff) + ".rh")[0].get(at) == word
+            until = min((b for b in self.bars if b > at), default=at) if with_right else None
+            out.append((start, at, before, LEVELS[word] - before - (8 if with_right else 0), until))
+        return out
+
+    def gestures_in(self, staff: str, events: list[dict], start: Fraction, whole: int) -> list[dict]:
+        """Eight small notes or more in a row (D16): what ties hold is one, and a rest among them is none."""
+        rows, out = [[]], []
+        for e in events:
+            if e["grace"]:
+                continue
+            if is_small(e["notes"][0]):
+                rows[-1].append(e)
+            else:
+                rows.append([])
+        for row in rows:
+            row = [e for e in row if not e["rest"]]
+            struck = [e for e in row if any("stop" not in {t.get("type") for t in n.findall("tie")} for n in e["notes"])]
+            if len(struck) < 8:
+                continue
+            first, last = start + Fraction(row[0]["from"], whole), start + Fraction(row[-1]["to"], whole)
+            tops = [e for _, e, kind, *_ in self.for_hand(staff)[1] if kind == "cresc" and first < e <= last]
+            out.append({
+                "from": first,
+                "to": last,
+                "top": max(tops) if tops else (first + last) / 2,
+                "level": level_at(self.directions, staff, first),
+                "notes": [(start + Fraction(e["from"], whole), e["notes"][0].findtext("type") in ("16th", "32nd", "64th", "128th") and (e["notes"][0].findtext("type") != "16th" or e["notes"][0].find("dot") is None)) for e in struck],
+            })
+        return out
+
+    def level_at(self, line: str, at: Fraction, written: int) -> tuple[bool, int]:
+        """Whether a note printed at `at` belongs to a cadenza, and its loudness before its marks."""
+        for g in self.gestures.get(line, []):
+            if g["from"] <= at < g["to"]:
+                rises = at < g["top"]
+                d = g["level"]
+                first, top, last = Fraction(2200 + 33 * d, 100), Fraction(2800 + 55 * d, 100), Fraction(3300 + 14 * d, 100)
+                a, b, begin, end = (first, top, g["from"], g["top"]) if rises else (top, last, g["top"], g["to"])
+                level = int(a + (b - a) * (at - begin) / (end - begin))
+                for n, (place, short) in enumerate(g["notes"]):
+                    if place == at and short:
+                        level -= (0, 3 * d // 28, d // 16, 3 * d // 28)[n % 4]
+                return True, level
+        for begin, end, before, rise, _ in self.leads[staff_of(line)]:
+            if begin <= at < end:
+                return False, before + int(Fraction(85, 100) * rise * (at - begin) / (end - begin))
+        return False, written
+
+    def is_after_a_lead(self, staff: str, at: Fraction) -> bool:
+        return any(until is not None and end <= at < until for _, end, _, _, until in self.leads[staff])
+
+    def hurried(self, tempos: Tempos, written: Tempos) -> Tempos:
+        """`tempos` with each cadenza played up to 1.8 times as fast at its top, thirty-second by thirty-second, up to
+        its first *rit.*; not where the page says how fast it goes, or everyone waits."""
+        done = Fraction(0)
+        order = list(self.gestures)
+        for g in sorted((g for line in order for g in self.gestures[line]), key=lambda g: g["from"]):
+            begin, end = g["from"], g["to"]
+            if begin < done:
+                continue
+            done = end
+            slowing = [at for at, tempo, until, last in written if until is not None and last < tempo and begin <= at < end]
+            end = min([end] + slowing)
+            said = any(begin < at < end or until is not None and at < end and until > begin for at, _, until, _ in written)
+            if begin >= end or said or any(a < end and b > begin for a, b, _ in written.holds):
+                continue
+            top = g["top"] if g["top"] < end else (begin + end) / 2
+            # A final ritard goes on after it, as slowly as it would have.
+            on = max([t[2] for t in tempos if t[2] is not None and t[0] < end < t[2]], default=end)
+            cells, at = [], begin
+            while at < on:
+                until = min(end if at < end else on, at + Fraction(1, 32))
+                middle = (at + until) / 2
+                way = 0 if at >= end else (middle - begin) / (top - begin) if middle < top else (end - middle) / (end - top)
+                speed = 1 + 0.8 * math.sin(math.pi / 2 * float(way)) ** 2
+                places = [at] + [t[0] for t in tempos if at < t[0] < until] + [until]
+                for place, after in zip(places, places[1:]):
+                    # In a final ritard the tempo changes all the time: its average.
+                    lasts = seconds_at(list(tempos), after) - seconds_at(list(tempos), place)
+                    cells.append((place, float(after - place) * 240 / lasts * speed, None, None))
+                at = until
+            back = [] if on > end or any(t[0] == end for t in tempos) else [(end, tempo_at(tempos, end, held=False), None, None)]
+            holds = tempos.holds
+            tempos = Tempos(sorted([t for t in tempos if not begin <= t[0] < on] + cells + back, key=lambda t: t[0]))
+            tempos.holds = holds
+        return tempos
+
+
+def romantic_of(fixture: Path, xml: Path) -> Romantic | None:
+    """The style of a piece whose input begins with `style romantic`, or has it in Core IR JSON. The score does
+    not say, nor always which bars are in free time."""
+    if (fixture / "input.zy").exists():
+        text = (fixture / "input.zy").read_text()
+        if re.search(r"^[ \t]*style[ \t]+romantic\b", text, re.M) is None:
+            return None
+        blocks = re.findall(r"^[ \t]*block[ \t]+(\d+)(?:\.\.(\d+))?[ \t]+free\b", text, re.M)
+        return Romantic(xml, {n for a, b in blocks for n in range(int(a), int(b or a) + 1)})
+    piece = json.loads((fixture / "input.ir.json").read_text())
+    if piece.get("style") != "romantic":
+        return None
+    return Romantic(xml, {b["number"] for b in piece["parts"][0]["staves"][0]["bars"] if b.get("free")})
+
+
 def early(length: Fraction, touch: set[str], tempos: list, end: Fraction) -> Fraction:
     """How much earlier a note ends (contract 0.9, D2, D8): a staccato keeps half, a portato, which a
     staccato under a slur is too, three quarters; the end of a slur gives up a quarter, but at most
@@ -1081,6 +1254,14 @@ def contrast(ms: float) -> float:
 
 
 def performed_tempos(xml: Path, final_rit: bool = False) -> Tempos:
+    """The tempos of the performance: by the rules of contract 0.10, and in a piece with `style romantic`
+    those of 0.12 (D16). The score does not say the style, so `check_performance` writes it beside it, for the
+    listening check too."""
+    tempos, beside = steady_tempos(xml, final_rit), xml.with_name("romantic.json")
+    return Romantic(xml, set(json.loads(beside.read_text()))).hurried(tempos, tempos_of(xml)) if beside.exists() else tempos
+
+
+def steady_tempos(xml: Path, final_rit: bool = False) -> Tempos:
     """The tempos of the performance (contract 0.10, D9, D10): the printed ones, but in a bar where these are
     steady, each piece between two places where a note starts goes a little slower or faster by how
     long it lasts, so that the bar lasts as long as before. With
@@ -1687,7 +1868,11 @@ def check_performance(fixture: Path, out: Path) -> dict:
     if not mid.exists():
         return result(layer, False, "there is a score but no performance.mid")
     problems = []
-    score = notes_from_musicxml(xml, modern_ornaments(fixture), performed=True)
+    romantic = romantic_of(fixture, xml)
+    xml.with_name("romantic.json").unlink(missing_ok=True)
+    if romantic is not None:
+        xml.with_name("romantic.json").write_text(json.dumps(sorted(romantic.free)))
+    score = notes_from_musicxml(xml, modern_ornaments(fixture), performed=True, romantic=romantic)
     # For the listening check, in the order of expected.notes.
     (out / "performance.json").write_text(json.dumps([[str(n["length"]), n["loudness"]] for n in score]))
     rows = [(n["staff"], n["bar"], n["start"], n["length"], n.get("key", midi_of(*n["pitch"])), n["loudness"]) for n in score]

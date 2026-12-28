@@ -1,0 +1,18 @@
+# Contract 0.12, section 6, 084h-at-mp.
+# staff bar start length pitch loudness, in performance.mid
+melody 1 0 3/64 C6 55
+melody 1 1/16 3/64 C6 51
+melody 1 1/8 3/64 C6 56
+melody 1 3/16 3/64 C6 56
+melody 1 1/4 3/64 C6 66
+melody 1 5/16 3/64 C6 61
+melody 1 3/8 3/64 C6 67
+melody 1 7/16 3/64 C6 66
+melody 1 1/2 3/64 C6 76
+melody 1 9/16 3/64 C6 66
+melody 1 5/8 3/64 C6 66
+melody 1 11/16 3/64 C6 61
+melody 1 3/4 3/64 C6 65
+melody 1 13/16 3/64 C6 55
+melody 1 7/8 3/64 C6 55
+melody 1 15/16 3/64 C6 49

@@ -96,6 +96,7 @@ The spellings were approved with Q1 to Q8.
 | F104 | La Cucaracha, for guitar | `082a` | F94 |
 | F105 | `spec/errors.md` has every new code; the playground for 0.12 (D13) | P73 to P80 | F101 to F104 |
 | F106 | Bug fix: a key that both hands strike at one moment sounds once (Q17) | `083a`, `083b` | none |
+| F107 | `style romantic`, for the performance (D14 to D16, Q20, Q21) | `084a` to `084h`, `084-E0118`, `084-E0119`, `084-E0201`, `084-E0203`, `080a` | F102 |
 
 Each new rule also gets one fixture for each mistake it can catch. Its code and message are written with the feature, in the style of `spec/errors.md`, and shown to Marshall before the feature is closed.
 
@@ -357,6 +358,40 @@ Added on 2026-12-28 at Marshall's request ("fix the older loudness mismatch, and
 
 A key that one hand strikes while the other already holds it stays as in 0.10: the first to let go ends it.
 
+### The romantic style
+
+Added on 2026-12-28 at Marshall's request ("approve Q20 with your recommendations"; "approve Q21, build F107"; the loudness of D16 changed with "approve Q22, finish F107", and the note of 084h with "approve Q23, finish F107").
+
+**D14, the header line.** `style romantic`, once, before the music. It changes only the performance: the score and `score.mid` are the same with and without it, and nothing is printed. Without it every performance stays as it is. Any other value is E0119, a second line is E0203, one after the music starts is E0201, and `style` cannot name a chord (E0118), as for `ornaments` and `final-rit`. It stays usable as the name of a part. In the Core IR, `Piece` gains `style`, left out of the JSON when there is none.
+
+**D15, leading in.** It works on each staff, on the written loudness, before marks, slurs and the rules of 0.10 are added.
+
+- It happens where a dynamic is two words or more louder than the dynamic in force before it (`p` to `mf`, `mp` to `f`). *R* is the difference in loudness.
+- It lasts half of the bar that ends there, or half of the bar the dynamic stands in when that is inside a bar. It starts no earlier than the dynamic before it, or the end of the hairpin before it.
+- A note at the share *x* of that stretch (0 at its start, 1 at the new dynamic) is louder by 0.85 · *R* · *x*, rounded down.
+- A hairpin that ends at the new dynamic and is at least as long as the stretch is the writer's own way, and the rule does nothing. A shorter one is replaced by the stretch.
+- **Left hand of a piano:** where both hands get the same dynamic at that moment, the left hand goes toward 8 less, so *R* is 8 smaller. To the end of the bar in which the new dynamic starts it plays 16 softer than written, where the rule of 0.10 has 8. Where that rule steps aside, this does too.
+
+**D16, a cadenza.** It works on small notes in a free bar, eight or more in a row on one staff. *d* is the dynamic in force at the first of them. The **top** is where the last `cresc` among them ends; without one it is halfway.
+
+- **Loudness.** It goes evenly from 22 + 0.33 · *d* at the first note to 28 + 0.55 · *d* at the top and to 33 + 0.14 · *d* at the end, rounded down, in place of the dynamics and hairpins written there. Of each four notes of a sixteenth or shorter, counted from the first, the second and fourth are 3 · *d* / 28 softer and the third *d* / 16, rounded down (12 and 7 at `ff`, 7 and 4 at `mp`). Marks still add, and high notes are louder as everywhere else (0.10, D7). Nothing goes below 30.
+- **Tempo.** Up to the end of the small notes, or to the first `rit` in them, the speed is 1 + 0.8 · sin²(90° · *u*) times what it was, where *u* goes evenly from 0 at the first note to 1 at the top and back to 0. The MIDI file has one tempo for each thirty-second note, from the middle of it. The free bar gets shorter by this. With a written `tempo`, `accel`, `a-tempo` or fermata before that point the tempo is the writer's, and only the loudness changes.
+
+All fixtures begin with `style romantic` and `tempo 60`, unless they say otherwise.
+
+| Fixture | Source | Loudness in the performance |
+| --- | --- | --- |
+| 084a leading in | `melody: p C4/8 C C C C C C C \| f C/1` | 52 52 52 52 52 61 70 80 \| 96 |
+| 084b both hands | piano, `pno.rh: p C4/8 C C C C C C C \| f C/1`, `pno.lh: p C3/8 C C C C C C C \| f C/1` | right as 084a; left 38 38 38 38 38 45 53 60 \| 74 |
+| 084c a long hairpin | `melody: p cresc { C4/8 C C C C C C C } \| f C/1` | 52 57 63 68 74 79 85 90 \| 96, as without the line |
+| 084d a short hairpin | `melody: p C4/8 C C C C C C cresc { C } \| f C/1` | as 084a |
+| 084e one word | `melody: mf C4/4 C C C \| f C/1` | 80 80 80 80 \| 96 |
+| 084f a cadenza | `block 1 free { melody: ff small { cresc { C4/16 C C C C C C C } dim { C C C C C C C C } } }` | 58 50 59 58 74 66 74 73 89 72 72 62 69 52 51 41; notes 1, 5, 9 and 13 start at 0, 0.883, 1.491 and 2.098 s, and the bar ends at 2.981 s |
+| 084g without the line | 084f without `style romantic` | as in 0.11 rules; the bar lasts 4 s |
+| 084h at `mp` | 084f with `mp` for `ff` and C6 for C4 | 55 51 56 56 66 61 67 66 76 66 66 61 65 55 55 49; the times of 084f |
+
+One fixture for each mistake: `084-E0119`, `084-E0203`, `084-E0201`, `084-E0118`.
+
 ### Changed expectations
 
 | What | Before | After |
@@ -368,10 +403,11 @@ A key that one hand strikes while the other already holds it stays as in 0.10: t
 | `tools/oracle.py`, `tools/verify.py` | one voice, no pedal | read all of the above by themselves; three more selftest cases, 22 |
 | `066a`, its MIDI snapshot; `tools/oracle.py` (Q17) | the E4 in bar 13 that both hands strike is struck twice | struck once |
 | `crates/zy-wasm`, unit test `each_struck_note_knows_its_words` (Q17) | one key in both hands is two notes | one note with the words of both |
+| `080a`, `input.zy` and its `ir` snapshot; `tools/oracle.py` (Q21) | no style | `style romantic` in its second line; the oracle works out D15 and D16 |
 | `spec/grammar-and-core-ir.md`, `spec/errors.md` | up to 0.11 | R34 onward, the new codes, A5 replaced (Q3b) |
 
 No other approved score or sound changes.
 
 ## 7. Done means
 
-F92 to F106 pass `./verify` with evidence; the evaluator's findings are fixed or accepted by Marshall; `VERIFY.md` is written; Marshall finds the four scores right, apart from the differences listed, and the performances musical, and approves 0.12 at Gate B in their own words.
+F92 to F107 pass `./verify` with evidence; the evaluator's findings are fixed or accepted by Marshall; `VERIFY.md` is written; Marshall finds the four scores right, apart from the differences listed, and the performances musical, and approves 0.12 at Gate B in their own words.

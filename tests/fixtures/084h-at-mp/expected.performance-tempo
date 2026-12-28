@@ -1,0 +1,7 @@
+# Contract 0.12, section 6, 084h-at-mp.
+# start seconds, in performance.mid (within 1 thousandth of a second)
+0 0.000
+1/4 0.883
+1/2 1.491
+3/4 2.098
+1 2.981

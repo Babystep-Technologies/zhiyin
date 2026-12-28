@@ -1,0 +1,5 @@
+style romantic
+tempo 60
+part pno piano
+pno.rh: p C4/8 C C C C C C C | f C/1
+pno.lh: p C3/8 C C C C C C C | f C/1

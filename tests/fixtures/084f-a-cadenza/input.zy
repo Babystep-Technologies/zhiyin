@@ -1,0 +1,5 @@
+style romantic
+tempo 60
+block 1 free {
+  melody: ff small { cresc { C4/16 C C C C C C C } dim { C C C C C C C C } }
+}

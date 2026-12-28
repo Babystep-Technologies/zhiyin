@@ -210,6 +210,30 @@
       "depends_on": [],
       "passes": true,
       "evidence": "verify PASS 14856/14856 at 5923ff4; selftest 22/22"
+    },
+    {
+      "id": "F107",
+      "title": "`style romantic`, for the performance (D14 to D16, Q20, Q21)",
+      "fixtures": [
+        "084a",
+        "084b",
+        "084c",
+        "084d",
+        "084e",
+        "084f",
+        "084g",
+        "084h",
+        "084-E0118",
+        "084-E0119",
+        "084-E0201",
+        "084-E0203",
+        "080a"
+      ],
+      "depends_on": [
+        "F102"
+      ],
+      "passes": false,
+      "evidence": null
     }
   ]
 }

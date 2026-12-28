@@ -9,7 +9,7 @@ use crate::Diagnostic;
 use std::collections::HashSet;
 use zy_ir::{
     Clef, Duration, Finger, HairpinKind, Key, Letter, Level, Mark, Metronome, Mode, Octave,
-    OrnamentStyle, Place, Sign, Span, Time, TimeSig, TupletRatio,
+    OrnamentStyle, Place, Sign, Span, Style, Time, TimeSig, TupletRatio,
 };
 
 /// An ornament as written, `!prall` or `!turn[Db B=]`, and where it stands.
@@ -530,6 +530,8 @@ pub struct File {
     pub ornaments: Option<OrnamentStyle>,
     /// `final-rit on` or `off`; None means the default, off.
     pub final_rit: Option<bool>,
+    /// `style romantic`; None means none.
+    pub style: Option<Style>,
 }
 
 /// `part NAME NAME`: a part's name and its instrument, as written.
@@ -625,6 +627,7 @@ pub fn parse(source: &str) -> (File, Vec<Diagnostic>) {
                         | "chord-symbols"
                         | "ornaments"
                         | "final-rit"
+                        | "style"
                 ) && !colon_next =>
             {
                 let end = line_end(&toks, i);
@@ -1070,6 +1073,7 @@ fn key_scope(
                         | "chord-symbols"
                         | "ornaments"
                         | "final-rit"
+                        | "style"
                 ) && !matches!(toks.get(*i + 1), Some((Tok::Colon, _))) =>
             {
                 diags.push(err(
@@ -1309,6 +1313,7 @@ fn block(
                         | "chord-symbols"
                         | "ornaments"
                         | "final-rit"
+                        | "style"
                 ) =>
             {
                 if has_brace {
@@ -4527,6 +4532,35 @@ fn header(source: &str, file: &mut File, line: &[(Tok, Span)]) -> Option<Diagnos
         file.final_rit = value;
         return None;
     }
+    if keyword == "style" {
+        // E0119 at the word that is wrong: the value, or whatever follows a right one.
+        let known = matches!(line.get(1), Some((Tok::Name(v), _)) if v == "romantic");
+        let wrong_at = line.get(if known { 2 } else { 1 });
+        if known && wrong_at.is_none() {
+            if file.style.is_some() {
+                return twice(
+                    "the style is already set",
+                    Some("keep one `style` line, at the top of the file"),
+                );
+            }
+            file.style = Some(Style::Romantic);
+            return None;
+        }
+        let (at, message) = match wrong_at {
+            Some((_, span)) => {
+                let text = &source[span.start as usize..span.end as usize];
+                (*span, format!("`{text}` is not a style"))
+            }
+            None => (whole, "`style` needs a value".to_string()),
+        };
+        return Some(err(
+            source,
+            "E0119",
+            at,
+            &message,
+            Some("the one style so far is `style romantic`"),
+        ));
+    }
     if keyword == "part" {
         return match line {
             [
@@ -4849,9 +4883,9 @@ fn is_name(word: &str) -> bool {
 }
 
 /// Names the lexer treats as chord names: every `let NAME` in the file, wherever it is.
-/// Words that mean something else are left out, so `q/4` is still a repeat. `ornaments`
-/// and `final-rit` cannot name a chord either, but they are kept here so that using one gives no
-/// second error.
+/// Words that mean something else are left out, so `q/4` is still a repeat. `ornaments`,
+/// `final-rit` and `style` cannot name a chord either, but they are kept here so that using one gives
+/// no second error.
 fn let_names(source: &str) -> HashSet<String> {
     source
         .lines()
@@ -4863,7 +4897,8 @@ fn let_names(source: &str) -> HashSet<String> {
                 .take_while(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || *c == '-')
                 .collect();
             (is_name(&name)
-                && (!reserved(&name) || matches!(name.as_str(), "ornaments" | "final-rit")))
+                && (!reserved(&name)
+                    || matches!(name.as_str(), "ornaments" | "final-rit" | "style")))
             .then_some(name)
         })
         .collect()
@@ -4887,6 +4922,7 @@ fn reserved(name: &str) -> bool {
             | "chord-symbols"
             | "ornaments"
             | "final-rit"
+            | "style"
     )
 }
 

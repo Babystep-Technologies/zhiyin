@@ -208,6 +208,7 @@ block 98..104 {
   pno.lh: clef bass ped A2/16 E3 A r r/8 * | ped E2/16 E3 G# r r/8 * | A2/16 E3 A r r/8 | R | ped A2/16 E3 A r r/8 * | ped E2/16 E3 G# r r/8 * | [A1 A2]/8 r r
 }` },
   { name: "Nocturne in E flat, Op. 9 No. 2", by: "Chopin, 1832", shows: "Piano: pedal, rit., ornaments, a cadenza in small notes", text: `title "Nocturne in E flat, Op. 9 No. 2"
+style romantic
 time 12/8
 tempo 8=132 "Andante"
 part pno piano

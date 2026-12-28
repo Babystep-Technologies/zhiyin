@@ -129,6 +129,7 @@ header_item = "title" STRING
             | "time"  FRACTION                 (* time 3/4 *)
             | TEMPO
             | "ornaments" ( "baroque" | "modern" )   (* 0.7; R21 *)
+            | "style" "romantic"   (* 0.12; R45 *)
             | "part"  NAME NAME ;              (* part pno piano: a part name and an instrument *)
 
 TEMPO       = "tempo" ( INT | BEAT "=" INT [ STRING ] | STRING ) ;   (* tempo 100, quarter notes per minute; from 0.9 also tempo 4.=60, tempo 4=112 "Allegretto" and tempo "Andante"; R29 *)
@@ -239,6 +240,7 @@ The resolver and checker walk the tree and enforce the rules that a context-free
 | R42 | Clefs (0.12). `clef treble` or `clef bass`, before a note, chord or rest, holds on that staff until the next one, also over barlines and blocks. The notes in the text do not change. It stands in any order with a dynamic, a tempo or `ped`, and before grace notes; once at one place, and with something after it in its bar (E0227). It takes no hand and no braces. Where a staff has two voices, it is for both and stands on line 1. A guitar keeps its one clef (E0333). **Score:** at the start of a bar it is drawn before the barline; the clef the staff has already is not drawn again; one at the start of the piece takes the place of the instrument's | `pno.lh: C3/4 clef treble E5 D clef bass C3`; `clef tenor C4/1` (E0227) |
 | R43 | The end of a trill (0.12). `trill-end { E5 F }`, right after a note, chord, named chord, `q` or `let` name with `!tr`, writes the one to four small notes that end the trill (a *Nachschlag*). On tied notes it goes after the last one, where the trill ends; a note that a barline cuts is written with its tie. A `)` may stand before it or after it. The notes have no length. The octave goes in and out as it does for grace notes, a sign written on one lasts to the barline, and one may have a finger. Errors: E0228, and E0506 for a note the chord holds. **Sound:** they are as fast as the trill and inside the time of its note, so that the next note is on time: the trill and its end are equal notes, no more than 12 a second together, and the trill itself keeps at least the 4 or 3 notes of R23. A note after them that comes with grace notes before the beat makes room for those as usual. **Score:** sixteenths at the size of grace notes, after their note, two or more under a beam. A new clef cannot follow them inside a bar, where our engraver would draw it before them (E0227); at a barline it is drawn behind that | `F5/2!tr trill-end { E5 F } G/2`; `F5/2 trill-end { E5 F }` (E0228) |
 | R44 | Ornaments with accidentals of their own (0.12). Brackets right after the name of an ornament name the notes it goes to: `!turn[Db B=]` the one above and then the one below, `!tr[Eb]` and `!prall[Eb]` the one above, `!mordent[B=]` the one below. Each is a letter with an accidental or without, and must be the next letter up or down from the note, or from a chord's highest note, and at least a semitone away on that side. **With an accidental** it is that pitch, whatever the key and the bar say, and the sign always prints, over the ornament for the note above and under it for the one below. **Without one** it is the pitch R23 gives, and prints only what R23 does. The accidentals are for the ornament alone: a later D in the bar is not flat. A turn names both its notes, a letter without a sign for the one that needs none. Everything else is as in R23; an ornament is never carried, so its brackets are not either. A chord after an ornament needs a space before its `[`. Errors: E0229 for what is wrong in the brackets, and those of R23. Our engraver, Verovio 6.4.1, leaves out these signs at a mordent and a prall when it reads MusicXML, where they are; the playground and `zy render` add them | `C5/4!turn[Db B=]`; `D5/2!tr[E]`; `C5/1!tr[Eb]` (E0229) |
+| R45 | `style` (0.12). A header line: with `style romantic` the performance grows into a much louder dynamic and plays a cadenza as one gesture, both described below. The score and the written sound stay the same, and without the line so does the performance. `romantic` is the only style so far. Any other value is E0119, a second `style` line is E0203, and `style` cannot name a chord (E0118); a part may still have the name | `style romantic` |
 | R12 | A part whose instrument has two staves (the piano) is written with one line per staff, `pno.rh:` and `pno.lh:`; a bare `pno:` or an unknown staff is an error. A staff left out of a block rests, as in R5. In the score the two staves are one part (a grand staff); in the sound they are one track | `pno:` alone; `pno.ll:` |
 | R11 | A note that is the last in its bar and runs past the barline, but not past the whole of the next bar, is split at the barline and tied, each side written with the fewest notes that add up exactly; the held part counts first in the next bar, and the hint H0401 says how to write the tie. A note in the last bar of a line, one that would pass two barlines, a rest, or a note that starts at or after the barline is a bar-length error as before (0.4) | `time 3/4` ⏎ `C4/4 D/2. \| E/2` (H0401); `C4/1. \| D/2` in 2/4 (E0402) |
 
@@ -312,7 +314,7 @@ In MusicXML a printed sign is an explicit `<accidental>` element; the pitch itse
 | E0116 | error | `!sym` or `!nosym` after something that is not a named chord, a second one on the same chord (0.7), or one before the chord's length (0.8) | 0.6 |
 | E0117 | error | `chord-symbols` with a value other than `on` or `off` | 0.6 |
 | E0118 | error | a `let` that is in the wrong place or the wrong shape: in a block, after the music, no brackets, a length, a tie or (0.8) an ornament or (0.9) a mark, a reserved name (from 0.7 also a dynamic word, from 0.9 `a-tempo`) | 0.6 |
-| E0119 | error | `ornaments` with a value other than `baroque` or `modern` | 0.7 |
+| E0119 | error | `ornaments` with a value other than `baroque` or `modern`, or (0.12) `style` with one other than `romantic` | 0.7 |
 | E0120 | error | an ornament or (0.9) another mark with a space before it, or a `!` word that is not a mark (`!trill`, `!acent`) | 0.8 |
 | E0121 | error | `final-rit` with a value other than `on` or `off`, or a word after it | 0.10 |
 | E0316 | error | a name defined twice | 0.6 |
@@ -358,6 +360,7 @@ pub struct Piece {
     pub tempo_changes: Vec<TempoChange>, // 0.9, R29; left out of the JSON when empty (invariant 19)
     pub ornaments: OrnamentStyle,        // Baroque (the default, left out of the JSON) or Modern; 0.7
     pub final_rit: bool,                 // true with `final-rit on`; false, the default, is left out of the JSON; 0.10, R32
+    pub style: Option<Style>,            // 0.12, R45: `Romantic`; left out of the JSON when there is none
     pub parts: Vec<Part>,
 }
 
@@ -649,6 +652,24 @@ So at `mf` (80), C5 is played at 86 and C3 at 74. The written loudness has its d
 with straight lines between and no change outside. Then all pieces are stretched evenly, so that the bar lasts as long as before. The numbers are rule DDC 1 of Friberg, "Generative Rules for Music Performance" (1991). It is the tempo that bends, so the hands stay together and every note keeps its place in the bar. A bar of even notes does not change. A bar with a `rit`, an `accel`, a fermata or a new tempo after its start is left alone. The playground's Spotlight follows these tempos.
 
 **Final ritard (0.10).** With `final-rit on` at the top of the file (R32), the performance of a piece of two bars or more slows down over the bar before the last one, from its tempo to exactly three quarters of it, along the curve of a `rit` (R30), and the last bar stays there. A piece of one bar keeps its tempo. The writer's own ending comes first: the rule does nothing if a `tempo`, `rit`, `accel`, `a-tempo` or fermata stands in the last two bars, on any staff, or a `rit` or `accel` ends just where they begin, or later. A `tempo` at the very start is the tempo of the piece, so in a piece of two bars it does not count. One that ends earlier changes nothing. A MIDI file cannot be slower than about 4 quarter notes a minute, so at `tempo 4` and `tempo 5` the piece cannot reach three quarters. There is no duration contrast in those two bars. Nothing is printed.
+
+**The romantic style (0.12).** With `style romantic` at the top of the file (R45) the performance adds two rules. The numbers are ours, chosen by ear for Chopin.
+
+*Leading in.* Where a dynamic is two words or more louder than the one before it, by *R*, the notes of the half bar before it grow toward it. At the share *x* of that stretch, from 0 to 1, a note is louder by
+
+```latex
+\lfloor 0.85 \cdot R \cdot x \rfloor
+```
+
+before its marks count. The stretch is half of the bar that ends at the dynamic, or that it stands in, and starts no earlier than the dynamic or the end of the hairpin before it. A hairpin that ends at the dynamic and is as long as the stretch or longer is the writer's own way, and a dynamic after `cresc { … } ff |` stays sudden; a shorter hairpin is replaced. Where both hands of a piano get the same dynamic, *R* is 8 smaller for the left hand, which then plays 16 softer than written, not 8, to the end of the bar in which the dynamic starts.
+
+*A cadenza.* Eight or more small notes in a row in a free bar, in one voice, are one gesture. A rest among them does not count, and what a tie holds is one note. With *d* the loudness of the dynamic they start on, theirs goes evenly from 22 + 0.33 *d* to 28 + 0.55 *d* at the top, where the last `cresc` among them ends (or halfway), and to 33 + 0.14 *d* at the end, rounded down, in place of the dynamics and hairpins there. Of each four that are sixteenths or shorter the second and fourth are 3 *d* / 28 softer and the third *d* / 16, rounded down (12 and 7 at `ff`); marks add, and high notes are louder as everywhere else; nothing is softer than 30. Up to the end, or to the first `rit` in them, the speed is
+
+```latex
+1 + 0.8 \cdot \sin^2(90° \cdot u)
+```
+
+times what it was, with *u* going evenly from 0 to 1 at the top (halfway, if the top is not before the `rit`) and back, in one tempo for each thirty-second note, taken at its middle. With a `tempo`, `accel`, `a-tempo` or fermata before that place the speed stays as written. When two lines have a cadenza at the same time, the one that starts first says how fast.
 
 **The agreement property.** Both readings must agree on which notes exist, when they start, how long they last and what pitch they sound. Drawn as a diagram, the two paths from a Core IR value to "a list of sounding notes" must give the same answer: directly through the sound reading, or through the score and a MusicXML reader. In CS terms this is a *commuting diagram*. It is also check 3 of the implementation plan: music21 reads zhiyin's MusicXML, and its notes are compared with the MIDI dump and the hand-written expected list. Every fixture runs it.
 

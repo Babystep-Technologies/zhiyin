@@ -6,6 +6,9 @@
 //! Track 0 holds the tempo and time signature; each part gets its own track,
 //! named after the part, on its own channel, with its General MIDI program.
 
+mod romantic;
+
+use romantic::Shapes;
 use std::collections::BTreeMap;
 use zy_ir::{
     Duration, EndNote, Event, EventKind, Level, Loudness, Mark, Ornament, OrnamentStyle, Part,
@@ -73,13 +76,13 @@ fn floor(t: Time) -> i64 {
 /// one from every note that starts between two of them, as in a triplet.
 /// During a hold the tempo is that much slower (D12).
 /// In the performance the tempo bends in each steady bar too, and may slow down at the end of a longer
-/// piece (contract 0.10, D9, D10).
+/// piece (contract 0.10, D9, D10); and `style romantic` hurries a cadenza (contract 0.12, D16).
 pub fn tempo_track(piece: &Piece, reading: Reading) -> Vec<(i64, u32)> {
     let clock = Clock::new(piece);
     let written = written_tempos(&clock);
     match reading {
         Reading::Written => written,
-        Reading::Performed => with_contrast(&clock, written),
+        Reading::Performed => romantic::hurry(piece, with_contrast(&clock, written)),
     }
 }
 
@@ -470,7 +473,7 @@ pub fn notes_of(piece: &Piece, reading: Reading) -> Vec<MidiNote> {
         notes,
         ornaments,
         ends,
-        under,
+        played,
         shared,
     } = struck_notes(piece, reading);
     let clock = Clock::new(piece);
@@ -493,7 +496,7 @@ pub fn notes_of(piece: &Piece, reading: Reading) -> Vec<MidiNote> {
         // The notes of ornaments too, each by its own pitch (contract 0.10, D11).
         if reading == Reading::Performed {
             for note in &mut out[first..] {
-                note.velocity = performed_loudness(note.velocity, note.key, under[index]);
+                note.velocity = performed_loudness(note.velocity, note.key, played[index]);
             }
         }
         if let Some(part) = shared[index] {
@@ -525,15 +528,15 @@ fn together(one: &MidiNote, other: MidiNote) -> MidiNote {
 /// How loud a player gives a note that is written as loud as `written` (contract 0.10, D7, D11):
 /// one step more for every two semitones above C4 and one less for every two below, rounded toward
 /// C4; and 8 steps less in a left hand `under` the melody (D8). Together they never take it below 30
-/// or above 127. What is written softer than 30 stays as it is.
-fn performed_loudness(written: u8, key: u8, under: bool) -> u8 {
+/// or above 127. What is written softer than 30 stays as it is. In a cadenza
+/// nothing is softer than 30 (contract 0.12, D16).
+fn performed_loudness(written: u8, key: u8, played: Played) -> u8 {
     const SOFTEST: u8 = 30;
-    if written < SOFTEST {
+    if written < SOFTEST && !played.gesture {
         return written;
     }
     let higher = (i16::from(key) - 60) / 2;
-    let softer = if under { 8 } else { 0 };
-    (i16::from(written) + higher - softer).clamp(SOFTEST.into(), 127) as u8
+    (i16::from(written) + higher - i16::from(played.softer)).clamp(SOFTEST.into(), 127) as u8
 }
 
 /// The notes an ornament plays in place of `note`, which they fill exactly. They keep their usual
@@ -614,10 +617,19 @@ struct Struck {
     ornaments: Vec<(usize, Ornament)>,
     /// The small notes that end a trill, by the index of its note.
     ends: Vec<(usize, Vec<EndNote>)>,
-    /// For each note, whether it is of a left hand that stays under the melody.
-    under: Vec<bool>,
+    /// For each note, what a player does with its loudness.
+    played: Vec<Played>,
     /// For each note, its part, counted through the piece, if that has several voices or staves.
     shared: Vec<Option<usize>>,
+}
+
+/// What a player does with the loudness of a note.
+#[derive(Debug, Clone, Copy, Default)]
+struct Played {
+    /// How much softer a left hand is that stays under the melody.
+    softer: u8,
+    /// It belongs to a cadenza (contract 0.12, D16).
+    gesture: bool,
 }
 
 /// Whether what a pianist's left hand has printed at `time` stays under the melody (contract 0.10,
@@ -644,7 +656,7 @@ fn struck_notes(piece: &Piece, reading: Reading) -> Struck {
     let mut out: Vec<MidiNote> = Vec::new();
     let mut ornaments: Vec<(usize, Ornament)> = Vec::new();
     let mut ends_of: Vec<(usize, Vec<EndNote>)> = Vec::new();
-    let mut under = Vec::new();
+    let mut played = Vec::new();
     let mut shared = Vec::new();
     // Notes that end early (contract 0.9, D2, D8): the index into `out`, why, and how long the last
     // written piece sounds, which is the part that is shortened (D3).
@@ -654,6 +666,7 @@ fn struck_notes(piece: &Piece, reading: Reading) -> Struck {
         for (si, staff) in part.staves.iter().enumerate() {
             for voice in &staff.voices {
                 let slurred = slurred(&staff.slurs, &voice.events);
+                let shapes = Shapes::of(piece, part, si, voice);
                 // True while a tie holds a note with a tenuto.
                 let mut held_tenuto = false;
                 // Notes tied into the next event, as indexes into `out`: that event's note of the
@@ -684,7 +697,12 @@ fn struck_notes(piece: &Piece, reading: Reading) -> Struck {
                             .collect(),
                     };
                     // Grace notes take the dynamic of their main note, but not its marks.
-                    let level = velocity_at(part.loudness_at(si, event.at.time));
+                    let written = velocity_at(part.loudness_at(si, event.at.time));
+                    let shaped = shapes.at(event.at.time, written);
+                    let (level, gesture) = match reading {
+                        Reading::Written => (i16::from(written), false),
+                        Reading::Performed => (shaped.level, shaped.gesture),
+                    };
                     let mut start = to_ticks(event.at.time);
                     let ends = staff.sounds_until(voice, n);
                     let mut length = ticks_between(event.at.time, ends);
@@ -722,7 +740,7 @@ fn struck_notes(piece: &Piece, reading: Reading) -> Struck {
                                 key: pitch.midi() as u8,
                                 start: start - (count - j as i64) * each,
                                 length: each,
-                                velocity: level,
+                                velocity: level.clamp(1, 127) as u8,
                                 events: vec![id],
                             });
                         }
@@ -740,7 +758,7 @@ fn struck_notes(piece: &Piece, reading: Reading) -> Struck {
                                 key: pitch.midi() as u8,
                                 start: start + j as i64 * each,
                                 length: each,
-                                velocity: level,
+                                velocity: level.clamp(1, 127) as u8,
                                 events: vec![id],
                             });
                         }
@@ -831,7 +849,12 @@ fn struck_notes(piece: &Piece, reading: Reading) -> Struck {
                     // Its grace notes too (contract 0.10, D11).
                     let softer =
                         reading == Reading::Performed && under_the_melody(part, si, event.at.time);
-                    under.resize(out.len(), softer);
+                    let softer = if softer {
+                        shapes.under(event.at.time)
+                    } else {
+                        0
+                    };
+                    played.resize(out.len(), Played { softer, gesture });
                     shared.resize(out.len(), several.then_some(i));
                     open = next_open;
                     // In a free bar there may be nothing between its end and the next note (contract
@@ -865,7 +888,7 @@ fn struck_notes(piece: &Piece, reading: Reading) -> Struck {
         notes: out,
         ornaments,
         ends: ends_of,
-        under,
+        played,
         shared,
     }
 }
@@ -920,8 +943,8 @@ fn velocity_at(l: Loudness) -> u8 {
 
 /// The loudness of a note with `marks` where a plain one has `level` (contract 0.9, D2), a little
 /// `softer` as the second of two under a slur (D8).
-fn loudness(level: u8, marks: &[Mark], softer: bool) -> u8 {
-    let more: u8 = marks
+fn loudness(level: i16, marks: &[Mark], softer: bool) -> u8 {
+    let more: i16 = marks
         .iter()
         .map(|m| match m {
             Mark::Tenuto => 8,
@@ -931,7 +954,7 @@ fn loudness(level: u8, marks: &[Mark], softer: bool) -> u8 {
         })
         .sum();
     let less = if softer { 8 } else { 0 };
-    (level + more - less).min(127)
+    (level + more - less).clamp(1, 127) as u8
 }
 
 /// How long each of `count` acciaccaturas sounds, in ticks (contract 0.7, D6): 1/16 of a second,
@@ -1123,19 +1146,28 @@ mod tests {
         assert_eq!(enc(3840), vec![0x9E, 0x00]);
     }
 
+    const RIGHT: Played = Played {
+        softer: 0,
+        gesture: false,
+    };
+    const LEFT: Played = Played {
+        softer: 8,
+        gesture: false,
+    };
+
     #[test]
     fn high_notes_are_louder() {
         // One semitone makes no difference, on either side of C4.
         let steps: Vec<u8> = [57, 58, 59, 60, 61, 62, 63]
-            .map(|key| performed_loudness(80, key, false))
+            .map(|key| performed_loudness(80, key, RIGHT))
             .into();
         assert_eq!(steps, vec![79, 79, 80, 80, 80, 81, 81]);
-        assert_eq!(performed_loudness(30, 21, true), 30);
-        assert_eq!(performed_loudness(127, 108, false), 127);
+        assert_eq!(performed_loudness(30, 21, LEFT), 30);
+        assert_eq!(performed_loudness(127, 108, RIGHT), 127);
         // The limits hold for the sum of the rules.
-        assert_eq!(performed_loudness(127, 108, true), 127);
+        assert_eq!(performed_loudness(127, 108, LEFT), 127);
         // The second of two slurred notes at `ppp` is written at 22.
-        assert_eq!(performed_loudness(22, 21, true), 22);
-        assert_eq!(performed_loudness(22, 108, false), 22);
+        assert_eq!(performed_loudness(22, 21, LEFT), 22);
+        assert_eq!(performed_loudness(22, 108, RIGHT), 22);
     }
 }

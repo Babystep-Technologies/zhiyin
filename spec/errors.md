@@ -247,7 +247,7 @@ help: write `let x = [C4 E4 G4]`
 
 ### E0119
 
-`ornaments` has a value other than `baroque` or `modern`.
+`ornaments` has a value other than `baroque` or `modern`, or `style` another than `romantic`.
 
 ```zy
 ornaments classical
@@ -258,6 +258,8 @@ melody: C4/1
 E0119: Error 1:11 `classical` is not an ornaments style
 help: `ornaments baroque` or `ornaments modern`
 ```
+
+For `style` it says `` `classical` is not a style ``, with the help "the one style so far is `style romantic`".
 
 ### E0120
 

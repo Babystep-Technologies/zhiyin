@@ -258,3 +258,5 @@ At `ff` the Nocturne's cadenza stays within a few steps of what it was. At `mp` 
 `084h` is the cadenza of `084f` at `mp`, on C7. Its numbers agree with the contract, in the compiler and in the oracle. But `./verify` also listens to the sound file, and asks of every note the same least loudness. Our piano plays C7 very softly at `mp`: six of the sixteen notes miss that by a little (0.0015 where 0.0018 is needed, at worst). The other 16,334 checks pass.
 
 **Proposed change:** C6 in place of C7. It is still a high note, so the fixture still shows that high notes are louder; each number is 6 less, as rule D7 of 0.10 has it: 55 51 56 56 66 61 67 66 76 66 66 61 65 55 55 49. The listening check stays as it is. Tried outside the repo: every check passes.
+
+**Answer:** approved (Marshall, 2026-12-28: "approve Q23, finish F107").

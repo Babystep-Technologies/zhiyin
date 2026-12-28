@@ -120,6 +120,10 @@ pub struct Piece {
     /// of the JSON when off.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub final_rit: bool,
+    /// `style romantic`: how the performance is shaped (contract 0.12, D14); left out of the JSON
+    /// when there is none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub style: Option<Style>,
     pub parts: Vec<Part>,
 }
 
@@ -258,6 +262,14 @@ pub enum OrnamentStyle {
     Baroque,
     /// Before the beat: from the end of the event before it.
     Modern,
+}
+
+/// How a player of one time shapes what is written (contract 0.12, D14).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Style {
+    /// Grows into a much louder dynamic, and plays a cadenza as one gesture.
+    Romantic,
 }
 
 impl OrnamentStyle {
@@ -662,16 +674,37 @@ impl Part {
     /// The dynamic a hairpin starts from on one staff: the one written where it starts, or the one
     /// reached by then.
     pub fn starts_at(&self, staff: usize, h: &Hairpin) -> Level {
+        self.written_at(staff, h.from)
+            .unwrap_or_else(|| self.level_before(staff, h.from))
+    }
+
+    /// The dynamic written for one staff right at `time`, on it or for both.
+    pub fn written_at(&self, staff: usize, time: Time) -> Option<Level> {
+        self.dynamics_of(staff)
+            .filter(|(_, d)| d.at == time)
+            .max_by_key(|(i, _)| *i == staff)
+            .map(|(_, d)| d.level)
+    }
+
+    /// Every dynamic that holds for one staff, with the staff it is written on.
+    pub fn dynamics_of(&self, staff: usize) -> impl Iterator<Item = (usize, &Dynamic)> {
         let staves = self.staves.iter().enumerate();
         staves
             .flat_map(|(i, s)| s.dynamics.iter().map(move |d| (i, d)))
-            .filter(|(i, d)| d.at == h.from && (*i == staff || !self.is_one_hand(*i, d)))
-            .max_by_key(|(i, _)| *i == staff)
-            .map_or_else(|| self.level_before(staff, h.from), |(_, d)| d.level)
+            .filter(move |(i, d)| *i == staff || !self.is_one_hand(*i, d))
+    }
+
+    /// Every hairpin that holds for one staff.
+    pub fn hairpins_of(&self, staff: usize) -> impl Iterator<Item = &Hairpin> {
+        let staves = self.staves.iter().enumerate();
+        staves
+            .flat_map(|(i, s)| s.hairpins.iter().map(move |h| (i, h)))
+            .filter(move |(i, h)| *i == staff || !self.is_one_hand_hairpin(*i, h))
+            .map(|(_, h)| h)
     }
 
     /// The dynamic a staff has reached just before `time`.
-    fn level_before(&self, staff: usize, time: Time) -> Level {
+    pub fn level_before(&self, staff: usize, time: Time) -> Level {
         let dynamics = self.staves.iter().flat_map(|s| &s.dynamics).map(|d| d.at);
         let hairpins = self.staves.iter().flat_map(|s| &s.hairpins);
         // Nothing changes between the last place something was written and `time`.
@@ -2489,6 +2522,7 @@ mod tests {
             tempo_changes: Vec::new(),
             ornaments: OrnamentStyle::Baroque,
             final_rit: false,
+            style: None,
             parts: vec![Part {
                 pedals: Vec::new(),
                 id: "melody".into(),

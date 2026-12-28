@@ -1,0 +1,7 @@
+# Contract 0.12, section 6, 084g-without-the-line.
+# staff bar start mark place
+melody 1 0 ff below
+melody 1 0 cresc below
+melody 1 1/2 cresc-end below
+melody 1 1/2 dim below
+melody 1 1 dim-end below
