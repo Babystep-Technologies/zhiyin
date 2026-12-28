@@ -95,3 +95,11 @@ Marshall, 2026-12-27: "a full piece for guitar too, maybe a popular mexican folk
 Bar 24 of the edition has one 32nd too many, in the first edition as well. And the last left-hand chord of bar 30 lacks a natural, so it would clash with the right hand. **Recommendation:** the last three notes of the run as 64ths, and C natural. Section 6 lists both.
 
 **Answer:** both corrections (Marshall, 2026-12-27: "sounds good").
+
+## Q15 · open · 2026-12-27 · The Spotlight test needs more time for complete pieces
+
+Marshall asked for complete pieces for piano, violin, cello and guitar in "Try this music". They are ready: Bach's Invention No. 1, the Allemande of the Partita No. 2 (violin, typed from Leopold Auer's edition, New York, 1917; all 545 notes agree with the Mutopia encoding, which was only compared with), the Prelude for cello, *La Cucaracha*, Mozart's K. 545, *Amazing Grace* for violin and cello, *When the Saints* and the lo-fi loop. *La Cucaracha* stands in one line, with ties, until F94 brings two voices; *Für Elise* and the Nocturne join with F101 and F102.
+
+One protected test, "in every tune and example, what lights up is what the sound file plays" (`playground/tests/spotlight.spec.mjs`), waits two frames at every moment of every piece. With complete pieces that is about two minutes, and its limit is 90 seconds. A copy without the limit finds every mark right.
+
+**Recommendation:** one test for each piece and one for the examples, with the same checks and each with the limit of 90 seconds (the longest, the Mozart, takes about 35).
