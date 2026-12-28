@@ -8,8 +8,8 @@
 
 use std::collections::BTreeMap;
 use zy_ir::{
-    Duration, Event, EventKind, Level, Loudness, Mark, Ornament, OrnamentStyle, Part, Pedal, Piece,
-    Pitch, Sign, Slur, Stretch, Time, is_struck, midi_channel,
+    Duration, EndNote, Event, EventKind, Level, Loudness, Mark, Ornament, OrnamentStyle, Part,
+    Pedal, Piece, Pitch, Sign, Slur, Stretch, Time, is_struck, midi_channel,
 };
 
 pub const TICKS_PER_QUARTER: i64 = 960;
@@ -469,6 +469,7 @@ pub fn notes_of(piece: &Piece, reading: Reading) -> Vec<MidiNote> {
     let Struck {
         notes,
         ornaments,
+        ends,
         under,
         shared,
     } = struck_notes(piece, reading);
@@ -482,7 +483,11 @@ pub fn notes_of(piece: &Piece, reading: Reading) -> Vec<MidiNote> {
     for (index, note) in notes.into_iter().enumerate() {
         let first = out.len();
         match ornaments.next_if(|(at, _)| *at == index) {
-            Some((_, ornament)) => out.extend(expand(&clock, &note, ornament)),
+            Some((_, ornament)) => {
+                let end = ends.iter().find(|(at, _)| *at == index);
+                let end = end.map_or(&[][..], |(_, notes)| notes);
+                out.extend(expand(&clock, &note, ornament, end));
+            }
             None => out.push(note),
         }
         // The notes of ornaments too, each by its own pitch (contract 0.10, D11).
@@ -532,12 +537,13 @@ fn performed_loudness(written: u8, key: u8, under: bool) -> u8 {
 }
 
 /// The notes an ornament plays in place of `note`, which they fill exactly. They keep their usual
-/// speed through a hold, so there each takes fewer ticks: a trill goes on while the others wait.
-fn expand(clock: &Clock, note: &MidiNote, ornament: Ornament) -> Vec<MidiNote> {
+/// speed through a hold, so there each takes fewer ticks: a trill goes on while the others wait. The
+/// notes that `end` a trill are as long as its own (contract 0.12, D10).
+fn expand(clock: &Clock, note: &MidiNote, ornament: Ornament, end: &[EndNote]) -> Vec<MidiNote> {
     let tempo = clock.piece.tempo_at(from_ticks(note.start));
     let start = clock.written_out(note.start);
-    let end = note.start + note.length;
-    let whole = floor(clock.written_out(end) - start);
+    let until = note.start + note.length;
+    let whole = floor(clock.written_out(until) - start);
     let main = note.key;
     let key = |p: Option<Pitch>| p.map_or(main, |p| p.midi() as u8);
     let (above, below) = (key(ornament.above), key(ornament.below));
@@ -551,9 +557,10 @@ fn expand(clock: &Clock, note: &MidiNote, ornament: Ornament) -> Vec<MidiNote> {
             let each = floor(tempo * TICKS_PER_QUARTER / 720).min(whole / 4);
             (vec![above, main, below], each)
         }
-        // D6: as many equal notes as fit at 12 a second, ending on the main note.
+        // D6: as many equal notes as fit at 12 a second, ending on the main note, or on those that end it.
         Sign::Trill => {
-            let most = floor(Time::from_integer(whole * 720) / (tempo * TICKS_PER_QUARTER));
+            let more = end.len() as i64;
+            let most = floor(Time::from_integer(whole * 720) / (tempo * TICKS_PER_QUARTER)) - more;
             let (first, second, count) = match clock.piece.ornaments {
                 // Starts on the note above: an even number, at least 4.
                 OrnamentStyle::Baroque => (above, main, (most / 2 * 2).max(4)),
@@ -563,24 +570,29 @@ fn expand(clock: &Clock, note: &MidiNote, ornament: Ornament) -> Vec<MidiNote> {
             let quick = (0..count - 1)
                 .map(|n| if n % 2 == 0 { first } else { second })
                 .collect();
-            (quick, whole / count)
+            (quick, whole / (count + more))
         }
     };
     // Too short to divide: the note alone.
-    let quick = if each > 0 { quick } else { Vec::new() };
-    let count = quick.len() as i64;
+    let (quick, end) = if each > 0 {
+        (quick, end)
+    } else {
+        (Vec::new(), &[][..])
+    };
+    let last = (quick.len() + end.len()) as i64;
     let place = |n: i64| clock.tick_at(start + each * n);
-    quick
-        .into_iter()
-        .chain([main])
+    let own = quick.into_iter().chain([main]);
+    own.map(|key| (key, note.events.clone()))
+        .chain(end.iter().map(|n| (n.pitch.midi() as u8, vec![n.id])))
         .zip(0..)
-        .map(|(key, n)| {
+        .map(|((key, events), n)| {
             let from = if n == 0 { note.start } else { place(n) };
-            let to = if n == count { end } else { place(n + 1) };
+            let to = if n == last { until } else { place(n + 1) };
             MidiNote {
                 key,
                 start: from,
                 length: to - from,
+                events,
                 ..note.clone()
             }
         })
@@ -600,6 +612,8 @@ struct Struck {
     notes: Vec<MidiNote>,
     /// The notes an ornament is played for, as indexes into `notes`.
     ornaments: Vec<(usize, Ornament)>,
+    /// The small notes that end a trill, by the index of its note.
+    ends: Vec<(usize, Vec<EndNote>)>,
     /// For each note, whether it is of a left hand that stays under the melody.
     under: Vec<bool>,
     /// For each note, its part, counted through the piece, if that has several voices or staves.
@@ -628,7 +642,8 @@ fn under_the_melody(part: &Part, staff: usize, time: Time) -> bool {
 fn struck_notes(piece: &Piece, reading: Reading) -> Struck {
     let clock = Clock::new(piece);
     let mut out: Vec<MidiNote> = Vec::new();
-    let mut ornaments = Vec::new();
+    let mut ornaments: Vec<(usize, Ornament)> = Vec::new();
+    let mut ends_of: Vec<(usize, Vec<EndNote>)> = Vec::new();
     let mut under = Vec::new();
     let mut shared = Vec::new();
     // Notes that end early (contract 0.9, D2, D8): the index into `out`, why, and how long the last
@@ -804,6 +819,15 @@ fn struck_notes(piece: &Piece, reading: Reading) -> Struck {
                     {
                         ornaments.push((index, ornament));
                     }
+                    // The end of a trill, which may have come here through ties.
+                    let end = voice.trill_end(event.id);
+                    let trills = ornaments.iter().rev().map(|(at, _)| *at);
+                    if let Some(at) = trills
+                        .filter(|_| !end.is_empty())
+                        .find(|at| sounding.contains(at))
+                    {
+                        ends_of.push((at, end.to_vec()));
+                    }
                     // Its grace notes too (contract 0.10, D11).
                     let softer =
                         reading == Reading::Performed && under_the_melody(part, si, event.at.time);
@@ -840,6 +864,7 @@ fn struck_notes(piece: &Piece, reading: Reading) -> Struck {
     Struck {
         notes: out,
         ornaments,
+        ends: ends_of,
         under,
         shared,
     }

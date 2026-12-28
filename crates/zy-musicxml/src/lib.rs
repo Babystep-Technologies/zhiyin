@@ -18,7 +18,7 @@ use voices::{print_signs, share_staff};
 use zy_ir::{
     ChordName, Clef, ClefChange, Duration, Event, EventKind, Finger, Hairpin, HairpinKind, Mark,
     Mode, Octave, Ornament, Part, Piece, Pitch, PitchClass, Place, RestStyle, Sign, Slur, Staff,
-    TempoKind, TempoMark, Time, midi_channel,
+    TempoKind, TempoMark, Time, Voice, midi_channel,
 };
 
 /// Lowers a piece to a MusicXML 4.0 document.
@@ -74,7 +74,7 @@ pub fn write(piece: &Piece) -> String {
             .enumerate()
             .map(|(si, s)| {
                 let voices = s.voices.iter().enumerate().map(|(vi, voice)| {
-                    let mut placed = slots(&voice.events, &s.slurs, voice_number(part, si, vi));
+                    let mut placed = slots(voice, &s.slurs, voice_number(part, si, vi));
                     for p in &mut placed {
                         let is_grace = matches!(p.what, Slot::Grace { .. });
                         p.is_small = !is_grace && voice.small.iter().any(|s| s.contains(p.at));
@@ -148,13 +148,16 @@ pub fn write(piece: &Piece) -> String {
                 }
                 if bar.number == 1 {
                     for (si, clef) in first_clefs.iter().enumerate() {
-                        out.push_str(&clef_xml(*clef, multi.then_some(si)));
+                        out.push_str(&clef_xml(*clef, multi.then_some(si), false));
                     }
                 }
                 // A new clef that comes with the bar: engravers draw it before the barline.
                 for (si, clefs) in clefs.iter_mut().enumerate() {
                     while let Some(c) = clefs.pop_front_if(|c| c.at <= bar.start) {
-                        out.push_str(&clef_xml(c.clef, multi.then_some(si)));
+                        // The small notes that end a trill would be drawn after it: then it goes behind the barline.
+                        let voices = &part.staves[si].voices;
+                        let behind = voices.iter().any(|v| v.trill_ends_at(bar.start));
+                        out.push_str(&clef_xml(c.clef, multi.then_some(si), behind));
                     }
                 }
                 out.push_str("      </attributes>\n");
@@ -220,7 +223,7 @@ pub fn write(piece: &Piece) -> String {
                     while vi == 0
                         && let Some(c) = clefs[si].pop_front_if(|c| c.at <= slot.at)
                     {
-                        let clef = clef_xml(c.clef, multi.then_some(si));
+                        let clef = clef_xml(c.clef, multi.then_some(si), false);
                         let _ = write!(out, "      <attributes>\n{clef}      </attributes>\n");
                     }
                     while vi == 0
@@ -326,15 +329,17 @@ pub fn write(piece: &Piece) -> String {
                         written,
                         slash,
                         finger,
+                        ends_trill,
                     } = slot.what
                     {
                         // A grace note (contract 0.7, D8): no duration; its sign follows the
-                        // usual rules, in written order (D4).
+                        // usual rules, in written order (D4). One that ends a trill takes its time
+                        // from that note (0.12, D10); how much is for the sound, so 20% only says so.
                         out.push_str("      <note>\n");
-                        out.push_str(if slash {
-                            "        <grace slash=\"yes\"/>\n"
-                        } else {
-                            "        <grace/>\n"
+                        out.push_str(match (slash, ends_trill) {
+                            (true, _) => "        <grace slash=\"yes\"/>\n",
+                            (_, true) => "        <grace steal-time-previous=\"20\"/>\n",
+                            _ => "        <grace/>\n",
                         });
                         out.push_str("        <pitch>");
                         let _ = write!(out, "<step>{}</step>", pitch.letter.as_str());
@@ -450,15 +455,17 @@ pub fn write(piece: &Piece) -> String {
     out
 }
 
-/// A `<clef>`, with the number of its staff where the part has two.
-fn clef_xml(clef: Clef, staff: Option<usize>) -> String {
+/// A `<clef>`, with the number of its staff where the part has two. At a barline, engravers draw it before
+/// that, unless it goes `behind`.
+fn clef_xml(clef: Clef, staff: Option<usize>, behind: bool) -> String {
     let (sign, line, octave) = match clef {
         Clef::Treble => ("G", 2, ""),
         Clef::Bass => ("F", 4, ""),
         Clef::TrebleOctaveDown => ("G", 2, "<clef-octave-change>-1</clef-octave-change>"),
     };
     let number = staff.map_or(String::new(), |si| format!(" number=\"{}\"", si + 1));
-    format!("        <clef{number}><sign>{sign}</sign><line>{line}</line>{octave}</clef>\n")
+    let side = if behind { " after-barline=\"yes\"" } else { "" };
+    format!("        <clef{number}{side}><sign>{sign}</sign><line>{line}</line>{octave}</clef>\n")
 }
 
 /// Where the dashed line of an `8va` starts or ends (contract 0.12, D8).
@@ -488,7 +495,8 @@ fn octave_signs(staff: &Staff, slots: &[Placed], number: Option<usize>) -> VecDe
         let under = |p: &&Placed| line.from <= p.at && p.at < line.to;
         let notes = || slots.iter().filter(under).filter(|p| !p.is_rest());
         let from = notes().next().map_or(line.from, |p| p.at);
-        let to = notes().next_back().map_or(line.to, |p| p.at + p.length());
+        let lasting = notes().rfind(|p| !p.ends_trill());
+        let to = lasting.map_or(line.to, |p| p.at + p.length());
         [sign(from, false, line.sounds), sign(to, true, line.sounds)]
     });
     lines.collect()
@@ -682,12 +690,14 @@ enum Slot {
         written: Option<Duration>,
         fermata: bool,
     },
-    /// A grace note, drawn small before its note (contract 0.7, D8).
+    /// A grace note, drawn small before its note (contract 0.7, D8), or after the note whose trill it
+    /// ends (contract 0.12, D10).
     Grace {
         pitch: Pitch,
         written: Duration,
         slash: bool,
         finger: Option<Finger>,
+        ends_trill: bool,
     },
 }
 
@@ -1125,8 +1135,9 @@ impl Printed {
     }
 }
 
-fn slots(events: &[Event], slurs: &[Slur], slur_no: usize) -> Vec<Placed> {
-    let mut out = Vec::new();
+fn slots(voice: &Voice, slurs: &[Slur], slur_no: usize) -> Vec<Placed> {
+    let events = &voice.events;
+    let mut out: Vec<Placed> = Vec::new();
     // The marks of one written piece of an event, with the ends of its slur (0.9, D7, D14).
     let marks_on = |event: &Event, first: bool, last: bool| Printed {
         slur_start: first && slurs.iter().any(|s| s.first == event.id),
@@ -1202,6 +1213,7 @@ fn slots(events: &[Event], slurs: &[Slur], slur_no: usize) -> Vec<Placed> {
                     written,
                     slash,
                     finger,
+                    ends_trill: false,
                 },
             ));
         } else if let Some((length, style, written)) = event.kind.as_rest() {
@@ -1213,6 +1225,20 @@ fn slots(events: &[Event], slurs: &[Slur], slur_no: usize) -> Vec<Placed> {
                     style,
                     written,
                     fermata,
+                },
+            ));
+        }
+        // At the last written piece of their note.
+        let at = out.last().map_or(event.at.time, |p| p.at);
+        for n in voice.trill_end(event.id) {
+            out.push(Placed::new(
+                at,
+                Slot::Grace {
+                    pitch: n.pitch,
+                    written: Duration::new(16, 0),
+                    slash: false,
+                    finger: n.finger,
+                    ends_trill: true,
                 },
             ));
         }
@@ -1244,7 +1270,9 @@ fn group_graces(events: &[Event], out: &mut [Placed]) {
             i += 1;
         }
         let count = i - first;
-        let long = long_at.contains(&out[first].at);
+        // The end of a trill is at the time of the note before it.
+        let ends_trill = first > 0 && out[first - 1].at == out[first].at;
+        let long = ends_trill || long_at.contains(&out[first].at);
         for placed in &mut out[first..i] {
             if let Slot::Grace { slash, .. } = &mut placed.what {
                 *slash = count == 1 && !long;

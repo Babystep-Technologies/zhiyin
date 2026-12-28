@@ -12,16 +12,16 @@
 use crate::syntax::{
     BarItem, BarRange, Bend, ChordSyntax, DynamicSyntax, File, GraceSyntax, Hand, MarkSyntax,
     NoteSyntax, OrnamentSyntax, RepeatSyntax, RestSyntax, ScopeInfo, Sharing, StaffLine,
-    TempoSpeed, TempoSyntax, TupletSyntax,
+    TempoSpeed, TempoSyntax, TrillEndSyntax, TupletSyntax,
 };
 use crate::{Diagnostic, Severity, diagnostic, error};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::ops::Range;
 use zy_ir::{
-    Bar, ChordNote, Clef, ClefChange, Duration, Dynamic, Event, EventKind, Hairpin, HairpinKind,
-    Instrument, Key, KeySpan, Letter, Mark, Metronome, OctaveLine, Ornament, Part, Passage, Pedal,
-    Piece, Pitch, Position, RestStyle, Sign, Slur, Span, Staff, TempoChange, TempoKind, TempoMark,
-    Time, TimeSig, Tuplet, TupletRatio, Voice, fmt_time, is_struck,
+    Bar, ChordNote, Clef, ClefChange, Duration, Dynamic, EndNote, Event, EventKind, Hairpin,
+    HairpinKind, Instrument, Key, KeySpan, Letter, Mark, Metronome, OctaveLine, Ornament, Part,
+    Passage, Pedal, Piece, Pitch, Position, RestStyle, Sign, Slur, Span, Staff, TempoChange,
+    TempoKind, TempoMark, Time, TimeSig, TrillEnd, Tuplet, TupletRatio, Voice, fmt_time, is_struck,
 };
 
 const DEFAULT_TIME: TimeSig = TimeSig { beats: 4, unit: 4 };
@@ -108,7 +108,8 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
     let mut slurs: Vec<Vec<Slur>> = vec![Vec::new(); 2 * second];
     let mut tuplets: Vec<Vec<Tuplet>> = vec![Vec::new(); 2 * second];
     let mut small: Vec<Vec<Passage>> = vec![Vec::new(); 2 * second];
-    let mut clefs: Vec<Vec<ClefChange>> = vec![Vec::new(); parts.len()];
+    let mut trill_ends: Vec<Vec<TrillEnd>> = vec![Vec::new(); 2 * second];
+    let mut clefs: Vec<Vec<(ClefChange, Span)>> = vec![Vec::new(); parts.len()];
     // With the word each was written with.
     let mut octaves: Vec<Vec<(OctaveLine, Span)>> = vec![Vec::new(); parts.len()];
     // Every new tempo, with the staff it is written on: it is for all of them (0.9, D10).
@@ -324,6 +325,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
             diags.extend(no_fingering(source, line, &parts[k]));
             let Lengths {
                 items: full,
+                ends,
                 groups,
                 unfilled,
                 first_note_error,
@@ -402,7 +404,48 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                 // The same as a player reads it off the page, for ornaments (0.8, Q9): every
                 // struck note's alteration, a named chord's too.
                 let mut on_page: HashMap<(Letter, i8), i8> = HashMap::new();
-                for (at, item) in written.iter().enumerate() {
+                for at in 0..=written.len() {
+                    // The end of the trill on the item before, whose signs come after that and before this.
+                    let mut ends = line.trill_ends.iter().zip(&ends);
+                    if let Some((end, octaves)) = at
+                        .checked_sub(1)
+                        .and_then(|before| ends.find(|(t, _)| (t.bar, t.item) == (j, before)))
+                    {
+                        let cut = split.is_some() && at == written.len();
+                        let read = trill_end(source, end, cut, trill, &pending, events[v].last());
+                        diags.extend(read.err().flatten());
+                        let mut notes = Vec::new();
+                        for (n, octave) in end.notes.iter().zip(octaves) {
+                            let place = (n.letter, *octave);
+                            let plain = block.key.map_or(0, |k| k.alter_for(n.letter));
+                            let alter = n.accidental.or(in_bar.get(&place).copied());
+                            let pitch = Pitch {
+                                letter: n.letter,
+                                alter: alter.unwrap_or(plain),
+                                octave: *octave,
+                            };
+                            in_bar.extend(n.accidental.map(|a| (place, a)));
+                            on_page.insert(place, pitch.alter);
+                            diags.extend(midi_range(source, n.span, pitch));
+                            diags.extend(held_in_trill(
+                                source,
+                                n.span,
+                                pitch,
+                                trill,
+                                events[v].last(),
+                            ));
+                            notes.push(EndNote {
+                                id: next_id,
+                                pitch,
+                                finger: n.finger.map(|(finger, _)| finger),
+                                src: Some(n.span),
+                            });
+                            next_id += 1;
+                        }
+                        let after = events[v].last().map_or(0, |e| e.id);
+                        trill_ends[v].push(TrillEnd { after, notes });
+                    }
+                    let Some(item) = written.get(at) else { break };
                     let dynamic = line.dynamics.iter().find(|d| (d.bar, d.item) == (j, at));
                     let lasts = match item {
                         Item::BarRest(..) => bar_length,
@@ -1005,7 +1048,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
             clefs[k].extend(line.clefs.iter().filter_map(|c| {
                 let place = spans.iter().find(|s| s.0 == (c.bar, c.item))?;
                 let clef = c.clef;
-                Some(ClefChange { at: place.1, clef })
+                Some((ClefChange { at: place.1, clef }, c.span))
             }));
             // A `~` on the line's last note or chord has nothing to join.
             diags.extend(no_note_to_join(source, std::mem::take(&mut pending)));
@@ -1262,6 +1305,17 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
             diags.extend(holes(source, &part.id, voices, &layout));
         }
     }
+    if diags.is_empty() {
+        for (k, part) in parts.iter().enumerate() {
+            let ends = |v: usize| (&events[v][..], &trill_ends[v][..]);
+            let voices = [ends(k), ends(k + second)];
+            let starts = layout.bars((next_bar - 1) as u32);
+            let starts: Vec<Time> = starts.iter().map(|b| b.start).collect();
+            diags.extend(clef_after_trill(
+                source, part.clef, &clefs[k], voices, &starts,
+            ));
+        }
+    }
     if !diags.is_empty() {
         return Err(diags);
     }
@@ -1337,12 +1391,13 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
         parts: {
             // A piano's two staves are one part (R12).
             let mut out: Vec<Part> = Vec::new();
-            let voices = events.into_iter().zip(tuplets).zip(small);
+            let voices = events.into_iter().zip(tuplets).zip(small).zip(trill_ends);
             let mut voices: Vec<Voice> = voices
-                .map(|((events, tuplets), small)| Voice {
+                .map(|(((events, tuplets), small), trill_ends)| Voice {
                     events,
                     tuplets,
                     small,
+                    trill_ends,
                 })
                 .collect();
             let lower = voices.split_off(second);
@@ -1365,7 +1420,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                     dynamics,
                     hairpins,
                     slurs,
-                    clefs,
+                    clefs: clefs.into_iter().map(|(c, _)| c).collect(),
                     octaves: octaves.into_iter().map(|(line, _)| line).collect(),
                     voices: if two { vec![upper, lower] } else { vec![upper] },
                 };
@@ -1491,6 +1546,8 @@ type Group = (usize, Range<usize>, TupletRatio, Option<u8>);
 struct Lengths<'a> {
     /// By bar.
     items: Vec<Vec<Item<'a>>>,
+    /// The octaves of the notes of each `trill-end` of the line.
+    ends: Vec<Vec<i8>>,
     groups: Vec<Group>,
     /// The bars whose length is not checked, because of an error that is reported already.
     unfilled: HashSet<usize>,
@@ -1508,7 +1565,7 @@ fn lengths<'a>(
     block: &BlockView,
     one_voice: bool,
 ) -> Lengths<'a> {
-    let (mut full, mut found) = carry(source, line, names, block.scope);
+    let (mut full, ends, mut found) = carry(source, line, names, block.scope);
     // After E0301 the line's lengths are stand-ins, so its bars are not checked.
     let first_note_error = found.iter().any(|d| d.code == "E0301" || d.code == "E0317");
     let hints = found
@@ -1560,6 +1617,7 @@ fn lengths<'a>(
     }
     Lengths {
         items: full,
+        ends,
         groups,
         unfilled,
         first_note_error,
@@ -1771,6 +1829,7 @@ fn cut_tie(source: &str, lines: &[(OctaveLine, Span)], events: &[Event]) -> Opti
         },
         tuplets: Vec::new(),
         small: Vec::new(),
+        trill_ends: Vec::new(),
     };
     let joins = |a: &OctaveLine, b: &OctaveLine| a.to == b.from && a.sounds == b.sounds;
     let cuts = |(i, (line, _)): &(usize, &(OctaveLine, Span))| {
@@ -2083,6 +2142,103 @@ fn played(
     kept
 }
 
+/// Whether a trill sounds on the last event, `main`, and ends there, for its `trill-end` (E0228). `cut` says
+/// that a barline cuts that note. Err(None) when the trill has an error of its own.
+fn trill_end(
+    source: &str,
+    end: &TrillEndSyntax,
+    cut: bool,
+    trill: Option<TiedTrill>,
+    pending: &[Tied],
+    main: Option<&Event>,
+) -> Result<(), Option<Diagnostic>> {
+    let refuse = |message: &str, help: &str| {
+        let (message, help) = (message.to_string(), Some(help.to_string()));
+        Err(Some(error(source, "E0228", end.span, message, help)))
+    };
+    let Some(trill) = trill else {
+        // `!tr` is there, but could not be read.
+        if main.is_some_and(|e| {
+            let at = e.src.map_or(0, |s| s.start as usize);
+            source[at..end.span.start as usize].contains("!tr")
+        }) {
+            return Err(None);
+        }
+        return refuse(
+            "there is no trill before this `trill-end`",
+            "such as `F5/2!tr trill-end { E5 F }`",
+        );
+    };
+    if pending.iter().any(|t| t.pitch == trill.main) {
+        return refuse(
+            "the trill goes on through this tie",
+            "write `trill-end` after the last note of the tie, such as `F5/2!tr~ F5/4 trill-end { E5 F }`",
+        );
+    }
+    if cut {
+        return refuse(
+            "a barline cuts this note, so its trill ends in the next bar",
+            "write the tie yourself, with `trill-end` after the second note: `F5/2!tr~ | F5/4 trill-end { E5 F }`",
+        );
+    }
+    Ok(())
+}
+
+/// E0506: a note of a trill's end that the chord goes on holding, so it cannot be struck.
+fn held_in_trill(
+    source: &str,
+    at: Span,
+    pitch: Pitch,
+    trill: Option<TiedTrill>,
+    main: Option<&Event>,
+) -> Option<Diagnostic> {
+    let main_key = trill?.main.midi();
+    let (notes, _) = main?.kind.as_chord()?;
+    let is_held = |p: Pitch| p.midi() == pitch.midi() && p.midi() != main_key;
+    notes.iter().find(|n| is_held(n.pitch))?;
+    let name = format!("{}{}", crate::chordname::pitch_class(pitch), pitch.octave);
+    Some(error(
+        source,
+        "E0506",
+        at,
+        format!("the trill cannot end with {name}, which the chord holds"),
+        None,
+    ))
+}
+
+/// E0227: a new clef in the middle of a bar, right after the small notes that end a trill in either of the
+/// staff's `voices`. Verovio draws those after the clef, so they would be read in it. `starts` has the bars:
+/// at a barline the clef is drawn behind it instead.
+fn clef_after_trill(
+    source: &str,
+    mut now: Clef,
+    clefs: &[(ClefChange, Span)],
+    voices: [(&[Event], &[TrillEnd]); 2],
+    starts: &[Time],
+) -> Option<Diagnostic> {
+    let mut changes = clefs.iter().filter(|(c, _)| {
+        let is_new = c.clef != now;
+        now = c.clef;
+        is_new && !starts.contains(&c.at)
+    });
+    let follows = |at: Time| {
+        voices.iter().any(|(events, ends)| {
+            let mut mains = ends
+                .iter()
+                .filter_map(|t| events.iter().find(|e| e.id == t.after));
+            mains.any(|e| e.at.time + e.kind.length() == at)
+        })
+    };
+    let (_, at) = changes.find(|(c, _)| follows(c.at))?;
+    Some(error(
+        source,
+        "E0227",
+        *at,
+        "a clef cannot come right after the small notes that end a trill, but at a barline".into(),
+        Some("write it before the trill, or a note later".into()),
+    ))
+}
+
 /// E0217: a finger on a note that a tie leads into: it is not struck, so no finger plays it.
 fn held_finger(source: &str, n: &NoteSyntax, held: bool) -> Option<Diagnostic> {
     let (_, at) = n.finger.filter(|_| held)?;
@@ -2101,12 +2257,18 @@ fn no_fingering(source: &str, line: &StaffLine, part: &PartInfo) -> Option<Diagn
     if part.instrument.midi_program == 1 {
         return None;
     }
-    let (_, at) = line.bars.iter().flatten().find_map(|item| match item {
+    let first = line.bars.iter().flatten().find_map(|item| match item {
         BarItem::Note(n) => n.finger,
         BarItem::Grace(g) => g.notes.iter().find_map(|n| n.finger),
         BarItem::Chord(c) => c.notes.iter().find_map(|n| n.finger),
         _ => None,
-    })?;
+    });
+    let mut ends = line.trill_ends.iter().flat_map(|t| &t.notes);
+    let in_end = ends.find_map(|n| n.finger);
+    let (_, at) = [first, in_end]
+        .into_iter()
+        .flatten()
+        .min_by_key(|(_, at)| at.start)?;
     Some(error(
         source,
         "E0325",
@@ -2530,8 +2692,10 @@ fn carry<'a>(
     line: &'a StaffLine,
     names: &'a Names<'a>,
     scope: Option<usize>,
-) -> (Vec<Vec<Item<'a>>>, Vec<Diagnostic>) {
+) -> (Vec<Vec<Item<'a>>>, Vec<Vec<i8>>, Vec<Diagnostic>) {
     let mut diags = Vec::new();
+    // The octaves of the notes of each `trill-end`.
+    let mut ends: Vec<Vec<i8>> = Vec::new();
     // The previous note and its octave, and the running length.
     let mut previous: Option<(&NoteSyntax, i8)> = None;
     let mut running: Option<(u8, u8)> = None;
@@ -2850,12 +3014,22 @@ fn carry<'a>(
                     running = outside;
                     after_run = true;
                 }
+                // The end of its trill carries the octave as grace notes do (contract 0.12, D10).
+                let mut here = line.trill_ends.iter();
+                if let Some(end) = here.find(|t| (t.bar, t.item) == (number, place)) {
+                    let octaves = end.notes.iter().map(|n| {
+                        let octave = n.octave.or(previous.map(|p| p.1)).unwrap_or(4);
+                        previous = Some((n, octave));
+                        octave
+                    });
+                    ends.push(octaves.collect());
+                }
                 item
                 })
                 .collect()
         })
         .collect();
-    (bars, diags)
+    (bars, ends, diags)
 }
 
 /// A chord named by `let`, spelled out where it was written (contract 0.6, D7 to D9).

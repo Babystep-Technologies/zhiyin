@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0227",
+    "severity": "error",
+    "line": 1,
+    "column": 36,
+    "message": "a clef cannot come right after the small notes that end a trill, but at a barline",
+    "help": "write it before the trill, or a note later"
+  }
+]

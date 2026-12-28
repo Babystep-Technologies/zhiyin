@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0228",
+    "severity": "error",
+    "line": 1,
+    "column": 36,
+    "message": "this trill has an end already",
+    "help": "write all of its notes in one `trill-end { }`"
+  }
+]

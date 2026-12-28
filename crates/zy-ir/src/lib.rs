@@ -792,9 +792,27 @@ pub struct Voice {
     /// What is printed at the size of grace notes, in order (contract 0.12, D7).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub small: Vec<Passage>,
+    /// The small notes that end its trills, in order (contract 0.12, D10).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub trill_ends: Vec<TrillEnd>,
 }
 
 impl Voice {
+    /// Whether the small notes that end a trill stand right before `at`.
+    pub fn trill_ends_at(&self, at: Time) -> bool {
+        let mut ending = self.trill_ends.iter().filter_map(|t| {
+            let event = self.events.iter().find(|e| e.id == t.after)?;
+            Some(event.at.time + event.kind.length())
+        });
+        ending.any(|end| end == at)
+    }
+
+    /// The small notes that end the trill on the event `id`.
+    pub fn trill_end(&self, id: u32) -> &[EndNote] {
+        let end = self.trill_ends.iter().find(|t| t.after == id);
+        end.map_or(&[], |t| &t.notes)
+    }
+
     /// Where each written note and rest starts and ends, each piece of a tied note too.
     fn written_edges(&self) -> Vec<(Time, Time)> {
         let mut edges = Vec::new();
@@ -830,6 +848,26 @@ impl Voice {
             end == place && ties_on || end > place && inner.any(|at| at == place)
         })
     }
+}
+
+/// The small notes that end a trill (contract 0.12, D10): one to four, as fast as the trill, inside the time
+/// of its note.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TrillEnd {
+    /// The id of the event the trill ends on: the last one of its tie.
+    pub after: u32,
+    pub notes: Vec<EndNote>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EndNote {
+    /// One of the ids of the events.
+    pub id: u32,
+    pub pitch: Pitch,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub finger: Option<Finger>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub src: Option<Span>,
 }
 
 /// From one place of a voice to another.
@@ -1000,6 +1038,14 @@ pub enum Sign {
     Prall,
     /// The one above, the note, the one below, the note.
     Turn,
+}
+
+impl Finger {
+    /// 1 to 5, and a change is to another.
+    fn is_of_a_hand(self) -> bool {
+        let known = |f: u8| (1..=5).contains(&f);
+        known(self.first) && self.change.is_none_or(|c| known(c) && c != self.first)
+    }
 }
 
 impl Sign {
@@ -1924,13 +1970,10 @@ fn validate_staff(staff: &Staff, ids: &mut std::collections::HashSet<u32>) -> Re
         let mut wanted: Vec<Pitch> = Vec::new();
         // A trill that ties carry on, and its upper note: no chord on the way may hold that.
         let mut trill: Option<(Pitch, Pitch)> = None;
+        let mut ends = 0;
         for event in &voice.events {
             // Invariant 14 (contract 0.8, D9): fingers are 1 to 5, and a change is to another.
-            if event.kind.fingers().any(|f| {
-                !(1..=5).contains(&f.first)
-                    || f.change
-                        .is_some_and(|c| !(1..=5).contains(&c) || c == f.first)
-            }) {
+            if event.kind.fingers().any(|f| !f.is_of_a_hand()) {
                 return err(format!("event {} has a finger no hand has", event.id));
             }
             validate_ornament(&event.kind, &wanted)
@@ -1969,6 +2012,7 @@ fn validate_staff(staff: &Staff, ids: &mut std::collections::HashSet<u32>) -> Re
                     missing.octave
                 ));
             }
+            let before = std::mem::take(&mut wanted);
             wanted = match &event.kind {
                 EventKind::Note {
                     pitch,
@@ -1982,9 +2026,28 @@ fn validate_staff(staff: &Staff, ids: &mut std::collections::HashSet<u32>) -> Re
                     .collect(),
                 _ => Vec::new(),
             };
+            // Invariant 26 (contract 0.12, D10): the end of a trill comes after an event on which that sounds
+            // and which does not tie it on.
+            if let Some(end) = voice.trill_ends.get(ends).filter(|t| t.after == event.id) {
+                ends += 1;
+                let own = event.kind.as_ornament().is_some();
+                let here_too = trill.filter(|(main, _)| own || before.contains(main));
+                let Some((main, _)) = here_too.filter(|(main, _)| !wanted.contains(main)) else {
+                    return err(format!("no trill ends on event {}", event.id));
+                };
+                let held: Vec<Pitch> = here.iter().copied().filter(|p| *p != main).collect();
+                validate_trill_end(end, &held)
+                    .map_err(|msg| Invalid(format!("staff {}: {msg}", staff.id)))?;
+                if let Some(twice) = end.notes.iter().find(|n| !ids.insert(n.id)) {
+                    return err(format!("event id {} is used twice", twice.id));
+                }
+            }
         }
         if !wanted.is_empty() {
             return err("the last event is tied to nothing".to_string());
+        }
+        if ends != voice.trill_ends.len() {
+            return err("a trill's end is out of order, or after no event".to_string());
         }
         validate_slurs(&slurs_of(staff, n), &voice.events)
             .map_err(|msg| Invalid(format!("staff {}: {msg}", staff.id)))?;
@@ -2268,6 +2331,30 @@ fn validate_ornament(kind: &EventKind, tied_in: &[Pitch]) -> Result<(), String> 
     Ok(())
 }
 
+/// The notes of invariant 26: one to four, each a note that exists, has a finger a hand has, and is not `held`
+/// in the chord of the trill.
+fn validate_trill_end(end: &TrillEnd, held: &[Pitch]) -> Result<(), String> {
+    if !(1..=4).contains(&end.notes.len()) {
+        return Err(format!(
+            "the trill on event {} ends with {} notes",
+            end.after,
+            end.notes.len()
+        ));
+    }
+    for n in &end.notes {
+        if !(-2..=2).contains(&n.pitch.alter) || !(0..=127).contains(&n.pitch.midi()) {
+            return Err(format!("note {} is no note", n.id));
+        }
+        if n.finger.is_some_and(|f| !f.is_of_a_hand()) {
+            return Err(format!("event {} has a finger no hand has", n.id));
+        }
+        if held.iter().any(|p| p.midi() == n.pitch.midi()) {
+            return Err(format!("note {} is held in the chord of its trill", n.id));
+        }
+    }
+    Ok(())
+}
+
 /// Invariant 12 (contract 0.7, D7): every grace note is followed directly by the grace notes of
 /// the same time with orders up to -1, then by one note or chord of order 0 at that time; every
 /// other event has order 0; an appoggiatura stands alone (order -1, no grace note before it).
@@ -2414,6 +2501,7 @@ mod tests {
                         events,
                         tuplets: Vec::new(),
                         small: Vec::new(),
+                        trill_ends: Vec::new(),
                     }],
                 }],
             }],
@@ -3354,6 +3442,7 @@ mod tests {
             events: Vec::new(),
             tuplets: Vec::new(),
             small: Vec::new(),
+            trill_ends: Vec::new(),
         });
         assert!(third.validate().is_err());
         third.parts[0].staves[0].voices.clear();
@@ -3498,6 +3587,72 @@ mod tests {
             (bass, 1, Ratio::new(1, 2))
         );
         assert!(!staff_with(treble, &[]).to_json().contains("clefs"));
+    }
+
+    #[test]
+    fn invariant_26_a_trill_ends_where_it_sounds() {
+        let at = |letter, octave| Pitch {
+            letter,
+            alter: 0,
+            octave,
+        };
+        let trill = Ornament {
+            sign: Sign::Trill,
+            above: Some(at(Letter::F, 5)),
+            below: None,
+        };
+        // C5 and E5, a half each, the E with a trill at first and tied on or not.
+        let half = |tie_next, ornament| {
+            let note = |letter, tie_next| ChordNote {
+                pitch: at(letter, 5),
+                tie_next,
+                finger: None,
+            };
+            EventKind::Chord {
+                notes: vec![note(Letter::C, false), note(Letter::E, tie_next)],
+                written: Duration::new(2, 0),
+                name: None,
+                ornament,
+                marks: Vec::new(),
+            }
+        };
+        let ends = |tied: bool, after: &[usize], pitches: &[Pitch]| {
+            let mut piece = one_bar(vec![half(tied, Some(trill)), half(false, None)]);
+            let voice = &mut piece.parts[0].staves[0].voices[0];
+            let note = |id: usize, pitch| EndNote {
+                id: id as u32,
+                pitch,
+                finger: None,
+                src: None,
+            };
+            let ends = after.iter().map(|&n| TrillEnd {
+                after: voice.events[n].id,
+                notes: (100 * (n + 1)..)
+                    .zip(pitches)
+                    .map(|(id, p)| note(id, *p))
+                    .collect(),
+            });
+            voice.trill_ends = ends.collect();
+            let json = piece.to_json();
+            assert_eq!(Piece::from_json(&json).ok(), Some(piece.clone()));
+            piece
+        };
+        let two = [at(Letter::D, 5), at(Letter::E, 5)];
+        let ok = |tied, after: &[usize], pitches: &[Pitch]| {
+            ends(tied, after, pitches).validate().is_ok()
+        };
+        assert!(ok(false, &[], &[]) && ok(false, &[0], &two));
+        // It ends where the tie does, and nowhere without a trill.
+        assert!(ok(true, &[1], &two) && !ok(true, &[0], &two));
+        assert!(!ok(false, &[1], &two) && !ok(false, &[0, 0], &two));
+        // One to four notes, none of them the C that the chord holds.
+        assert!(!ok(false, &[0], &[]) && !ok(false, &[0], &[two[0]; 5]));
+        assert!(!ok(false, &[0], &[at(Letter::C, 5)]));
+        // An id of an event is taken.
+        let mut piece = ends(false, &[0], &two);
+        let voice = &mut piece.parts[0].staves[0].voices[0];
+        voice.trill_ends[0].notes[1].id = voice.events[1].id;
+        assert!(piece.validate().is_err());
     }
 
     #[test]

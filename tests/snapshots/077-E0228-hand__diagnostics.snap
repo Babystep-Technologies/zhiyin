@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0228",
+    "severity": "error",
+    "line": 2,
+    "column": 17,
+    "message": "the end of a trill is for the note before it, so it takes no hand",
+    "help": "such as `F5/2!tr trill-end { E5 F }`"
+  }
+]

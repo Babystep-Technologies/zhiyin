@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0228",
+    "severity": "error",
+    "line": 1,
+    "column": 33,
+    "message": "the end of a trill cannot be tied",
+    "help": "remove the `~`"
+  }
+]

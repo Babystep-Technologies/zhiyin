@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0228",
+    "severity": "error",
+    "line": 1,
+    "column": 32,
+    "message": "`r` cannot end a trill",
+    "help": "the end of a trill is single notes"
+  }
+]

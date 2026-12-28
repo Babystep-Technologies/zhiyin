@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0228",
+    "severity": "error",
+    "line": 1,
+    "column": 21,
+    "message": "a barline cuts this note, so its trill ends in the next bar",
+    "help": "write the tie yourself, with `trill-end` after the second note: `F5/2!tr~ | F5/4 trill-end { E5 F }`"
+  }
+]

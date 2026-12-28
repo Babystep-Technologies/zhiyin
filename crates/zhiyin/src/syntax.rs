@@ -394,6 +394,16 @@ pub struct ClefSyntax {
     pub span: Span,
 }
 
+/// `trill-end { E5 F }`, after the item whose trill it ends (contract 0.12, D10).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TrillEndSyntax {
+    pub bar: usize,
+    pub item: usize,
+    pub notes: Vec<NoteSyntax>,
+    /// The word.
+    pub span: Span,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Hand {
     Right,
@@ -437,6 +447,8 @@ pub struct StaffLine {
     pub octaves: Vec<OctaveSyntax>,
     /// Every clef, in order.
     pub clefs: Vec<ClefSyntax>,
+    /// Every `trill-end { }`, in order.
+    pub trill_ends: Vec<TrillEndSyntax>,
 }
 
 /// `block [range] { staff lines }`.
@@ -1591,6 +1603,18 @@ fn parse_chord(
                 let message = "a clef goes before the chord";
                 diags.push(err(source, "E0227", *sp, message, Some(&help)));
             }
+            // E0228: `[C5 F5 trill-end { E5 }]/1`.
+            Tok::Name(_) | Tok::Other(_)
+                if opens_brace(toks, j) && trill_end_word(text_of(source, *sp)) =>
+            {
+                let message = "the end of a trill goes after the chord";
+                let help = "such as `[C5 F5]/2!tr trill-end { E5 F }`";
+                diags.push(err(source, "E0228", *sp, message, Some(help)));
+                while toks[j].0 != Tok::LBrace {
+                    j += 1;
+                }
+                braces += 1;
+            }
             // E0219: `[C4 a-tempo E4]/1`.
             Tok::Name(word) if word == "a-tempo" => {
                 let message = "`a-tempo` goes before the chord";
@@ -1978,6 +2002,7 @@ fn staff_line(
         small: Vec::new(),
         octaves: Vec::new(),
         clefs: Vec::new(),
+        trill_ends: Vec::new(),
     };
     // Where each token would go, with the number of errors before it was read: a place whose
     // token gave an error holds a note that could not be read (see `grace_places`), unless the
@@ -2872,6 +2897,20 @@ fn staff_line(
                         sym: None,
                         span: *span,
                     }));
+            }
+            Tok::Name(_) | Tok::Other(_)
+                if trill_end_word(text) && (!known.contains(text) || opens_brace(toks, *i)) =>
+            {
+                match read_trill_end(source, toks, i, &line) {
+                    Grace::Read(end) => line.trill_ends.push(end),
+                    Grace::Inside(d) => diags.push(d),
+                    Grace::Skip(d) => {
+                        diags.push(d);
+                        *i = line_end(toks, *i);
+                        skipped = true;
+                        break;
+                    }
+                }
             }
             Tok::Name(word) if word == "acciaccatura" || word == "appoggiatura" => {
                 match grace(source, toks, i, word == "appoggiatura") {
@@ -3965,16 +4004,16 @@ fn may_be_note(text: &str) -> bool {
 /// The most notes one `acciaccatura { }` may have (contract 0.7, section 8).
 const MAX_ACCIACCATURAS: usize = 8;
 
-/// What reading `acciaccatura { … }` gave.
-enum Grace {
-    Read(GraceSyntax),
+/// What reading `acciaccatura { … }` or `trill-end { … }` gave.
+enum Grace<T> {
+    Read(T),
     Inside(Diagnostic),
     Skip(Diagnostic),
 }
 
 /// Reads `acciaccatura { … }` (or `appoggiatura { … }` when `long`) starting at the keyword, and
 /// leaves `*i` on the closing `}` (contract 0.7, D1, D2, D10).
-fn grace(source: &str, toks: &[(Tok, Span)], i: &mut usize, long: bool) -> Grace {
+fn grace(source: &str, toks: &[(Tok, Span)], i: &mut usize, long: bool) -> Grace<GraceSyntax> {
     let (Tok::Name(word), keyword) = &toks[*i] else {
         unreachable!("called on the keyword")
     };
@@ -4048,6 +4087,11 @@ fn grace(source: &str, toks: &[(Tok, Span)], i: &mut usize, long: bool) -> Grace
                 let help = "such as `clef treble acciaccatura { D5 } C5/4`";
                 return Grace::Inside(err(source, "E0227", *span, message, Some(help)));
             }
+            if trill_end_word(text) {
+                let message = "the end of a trill goes after its note, not among grace notes";
+                let help = "such as `acciaccatura { D5 } C5/2!tr trill-end { B4 C5 }`";
+                return Grace::Inside(err(source, "E0228", *span, message, Some(help)));
+            }
             if let Some((shown, code)) = braced_word(text) {
                 let message = format!("`{shown}` goes around the grace notes and their note");
                 let help = format!("such as `{shown} {{ acciaccatura {{ D5 }} C5/4 }}`");
@@ -4112,6 +4156,170 @@ fn grace(source: &str, toks: &[(Tok, Span)], i: &mut usize, long: bool) -> Grace
         long,
         span: *keyword,
     })
+}
+
+/// The most notes that may end a trill (contract 0.12, D10).
+const MAX_TRILL_END: usize = 4;
+
+/// Reads `trill-end { … }` at `toks[*i]`, or almost that word, and leaves `*i` on the closing `}`. It ends the
+/// trill of the last item of `line` (E0228, contract 0.12, D10).
+fn read_trill_end(
+    source: &str,
+    toks: &[(Tok, Span)],
+    i: &mut usize,
+    line: &StaffLine,
+) -> Grace<TrillEndSyntax> {
+    let keyword = toks[*i].1;
+    let word = text_of(source, keyword);
+    let such_as = "such as `F5/2!tr trill-end { E5 F }`";
+    let wrong =
+        |at: Span, message: &str, help: Option<&str>| err(source, "E0228", at, message, help);
+    // What it comes right after; a `)` may stand between.
+    let mut before = toks[..*i].iter().rev();
+    let after = before.find(|(tok, _)| *tok != Tok::Paren(false));
+    let bar = line.bars.len() - 1;
+    let main = line.bars[bar].last();
+    let (ornament, tie) = match main {
+        Some(BarItem::Note(n)) => (n.ornament, n.tie),
+        Some(BarItem::Chord(c)) => (c.ornament, c.tie),
+        Some(BarItem::Repeat(r)) => (r.ornament, r.tie),
+        Some(BarItem::Use(u)) => (u.ornament, u.tie),
+        _ => (None, None),
+    };
+    let hand = match toks.get(*i + 1..*i + 3) {
+        Some([(Tok::Colon, _), (Tok::Name(_), at)]) => Some(*at),
+        _ => None,
+    };
+    let open = *i + if hand.is_some() { 3 } else { 1 };
+    if !matches!(toks.get(open), Some((Tok::LBrace, _))) {
+        return Grace::Skip(wrong(
+            keyword,
+            "`trill-end` needs its notes in braces",
+            Some(such_as),
+        ));
+    }
+    let Some(close) = closing_brace(toks, open) else {
+        return Grace::Skip(wrong(
+            toks[open].1,
+            "this `{` is not closed on its line",
+            None,
+        ));
+    };
+    *i = close;
+    let refuse = |at, message: &str, help| Grace::Inside(wrong(at, message, help));
+    if word != "trill-end" {
+        let message = format!("`{word}` is written `trill-end`");
+        return refuse(keyword, &message, Some(such_as));
+    }
+    if let Some(at) = hand {
+        let whole = Span {
+            start: keyword.start,
+            end: at.end,
+        };
+        let message = "the end of a trill is for the note before it, so it takes no hand";
+        return refuse(whole, message, Some(such_as));
+    }
+    let is_note = !matches!(
+        main,
+        None | Some(BarItem::Rest(_) | BarItem::BarRest(..) | BarItem::Grace(_))
+    );
+    if !is_note {
+        let message = "there is no trill before this `trill-end`";
+        return refuse(keyword, message, Some(such_as));
+    }
+    match after {
+        Some((Tok::RBrace, _))
+            if line
+                .trill_ends
+                .last()
+                .is_some_and(|t| (t.bar, t.item) == (bar, line.bars[bar].len() - 1)) =>
+        {
+            let message = "this trill has an end already";
+            return refuse(
+                keyword,
+                message,
+                Some("write all of its notes in one `trill-end { }`"),
+            );
+        }
+        Some((Tok::RBrace, _)) => {
+            let message = "`trill-end` goes right after its trill, before the `}`";
+            return refuse(keyword, message, Some(such_as));
+        }
+        Some((Tok::Name(_) | Tok::Star, _)) if !matches!(main, Some(BarItem::Use(u)) if u.length.is_none()) =>
+        {
+            let message = "`trill-end` goes right after its trill";
+            return refuse(keyword, message, Some(such_as));
+        }
+        _ => {}
+    }
+    if let Some((sign, at)) = ornament
+        && sign != Sign::Trill
+    {
+        let message = format!(
+            "only a trill has an end, and this is `{}`",
+            text_of(source, at)
+        );
+        return refuse(keyword, &message, Some(such_as));
+    }
+    if tie.is_some() {
+        let message = "the trill goes on through this tie";
+        let help = "write `trill-end` after the last note of the tie, such as `F5/2!tr~ F5/4 trill-end { E5 F }`";
+        return refuse(keyword, message, Some(help));
+    }
+    let mut notes = Vec::new();
+    for (tok, at) in &toks[open + 1..close] {
+        let text = text_of(source, *at);
+        let Tok::Note(n) = tok else {
+            let message = format!("`{text}` cannot end a trill");
+            return refuse(*at, &message, Some("the end of a trill is single notes"));
+        };
+        if let Some((_, at)) = n.ornament {
+            let message = format!(
+                "`{}` cannot stand on the end of a trill",
+                text_of(source, at)
+            );
+            return refuse(at, &message, None);
+        }
+        if let Some((_, at)) = n.marks.first() {
+            let message = format!(
+                "`{}` cannot stand on the end of a trill",
+                text_of(source, *at)
+            );
+            return refuse(*at, &message, None);
+        }
+        if let Some(tie) = n.tie {
+            let message = "the end of a trill cannot be tied";
+            return refuse(tie, message, Some("remove the `~`"));
+        }
+        if n.length.is_some() {
+            let slash = text.find('/').unwrap_or(0);
+            let message =
+                "the notes that end a trill have no length: they are as fast as the trill";
+            let help = format!("write `{}`", pitch_text(source, n));
+            return refuse(sub_span(*at, slash, text.len()), message, Some(&help));
+        }
+        if notes.len() == MAX_TRILL_END {
+            let message = format!("a trill ends with at most {MAX_TRILL_END} notes");
+            return refuse(*at, &message, None);
+        }
+        notes.push(n.clone());
+    }
+    if notes.is_empty() {
+        return refuse(keyword, "`trill-end { }` has no notes in it", None);
+    }
+    Grace::Read(TrillEndSyntax {
+        bar,
+        item: line.bars[bar].len() - 1,
+        notes,
+        span: keyword,
+    })
+}
+
+/// True for `trill-end`, and for what is almost that: `Trill-End`, `trillend`, `nachschlag`.
+fn trill_end_word(word: &str) -> bool {
+    let letters = word.chars().filter(|c| !matches!(c, '-' | '_'));
+    let letters = letters.collect::<String>().to_lowercase();
+    matches!(letters.as_str(), "trillend" | "nachschlag")
 }
 
 /// E0212's message and help for `grace` and for a misspelled grace-note word.

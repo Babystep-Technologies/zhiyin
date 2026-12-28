@@ -219,7 +219,9 @@ def octave_shifts(xml: Path) -> dict[ET.Element, int]:
             start = longest
         assert not any(now.values()), "a line never ends"
         for el, staff, onset, by_file in notes:
-            by_time = next((kind for begin, end, kind in spans.get(staff, []) if begin <= onset < end), 0)
+            # The small notes that end a trill stand before the place where its note ends.
+            under = lambda begin, end: begin < onset <= end if is_trill_end(el) else begin <= onset < end
+            by_time = next((kind for begin, end, kind in spans.get(staff, []) if under(begin, end)), 0)
             assert by_time == by_file, f"a note of {staff} is under a line for a player but not for a program, or the reverse"
             if by_file:
                 out[el] = by_file
@@ -398,17 +400,23 @@ def notes_from_musicxml(xml: Path, modern: bool = False, performed: bool = False
             for single in (n.notes if n.isChord else [n]):
                 single.editorial.written_at = where[1]
                 notes.append((single, where))
+        ending = ends_trill(xml).get(staff, [])
+        ends = trill_ends(notes, ending)
+        notes = [n for n, is_end in zip(notes, ending) if not is_end]
+        own = lambda rows: [r for r, is_end in zip(rows, ending) if not is_end]  # without the ends of trills
         notes = time_graces(notes, tempos, printed_graces(xml).get(staff, []), modern, [r for r in all_rests if r["line"] == staff], {at: more for (line, at), more in longer.items() if line == staff})
-        signs = printed.get(staff, [])
-        ornaments = printed_ornaments(xml).get(staff, [])
-        touches = printed_touches(xml).get(staff, [])
-        slurs = printed_slurs(xml).get(staff, [])
-        plain = printed_plain(xml).get(staff, []) if performed else []
+        all_signs = printed.get(staff, [])
+        signs = own(all_signs)
+        ornaments = own(printed_ornaments(xml).get(staff, []))
+        touches = own(printed_touches(xml).get(staff, []))
+        slurs = own(printed_slurs(xml).get(staff, []))
+        plain = own(printed_plain(xml).get(staff, [])) if performed else []
         dynamics = directions_from_musicxml(xml)
         under = under_the_melody(xml).get(staff_of(staff), set()) if performed else set()
+        sounds = []  # the row of each printed note
         for i, (n, (bar, start, length)) in enumerate(notes):
             p = n.pitch
-            alter = int(p.accidental.alter) if p.accidental is not None else 0
+            alter = alter_of(n)
             # Staccato and portato shorten the written piece they are printed on (contract 0.9, D2,
             # D3), which an ornament then fills.
             touch = {t for t, _ in touches[i]} if i < len(touches) else set()
@@ -433,6 +441,7 @@ def notes_from_musicxml(xml: Path, modern: bool = False, performed: bool = False
                     target.setdefault("bad_tie", []).append(f"a tied piece is {p.step}{alter:+d}/{p.octave} but the note is {target['pitch']}")
                 if i < len(signs) and signs[i] is not None:
                     target.setdefault("bad_tie", []).append(f"a tied piece prints the sign {signs[i]}")
+                sounds.append(target)
                 continue
             row = {
                 "staff": staff_of(staff),
@@ -451,11 +460,55 @@ def notes_from_musicxml(xml: Path, modern: bool = False, performed: bool = False
             if i < len(ornaments) and ornaments[i] is not None:
                 row["ornament"] = ornaments[i]
             rows.append(row)
+            sounds.append(row)
+        for i, group in ends.items():
+            # On the trill among the notes of the chord before it, or tied into that.
+            trills = [r for r in chord_at(notes, sounds, i) if r.get("ornament", {}).get("kind") == "tr"]
+            if len(trills) != 1:
+                rows[-1].setdefault("bad_tie", []).append(f"{len(trills)} trills before the small notes that end one")
+                continue
+            trills[0]["ends"] = [(n, all_signs[k]) for k, n in group]
     rows = play_ornaments(rows, tempos, bar_starts(xml), modern)
     if performed:
         for row in rows:
             row["loudness"] = as_performed(row["loudness"], row.get("key", midi_of(*row["pitch"])), row.pop("under"))
     return struck_once(rows) if has_two_voices(xml) else rows
+
+
+def is_trill_end(note) -> bool:
+    """One of the small notes that end the trill before them (contract 0.12, D10): a grace note that takes
+    its time from what is before it."""
+    grace = note.find("grace")
+    return grace is not None and grace.get("steal-time-previous") is not None
+
+
+def ends_trill(xml: Path) -> dict[str, list[bool]]:
+    """For each printed note, per staff and voice in document order, `is_trill_end`."""
+    out: dict[str, list[bool]] = {}
+    for part in page(xml).iter("part"):
+        for note in part.iter("note"):
+            if note.find("rest") is None:
+                out.setdefault(line_of(part, note), []).append(is_trill_end(note))
+    return out
+
+
+def trill_ends(notes: list, ending: list[bool]) -> dict[int, list]:
+    """The small notes that end a trill, each with its place among all printed notes, by the number of
+    the last note before them that is not one."""
+    out: dict[int, list] = {}
+    others = 0
+    for k, ((n, _), is_end) in enumerate(zip(notes, ending)):
+        if is_end:
+            out.setdefault(others - 1, []).append((k, n))
+        else:
+            others += 1
+    return out
+
+
+def chord_at(notes: list, sounds: list[dict], i: int) -> list[dict]:
+    """What sounds with printed note `i`, the last of its chord."""
+    place = lambda k: None if notes[k][0].duration.isGrace else notes[k][0].editorial.written_at
+    return [sounds[k] for k in range(i + 1) if place(k) == place(i)]
 
 
 def struck_once(rows: list[dict]) -> list[dict]:
@@ -873,6 +926,10 @@ def louder(touch: set[str], level: int = PLAIN) -> int:
     return min(127, level + sum(more.get(t, 0) for t in touch))
 
 
+def alter_of(note) -> int:
+    return int(note.pitch.accidental.alter) if note.pitch.accidental is not None else 0
+
+
 def play_ornaments(rows: list[dict], tempos: list, bars: list[tuple[Fraction, int]], modern: bool) -> list[dict]:
     """The notes each ornament stands for, in place of the note it is printed on (contract 0.8, D4, D6, D7).
 
@@ -883,10 +940,12 @@ def play_ornaments(rows: list[dict], tempos: list, bars: list[tuple[Fraction, in
     A turn is the note above, the note, the one below, the note: the first three 1/12 of a second
     each, or a quarter of the note if that is shorter. A trill fills the note with equal notes, no
     more than 12 a second. It ends on the main note and starts on the one above (an even number, at
-    least 4), or with `modern` on the main note (an odd number, at least 3)."""
+    least 4), or with `modern` on the main note (an odd number, at least 3). Small notes that end it are
+    of the same length, and inside the note's time (contract 0.12, D10)."""
     out = []
     for row in rows:
         ornament = row.pop("ornament", None)
+        ends = row.pop("ends", [])
         if ornament is None:
             out.append(row)
             continue
@@ -906,18 +965,22 @@ def play_ornaments(rows: list[dict], tempos: list, bars: list[tuple[Fraction, in
         else:
             seconds = Fraction(ticks, TICKS_PER_WHOLE // 4) * 60 / tempo
             count = 3 if modern else 4
-            while count + 2 <= 12 * seconds:
+            while count + 2 + len(ends) <= 12 * seconds:
                 count += 2
-            each = ticks // count
-            # Counted back from the end, which is always the main note.
+            each = ticks // (count + len(ends))
+            # Counted back from the end of the trill itself, which is always the main note.
             played = [(main if (count - 1 - n) % 2 == 0 else ornament["above"], each) for n in range(count)]
-            played[-1] = (main, ticks - (count - 1) * each)
+            played += [(midi_of(n.pitch.step, alter_of(n), n.pitch.octave), each) for n, _ in ends]
+            played[-1] = (played[-1][0], ticks - (len(played) - 1) * each)
         at, done = first, 0
         for n, (key, length) in enumerate(played):
             done += length
             until = last if n + 1 == len(played) else on_the_page(tempos, written_out(tempos, first) + Fraction(done, TICKS_PER_WHOLE))
             bar = max((start, number) for start, number in bars if start <= at)[1]
             out.append({**row, "bar": bar, "start": at, "length": until - at, "key": key})
+            if n >= len(played) - len(ends):
+                small, sign = ends[n - len(played)]
+                out[-1] |= {"pitch": (small.pitch.step, alter_of(small), small.pitch.octave), "sign": sign}
             at = until
     return out
 
@@ -1119,6 +1182,8 @@ def holds_of(xml: Path, tempos: Tempos) -> list[tuple[Fraction, Fraction, Fracti
                 if child.tag != "note":
                     continue
                 hand = child.findtext("staff") or "1"
+                if is_trill_end(child):
+                    continue
                 if child.find("grace") is not None:
                     graces.setdefault(hand, []).append(printed_grace(child))
                     continue
@@ -1253,6 +1318,8 @@ def printed_graces(xml: Path) -> dict[str, list[tuple[bool, Fraction]]]:
         waiting: dict[str, list[tuple[bool, Fraction]]] = {}
         for note in part.iter("note"):
             name = line_of(part, note)
+            if is_trill_end(note):
+                continue
             if note.find("grace") is not None:
                 waiting.setdefault(name, []).append(printed_grace(note))
             elif note.find("chord") is None:
@@ -2001,7 +2068,10 @@ def check_beams(fixture: Path, out: Path) -> dict:
                         continue
                     lines_here = BEAM_LINES.get(note.findtext("type"), 0) if name not in ("r", "_") else 0
                     if note.find("grace") is not None:
-                        graces[-1].append({"lines": lines_here, "got": got, "name": name})
+                        # The end of a trill has a beam of its own, apart from the next note's grace notes.
+                        if graces[-1] and graces[-1][-1]["end"] != is_trill_end(note):
+                            graces.append([])
+                        graces[-1].append({"end": is_trill_end(note), "lines": lines_here, "got": got, "name": name})
                         continue
                     graces.append([])
                     length = Fraction(int(note.findtext("duration")), 4 * divisions)
@@ -2196,8 +2266,11 @@ def check_stems(fixture: Path, out: Path) -> dict:
                 crosses = lambda e: any(o["from"] < e["to"] and e["from"] < o["to"] for o in partner)
                 groups, group = [], []
                 for e in events:
+                    if is_trill_end(e["notes"][0]) and not group and groups:
+                        group = groups.pop()  # the end of a trill goes with that
                     group.append(e)
-                    if not e["grace"] and e["notes"][0].findtext("beam[@number='1']") not in ("begin", "continue"):
+                    beamed = [o for o in group if not o["grace"]] and [o for o in group if not o["grace"]][-1]["notes"][0].findtext("beam[@number='1']") in ("begin", "continue")
+                    if (not e["grace"] or is_trill_end(e["notes"][0])) and not beamed:
                         groups.append(group)
                         group = []
                 for group in groups + [group]:

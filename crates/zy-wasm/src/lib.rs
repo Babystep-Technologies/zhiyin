@@ -203,6 +203,7 @@ fn timeline(source: &str, piece: &zy_ir::Piece) -> Timeline {
     let quarters = |t: Time| *t.numer() as f64 * 4.0 / *t.denom() as f64;
     let in_quarters = |ticks: i64| ticks as f64 / zy_midi::TICKS_PER_QUARTER as f64;
     let mut graces = grace_times(piece).into_iter();
+    let written = zy_midi::notes_of(piece, zy_midi::Reading::Written);
     let mut notes = Vec::new();
     // The words of each event, by its id.
     let mut words_of: HashMap<u32, Vec<usize>> = HashMap::new();
@@ -253,6 +254,29 @@ fn timeline(source: &str, piece: &zy_ir::Piece) -> Timeline {
                 at += length;
             }
             words_of.insert(e.id, (first..notes.len()).collect());
+            // The small notes that end its trill, which take its last moments.
+            for (nth, end) in v.trill_end(e.id).iter().enumerate() {
+                let sound = written.iter().find(|n| n.events == [end.id]);
+                let (Some(src), Some(sound)) = (end.src, sound) else {
+                    continue;
+                };
+                let start = in_quarters(sound.start);
+                if nth == 0
+                    && let Some(main) = notes.last_mut()
+                {
+                    main.end = start;
+                }
+                words_of.insert(end.id, vec![notes.len()]);
+                notes.push(Sounding {
+                    start,
+                    end: in_quarters(sound.start + sound.length),
+                    from: src.start,
+                    to: src.end,
+                    staff,
+                    voice,
+                    grace: true,
+                });
+            }
         }
     }
     let performed = zy_midi::notes_of(piece, zy_midi::Reading::Performed);
@@ -402,6 +426,39 @@ mod tests {
                 (n["key"].as_u64().unwrap(), words)
             })
             .collect()
+    }
+
+    #[test]
+    fn the_end_of_a_trill_has_words_and_times_of_its_own() {
+        let source = "tempo 60\nmelody: F5/4!tr~ F/4 trill-end { E5 G } G/2\n";
+        let json = compile_to_parts(source).json;
+        let v: serde_json::Value = serde_json::from_slice(&json).unwrap();
+        let notes: Vec<(String, f64, f64, bool)> = v["timeline"]["notes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|n| {
+                let at = |k: &str| n[k].as_u64().unwrap() as usize;
+                let time = |k: &str| n[k].as_f64().unwrap();
+                let word = source[at("from")..at("to")].to_string();
+                (word, time("start"), time("end"), n["grace"] == true)
+            })
+            .collect();
+        let (e, g) = (2.0 - 2.0 / 12.0, 2.0 - 1.0 / 12.0);
+        let word = |w: &str, from, to, grace| (w.to_string(), from, to, grace);
+        assert_eq!(
+            notes,
+            [
+                word("F5/4!tr~", 0.0, 1.0, false),
+                word("F/4", 1.0, e, false),
+                word("E5", e, g, true),
+                word("G", g, 2.0, true),
+                word("G/2", 2.0, 4.0, false),
+            ]
+        );
+        let last = struck("melody: F5/2!tr trill-end { E5 F } G/2\n");
+        let words: Vec<&str> = last.iter().rev().take(4).map(|n| n.1[0].as_str()).collect();
+        assert_eq!(words, ["G/2", "F", "E5", "F5/2!tr"]);
     }
 
     #[test]

@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0228",
+    "severity": "error",
+    "line": 1,
+    "column": 18,
+    "message": "the trill goes on through this tie",
+    "help": "write `trill-end` after the last note of the tie, such as `F5/2!tr~ F5/4 trill-end { E5 F }`"
+  }
+]

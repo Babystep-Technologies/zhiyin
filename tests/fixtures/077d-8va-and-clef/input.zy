@@ -1,0 +1,4 @@
+tempo 60
+part pno piano
+pno.rh: 8va { F6/2!tr trill-end { E6 F } } G5!tr trill-end { F#5 G } | C5/1
+pno.lh: F3/1!tr trill-end { E3 F } | clef treble E4

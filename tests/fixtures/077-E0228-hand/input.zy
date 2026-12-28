@@ -1,0 +1,3 @@
+part pno piano
+pno.rh: F5/2!tr trill-end:rh { E5 F } G/2
+pno.lh: C3/1

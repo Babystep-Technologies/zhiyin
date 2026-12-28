@@ -18,6 +18,17 @@ impl Placed {
         }
     }
 
+    /// Whether it is one of the small notes that end a trill.
+    pub(crate) fn ends_trill(&self) -> bool {
+        matches!(
+            self.what,
+            Slot::Grace {
+                ends_trill: true,
+                ..
+            }
+        )
+    }
+
     fn pitch(&self) -> Option<Pitch> {
         match self.what {
             Slot::Note { pitch, .. } | Slot::Grace { pitch, .. } => Some(pitch),
@@ -54,14 +65,17 @@ pub(crate) fn share_staff(voices: &mut [Vec<Placed>]) {
                 .get(next)
                 .is_some_and(|(from, _)| *from < end || *from == p.at)
         };
-        // What is drawn together: a chord, the notes under one beam, a grace note with its note.
+        // What is drawn together: a chord, the notes under one beam, a grace note with its note, and a
+        // trill with its end.
         let (mut first, mut beamed) = (0, false);
         for i in 0..voice.len() {
             let grace = matches!(voice[i].what, Slot::Grace { .. });
             if !grace && !is_later_of_chord(&voice[i]) {
                 beamed = matches!(voice[i].beams[0], Some("begin" | "continue"));
             }
-            if grace || beamed || voice.get(i + 1).is_some_and(is_later_of_chord) {
+            let goes_on = |p: &Placed| is_later_of_chord(p) || p.ends_trill();
+            let before_its_note = grace && !voice[i].ends_trill();
+            if before_its_note || beamed || voice.get(i + 1).is_some_and(goes_on) {
                 continue;
             }
             let together = &mut voice[first..=i];
@@ -99,7 +113,12 @@ pub(crate) fn print_signs(staff: &Staff, voices: &mut [Vec<Placed>]) {
             let to = voice.partition_point(|p| p.at < bar.start + bar.length);
             order.extend((from..to).map(|i| {
                 let is_note = !matches!(voice[i].what, Slot::Grace { .. });
-                (voice[i].at, is_note, v, i)
+                // The end of a trill stands where its note ends.
+                let mut before = voice[from..i].iter().rev();
+                let main = before.find(|p| !p.ends_trill());
+                let main = main.filter(|_| voice[i].ends_trill());
+                let at = main.map_or(voice[i].at, |p| p.at + p.length());
+                (at, is_note, v, i)
             }));
         }
         order.sort_unstable();

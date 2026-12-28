@@ -1,0 +1,89 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: zy_midi_dump(ir)
+---
+ticks-per-quarter 960
+tempo-us-per-quarter 1000000
+track pno channel 1 program 1
+note pno key 72 start 0 length 1920
+note pno key 77 start 0 length 83
+note pno key 76 start 83 length 83
+note pno key 77 start 166 length 83
+note pno key 76 start 249 length 83
+note pno key 77 start 332 length 83
+note pno key 76 start 415 length 83
+note pno key 77 start 498 length 83
+note pno key 76 start 581 length 83
+note pno key 77 start 664 length 83
+note pno key 76 start 747 length 83
+note pno key 77 start 830 length 83
+note pno key 76 start 913 length 83
+note pno key 77 start 996 length 83
+note pno key 76 start 1079 length 83
+note pno key 77 start 1162 length 83
+note pno key 76 start 1245 length 83
+note pno key 77 start 1328 length 83
+note pno key 76 start 1411 length 83
+note pno key 77 start 1494 length 83
+note pno key 76 start 1577 length 83
+note pno key 77 start 1660 length 83
+note pno key 76 start 1743 length 83
+note pno key 74 start 1826 length 94
+note pno key 79 start 1920 length 60
+note pno key 77 start 1980 length 1860
+note pno key 74 start 3840 length 80
+note pno key 72 start 3920 length 80
+note pno key 74 start 4000 length 80
+note pno key 72 start 4080 length 80
+note pno key 74 start 4160 length 80
+note pno key 72 start 4240 length 80
+note pno key 74 start 4320 length 80
+note pno key 72 start 4400 length 80
+note pno key 74 start 4480 length 80
+note pno key 72 start 4560 length 80
+note pno key 74 start 4640 length 80
+note pno key 72 start 4720 length 80
+note pno key 74 start 4800 length 80
+note pno key 72 start 4880 length 80
+note pno key 74 start 4960 length 80
+note pno key 72 start 5040 length 80
+note pno key 74 start 5120 length 80
+note pno key 72 start 5200 length 80
+note pno key 74 start 5280 length 80
+note pno key 72 start 5360 length 80
+note pno key 74 start 5440 length 80
+note pno key 72 start 5520 length 80
+note pno key 74 start 5600 length 80
+note pno key 72 start 5680 length 80
+note pno key 74 start 5760 length 80
+note pno key 72 start 5840 length 80
+note pno key 74 start 5920 length 80
+note pno key 72 start 6000 length 80
+note pno key 74 start 6080 length 80
+note pno key 72 start 6160 length 80
+note pno key 74 start 6240 length 80
+note pno key 72 start 6320 length 80
+note pno key 74 start 6400 length 80
+note pno key 72 start 6480 length 80
+note pno key 74 start 6560 length 80
+note pno key 72 start 6640 length 80
+note pno key 74 start 6720 length 80
+note pno key 72 start 6800 length 80
+note pno key 74 start 6880 length 80
+note pno key 72 start 6960 length 80
+note pno key 74 start 7040 length 80
+note pno key 72 start 7120 length 80
+note pno key 74 start 7200 length 80
+note pno key 72 start 7280 length 80
+note pno key 71 start 7360 length 80
+note pno key 72 start 7440 length 80
+note pno key 74 start 7520 length 80
+note pno key 72 start 7600 length 80
+note pno key 67 start 0 length 3840
+note pno key 64 start 3840 length 960
+note pno key 65 start 4800 length 960
+note pno key 67 start 5760 length 960
+note pno key 69 start 6720 length 960
+note pno key 48 start 0 length 3840
+note pno key 48 start 3840 length 3840
+end 7680

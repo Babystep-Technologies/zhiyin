@@ -30,7 +30,7 @@ const RULES = [
   ["note", /[A-G](?:##|bb|#|b|=)?\d?(?![A-Za-z0-9_-])/y],
   ["length", /\/\d+\.{0,2}/y],
   ["rest", /[rRq_](?![A-Za-z0-9_-])/y],
-  ["free", /(?:free|small)(?=\s*\{)/y], // `block 32 free {`, `small { C5/8 D }`
+  ["free", /(?:free|small|trill-end)(?=\s*\{)/y], // `block 32 free {`, `small { C5/8 D }`, `trill-end { E5 F }`
   ["octave", /8v[ab](?=\s*\{)/y], // `8va { C7/4 }`
   ["clef", /clef[ \t]+(?:treble|bass)(?![A-Za-z0-9_-])/y],
   ["word", /[a-z][A-Za-z0-9_-]*/y],

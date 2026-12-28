@@ -1,0 +1,5 @@
+tempo 60
+part pno piano
+pno.rh.1: [C5 E]/2!tr trill-end { D } acciaccatura { G } F/2 | C5/1!tr trill-end { B4 C5^3 D C }
+pno.rh.2: G4/1 | E4/4 F G A
+pno.lh: C3/1 | C3

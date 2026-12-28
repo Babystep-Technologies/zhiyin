@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0228",
+    "severity": "error",
+    "line": 1,
+    "column": 24,
+    "message": "the end of a trill goes after its note, not among grace notes",
+    "help": "such as `acciaccatura { D5 } C5/2!tr trill-end { B4 C5 }`"
+  }
+]

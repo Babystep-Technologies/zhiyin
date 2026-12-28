@@ -634,6 +634,19 @@ E0227: Error 1:9 `tenor` is not a clef of zhiyin
 help: write `clef treble` or `clef bass`
 ```
 
+### E0228
+
+`trill-end { }`, the small notes that end a trill, is written wrongly or has no trill before it.
+
+```zy
+melody: F5/2 trill-end { E5 F } G/2
+```
+
+```text
+E0228: Error 1:14 there is no trill before this `trill-end`
+help: such as `F5/2!tr trill-end { E5 F }`
+```
+
 ## Names and structure
 
 ### E0301
