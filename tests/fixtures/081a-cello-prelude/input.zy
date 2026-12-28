@@ -1,0 +1,38 @@
+title "Cello Suite No. 1, Prelude (Bach)"
+tempo 72
+part vc cello
+key G major {
+  block 1..4 {
+    vc: (G2/16 D3 B3) A B D3 B3 D3 (G2 D3 B3) A B D3 B3 D3 | (G2 E3 C4) B3 C4 E3 C4 E3 (G2 E3 C4) B3 C4 E3 C4 E3 | (G2 F3 C4) B3 C4 F3 C4 F3 (G2 F3 C4) B3 C4 F3 C4 F3 | (G2 G3 B) A B G B G (G2 G3 B) A B G B F
+  }
+  block 5..8 {
+    vc: (G2/16 E3 B) A B G F G E G F G B2 D3 C# B2 | (C#3 G A) G A G A G (C# G A) G A G A G | (F A D4) C# D A3 G A F A G A D F E D | (E2 B G3) F G B2 G3 B2 (E B G3) F G B2 G3 B2
+  }
+  block 9..12 {
+    vc: (E2/16 C#3 D) E D C# B2 A (G3 F E) D4 C# B3 A G | (F E D) D4 A3 D4 F3 A (D E F) A G F E D | G# D (F= E F) D G# D B3 D3 (F E F) D G# D | (C E A) B C4 A3 E D (C E A) B C4 A3 F# E
+  }
+  block 13..16 {
+    vc: (D#3/16 F D#) F A F A F (D# F D#) F A F A F | (G F E) G F G A F G F E D C B2 A G | (F C3 D) C D C D C (F2 C3 D) C D C D C | (G2 B F=3) E F B2 F3 B2 (G B F3) E F B2 F3 B2
+  }
+  block 17..20 {
+    vc: (G2/16 C3 E) D E C E C (G2 C3 E) D E C E C | (G2 F3 C4) B3 C4 F3 C4 F3 (G2 F3 C4) B3 C4 F3 C4 F3 | (G2 D3 B3) A B G F E D C B2 A G F E D | (C#2 A2 E3) F G E F G (C#2 A2 E3) F G E F G
+  }
+  block 21..24 {
+    vc: (C2/16 A2 D3) E F D E F (C2 A2 D3) E F D E F | (C2 A2 D3) F A C#4 D/8~ D/16!fermata A2 B C3 D E F G | A F D E F G A B C4 A3 F G A B C4 D | (Eb4 D C#) D (D C= B3) C4 C A3 F E D A2 B C3
+  }
+  block 25..28 {
+    vc: (D2/16 A D3) F A B C4 A3 B G D C B2 G A B | (D2 G B) D3 G A B G (C#4 Bb3 A) Bb (Bb A G#) A | (A G= F) G G E C# B2 (A C#3 E) G A C#4 D C# | D A3 (F E F) A D F A2 D3 C# B2 A G F E
+  }
+  block 29..32 {
+    vc: D2/8 (C4/16 B3 A G F E D) (C4 B3 A G F E D | C) (B3 A G F E D C B2) (A3 G F E D C B2 | A) (G3 F E) F A D A E A F A G A E A | F A D A G A E A F A D A G A E A
+  }
+  block 33..36 {
+    vc: F3/16 A D A E A F A G A A A B A D A | A A B A C4 A3 D A B A C4 A3 D4 A3 B A | C4 A3 B A C4 A3 A A B A A A B A G A | A A G A A A F A G A F A G A E A
+  }
+  block 37..39 {
+    vc: F3/16 A D E F= D F# D G D G# D A D Bb3 D3 | B=3 D3 C4 D3 C#4 D3 D4 D3 Eb4 D3 E=4 D3 F=4 D3 F#4 D3 | (G4 B3 D3) B3 G4 B3 G4 B3 (G4 B3 D3) B3 G4 B3 G4 B3
+  }
+  block 40..42 {
+    vc: (G4/16 A3 D) A G4 A3 G4 A3 (G4 A3 D) A G4 A3 G4 A3 | (F4 C D3) C4 F C F C (F C D3) C4 F C F C | [G2 B3 G4]/1!fermata
+  }
+}
