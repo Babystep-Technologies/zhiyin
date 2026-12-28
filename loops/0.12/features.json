@@ -76,8 +76,8 @@
       "depends_on": [
         "F94"
       ],
-      "passes": false,
-      "evidence": null
+      "passes": true,
+      "evidence": "verify PASS 12527/12527 at fc4c3e5; selftest 22/22"
     },
     {
       "id": "F97",
