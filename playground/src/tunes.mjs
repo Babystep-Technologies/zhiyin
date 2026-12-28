@@ -1,6 +1,6 @@
 // "Try this music": pieces to play and change, in the order the arrows step through them.
 // Complete pieces, so that they show what zhiyin can do: piano, violin, cello and guitar alone,
-// then two instruments together, and chords by name.
+// then two instruments together.
 // Only music that is free to use: traditional, by a composer who died over 100 years ago,
 // or written for zhiyin. No lyrics. Repeated sections are written once.
 // Every piece must compile with no problems; tests/tunes.spec.mjs checks it.
@@ -250,18 +250,4 @@ key G major {
     vc: D3/2. | (B2/4 D3 G) | (G/2 D/4) | (C/2 E/4) | p G2/2. | (E/4 G B) | D3/2. | [G2 D3]/2.!fermata
   }
 }` },
-  { name: "When the Saints", by: "Traditional", shows: "Named chords", text: `title "When the Saints Go Marching In"
-tempo 176
-let home = [C3 E3 G3]
-let four = [C3 F3 A3]
-let five = [B2 F3 G3]
-part pno piano
-pno.rh: r/4 C4 E F | G/1 | r/4 C E F | G/1 | r/4 C E F | G/2 E | C E | D/1 | r/4 E E D | C/2. C/4 | E/2 G/4 G | G F/2. | r/2 E/4 F | G/2 E | C D | C/1
-pno.lh: home/1 | q | q | q | q | q | q | five/1 | home/1 | q | q | four/1 | q | home/1 | home/2 five/2 | home/1` },
-  { name: "Lo-fi loop", by: "Written for zhiyin", shows: "Jazz chords by name", text: `title "Lo-fi loop"
-tempo 76
-chord-symbols on
-part pno piano
-pno.rh: r/4 A4/8 C5 E/4 D/8 C | B4/4. D5/8 B4/2 | r/4 G4/8 B D5/4 C/8 B4 | A/2. r/4
-pno.lh: [D3 m7]/1 | [G2 7]/1 | [C3 maj7]/1 | [A2 m7]/1` },
 ];
