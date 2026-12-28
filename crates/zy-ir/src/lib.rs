@@ -331,8 +331,52 @@ pub struct Staff {
     /// The slurs written on this staff, in order (contract 0.9, D13).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub slurs: Vec<Slur>,
+    /// Every new clef after `clef`, in order (contract 0.12, D9). One may say what is there already.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub clefs: Vec<ClefChange>,
+    /// What is printed an octave away, in order (contract 0.12, D8).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub octaves: Vec<OctaveLine>,
     /// One voice, or two: the upper one first (contract 0.12, D3).
     pub voices: Vec<Voice>,
+}
+
+/// A clef from one place on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ClefChange {
+    #[serde(with = "time_serde")]
+    pub at: Time,
+    pub clef: Clef,
+}
+
+/// The notes from one place to another under an `8va` or over an `8vb`. The pitches are the ones that
+/// sound.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OctaveLine {
+    #[serde(with = "time_serde")]
+    pub from: Time,
+    #[serde(with = "time_serde")]
+    pub to: Time,
+    pub sounds: Octave,
+}
+
+/// Where the notes sound, seen from where they are printed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Octave {
+    /// `8va`.
+    Up,
+    /// `8vb`.
+    Down,
+}
+
+impl Octave {
+    pub fn word(self) -> &'static str {
+        match self {
+            Octave::Up => "8va",
+            Octave::Down => "8vb",
+        }
+    }
 }
 
 /// How loud the music is from one place on (contract 0.9, D4, D5). On a piano it is
@@ -448,6 +492,40 @@ pub struct Slur {
 }
 
 impl Staff {
+    /// The clef the piece starts with, and every place where another one comes.
+    pub fn printed_clefs(&self) -> (Clef, Vec<ClefChange>) {
+        let mut now = self.clef;
+        let mut changes = Vec::new();
+        for c in &self.clefs {
+            if c.clef != now {
+                now = c.clef;
+                changes.push(*c);
+            }
+        }
+        match changes.first() {
+            Some(c) if c.at == Ratio::from_integer(0) => {
+                let first = c.clef;
+                changes.remove(0);
+                (first, changes)
+            }
+            _ => (self.clef, changes),
+        }
+    }
+
+    /// The lines as they print: two of a kind with nothing between them are one.
+    pub fn joined_octaves(&self) -> Vec<OctaveLine> {
+        let mut out: Vec<OctaveLine> = Vec::new();
+        for line in &self.octaves {
+            match out.last_mut() {
+                Some(last) if last.to == line.from && last.sounds == line.sounds => {
+                    last.to = line.to;
+                }
+                _ => out.push(*line),
+            }
+        }
+        out
+    }
+
     /// Where event `i` of a voice of this staff stops sounding. The last note of a voice that ends before
     /// its free bar does sounds until the barline, unless it is marked short (contract 0.12, D6).
     pub fn sounds_until(&self, voice: &Voice, i: usize) -> Time {
@@ -714,6 +792,44 @@ pub struct Voice {
     /// What is printed at the size of grace notes, in order (contract 0.12, D7).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub small: Vec<Passage>,
+}
+
+impl Voice {
+    /// Where each written note and rest starts and ends, each piece of a tied note too.
+    fn written_edges(&self) -> Vec<(Time, Time)> {
+        let mut edges = Vec::new();
+        for event in &self.events {
+            let mut at = event.at.time;
+            match event.kind.as_rest() {
+                Some((length, _, _)) => edges.push((at, at + length)),
+                None if event.kind.as_grace().is_some() => {}
+                None => edges.extend(event.kind.pieces().iter().map(|piece| {
+                    let from = at;
+                    at += piece.value();
+                    (from, at)
+                })),
+            }
+        }
+        edges
+    }
+
+    /// Whether a tie goes on over a place.
+    pub fn is_tied_at(&self, place: Time) -> bool {
+        self.events.iter().any(|event| {
+            let end = event.at.time + event.kind.length();
+            let ties_on = match &event.kind {
+                EventKind::Note { tie_next, .. } => *tie_next,
+                EventKind::Chord { notes, .. } => notes.iter().any(|n| n.tie_next),
+                _ => false,
+            };
+            let mut at = event.at.time;
+            let mut inner = event.kind.pieces().into_iter().map(|piece| {
+                at += piece.value();
+                at
+            });
+            end == place && ties_on || end > place && inner.any(|at| at == place)
+        })
+    }
 }
 
 /// From one place of a voice to another.
@@ -1877,6 +1993,10 @@ fn validate_staff(staff: &Staff, ids: &mut std::collections::HashSet<u32>) -> Re
         validate_tuplets(voice, &staff.bars)
             .map_err(|msg| Invalid(format!("staff {}: {msg}", staff.id)))?;
         validate_small(voice).map_err(|msg| Invalid(format!("staff {}: {msg}", staff.id)))?;
+        if n == 0 {
+            validate_clefs(staff, voice)?;
+        }
+        validate_octaves(staff, voice, n == 0)?;
         // Invariant 3: the bars are filled exactly, by each voice.
         if let Some(last) = free_bar_at(cursor).filter(|b| cursor > b.start) {
             cursor = last.end();
@@ -1951,22 +2071,70 @@ fn validate_tuplets(voice: &Voice, bars: &[Bar]) -> Result<(), String> {
     }
 }
 
+/// Invariant 25 (contract 0.12, D9): clefs are in order, one at a place, each where a note or rest of the
+/// staff's first voice starts. Only a treble or a bass clef may come, and none for the guitar.
+fn validate_clefs(staff: &Staff, voice: &Voice) -> Result<(), Invalid> {
+    let edges = voice.written_edges();
+    let mut last = None;
+    for c in &staff.clefs {
+        let guitar = [c.clef, staff.clef].contains(&Clef::TrebleOctaveDown);
+        if guitar || last >= Some(c.at) || !edges.iter().any(|e| e.0 == c.at) {
+            return Err(Invalid(format!(
+                "staff {}: the clef at {} is out of order, not at a note, or for a guitar",
+                staff.id,
+                fmt_time(c.at)
+            )));
+        }
+        last = Some(c.at);
+    }
+    Ok(())
+}
+
+/// Invariant 24 (contract 0.12, D8): lines for an octave are in order, not empty and do not overlap. Each
+/// starts where a written note or rest of the first voice starts, ends where one ends, and cuts no tie.
+/// Meanwhile the other voice is hidden.
+fn validate_octaves(staff: &Staff, voice: &Voice, first: bool) -> Result<(), Invalid> {
+    let err = |at: Time, what: &str| {
+        let at = fmt_time(at);
+        Err(Invalid(format!(
+            "staff {}: the 8va at {at} {what}",
+            staff.id
+        )))
+    };
+    let edges = voice.written_edges();
+    let mut free_from = Ratio::from_integer(0);
+    for l in staff.octaves.iter().filter(|_| first) {
+        let fits = edges.iter().any(|e| e.0 == l.from) && edges.iter().any(|e| e.1 == l.to);
+        if l.from < free_from || l.to <= l.from || !fits {
+            return err(l.from, "is empty, out of order or cuts a note");
+        }
+        free_from = l.to;
+    }
+    for l in staff.joined_octaves() {
+        if first && (voice.is_tied_at(l.from) || voice.is_tied_at(l.to)) {
+            return err(l.from, "starts or ends inside a tie");
+        }
+        let meets = |e: &Event| {
+            let hidden = matches!(
+                e.kind,
+                EventKind::Rest {
+                    style: RestStyle::Hidden,
+                    ..
+                }
+            );
+            !hidden && e.at.time < l.to && e.at.time + e.kind.length() > l.from
+        };
+        if !first && voice.events.iter().any(meets) {
+            return err(l.from, "is over two voices");
+        }
+    }
+    Ok(())
+}
+
 /// Invariant 23 (contract 0.12, D7): small passages are in order, not empty and do not overlap. Each starts
 /// where a written note or rest starts and ends where one ends.
 fn validate_small(voice: &Voice) -> Result<(), String> {
-    let mut edges: Vec<(Time, Time)> = Vec::new();
-    for event in voice.events.iter().filter(|_| !voice.small.is_empty()) {
-        let mut at = event.at.time;
-        match event.kind.as_rest() {
-            Some((length, _, _)) => edges.push((at, at + length)),
-            None if event.kind.as_grace().is_some() => {}
-            None => edges.extend(event.kind.pieces().iter().map(|piece| {
-                let from = at;
-                at += piece.value();
-                (from, at)
-            })),
-        }
-    }
+    let edges = voice.written_edges();
     let mut free_from = Ratio::from_integer(0);
     for p in &voice.small {
         let fits = edges.iter().any(|e| e.0 == p.from) && edges.iter().any(|e| e.1 == p.to);
@@ -2240,6 +2408,8 @@ mod tests {
                     dynamics: Vec::new(),
                     hairpins: Vec::new(),
                     slurs: Vec::new(),
+                    clefs: Vec::new(),
+                    octaves: Vec::new(),
                     voices: vec![Voice {
                         events,
                         tuplets: Vec::new(),
@@ -3239,6 +3409,95 @@ mod tests {
             hidden(Ratio::new(1, 2), None),
         ];
         assert!(two_voices(halves, bar()).validate().is_err());
+    }
+
+    #[test]
+    fn invariant_24_an_octave_line_holds_whole_notes_of_one_voice() {
+        let quarters = || (0..4).map(|_| quarter_rest()).collect::<Vec<_>>();
+        let lines = |mut piece: Piece, places: &[(i64, i64)]| {
+            piece.parts[0].staves[0].octaves = places
+                .iter()
+                .map(|&(from, to)| OctaveLine {
+                    from: Ratio::new(from, 8),
+                    to: Ratio::new(to, 8),
+                    sounds: Octave::Up,
+                })
+                .collect();
+            let json = piece.to_json();
+            assert_eq!(Piece::from_json(&json).ok(), Some(piece.clone()));
+            piece.validate().is_ok()
+        };
+        let one = |places: &[(i64, i64)]| lines(one_bar(quarters()), places);
+        assert!(one(&[(0, 8)]) && one(&[(0, 2), (2, 8)]) && one(&[(2, 4)]));
+        for wrong in [
+            &[(0, 0)][..],
+            &[(1, 4)],
+            &[(0, 3)],
+            &[(4, 8), (0, 2)],
+            &[(0, 4), (2, 6)],
+        ] {
+            assert!(!one(wrong), "{wrong:?}");
+        }
+        // Over a lower voice only while that is hidden.
+        let half = Duration::new(2, 0);
+        let lower = vec![
+            hidden(half.value(), Some(half)),
+            quarter_rest(),
+            quarter_rest(),
+        ];
+        assert!(lines(two_voices(quarters(), lower.clone()), &[(0, 4)]));
+        assert!(!lines(two_voices(quarters(), lower), &[(0, 6)]));
+        // The two halves of a tie stand in one place, so both are under one line or none is.
+        let tied = || {
+            let written = Duration::new(2, 0);
+            one_bar(vec![EventKind::Note {
+                pitch: Pitch {
+                    letter: Letter::C,
+                    alter: 0,
+                    octave: 7,
+                },
+                written,
+                tied: vec![written],
+                tie_next: false,
+                ornament: None,
+                finger: None,
+                marks: Vec::new(),
+            }])
+        };
+        assert!(lines(tied(), &[(0, 8)]) && lines(tied(), &[(0, 4), (4, 8)]));
+        assert!(!lines(tied(), &[(0, 4)]) && !lines(tied(), &[(4, 8)]));
+        assert!(!one_bar(quarters()).to_json().contains("octaves"));
+    }
+
+    #[test]
+    fn invariant_25_clefs_come_with_a_note_and_not_on_a_guitar() {
+        let staff_with = |first: Clef, places: &[(i64, Clef)]| {
+            let mut piece = one_bar((0..4).map(|_| quarter_rest()).collect());
+            let staff = &mut piece.parts[0].staves[0];
+            staff.clef = first;
+            let change = |&(at, clef): &(i64, Clef)| ClefChange {
+                at: Ratio::new(at, 8),
+                clef,
+            };
+            staff.clefs = places.iter().map(change).collect();
+            let json = piece.to_json();
+            assert_eq!(Piece::from_json(&json).ok(), Some(piece.clone()));
+            piece
+        };
+        let ok = |first, places: &[(i64, Clef)]| staff_with(first, places).validate().is_ok();
+        let (treble, bass, guitar) = (Clef::Treble, Clef::Bass, Clef::TrebleOctaveDown);
+        assert!(ok(treble, &[]) && ok(treble, &[(0, bass), (2, treble), (6, treble)]));
+        assert!(!ok(treble, &[(1, bass)]) && !ok(treble, &[(8, bass)]));
+        assert!(!ok(treble, &[(2, bass), (2, treble)]) && !ok(treble, &[(4, bass), (2, treble)]));
+        assert!(!ok(treble, &[(2, guitar)]) && !ok(guitar, &[(2, bass)]) && ok(guitar, &[]));
+        // Only what changes something prints.
+        let piece = staff_with(treble, &[(0, bass), (2, bass), (4, treble), (6, treble)]);
+        let (first, changes) = piece.parts[0].staves[0].printed_clefs();
+        assert_eq!(
+            (first, changes.len(), changes[0].at),
+            (bass, 1, Ratio::new(1, 2))
+        );
+        assert!(!staff_with(treble, &[]).to_json().contains("clefs"));
     }
 
     #[test]

@@ -1,0 +1,14 @@
+tempo 60
+part pno piano
+part vc cello
+block 1 {
+  pno.rh: clef bass A3/1
+  pno.lh.1: clef treble _/4 C5 clef bass D3 E
+  pno.lh.2: C4/2 C3
+  vc: clef treble A4/1
+}
+block 2 {
+  pno.rh: clef treble acciaccatura { A4 } G4/1
+  pno.lh: C3/16 E G clef treble C5 E r clef bass r r C3/2
+  vc: clef treble B4/1
+}

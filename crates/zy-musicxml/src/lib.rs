@@ -16,9 +16,9 @@ use std::collections::{BTreeSet, HashSet, VecDeque};
 use std::fmt::Write;
 use voices::{print_signs, share_staff};
 use zy_ir::{
-    ChordName, Clef, Duration, Event, EventKind, Finger, Hairpin, HairpinKind, Mark, Mode,
-    Ornament, Part, Piece, Pitch, PitchClass, Place, RestStyle, Sign, Slur, Staff, TempoKind,
-    TempoMark, Time, midi_channel,
+    ChordName, Clef, ClefChange, Duration, Event, EventKind, Finger, Hairpin, HairpinKind, Mark,
+    Mode, Octave, Ornament, Part, Piece, Pitch, PitchClass, Place, RestStyle, Sign, Slur, Staff,
+    TempoKind, TempoMark, Time, midi_channel,
 };
 
 /// Lowers a piece to a MusicXML 4.0 document.
@@ -78,6 +78,9 @@ pub fn write(piece: &Piece) -> String {
                     for p in &mut placed {
                         let is_grace = matches!(p.what, Slot::Grace { .. });
                         p.is_small = !is_grace && voice.small.iter().any(|s| s.contains(p.at));
+                        let line = s.octaves.iter().filter(|_| vi == 0);
+                        let mut over = line.filter(|l| l.from <= p.at && p.at < l.to);
+                        p.octave = over.next().map(|l| l.sounds);
                     }
                     beam_bars(&s.bars, &voice.tuplets, &mut placed);
                     mark_tuplets(&voice.tuplets, &mut placed);
@@ -88,6 +91,14 @@ pub fn write(piece: &Piece) -> String {
                 print_signs(s, &mut voices);
                 voices
             })
+            .collect();
+        // Each staff's clefs, and its lines for an octave, still to print.
+        let (first_clefs, clefs): (Vec<Clef>, Vec<Vec<ClefChange>>) =
+            part.staves.iter().map(Staff::printed_clefs).unzip();
+        let mut clefs: Vec<VecDeque<ClefChange>> = clefs.into_iter().map(Into::into).collect();
+        let staves = part.staves.iter().zip(&all_slots).enumerate();
+        let mut octaves: Vec<VecDeque<OctaveSign>> = staves
+            .map(|(si, (staff, slots))| octave_signs(staff, &slots[0], multi.then_some(si)))
             .collect();
         // Each staff's dynamics and hairpins still to print, first ones last.
         let (mut directions, joined) = printed_directions(part, divisions);
@@ -102,7 +113,8 @@ pub fn write(piece: &Piece) -> String {
                 .rfind(|k| k.from_bar <= bar.number)
                 .and_then(|k| k.key);
             let key_starts = staff.keys.iter().any(|k| k.from_bar == bar.number);
-            if bar.number == 1 || prev_time_sig != Some(bar.time) || key_starts {
+            let clef_starts = clefs.iter().flatten().any(|c| c.at == bar.start);
+            if bar.number == 1 || prev_time_sig != Some(bar.time) || key_starts || clef_starts {
                 out.push_str("      <attributes>\n");
                 if bar.number == 1 {
                     let _ = writeln!(out, "        <divisions>{divisions}</divisions>");
@@ -135,23 +147,14 @@ pub fn write(piece: &Piece) -> String {
                     let _ = writeln!(out, "        <staves>{}</staves>", part.staves.len());
                 }
                 if bar.number == 1 {
-                    for (si, st) in part.staves.iter().enumerate() {
-                        let (sign, line, octave) = match st.clef {
-                            Clef::Treble => ("G", 2, ""),
-                            Clef::Bass => ("F", 4, ""),
-                            Clef::TrebleOctaveDown => {
-                                ("G", 2, "<clef-octave-change>-1</clef-octave-change>")
-                            }
-                        };
-                        let number = if multi {
-                            format!(" number=\"{}\"", si + 1)
-                        } else {
-                            String::new()
-                        };
-                        let _ = writeln!(
-                            out,
-                            "        <clef{number}><sign>{sign}</sign><line>{line}</line>{octave}</clef>"
-                        );
+                    for (si, clef) in first_clefs.iter().enumerate() {
+                        out.push_str(&clef_xml(*clef, multi.then_some(si)));
+                    }
+                }
+                // A new clef that comes with the bar: engravers draw it before the barline.
+                for (si, clefs) in clefs.iter_mut().enumerate() {
+                    while let Some(c) = clefs.pop_front_if(|c| c.at <= bar.start) {
+                        out.push_str(&clef_xml(c.clef, multi.then_some(si)));
                     }
                 }
                 out.push_str("      </attributes>\n");
@@ -167,7 +170,11 @@ pub fn write(piece: &Piece) -> String {
             for (si, voices) in all_slots.iter().enumerate() {
                 let shows = |(vi, slots): (usize, &Vec<Placed>)| {
                     let mut here = slots.iter().filter(|s| s.at >= bar.start && s.at < end);
-                    let carries = || directions[si].iter().any(|d| d.0 >= bar.start && d.0 < end);
+                    let here_too = |at: Time| at >= bar.start && at < end;
+                    let carries = || {
+                        directions[si].iter().any(|d| here_too(d.0))
+                            || clefs[si].iter().any(|c| here_too(c.at))
+                    };
                     (here.any(|s| !s.is_hidden()) || vi == 0 && carries()).then_some((si, vi))
                 };
                 let before = written.len();
@@ -209,6 +216,18 @@ pub fn write(piece: &Piece) -> String {
                 // Where this voice ends: in a free bar perhaps before the bar does.
                 let filled = in_bar().map(|e| e.at + e.length()).max().unwrap_or(end);
                 for slot in in_bar() {
+                    // Before the grace notes at this place, and all that is above or below it.
+                    while vi == 0
+                        && let Some(c) = clefs[si].pop_front_if(|c| c.at <= slot.at)
+                    {
+                        let clef = clef_xml(c.clef, multi.then_some(si));
+                        let _ = write!(out, "      <attributes>\n{clef}      </attributes>\n");
+                    }
+                    while vi == 0
+                        && let Some(sign) = octaves[si].pop_front_if(|o| o.at <= slot.at)
+                    {
+                        out.push_str(&sign.xml);
+                    }
                     // Before the grace notes, which are at their main note's time.
                     // A tempo may change while the top staff holds a note: it stands before that
                     // note, with the way to its place.
@@ -386,6 +405,11 @@ pub fn write(piece: &Piece) -> String {
                         out.push_str("      </note>\n");
                     }
                 }
+                while vi == 0
+                    && let Some(sign) = octaves[si].pop_front_if(|o| o.ends && o.at <= end)
+                {
+                    out.push_str(&sign.xml);
+                }
                 if filled < end {
                     while let Some(sign) = signs[nth].pop_front_if(|p| p.at < end) {
                         out.push_str(&sign.direction(filled, divisions, part.staves.len()));
@@ -424,6 +448,50 @@ pub fn write(piece: &Piece) -> String {
     }
     out.push_str("</score-partwise>\n");
     out
+}
+
+/// A `<clef>`, with the number of its staff where the part has two.
+fn clef_xml(clef: Clef, staff: Option<usize>) -> String {
+    let (sign, line, octave) = match clef {
+        Clef::Treble => ("G", 2, ""),
+        Clef::Bass => ("F", 4, ""),
+        Clef::TrebleOctaveDown => ("G", 2, "<clef-octave-change>-1</clef-octave-change>"),
+    };
+    let number = staff.map_or(String::new(), |si| format!(" number=\"{}\"", si + 1));
+    format!("        <clef{number}><sign>{sign}</sign><line>{line}</line>{octave}</clef>\n")
+}
+
+/// Where the dashed line of an `8va` starts or ends (contract 0.12, D8).
+struct OctaveSign {
+    at: Time,
+    ends: bool,
+    xml: String,
+}
+
+/// The lines of a staff, each from its first note to the end of its last: a rest at either end has none.
+fn octave_signs(staff: &Staff, slots: &[Placed], number: Option<usize>) -> VecDeque<OctaveSign> {
+    let tag = number.map_or(String::new(), |si| format!("<staff>{}</staff>", si + 1));
+    let line_no = number.unwrap_or(0) + 1;
+    let sign = |at: Time, ends: bool, sounds: Octave| {
+        // MusicXML says where the printed notes go: down, so that they sound higher.
+        let (place, way) = match sounds {
+            Octave::Up => ("above", "down"),
+            Octave::Down => ("below", "up"),
+        };
+        let kind = if ends { "stop" } else { way };
+        let xml = format!(
+            "      <direction placement=\"{place}\"><direction-type><octave-shift type=\"{kind}\" size=\"8\" number=\"{line_no}\"/></direction-type>{tag}</direction>\n"
+        );
+        OctaveSign { at, ends, xml }
+    };
+    let lines = staff.joined_octaves().into_iter().flat_map(|line| {
+        let under = |p: &&Placed| line.from <= p.at && p.at < line.to;
+        let notes = || slots.iter().filter(under).filter(|p| !p.is_rest());
+        let from = notes().next().map_or(line.from, |p| p.at);
+        let to = notes().next_back().map_or(line.to, |p| p.at + p.length());
+        [sign(from, false, line.sounds), sign(to, true, line.sounds)]
+    });
+    lines.collect()
 }
 
 /// The number of a voice in the file: every staff's first voice, then their second ones.
@@ -490,6 +558,8 @@ struct Placed {
     stem: Option<Stem>,
     /// Printed at the size of a grace note (contract 0.12, D7).
     is_small: bool,
+    /// Under an `8va` or over an `8vb` (contract 0.12, D8).
+    octave: Option<Octave>,
 }
 
 /// The alterations of the notes above and below an ornament that the page would not say without a sign
@@ -524,7 +594,12 @@ impl Placed {
             small: SmallSigns::default(),
             stem: None,
             is_small: false,
+            octave: None,
         }
+    }
+
+    fn is_rest(&self) -> bool {
+        matches!(self.what, Slot::Rest { .. })
     }
 
     fn is_hidden(&self) -> bool {

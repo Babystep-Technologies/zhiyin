@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0226",
+    "severity": "error",
+    "line": 1,
+    "column": 9,
+    "message": "`8va` is for the notes of its own line, so it takes no hand",
+    "help": "such as `8va { C6/8 D E F }`"
+  }
+]

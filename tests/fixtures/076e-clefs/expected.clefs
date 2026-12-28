@@ -1,0 +1,8 @@
+# staff bar start clef (contract 0.12, D9)
+pno.rh 1 0 bass
+pno.rh 2 1 treble
+pno.lh 1 0 treble
+pno.lh 1 1/2 bass
+pno.lh 2 19/16 treble
+pno.lh 2 11/8 bass
+vc 1 0 treble

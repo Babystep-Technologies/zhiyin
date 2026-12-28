@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0227",
+    "severity": "error",
+    "line": 1,
+    "column": 29,
+    "message": "a clef goes before the grace notes",
+    "help": "`clef treble acciaccatura { D5 }`"
+  }
+]

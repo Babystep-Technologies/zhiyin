@@ -609,6 +609,31 @@ E0225: Error 1:14 `small` needs braces around its notes
 help: such as `small { C5/8 D E F }`
 ```
 
+### E0226
+
+`8va { }` or `8vb { }`, notes printed an octave away, is written wrongly or stands in the wrong place.
+
+```zy
+melody: C6/2 8va { D7 E7
+```
+
+```text
+E0226: Error 1:18 this `{` is not closed on its line
+```
+
+### E0227
+
+A clef is written wrongly or stands in the wrong place.
+
+```zy
+melody: clef tenor C4/1
+```
+
+```text
+E0227: Error 1:9 `tenor` is not a clef of zhiyin
+help: write `clef treble` or `clef bass`
+```
+
 ## Names and structure
 
 ### E0301
@@ -1026,6 +1051,34 @@ pno.lh: C3/4 E * G C4
 ```text
 E0331: Error 3:16 the pedal is up here, so `*` has nothing to lift
 help: `ped` before an earlier note presses it
+```
+
+### E0332
+
+An `8va` or `8vb` is on a staff with two voices.
+
+```zy
+melody.1: 8va { G6/1 }
+melody.2: C5/1
+```
+
+```text
+E0332: Error 1:11 `8va` is for a staff with one voice
+help: write this block with one line, `melody:`, or leave it out
+```
+
+### E0333
+
+A guitar's clef does not change.
+
+```zy
+part gt guitar
+gt: clef bass C3/1
+```
+
+```text
+E0333: Error 2:5 a guitar has one clef, so it cannot change
+help: leave it out
 ```
 
 ## Bars

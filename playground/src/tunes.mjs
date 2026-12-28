@@ -167,7 +167,7 @@ key Ab major {
   }
   block 10..17 {
     pno.rh: mf cresc { [A5 A6]/8 [A5 A6] [A5 A6] [A5 A6]/16 [A5 A6]~ } | [A5 A6]/16 E6 F C E [A5 F6]/8 [Fb5 A5]/16~ | [Fb5 A5]/16 B5 [Fb5 Cb6] A5 B [E5 C=6]/8 A5/16 | [E5 C6]/16 A5 [E5 B5]/8 [E5 A5] r/16 [A4 A5]~ | [A4 A5]/8 [A4 A5] [A4 A5] [A4 A5]/16 [A4 A5]~ | [A4 A5]/16 E5 [A4 F5] C5 E [A4 F5]/8 [Fb4 A4]/16~ | [Fb4 A4]/16 B4 [Fb4 Cb5] A4 B [E4 C=5]/8 A4/16 | [E4 C5]/16 A4 [E4 B4]/8 [E4 A4] r
-    pno.lh: mf cresc { [D=4 F4 A4 B=4]/8 [D4 F4 A4 B4] [D4 F4 A4 B4] [D4 F4 A4 B4] } | [E4 A4 C5]/8 [E4 A4 C5] [E4 A4 C5] [E4 A4 C5] | [Fb4 A4 Cb5]/8 [Fb4 A4 Cb5] [E4 A4 C=5] [E4 A4 C5] | [E4 A4 C5]/8 [E4 G4 D5] [A4 C5] r | [D=3 F3 A3 B=3]/8 [D3 F3 A3 B3] [D3 F3 A3 B3] [D3 F3 A3 B3] | [E3 A3 C4]/8 [E3 A3 C4] [E3 A3 C4] [E3 A3 C4] | [Fb3 A3 Cb4]/8 [Fb3 A3 Cb4] [E3 A3 C=4] [E3 A3 C4] | [E3 A3 C4]/8 [E3 G3 D4] [A3 C4] [A=2 A=3]
+    pno.lh: clef treble mf cresc { [D=4 F4 A4 B=4]/8 [D4 F4 A4 B4] [D4 F4 A4 B4] [D4 F4 A4 B4] } | [E4 A4 C5]/8 [E4 A4 C5] [E4 A4 C5] [E4 A4 C5] | [Fb4 A4 Cb5]/8 [Fb4 A4 Cb5] [E4 A4 C=5] [E4 A4 C5] | [E4 A4 C5]/8 [E4 G4 D5] [A4 C5] r | clef bass [D=3 F3 A3 B=3]/8 [D3 F3 A3 B3] [D3 F3 A3 B3] [D3 F3 A3 B3] | [E3 A3 C4]/8 [E3 A3 C4] [E3 A3 C4] [E3 A3 C4] | [Fb3 A3 Cb4]/8 [Fb3 A3 Cb4] [E3 A3 C=4] [E3 A3 C4] | [E3 A3 C4]/8 [E3 G3 D4] [A3 C4] [A=2 A=3]
   }
   block 18..21 {
     pno.rh: f r/16 G5 [E5 E6] G5 B [D=5 D=6]/8 G5/16 | [Db5 Db6]/16 G5 B [C5 C6]~ [C5 C6] E5 [B4 B5] E5 | r/16 C5 [A4 A5] C5 E [F4 F5]/8 C5/16 | [A4 A5]/16 C5 E [F4 F5]~ [F4 F5] C5 [F4 F5]/8
@@ -200,7 +200,7 @@ key Ab major {
   }
   block 42..49 {
     pno.rh: mf cresc { [A5 A6]/8 [A5 A6] [A5 A6] [A5 A6]/16 [A5 A6]~ } | [A5 A6]/16 E6 [A5 F6] C6 E [A5 F6]/8 [Fb5 A5]/16~ | [Fb5 A5]/16 B5 [Fb5 Cb6] A5 B [E5 C=6]/8 A5/16 | [E5 C6]/16 A5 [E5 B5]/8 [E5 A5] r/16 [A4 A5]~ | [A4 A5]/8 [A4 A5] [A4 A5] [A4 A5]/16 [A4 A5]~ | [A4 A5]/16 E5 [A4 F5] C5 E [A4 F5]/8 [Fb4 A4]/16~ | [Fb4 A4]/16 B4 [Fb4 Cb5] A4 B [E4 C=5]/8 A4/16 | [E4 C5]/16 A4 [E4 B4]/8 [E4 A4] [A4 A5]
-    pno.lh: mf cresc { [D=4 F4 A4 B=4]/8 [D4 F4 A4 B4] [D4 F4 A4 B4] [D4 F4 A4 B4] } | [E4 A4 C5]/8 [E4 A4 C5] [E4 A4 C5] [E4 A4 C5] | [Fb4 A4 Cb5]/8 [Fb4 A4 Cb5] [E4 A4 C=5] [E4 A4 C5] | [E4 A4 C5]/8 [E4 G4 D5] [E4 A4 C5] r | [D=3 F3 A3 B=3]/8 [D3 F3 A3 B3] [D3 F3 A3 B3] [D3 F3 A3 B3] | [E3 A3 C4]/8 [E3 A3 C4] [E3 A3 C4] [E3 A3 C4] | [Fb3 A3 Cb4]/8 [Fb3 A3 Cb4] [E3 A3 C=4] [E3 A3 C4] | [E3 A3 C4]/8 [E3 G3 D4] [A3 C4] r
+    pno.lh: clef treble mf cresc { [D=4 F4 A4 B=4]/8 [D4 F4 A4 B4] [D4 F4 A4 B4] [D4 F4 A4 B4] } | [E4 A4 C5]/8 [E4 A4 C5] [E4 A4 C5] [E4 A4 C5] | [Fb4 A4 Cb5]/8 [Fb4 A4 Cb5] [E4 A4 C=5] [E4 A4 C5] | [E4 A4 C5]/8 [E4 G4 D5] [E4 A4 C5] r | clef bass [D=3 F3 A3 B=3]/8 [D3 F3 A3 B3] [D3 F3 A3 B3] [D3 F3 A3 B3] | [E3 A3 C4]/8 [E3 A3 C4] [E3 A3 C4] [E3 A3 C4] | [Fb3 A3 Cb4]/8 [Fb3 A3 Cb4] [E3 A3 C=4] [E3 A3 C4] | [E3 A3 C4]/8 [E3 G3 D4] [A3 C4] r
   }
 }
 key Db major {

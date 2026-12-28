@@ -3,7 +3,7 @@
 
 use crate::{Placed, Slot, Stem, accidental_name};
 use std::collections::{HashMap, HashSet};
-use zy_ir::{Letter, Pitch, Staff, Time};
+use zy_ir::{Letter, Octave, Pitch, Staff, Time};
 
 /// A line or space of the staff.
 type Line = (Letter, i8);
@@ -24,6 +24,16 @@ impl Placed {
             Slot::Rest { .. } => None,
         }
     }
+}
+
+/// The place on the staff of a note, by the octave it is printed in: under an `8va` one lower than it sounds.
+fn printed(pitch: Pitch, octave: Option<Octave>) -> Line {
+    let away = match octave {
+        Some(Octave::Up) => -1,
+        Some(Octave::Down) => 1,
+        None => 0,
+    };
+    (pitch.letter, pitch.octave + away)
 }
 
 /// Where two voices both print something, the upper one's stems go up and the lower one's down.
@@ -69,7 +79,7 @@ fn is_later_of_chord(placed: &Placed) -> bool {
 }
 
 /// Decides every `<accidental>` of a staff. A sign is printed where a note's alteration differs from the
-/// one in force for its letter and octave in this bar (P1), in whichever voice that was printed, and
+/// one in force for its letter and printed octave in this bar (P1), in whichever voice that was printed, and
 /// where a note of the other voice that sounds with it is altered differently. Reminders are in
 /// parentheses (K5).
 pub(crate) fn print_signs(staff: &Staff, voices: &mut [Vec<Placed>]) {
@@ -103,7 +113,8 @@ pub(crate) fn print_signs(staff: &Staff, voices: &mut [Vec<Placed>]) {
             let Some(pitch) = voices[v][i].pitch() else {
                 continue;
             };
-            let line = (pitch.letter, pitch.octave);
+            let octave = voices[v][i].octave;
+            let line = printed(pitch, octave);
             let plain = from_key(pitch.letter);
             // The tie carries the sign: this piece prints none and changes nothing about the signs in
             // force (A4).
@@ -116,7 +127,7 @@ pub(crate) fn print_signs(staff: &Staff, voices: &mut [Vec<Placed>]) {
             // A note of the other voice on the same line, altered differently, that sounds here too, or a
             // grace note beside this one.
             let differs = |p: &&Placed| {
-                let same_line = |q: Pitch| (q.letter, q.octave) == line && q.alter != pitch.alter;
+                let same_line = |q: Pitch| printed(q, p.octave) == line && q.alter != pitch.alter;
                 is_note != matches!(p.what, Slot::Grace { .. }) && p.pitch().is_some_and(same_line)
             };
             let mut others = voices.iter().enumerate().filter(|(o, _)| *o != v);
@@ -132,7 +143,7 @@ pub(crate) fn print_signs(staff: &Staff, voices: &mut [Vec<Placed>]) {
             // C2: an earlier note of this letter, in another octave, was altered.
             let other_octave_altered = in_force
                 .iter()
-                .any(|(&(l, o), &a)| l == pitch.letter && o != pitch.octave && a != Some(plain));
+                .any(|(&(l, o), &a)| l == pitch.letter && o != line.1 && a != Some(plain));
             let before = in_force.get(&line).copied();
             let struck_together = clash == Some(true);
             in_force.insert(line, (!struck_together).then_some(pitch.alter));
@@ -145,9 +156,7 @@ pub(crate) fn print_signs(staff: &Staff, voices: &mut [Vec<Placed>]) {
                 let unsaid = |neighbour: Option<Pitch>, up: bool| {
                     let there = neighbour?;
                     let from_key = Some(from_key(there.letter));
-                    let read = *in_force
-                        .get(&(there.letter, there.octave))
-                        .unwrap_or(&from_key);
+                    let read = *in_force.get(&printed(there, octave)).unwrap_or(&from_key);
                     let key = |alter: i8| Pitch { alter, ..there }.midi();
                     // Always a semitone away at least (contract 0.8, D5).
                     let read = read.map(|alter| match up {

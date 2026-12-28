@@ -1,0 +1,10 @@
+tempo 60
+part pno piano
+block 1..2 {
+  pno.rh: C6/4 8va { D7/8 F# E7/4 r } | triplet { 8va { C7/8 B6 A } } 8va { acciaccatura { D7 } C7/4 [C7 E7]/4~ } 8va { [C7 E7] }
+  pno.lh: R | 8vb { r/4 D2 C/2 }
+}
+block 3 {
+  pno.rh: 8va { D7/2 } F#6/4 F=
+  pno.lh: C3/1
+}

@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0226",
+    "severity": "error",
+    "line": 1,
+    "column": 13,
+    "message": "`8va` goes around the chord",
+    "help": "such as `8va { [C4 E4]/1 }`"
+  }
+]

@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0227",
+    "severity": "error",
+    "line": 1,
+    "column": 13,
+    "message": "a clef goes before the chord",
+    "help": "such as `clef treble [C4 E4]/1`"
+  }
+]

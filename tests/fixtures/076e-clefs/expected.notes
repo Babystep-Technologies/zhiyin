@@ -1,0 +1,17 @@
+# staff   bar  start  length  pitch
+pno.rh    1    0      1      A3
+pno.rh    2    1      1/64   A4
+pno.rh    2    65/64  63/64  G4
+pno.lh    1    0      1/2    C4
+pno.lh    1    1/4    1/4    C5
+pno.lh    1    1/2    1/4    D3
+pno.lh    1    1/2    1/2    C3
+pno.lh    1    3/4    1/4    E3
+pno.lh    2    1      1/16   C3
+pno.lh    2    17/16  1/16   E3
+pno.lh    2    9/8    1/16   G3
+pno.lh    2    19/16  1/16   C5
+pno.lh    2    5/4    1/16   E5
+pno.lh    2    3/2    1/2    C3
+vc        1    0      1      A4
+vc        2    1      1      B4

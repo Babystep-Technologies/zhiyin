@@ -1,0 +1,25 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: zy_midi_dump(ir)
+---
+ticks-per-quarter 960
+tempo-us-per-quarter 1000000
+track pno channel 1 program 1
+note pno key 84 start 0 length 960
+note pno key 98 start 960 length 480
+note pno key 102 start 1440 length 480
+note pno key 100 start 1920 length 960
+note pno key 96 start 3840 length 320
+note pno key 95 start 4160 length 320
+note pno key 93 start 4480 length 320
+note pno key 98 start 4800 length 60
+note pno key 96 start 4860 length 900
+note pno key 96 start 5760 length 1920
+note pno key 100 start 5760 length 1920
+note pno key 98 start 7680 length 1920
+note pno key 90 start 9600 length 960
+note pno key 89 start 10560 length 960
+note pno key 38 start 4800 length 960
+note pno key 36 start 5760 length 1920
+note pno key 48 start 7680 length 3840
+end 11520

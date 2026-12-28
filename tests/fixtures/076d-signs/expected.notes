@@ -1,0 +1,9 @@
+# staff   bar  start  length  pitch  sign
+melody    1    0      1/8    C#6    sharp
+melody    1    1/8    1/8    C7     natural
+melody    1    1/4    1/4    C#6    sharp
+melody    1    1/2    1/8    D7     -
+melody    1    5/8    3/8    B6     -
+melody    2    1      1/4    C7     natural
+melody    2    5/4    1/4    D7     -
+melody    2    7/4    1/4    C6     -

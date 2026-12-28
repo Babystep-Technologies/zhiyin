@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0227",
+    "severity": "error",
+    "line": 1,
+    "column": 19,
+    "message": "there is a clef here already",
+    "help": "keep one of the two"
+  }
+]

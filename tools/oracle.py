@@ -19,6 +19,8 @@ None of these checks use zhiyin's own code to read the outputs:
                 signs a reader of the staff needs is worked out here; expected.stems lists the stems;
                 expected.small lists what the score prints small, which keeps its full length;
                 every part ends with a final barline and has no other;
+                expected.clefs lists the clefs of a staff that changes its clef, and expected.octaves the
+                lines of an `8va`, whose notes the signs are read at, and drawn, an octave away;
                 a guitar, and nothing else, has a treble clef with an 8 below
   6. diagnostics diagnostics.json must equal expected.diagnostics (error fixtures)
   7. render     Verovio renders the MusicXML to SVG without errors
@@ -178,6 +180,104 @@ def page(xml: Path) -> ET.Element:
                         attributes[at].set("number", number[n, v])
     PAGES[xml] = root
     return root
+
+
+def octave_shifts(xml: Path) -> dict[ET.Element, int]:
+    """How many octaves lower than it sounds each note of `page(xml)` is printed, where that is not 0
+    (contract 0.12, D8): it stands under an `8va`. A reader of the file takes the lines in the order of the file,
+    as Verovio does, and a player in the order of time; both must agree."""
+    out: dict[ET.Element, int] = {}
+    for part in page(xml).iter("part"):
+        now: dict[str, int] = {}
+        spans: dict[str, list[list]] = {}
+        notes, start = [], 0
+        for measure in part.findall("measure"):
+            pos = longest = start
+            for el in measure:
+                if el.tag == "backup":
+                    pos -= int(el.findtext("duration"))
+                elif el.tag == "forward":
+                    pos += int(el.findtext("duration"))
+                elif el.tag == "direction":
+                    for shift in el.findall("direction-type/octave-shift"):
+                        staff, kind = staff_of(line_of(part, el)), {"down": 1, "up": -1, "stop": 0}[shift.get("type")]
+                        assert shift.get("size") == "8", "a line for more than one octave"
+                        assert (kind == 0) == bool(now.get(staff)), f"a line on {staff} starts inside another or ends where none is"
+                        now[staff] = kind
+                        if kind:
+                            spans.setdefault(staff, []).append([pos, None, kind])
+                        else:
+                            spans[staff][-1][1] = pos
+                elif el.tag == "note":
+                    if el.find("chord") is None:
+                        onset = pos
+                        pos += int(el.findtext("duration") or 0)
+                    if el.find("rest") is None:
+                        staff = staff_of(line_of(part, el))
+                        notes.append((el, staff, onset, now.get(staff, 0)))
+                longest = max(longest, pos)
+            start = longest
+        assert not any(now.values()), "a line never ends"
+        for el, staff, onset, by_file in notes:
+            by_time = next((kind for begin, end, kind in spans.get(staff, []) if begin <= onset < end), 0)
+            assert by_time == by_file, f"a note of {staff} is under a line for a player but not for a program, or the reverse"
+            if by_file:
+                out[el] = by_file
+    return out
+
+
+def check_octaves(fixture: Path, out: Path) -> dict:
+    """The lines of `8va` and `8vb` (contract 0.12, D8). expected.octaves, needed when there is one, has `staff bar
+    start bar end 8va|8vb place`: where the first note under it starts and the last one ends."""
+    layer, xml, path = "5-octaves", out / "score.musicxml", fixture / "expected.octaves"
+    if not xml.exists():
+        return result(layer, not path.exists(), "expected.octaves exists but there is no score" if path.exists() else "")
+    try:
+        octave_shifts(xml)
+    except AssertionError as e:
+        return result(layer, False, f"{e}")
+    lines = []
+    for part in page(xml).iter("part"):
+        divisions, start, open_ones = int(part.findtext("measure/attributes/divisions")), 0, {}
+        for measure in part.findall("measure"):
+            pos = longest = start
+            for el in measure:
+                if el.tag == "backup":
+                    pos -= int(el.findtext("duration"))
+                elif el.tag == "forward" or el.tag == "note" and el.find("chord") is None:
+                    pos += int(el.findtext("duration") or 0)
+                for shift in el.findall("direction-type/octave-shift"):
+                    staff, here = staff_of(line_of(part, el)), f"{measure.get('number')} {Fraction(pos, 4 * divisions)}"
+                    if shift.get("type") != "stop":
+                        open_ones[staff] = (here, {"down": "8va", "up": "8vb"}[shift.get("type")], el.get("placement"))
+                    else:
+                        begin, name, place = open_ones.pop(staff)
+                        lines.append(f"{staff} {begin} {here} {name} {place}")
+                longest = max(longest, pos)
+            start = longest
+    if not path.exists():
+        return result(layer, not lines, "the score has lines for an octave but expected.octaves is missing" if lines else "")
+    expected = [" ".join(l.split()) for l in path.read_text().splitlines() if l.strip() and not l.startswith("#")]
+    ok = sorted(expected) == sorted(lines)
+    return result(layer, ok, "" if ok else f"expected.octaves has {'; '.join(expected)}\nthe score has {'; '.join(lines) or 'nothing'}")
+
+
+def drawn_octaves(xml: Path, mei: str) -> str:
+    """What is wrong with the octaves Verovio draws notes in, from its own file: under an `8va` each
+    note is drawn in another one than it sounds in, and nowhere else."""
+    ns = "{http://www.music-encoding.org/ns/mei}"
+    drawn, wanted = Counter(), Counter()
+    for n, measure in enumerate(ET.fromstring(mei).iter(f"{ns}measure")):
+        for note in measure.iter(f"{ns}note"):
+            drawn[n, note.get("pname").upper(), int(note.get("oct")), int(note.get("oct.ges") or note.get("oct"))] += 1
+    shifts = octave_shifts(xml)
+    for part in page(xml).iter("part"):
+        for n, measure in enumerate(part.findall("measure")):
+            for note in measure.findall("note"):
+                if note.find("pitch") is not None:
+                    octave = int(note.findtext("pitch/octave"))
+                    wanted[n, note.findtext("pitch/step"), octave - shifts.get(note, 0), octave] += 1
+    return "" if drawn == wanted else f"Verovio draws {dict(drawn - wanted)}, the page has {dict(wanted - drawn)}"
 
 
 def page_file(xml: Path) -> Path:
@@ -445,7 +545,7 @@ def printed_ornaments(xml: Path) -> dict[str, list[dict | None]]:
     order = "CDEFGAB"
     for part in page(xml).iter("part"):
         fifths, found = 0, {}
-        names = staff_names_of(part)
+        names, shifts = staff_names_of(part), octave_shifts(xml)
         keys = {int(m.get("number")): m.findtext("attributes/key/fifths") for m in part.findall("measure")}
         for number, bar in printed_events(part):
             fifths = int(keys[number] or fifths)
@@ -458,7 +558,8 @@ def printed_ornaments(xml: Path) -> dict[str, list[dict | None]]:
                 for el in e["notes"]:
                     step, octave = el.findtext("pitch/step"), int(el.findtext("pitch/octave"))
                     alter = int(el.findtext("pitch/alter") or 0)
-                    place = (staff_of(name), step, octave)
+                    shift = shifts.get(el, 0)
+                    place = (staff_of(name), step, octave - shift)
                     if el.find("accidental") is not None:
                         # Two voices with two signs at one moment leave the line open.
                         clash = main_note and last_signs.get(place, (None, alter))[0] == at and last_signs[place][1] != alter
@@ -472,7 +573,7 @@ def printed_ornaments(xml: Path) -> dict[str, list[dict | None]]:
                         there = 7 * octave + order.index(step) + direction
                         letter, its_octave = order[there % 7], there // 7
                         plain = (letter in sharps) - (letter in flats)
-                        read = in_force.get((staff_of(name), letter, its_octave), plain)
+                        read = in_force.get((staff_of(name), letter, its_octave - shift), plain)
                         said = small.get("above" if direction > 0 else "below", read)
                         if said is None:
                             return -1  # the page does not say
@@ -1630,22 +1731,54 @@ def check_names(fixture: Path, out: Path) -> dict:
     return result("5-names", not problems, "\n".join(problems[:6]))
 
 
-def check_clefs(out: Path) -> dict:
+def check_clefs(fixture: Path, out: Path) -> dict:
     """The guitar's clef, and only the guitar's, is a treble clef with an 8 below (contract 0.10, D2).
-    music21 reads the pitch that sounds with or without the 8, so check_reader cannot see it missing."""
-    xml = out / "score.musicxml"
+    music21 reads the pitch that sounds with or without the 8, so check_reader cannot see it missing. Every other
+    staff has treble and bass clefs, and none that is there already (contract 0.12, D9). expected.clefs, needed
+    when a staff has another clef than its instrument's, or a second one, has `staff bar start clef` for all of them."""
+    xml, path = out / "score.musicxml", fixture / "expected.clefs"
     if not xml.exists():
-        return result("5-clef", True)
+        return result("5-clef", not path.exists(), "expected.clefs exists but there is no score" if path.exists() else "")
     root = ET.parse(xml).getroot()
     programs = {p.get("id"): p.findtext("midi-instrument/midi-program") for p in root.iter("score-part")}
-    problems = []
+    problems, lines, unusual = [], [], False
     for part in root.iter("part"):
-        guitar = programs[part.get("id")] == "25"
+        program, staves = programs[part.get("id")], int(part.findtext(".//staves") or 1)
+        guitar = program == "25"
         clefs = [(c.findtext("sign"), c.findtext("line"), c.findtext("clef-octave-change")) for c in part.iter("clef")]
         if guitar and clefs != [("G", "2", "-1")]:
             problems.append(f"{part.get('id')}: a guitar has one clef, a G clef on line 2 with an 8 below, got {clefs}")
-        if not guitar and any(octave is not None for _, _, octave in clefs):
+        if guitar:
+            continue
+        if any(octave is not None for _, _, octave in clefs):
             problems.append(f"{part.get('id')}: only the guitar's clef has an 8, got {clefs}")
+        divisions, start = int(part.findtext("measure/attributes/divisions")), 0
+        found: dict[int, list[str]] = {n: [] for n in range(1, staves + 1)}
+        for measure in part.findall("measure"):
+            pos = longest = start
+            for el in measure:
+                if el.tag == "backup":
+                    pos -= int(el.findtext("duration"))
+                elif el.tag == "forward" or el.tag == "note" and el.find("chord") is None:
+                    pos += int(el.findtext("duration") or 0)
+                for clef in el.findall("clef"):
+                    n = int(clef.get("number") or 1)
+                    staff = part.get("id") if staves == 1 else f"{part.get('id')}.{'rh' if n == 1 else 'lh'}"
+                    name = {("G", "2"): "treble", ("F", "4"): "bass"}.get((clef.findtext("sign"), clef.findtext("line")), "unknown")
+                    if found[n] and found[n][-1] == name:
+                        problems.append(f"{staff} bar {measure.get('number')}: a second {name} clef changes nothing")
+                    found[n].append(name)
+                    lines.append(f"{staff} {measure.get('number')} {Fraction(pos, 4 * divisions)} {name}")
+                longest = max(longest, pos)
+            start = longest
+        for n, names in found.items():
+            unusual |= names != ["bass" if n == 2 or program == "43" else "treble"]
+    if path.exists():
+        expected = [" ".join(l.split()) for l in path.read_text().splitlines() if l.strip() and not l.startswith("#")]
+        if sorted(expected) != sorted(lines):
+            problems.append(f"expected.clefs has {'; '.join(expected)}\nthe score has {'; '.join(lines)}")
+    elif unusual:
+        problems.append("a staff changes its clef but expected.clefs is missing")
     return result("5-clef", not problems, "\n".join(problems))
 
 
@@ -2082,13 +2215,13 @@ def check_stems(fixture: Path, out: Path) -> dict:
 
 def check_signs(out: Path) -> dict:
     """The page says every pitch: a reader goes through a staff from left to right, whichever voice a note
-    is in, and takes it as the last sign on its line or space in this bar says, or else the key. Two notes
+    is in, or an `8va` over it, and takes it as the last sign on its line or space in this bar says, or else the key. Two notes
     of one name that sound together and differ need a sign each, and so does the next one after them. A
     tied-on note is known already."""
     xml = out / "score.musicxml"
     if not xml.exists():
         return result("5-signs", True, "skipped: no score")
-    problems = []
+    problems, shifts = [], octave_shifts(xml)
     for part in page(xml).iter("part"):
         fifths = {}
         for measure in part.findall("measure"):
@@ -2102,7 +2235,7 @@ def check_signs(out: Path) -> dict:
                 for name, events in bar.items():
                     for k, e in enumerate(events if staff_of(name) == staff else []):
                         for el in e["notes"] if not e["rest"] else []:
-                            place = (el.findtext("pitch/step"), int(el.findtext("pitch/octave")))
+                            place = (el.findtext("pitch/step"), int(el.findtext("pitch/octave")) - shifts.get(el, 0))
                             tied = "stop" in {t.get("type") for t in el.findall("tie")}
                             notes.append({"order": (e["from"], not e["grace"], k if e["grace"] else 0), "to": e["to"], "line": name, "grace": e["grace"], "place": place, "alter": int(el.findtext("pitch/alter") or 0), "sign": SIGNS.get(el.findtext("accidental")), "tied": tied})
                 read: dict[tuple, int | None] = {}
@@ -2282,6 +2415,8 @@ def check_render(out: Path) -> dict:
     (out / "score.svg").write_text(svg)
     log = tk.getLog().strip()
     errors = [l for l in log.splitlines() if "error" in l.lower()]
+    if "octave-shift" in xml.read_text():
+        errors += [e for e in [drawn_octaves(xml, tk.getMEI())] if e]
     return result("7-render", not errors, "\n".join(errors[:10]) or f"{pages} page(s); score.svg written")
 
 
@@ -2293,7 +2428,8 @@ def main() -> int:
     results.append(check_schema(xml) if xml.exists() else result("4-schema", True, "skipped: no score"))
     results.append(check_reader(fixture, out))
     results.append(check_names(fixture, out))
-    results.append(check_clefs(out))
+    results.append(check_clefs(fixture, out))
+    results.append(check_octaves(fixture, out))
     results.append(check_marks(fixture, out))
     results.append(check_loudness(fixture, out))
     results.append(check_performance(fixture, out))

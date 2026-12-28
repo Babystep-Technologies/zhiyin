@@ -7,7 +7,7 @@ Layers (see zhiyin-studio/loops/LOOP-DESIGN.md, section 6):
   4 schema          MusicXML validates against the official XSD
   5 reader          music21 and mido read the outputs; they must equal expected.notes, and
                     expected.rests, .names, .marks, .loudness, .directions, .tempo, .beams,
-                    .tuplets and .small where those exist
+                    .tuplets, .small, .octaves and .clefs where those exist
   6 diagnostics     diagnostics.json equals expected.diagnostics
   7 render          Verovio renders every score (skipped with --no-render)
   8 playground      browser tests P1-P72 in headless Chromium via Playwright
@@ -199,8 +199,8 @@ NOTE_FLOOR = 0.003  # a note is heard: loudness (RMS) from 50 ms to 150 ms after
 REST_CEILING = 0.002  # a rest is quiet: loudness from 300 ms to 400 ms after it starts
 
 
-def read_wav(data: bytes) -> tuple[int, int, int, list[float]]:
-    """(sample rate, channels, bits, left channel as floats) of a 16-bit PCM WAV file."""
+def read_wav(data: bytes) -> tuple[int, int, int, list[list[float]]]:
+    """(sample rate, channels, bits, each channel as floats) of a 16-bit PCM WAV file."""
     import array
     import io
     import wave
@@ -210,13 +210,15 @@ def read_wav(data: bytes) -> tuple[int, int, int, list[float]]:
         raw = w.readframes(frames)
     samples = array.array("h")
     samples.frombytes(raw)
-    return rate, channels, bits, [x / 32768 for x in samples[0::channels]]
+    return rate, channels, bits, [[x / 32768 for x in samples[c::channels]] for c in range(channels)]
 
 
-def rms(left: list[float], start: float, end: float) -> float:
-    a, b = int(start * SOUND_RATE), min(len(left), int(end * SOUND_RATE))
-    window = left[a:b]
-    return (sum(x * x for x in window) / len(window)) ** 0.5 if window else 0.0
+def rms(sides: list[list[float]], start: float, end: float) -> float:
+    """How loud it is between two times, in the louder channel: a piano's high notes are on the right
+    (0.12, Q16)."""
+    a, b = int(start * SOUND_RATE), int(end * SOUND_RATE)
+    windows = [side[a:b] for side in sides]
+    return max(((sum(x * x for x in w) / len(w)) ** 0.5 for w in windows if w), default=0.0)
 
 
 def check_sound_wav(d: Path, out: Path, wav: bytes) -> dict:
@@ -226,7 +228,7 @@ def check_sound_wav(d: Path, out: Path, wav: bytes) -> dict:
 
     layer = "5b-sound"
     try:
-        left = read_wav(wav)[3]
+        sides = read_wav(wav)[3]
         tempos = oracle.performed_tempos(out / "score.musicxml", oracle.has_final_rit(d))
         pedals = oracle.pedals_of(out / "score.musicxml")
     except Exception as e:  # noqa: BLE001
@@ -257,7 +259,7 @@ def check_sound_wav(d: Path, out: Path, wav: bytes) -> dict:
         end = t + min(0.15, length)
         if end - (t + 0.05) < 0.02:
             continue  # too short to measure
-        loud = rms(left, t + 0.05, end)
+        loud = rms(sides, t + 0.05, end)
         if loud < floor:
             problems.append(f"{n['staff']} bar {n['bar']}: the note at {t:.2f} s is not heard (loudness {loud:.4f}, needs {floor:.4f})")
     # Where each note stops sounding: the pedal holds it after its key comes up (contract 0.12, D5).
@@ -268,7 +270,7 @@ def check_sound_wav(d: Path, out: Path, wav: bytes) -> dict:
         if length < 0.4:
             continue
         sounding = [(n, end) for n, end in zip(notes, ends) if seconds(n["start"]) < t + length and t < seconds(end)]
-        loud = rms(left, t + 0.3, t + 0.4)
+        loud = rms(sides, t + 0.3, t + 0.4)
         if sounding:
             # Something else sounds in this rest. What only the pedal holds, and has not held for long, is heard.
             held = all(n["start"] + n["length"] <= r["start"] and t - seconds(n["start"]) < 2 and t + 0.4 < seconds(end) for n, end in sounding)
@@ -301,7 +303,8 @@ def check_zy_play(d: Path, inp: Path) -> dict:
         return {"layer": layer, "ok": not wav.exists(), "detail": "" if not wav.exists() else "a WAV file was written"}
     if not wav.exists():
         return {"layer": layer, "ok": False, "detail": "no WAV file was written"}
-    rate, channels, bits, left = read_wav(wav.read_bytes())
+    rate, channels, bits, sides = read_wav(wav.read_bytes())
+    left = sides[0]
     problems = []
     if f"{rate} {channels} {bits}" != spec["wav"].replace("wav ", ""):
         problems.append(f"the WAV is {rate} Hz, {channels} channels, {bits} bits; expected {spec['wav']}")

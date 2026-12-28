@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0332",
+    "severity": "error",
+    "line": 1,
+    "column": 11,
+    "message": "`8va` is for a staff with one voice",
+    "help": "write this block with one line, `melody:`, or leave it out"
+  }
+]

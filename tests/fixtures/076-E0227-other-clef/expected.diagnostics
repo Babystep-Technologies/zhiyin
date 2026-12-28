@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0227",
+    "severity": "error",
+    "line": 1,
+    "column": 9,
+    "message": "`tenor` is not a clef of zhiyin",
+    "help": "write `clef treble` or `clef bass`"
+  }
+]

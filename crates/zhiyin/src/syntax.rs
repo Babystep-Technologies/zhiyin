@@ -8,8 +8,8 @@
 use crate::Diagnostic;
 use std::collections::HashSet;
 use zy_ir::{
-    Duration, Finger, HairpinKind, Key, Letter, Level, Mark, Metronome, Mode, OrnamentStyle, Place,
-    Sign, Span, Time, TimeSig, TupletRatio,
+    Clef, Duration, Finger, HairpinKind, Key, Letter, Level, Mark, Metronome, Mode, Octave,
+    OrnamentStyle, Place, Sign, Span, Time, TimeSig, TupletRatio,
 };
 
 /// An ornament as written, `!prall`: which one, and where its `!` is.
@@ -376,6 +376,24 @@ impl PedalSyntax {
     }
 }
 
+/// `8va { … }`: the bar and item it starts before, and those it ends before, as for `small`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct OctaveSyntax {
+    pub place: [(usize, usize); 2],
+    pub sounds: Octave,
+    /// The word.
+    pub span: Span,
+}
+
+/// `clef treble` or `clef bass`, before the item where it starts (contract 0.12, D9).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ClefSyntax {
+    pub clef: Clef,
+    pub bar: usize,
+    pub item: usize,
+    pub span: Span,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Hand {
     Right,
@@ -415,6 +433,10 @@ pub struct StaffLine {
     pub pedals: Vec<PedalSyntax>,
     /// Every `small { }`: the bar and item it starts before, and those it ends before.
     pub small: Vec<[(usize, usize); 2]>,
+    /// Every `8va { }` and `8vb { }`, in order.
+    pub octaves: Vec<OctaveSyntax>,
+    /// Every clef, in order.
+    pub clefs: Vec<ClefSyntax>,
 }
 
 /// `block [range] { staff lines }`.
@@ -1561,6 +1583,14 @@ fn parse_chord(
                 let help = format!("such as `{word} [C3 E3]/1`");
                 diags.push(err(source, "E0224", *sp, &message, Some(&help)));
             }
+            // E0227: `[C4 clef treble E4]/1`.
+            Tok::Name(word) if word == "clef" => {
+                let read = read_clef(source, toks, &mut j);
+                let shown = read.map_or("clef treble", |(_, at)| text_of(source, at));
+                let help = format!("such as `{shown} [C4 E4]/1`");
+                let message = "a clef goes before the chord";
+                diags.push(err(source, "E0227", *sp, message, Some(&help)));
+            }
             // E0219: `[C4 a-tempo E4]/1`.
             Tok::Name(word) if word == "a-tempo" => {
                 let message = "`a-tempo` goes before the chord";
@@ -1946,6 +1976,8 @@ fn staff_line(
         tuplets: Vec::new(),
         pedals: Vec::new(),
         small: Vec::new(),
+        octaves: Vec::new(),
+        clefs: Vec::new(),
     };
     // Where each token would go, with the number of errors before it was read: a place whose
     // token gave an error holds a note that could not be read (see `grace_places`), unless the
@@ -1985,6 +2017,7 @@ fn staff_line(
                             Braced::Tuplet(_, word) => format!("a {word}"),
                             Braced::Run(_) => "a run".into(),
                             Braced::Small => "`small`".into(),
+                            Braced::Octave(way) => format!("`{}`", way.word()),
                             _ => "a hairpin".into(),
                         } + " cannot end between grace notes and their note";
                         let help = "write the `}` after the note";
@@ -2011,6 +2044,23 @@ fn staff_line(
                         span,
                     }),
                     Braced::Small => line.small.push([from, to]),
+                    Braced::Octave(way) => {
+                        let items = line.bars[from.0..].iter().enumerate();
+                        let mut inside = items.flat_map(|(n, bar)| {
+                            let skipped = if n == 0 { from.1 } else { 0 };
+                            bar.iter().skip(skipped)
+                        });
+                        if inside.all(|i| matches!(i, BarItem::Rest(_) | BarItem::BarRest(..))) {
+                            let message = format!("`{} {{ }}` has no notes in it", way.word());
+                            diags.push(err(source, b.code, span, &message, None));
+                        } else {
+                            line.octaves.push(OctaveSyntax {
+                                place: [from, to],
+                                sounds: way,
+                                span,
+                            });
+                        }
+                    }
                     Braced::Run(length) => {
                         let written = text_of(source, span);
                         match read_run(source, &line, (from, to), length, written, span) {
@@ -2476,10 +2526,12 @@ fn staff_line(
                     });
                 }
             }
-            // `small { … }`, read like a hairpin.
+            // `small { … }` or `8va { … }`, read like a hairpin.
             Tok::Name(_) | Tok::Other(_)
-                if is_small_word(text) && (!known.contains(text) || opens_brace(toks, *i)) =>
+                if size_word(text).is_some()
+                    && (!known.contains(text) || opens_brace(toks, *i)) =>
             {
+                let (what, shown) = size_word(text).expect("just looked");
                 let hand = matches!(toks.get(*i + 1), Some((Tok::Colon, _)));
                 let whole = match hand_after(source, toks, i, *span) {
                     Ok((_, at)) => at,
@@ -2490,41 +2542,58 @@ fn staff_line(
                 };
                 let braced = matches!(toks.get(*i + 1), Some((Tok::LBrace, _)));
                 let after_grace = matches!(line.bars[bar].last(), Some(BarItem::Grace(_)));
-                let inside = open.iter().any(|b| b.what == Braced::Small);
-                let such_as = "such as `small { C5/8 D E F }`";
+                let same = |b: &OpenBraces| match (b.what, what) {
+                    (Braced::Octave(_), Braced::Octave(_)) => true,
+                    (outer, inner) => outer == inner,
+                };
+                let outer = open.iter().find(|b| same(b)).map(|b| b.what);
+                let such_as = match what {
+                    Braced::Octave(_) => format!("such as `{shown} {{ C6/8 D E F }}`"),
+                    _ => format!("such as `{shown} {{ C5/8 D E F }}`"),
+                };
                 let wrong = if hand {
-                    let message = "`small` is for the notes of its own line, so it takes no hand";
-                    Some((message.into(), such_as))
-                } else if text != "small" {
-                    Some((format!("`{text}` is written `small`"), such_as))
+                    let message =
+                        format!("`{shown}` is for the notes of its own line, so it takes no hand");
+                    Some((message, such_as))
+                } else if matches!(text.get(..2), Some("15" | "22")) {
+                    let message =
+                        format!("`{text}` is not in zhiyin: the lines are for one octave");
+                    Some((message, "write `8va` or `8vb`".into()))
+                } else if text != shown {
+                    Some((format!("`{text}` is written `{shown}`"), such_as))
                 } else if !braced {
-                    let message = "`small` needs braces around its notes";
-                    Some((message.into(), such_as))
-                } else if inside {
-                    let message = "`small` cannot start inside `small { }`";
-                    Some((message.into(), "the notes there are small already"))
+                    let message = format!("`{shown}` needs braces around its notes");
+                    Some((message, such_as))
+                } else if let Some(outer) = outer {
+                    let (outer, help) = match outer {
+                        Braced::Octave(way) => (way.word(), "close the first one before it"),
+                        _ => ("small", "the notes there are small already"),
+                    };
+                    let message = format!("`{shown}` cannot start inside `{outer} {{ }}`");
+                    Some((message, help.into()))
                 } else if after_grace {
-                    let help = "such as `small { acciaccatura { D5 } C5/4 }`";
-                    Some(("`small` goes before the grace notes".into(), help))
+                    let help = format!("such as `{shown} {{ acciaccatura {{ D5 }} C5/4 }}`");
+                    Some((format!("`{shown}` goes before the grace notes"), help))
                 } else {
                     None
                 };
+                let code = what.code();
                 if let Some((message, help)) = wrong {
-                    diags.push(err(source, "E0225", whole, &message, Some(help)));
+                    diags.push(err(source, code, whole, &message, Some(&help)));
                 }
                 if braced {
                     *i += 1;
                     open.push(OpenBraces {
-                        what: match inside {
+                        what: match outer {
                             _ if closing_brace(toks, *i).is_none() => Braced::Unclosed,
-                            true => Braced::Wrong,
-                            false => Braced::Small,
+                            Some(_) => Braced::Wrong,
+                            None => what,
                         },
                         from: (bar, line.bars[bar].len()),
                         span: whole,
                         brace: toks[*i].1,
                         errors: diags.len(),
-                        code: "E0225",
+                        code,
                     });
                 } else {
                     unopened += 1;
@@ -2727,6 +2796,36 @@ fn staff_line(
                         bar,
                         item: line.bars[bar].len(),
                         span: *span,
+                    }),
+                }
+            }
+            // `clef treble`. `clef` may still name a chord, when neither clef follows.
+            Tok::Name(_) | Tok::Other(_)
+                if text.eq_ignore_ascii_case("clef")
+                    && (!known.contains(text)
+                        || toks.get(*i + 1).is_some_and(|(_, at)| {
+                            let next = text_of(source, *at);
+                            ["treble", "bass"]
+                                .iter()
+                                .any(|c| next.eq_ignore_ascii_case(c))
+                        })) =>
+            {
+                let start = *i;
+                match read_clef(source, toks, i) {
+                    Err(d) => diags.push(d),
+                    Ok((_, at)) if matches!(toks.get(*i + 1), Some((Tok::LBrace, _))) => {
+                        let message = "a clef takes no braces: it holds until the next one";
+                        let help = format!("such as `{} C4/1`", text_of(source, at));
+                        diags.push(err(source, "E0227", toks[start].1, message, Some(&help)));
+                        *i = line_end(toks, *i);
+                        skipped = true;
+                        break;
+                    }
+                    Ok((clef, span)) => line.clefs.push(ClefSyntax {
+                        clef,
+                        bar,
+                        item: line.bars[bar].len(),
+                        span,
                     }),
                 }
             }
@@ -2981,6 +3080,7 @@ fn staff_line(
         (p.bar, p.item) = (last_bar, line.bars[last_bar].len());
     }
     pedal_places(source, &line, &unread, diags);
+    clef_places(source, &line, &unread, diags);
     if !skipped {
         slur_places(source, &line, &unread, diags);
     }
@@ -3296,6 +3396,8 @@ enum Braced {
     Run(Time),
     /// `small`: printed at the size of grace notes.
     Small,
+    /// `8va` or `8vb`: printed an octave away.
+    Octave(Octave),
     /// One inside another of its kind, which already has its error.
     Wrong,
     /// One whose `}` is missing: nothing after it counts as inside, so that this is the one error.
@@ -3303,6 +3405,14 @@ enum Braced {
 }
 
 impl Braced {
+    /// The code of the mistakes of `small` and the lines for an octave.
+    fn code(self) -> &'static str {
+        match self {
+            Braced::Octave(_) => "E0226",
+            _ => "E0225",
+        }
+    }
+
     /// The word of a tuplet or a run, whose notes share their time.
     fn sharing(self) -> Option<&'static str> {
         match self {
@@ -3585,20 +3695,116 @@ fn hairpin_word(word: &str) -> Option<(HairpinKind, bool)> {
     Some((kind, word == kind_word(kind)))
 }
 
-/// The word that takes braces that `word` means, `cresc`, `dim`, `rit`, `accel` or `small`, and the code
-/// of its mistakes.
+/// The word that takes braces that `word` means, `cresc`, `dim`, `rit`, `accel`, `small` or `8va`, and the
+/// code of its mistakes.
 fn braced_word(word: &str) -> Option<(&'static str, &'static str)> {
     let hairpin = hairpin_word(word).map(|(kind, _)| kind_word(kind));
     let bend = || bend_word(word).map(|(kind, _)| kind.word());
-    let small = || is_small_word(word).then_some(("small", "E0225"));
+    let small = || size_word(word).map(|(what, shown)| (shown, what.code()));
     let shown = hairpin.or_else(bend).map(|shown| (shown, "E0220"));
     shown.or_else(small)
 }
 
-/// True for `small`, for it written almost right, and for `cue`, another name of that size.
-fn is_small_word(word: &str) -> bool {
+/// What `word` means, right or almost right, when it is `small`, `8va` or `8vb`, and how that is spelled. `cue`
+/// is another name of the size, and `15ma` a line for two octaves, which zhiyin does not have.
+fn size_word(word: &str) -> Option<(Braced, &'static str)> {
     let lower = word.to_lowercase();
-    lower == "cue" || crate::resolve::edit_distance(&lower, "small") <= 1
+    let way = match lower.trim_end_matches('.') {
+        "8va" | "8ve" | "ottava" | "15ma" | "15va" | "22ma" => Octave::Up,
+        "8vb" | "8ba" | "15mb" | "15vb" | "22mb" => Octave::Down,
+        "cue" => return Some((Braced::Small, "small")),
+        lower if crate::resolve::edit_distance(lower, "small") <= 1 => {
+            return Some((Braced::Small, "small"));
+        }
+        _ => return None,
+    };
+    Some((Braced::Octave(way), way.word()))
+}
+
+/// Reads the clef at `toks[*i]`, the word `clef` or almost that, leaving `*i` on its last token. An error covers
+/// what belongs to it.
+fn read_clef(
+    source: &str,
+    toks: &[(Tok, Span)],
+    i: &mut usize,
+) -> Result<(Clef, Span), Diagnostic> {
+    let (word, start) = (text_of(source, toks[*i].1), toks[*i].1);
+    let hand = matches!(toks.get(*i + 1), Some((Tok::Colon, _)));
+    if hand {
+        let _ = hand_after(source, toks, i, start);
+    }
+    let to = |i: usize| Span {
+        start: start.start,
+        end: toks[i].1.end,
+    };
+    // The word after it, if that is not music.
+    let next = toks.get(*i + 1).and_then(|(tok, at)| {
+        let text = text_of(source, *at);
+        let named = ["treble", "bass"].map(|clef| text.eq_ignore_ascii_case(clef));
+        let music = ["r", "q", "ped", "a-tempo", "tempo"].contains(&text)
+            || is_dynamic(text)
+            || lowercase_note(source, text, *at).is_some();
+        let other = matches!(tok, Tok::Name(_)) && !music;
+        (named.contains(&true) || other).then_some((text, named))
+    });
+    let clef = next.and_then(|(_, named)| match named {
+        [true, _] => Some((Clef::Treble, "clef treble")),
+        [_, true] => Some((Clef::Bass, "clef bass")),
+        _ => None,
+    });
+    let which = "write `clef treble` or `clef bass`".to_string();
+    *i += usize::from(next.is_some());
+    let written = next.map_or(word.to_string(), |(text, _)| format!("{word} {text}"));
+    let (message, help) = match (clef, next) {
+        _ if hand => (
+            "a clef is for the staff of its line, so it takes no hand".into(),
+            which,
+        ),
+        (Some((clef, shown)), _) if written == shown => return Ok((clef, to(*i))),
+        (Some((_, shown)), _) => (
+            format!("`{written}` is written `{shown}`"),
+            format!("such as `{shown} C4/1`"),
+        ),
+        (None, Some((other, _))) => (format!("`{other}` is not a clef of zhiyin"), which),
+        (None, None) => ("`clef` needs the name of a clef".into(), which),
+    };
+    Err(err(source, "E0227", to(*i), &message, Some(&help)))
+}
+
+/// Checks where each clef stands (E0227, contract 0.12, D9). `unread` is as in `grace_places`.
+fn clef_places(
+    source: &str,
+    line: &StaffLine,
+    unread: &HashSet<(usize, usize)>,
+    diags: &mut Vec<Diagnostic>,
+) {
+    for (k, c) in line.clefs.iter().enumerate() {
+        let word = text_of(source, c.span);
+        let bar = line.bars.get(c.bar).map_or(&[][..], Vec::as_slice);
+        let before = c.item.checked_sub(1).and_then(|j| bar.get(j));
+        let mut earlier = line.clefs[..k].iter();
+        let (message, help) = if unread.contains(&(c.bar, c.item)) {
+            continue;
+        } else if earlier.any(|e| (e.bar, e.item) == (c.bar, c.item)) {
+            (
+                "there is a clef here already".to_string(),
+                "keep one of the two".to_string(),
+            )
+        } else if let Some(BarItem::Grace(g)) = before {
+            let graces = &source[g.span.start as usize..c.span.start as usize];
+            let help = format!("`{word} {}`", graces.trim_end());
+            ("a clef goes before the grace notes".into(), help)
+        } else if c.item >= bar.len() {
+            let help = "write it before the next note, after the `|`; the score draws it before the barline by itself";
+            (
+                format!("`{word}` has no note after it in this bar"),
+                help.into(),
+            )
+        } else {
+            continue;
+        };
+        diags.push(err(source, "E0227", c.span, &message, Some(&help)));
+    }
 }
 
 /// The `}` that closes the `{` at `toks[open]`, on the same line.
@@ -3836,6 +4042,11 @@ fn grace(source: &str, toks: &[(Tok, Span)], i: &mut usize, long: bool) -> Grace
                 let message = "`run` goes around the grace notes and their note";
                 let help = "such as `run 3/8 { acciaccatura { D5 } C5 D E F G }`";
                 return Grace::Inside(err(source, "E0223", *span, message, Some(help)));
+            }
+            if text == "clef" {
+                let message = "a clef goes before the grace notes";
+                let help = "such as `clef treble acciaccatura { D5 } C5/4`";
+                return Grace::Inside(err(source, "E0227", *span, message, Some(help)));
             }
             if let Some((shown, code)) = braced_word(text) {
                 let message = format!("`{shown}` goes around the grace notes and their note");

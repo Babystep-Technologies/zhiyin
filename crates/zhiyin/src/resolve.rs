@@ -18,10 +18,10 @@ use crate::{Diagnostic, Severity, diagnostic, error};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::ops::Range;
 use zy_ir::{
-    Bar, ChordNote, Clef, Duration, Dynamic, Event, EventKind, Hairpin, HairpinKind, Instrument,
-    Key, KeySpan, Letter, Mark, Metronome, Ornament, Part, Passage, Pedal, Piece, Pitch, Position,
-    RestStyle, Sign, Slur, Span, Staff, TempoChange, TempoKind, TempoMark, Time, TimeSig, Tuplet,
-    TupletRatio, Voice, fmt_time, is_struck,
+    Bar, ChordNote, Clef, ClefChange, Duration, Dynamic, Event, EventKind, Hairpin, HairpinKind,
+    Instrument, Key, KeySpan, Letter, Mark, Metronome, OctaveLine, Ornament, Part, Passage, Pedal,
+    Piece, Pitch, Position, RestStyle, Sign, Slur, Span, Staff, TempoChange, TempoKind, TempoMark,
+    Time, TimeSig, Tuplet, TupletRatio, Voice, fmt_time, is_struck,
 };
 
 const DEFAULT_TIME: TimeSig = TimeSig { beats: 4, unit: 4 };
@@ -108,6 +108,9 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
     let mut slurs: Vec<Vec<Slur>> = vec![Vec::new(); 2 * second];
     let mut tuplets: Vec<Vec<Tuplet>> = vec![Vec::new(); 2 * second];
     let mut small: Vec<Vec<Passage>> = vec![Vec::new(); 2 * second];
+    let mut clefs: Vec<Vec<ClefChange>> = vec![Vec::new(); parts.len()];
+    // With the word each was written with.
+    let mut octaves: Vec<Vec<(OctaveLine, Span)>> = vec![Vec::new(); parts.len()];
     // Every new tempo, with the staff it is written on: it is for all of them (0.9, D10).
     let mut tempos: Vec<Pace> = Vec::new();
     // Every `ped` and `*`, on whichever line of its part it is written (0.12, D5).
@@ -307,6 +310,17 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
             let v = if voice == Some(1) { k + second } else { k };
             diags.extend(wrong_in_voice(source, line, voice, block.free));
 
+            if let Some(c) =
+                (line.clefs.first()).filter(|_| parts[k].clef == Clef::TrebleOctaveDown)
+            {
+                diags.push(error(
+                    source,
+                    "E0333",
+                    c.span,
+                    "a guitar has one clef, so it cannot change".into(),
+                    Some("leave it out".into()),
+                ));
+            }
             diags.extend(no_fingering(source, line, &parts[k]));
             let Lengths {
                 items: full,
@@ -975,14 +989,23 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                     number: *number,
                 })
             }));
-            small[v].extend(line.small.iter().filter_map(|&[from, to]| {
-                // None after an error in the line's bars, which are then not all timed.
+            // None after an error in the line's bars, which are then not all timed.
+            let timed = |&[from, to]: &[(usize, usize); 2]| {
                 let mut inside = spans.iter().filter(|s| from <= s.0 && s.0 < to);
                 let first = inside.next()?;
-                Some(Passage {
-                    from: first.1,
-                    to: inside.next_back().unwrap_or(first).2,
-                })
+                Some((first.1, inside.next_back().unwrap_or(first).2))
+            };
+            let passages = line.small.iter().filter_map(timed);
+            small[v].extend(passages.map(|(from, to)| Passage { from, to }));
+            octaves[k].extend(line.octaves.iter().filter_map(|o| {
+                let (from, to) = timed(&o.place)?;
+                let sounds = o.sounds;
+                Some((OctaveLine { from, to, sounds }, o.span))
+            }));
+            clefs[k].extend(line.clefs.iter().filter_map(|c| {
+                let place = spans.iter().find(|s| s.0 == (c.bar, c.item))?;
+                let clef = c.clef;
+                Some(ClefChange { at: place.1, clef })
             }));
             // A `~` on the line's last note or chord has nothing to join.
             diags.extend(no_note_to_join(source, std::mem::take(&mut pending)));
@@ -1296,6 +1319,12 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
         .into_iter()
         .map(|(k, n, at)| (parts[k].id.clone(), n, at))
         .collect();
+    let cut: Vec<Diagnostic> = (octaves.iter().zip(&events))
+        .filter_map(|(lines, events)| cut_tie(source, lines, events))
+        .collect();
+    if !cut.is_empty() {
+        return Err(cut);
+    }
     let bars = layout.bars((next_bar - 1) as u32);
     let pedals = pedals(source, presses)?;
     let piece = Piece {
@@ -1321,8 +1350,11 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
             let voices = voices.into_iter().zip(lower).zip(two);
             let slurs = slurs.into_iter().zip(lower_slurs);
             let marks = dynamics.into_iter().zip(hairpins).zip(slurs);
-            for ((p, ((upper, lower), two)), ((dynamics, hairpins), (mut slurs, lower_slurs))) in
-                parts.into_iter().zip(voices).zip(marks)
+            let signs = clefs.into_iter().zip(octaves);
+            for (
+                ((p, ((upper, lower), two)), ((dynamics, hairpins), (mut slurs, lower_slurs))),
+                (clefs, octaves),
+            ) in parts.into_iter().zip(voices).zip(marks).zip(signs)
             {
                 slurs.extend(lower_slurs);
                 let staff = Staff {
@@ -1333,6 +1365,8 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                     dynamics,
                     hairpins,
                     slurs,
+                    clefs,
+                    octaves: octaves.into_iter().map(|(line, _)| line).collect(),
                     voices: if two { vec![upper, lower] } else { vec![upper] },
                 };
                 match out.last_mut() {
@@ -1689,7 +1723,27 @@ fn wrong_in_voice(
             )
         }));
     }
+    if let (Some(_), Some(o)) = (voice, line.octaves.first()) {
+        found.push(error(
+            source,
+            "E0332",
+            o.span,
+            format!("`{}` is for a staff with one voice", o.sounds.word()),
+            Some(format!(
+                "write this block with one line, `{staff}:`, or leave it out"
+            )),
+        ));
+    }
     if voice == Some(1) {
+        found.extend(line.clefs.first().map(|c| {
+            error(
+                source,
+                "E0227",
+                c.span,
+                format!("a clef is for both voices, so it goes on `{staff}.1`"),
+                Some("a hidden rest can carry it there, such as `clef treble _/4`".into()),
+            )
+        }));
         let dynamics = line.dynamics.iter().map(|d| d.span);
         let hairpins = line.hairpins.iter().map(|h| h.span);
         let first = dynamics.chain(hairpins).min_by_key(|at| at.start);
@@ -1704,6 +1758,37 @@ fn wrong_in_voice(
         }));
     }
     found
+}
+
+/// E0226: an `8va` that starts or ends inside a tie, whose notes would stand in two places on the page. One that
+/// goes on in the next one's braces does not end there.
+fn cut_tie(source: &str, lines: &[(OctaveLine, Span)], events: &[Event]) -> Option<Diagnostic> {
+    let voice = Voice {
+        events: if lines.is_empty() {
+            Vec::new()
+        } else {
+            events.to_vec()
+        },
+        tuplets: Vec::new(),
+        small: Vec::new(),
+    };
+    let joins = |a: &OctaveLine, b: &OctaveLine| a.to == b.from && a.sounds == b.sounds;
+    let cuts = |(i, (line, _)): &(usize, &(OctaveLine, Span))| {
+        let goes_on = lines.get(i + 1).is_some_and(|(next, _)| joins(line, next));
+        let came = i.checked_sub(1).is_some_and(|b| joins(&lines[b].0, line));
+        !came && voice.is_tied_at(line.from) || !goes_on && voice.is_tied_at(line.to)
+    };
+    let (_, (line, at)) = lines.iter().enumerate().find(cuts)?;
+    Some(error(
+        source,
+        "E0226",
+        *at,
+        format!(
+            "`{}` cannot start or end between tied notes",
+            line.sounds.word()
+        ),
+        Some("put all of the tied notes in its braces, or none".into()),
+    ))
 }
 
 /// E0406: a place where both voices of a staff are hidden, so the page has a hole, but in a free bar. The first of each

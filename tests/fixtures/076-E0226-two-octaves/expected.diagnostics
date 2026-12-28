@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0226",
+    "severity": "error",
+    "line": 1,
+    "column": 9,
+    "message": "`15ma` is not in zhiyin: the lines are for one octave",
+    "help": "write `8va` or `8vb`"
+  }
+]

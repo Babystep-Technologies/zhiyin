@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0226",
+    "severity": "error",
+    "line": 1,
+    "column": 9,
+    "message": "`8va` needs braces around its notes",
+    "help": "such as `8va { C6/8 D E F }`"
+  }
+]

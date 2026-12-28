@@ -1,0 +1,9 @@
+[
+  {
+    "code": "E0226",
+    "severity": "error",
+    "line": 1,
+    "column": 14,
+    "message": "`8va { }` has no notes in it"
+  }
+]

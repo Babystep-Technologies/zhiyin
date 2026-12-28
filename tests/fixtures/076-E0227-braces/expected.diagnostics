@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0227",
+    "severity": "error",
+    "line": 1,
+    "column": 9,
+    "message": "a clef takes no braces: it holds until the next one",
+    "help": "such as `clef bass C4/1`"
+  }
+]

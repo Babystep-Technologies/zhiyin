@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0226",
+    "severity": "error",
+    "line": 1,
+    "column": 9,
+    "message": "`8va` cannot start or end between tied notes",
+    "help": "put all of the tied notes in its braces, or none"
+  }
+]

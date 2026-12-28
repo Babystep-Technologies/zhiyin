@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0227",
+    "severity": "error",
+    "line": 3,
+    "column": 9,
+    "message": "a clef is for the staff of its line, so it takes no hand",
+    "help": "write `clef treble` or `clef bass`"
+  }
+]

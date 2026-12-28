@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0227",
+    "severity": "error",
+    "line": 1,
+    "column": 9,
+    "message": "`Clef treble` is written `clef treble`",
+    "help": "such as `clef treble C4/1`"
+  }
+]

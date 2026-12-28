@@ -31,6 +31,8 @@ const RULES = [
   ["length", /\/\d+\.{0,2}/y],
   ["rest", /[rRq_](?![A-Za-z0-9_-])/y],
   ["free", /(?:free|small)(?=\s*\{)/y], // `block 32 free {`, `small { C5/8 D }`
+  ["octave", /8v[ab](?=\s*\{)/y], // `8va { C7/4 }`
+  ["clef", /clef[ \t]+(?:treble|bass)(?![A-Za-z0-9_-])/y],
   ["word", /[a-z][A-Za-z0-9_-]*/y],
   ["number", /\d+(?:\/\d+|\.\.\d+)?/y],
   ["star", /\*/y], // the pedal comes up
@@ -40,7 +42,7 @@ const RULES = [
 ];
 
 function classify(kind, text) {
-  if (kind === "star" || kind === "free") return "key";
+  if (["star", "free", "octave", "clef"].includes(kind)) return "key";
   if (kind !== "word") return kind;
   if (HEADERS.has(text)) return "key";
   if (WORDS.has(text)) return "key";

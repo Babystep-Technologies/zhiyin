@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0333",
+    "severity": "error",
+    "line": 2,
+    "column": 5,
+    "message": "a guitar has one clef, so it cannot change",
+    "help": "leave it out"
+  }
+]

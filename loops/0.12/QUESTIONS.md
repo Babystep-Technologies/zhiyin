@@ -123,4 +123,4 @@ The check asks for 0.0030.
 
 **Recommendation:** measure both channels and take the louder one, for notes and for rests. The two limits stay as they are. For notes the check becomes fairer to sounds on the right; for rests it becomes stricter, because a sound left on the right is now found too. Tried outside the repo on all 363 fixtures with sound: these three pass, the other 360 pass as before. B7 and C8 at the usual loudness would still be under the limit; no fixture has them.
 
-**Answer:** (waiting for Marshall)
+**Answer:** the recommendation (Marshall, 2026-12-28: "approve the listening check change").
