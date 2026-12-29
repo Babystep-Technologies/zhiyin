@@ -40,7 +40,7 @@ brew install zhiyin                                  # Homebrew (later)
 cargo install zhiyin                                 # from source (later)
 ```
 
-Windows, in PowerShell: `irm https://zhiyin-lang.org/install.ps1 | iex`. Prebuilt binaries cover macOS (Apple silicon, Intel), Linux (x86-64, ARM) and Windows (x86-64) and are attached to each GitHub Release, built by `dist` (formerly cargo-dist).
+Windows, in PowerShell: `powershell -ExecutionPolicy Bypass -c "irm https://zhiyin-lang.org/install.ps1 | iex"`. Prebuilt binaries cover macOS (Apple silicon, Intel), Linux (x86-64, ARM) and Windows (x86-64) and are attached to each GitHub Release, built by `dist` (formerly cargo-dist).
 
 ## Open
 
