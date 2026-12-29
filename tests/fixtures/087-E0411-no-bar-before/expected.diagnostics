@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0411",
+    "severity": "error",
+    "line": 1,
+    "column": 12,
+    "message": "the section has no bar before `ending 1`",
+    "help": "it starts with what is played every time, such as `|: C5/1 | ending 1 { D/1 :| } ending 2 { E/1 }`"
+  }
+]

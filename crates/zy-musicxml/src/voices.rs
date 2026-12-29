@@ -100,7 +100,18 @@ pub(crate) fn print_signs(staff: &Staff, voices: &mut [Vec<Placed>]) {
     // Letters and octaves that ended the previous bar altered away from their key, which earns a
     // courtesy sign in the next bar (C1).
     let mut ended: HashSet<Line> = HashSet::new();
+    // The same of the bar before the endings, which each of them goes on from.
+    let mut body: HashSet<Line> = HashSet::new();
+    let mut ending = None;
     for bar in &staff.bars {
+        if bar.ending != ending {
+            match (ending, bar.ending) {
+                (None, _) => body = ended.clone(),
+                (_, Some(_)) => ended = body.clone(),
+                _ => {}
+            }
+            ending = bar.ending;
+        }
         let mut spans = staff.keys.iter();
         let key = spans
             .rfind(|k| k.from_bar <= bar.number)

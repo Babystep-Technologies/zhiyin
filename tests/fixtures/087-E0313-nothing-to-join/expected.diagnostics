@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0313",
+    "severity": "error",
+    "line": 1,
+    "column": 16,
+    "message": "the tie after `C5/1` has no note to join in `ending 2`",
+    "help": "remove the `~`, or write the note it joins"
+  }
+]

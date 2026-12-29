@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0411",
+    "severity": "error",
+    "line": 1,
+    "column": 19,
+    "message": "there is no `ending 2` after `ending 1`",
+    "help": "a section has two endings or more, or none"
+  }
+]

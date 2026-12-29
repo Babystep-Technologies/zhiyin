@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0411",
+    "severity": "error",
+    "line": 1,
+    "column": 23,
+    "message": "`ending 1` starts in the middle of a bar",
+    "help": "an ending has whole bars: write `|` before it"
+  }
+]

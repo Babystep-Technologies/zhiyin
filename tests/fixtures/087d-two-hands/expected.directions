@@ -1,0 +1,6 @@
+# `mf` at the end of ending 1 is where the hairpin arrives, drawn before the sign; ending 2 says its own.
+pno.rh 1 0 p above
+pno.rh 3 2 cresc above
+pno.rh 3 45/16 cresc-end above
+pno.rh 3 45/16 mf above
+pno.rh 4 3 mf above

@@ -1,0 +1,5 @@
+tempo 120
+part pno piano
+
+pno.rh: C5/1 | ending 1 { D/1 | E :| } ending 2 { F/1 }
+pno.lh: C3/1 | D |: E | F

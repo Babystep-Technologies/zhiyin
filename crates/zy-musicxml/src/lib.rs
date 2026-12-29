@@ -16,9 +16,9 @@ use std::collections::{BTreeSet, HashSet, VecDeque};
 use std::fmt::Write;
 use voices::{print_signs, share_staff};
 use zy_ir::{
-    ChordName, Clef, ClefChange, Duration, Dynamic, Event, EventKind, Finger, Hairpin, HairpinKind,
-    Mark, Mode, Octave, Ornament, Part, Piece, Pitch, PitchClass, Place, RestStyle, Sign, Slur,
-    Staff, TempoKind, TempoMark, Time, Voice, midi_channel,
+    Bar, ChordName, Clef, ClefChange, Duration, Dynamic, Event, EventKind, Finger, Hairpin,
+    HairpinKind, Mark, Mode, Octave, Ornament, Part, Piece, Pitch, PitchClass, Place, RestStyle,
+    Sign, Slur, Staff, TempoKind, TempoMark, Time, Voice, is_a_join, later_endings, midi_channel,
 };
 
 /// Lowers a piece to a MusicXML 4.0 document.
@@ -74,7 +74,7 @@ pub fn write(piece: &Piece) -> String {
             .enumerate()
             .map(|(si, s)| {
                 let voices = s.voices.iter().enumerate().map(|(vi, voice)| {
-                    let mut placed = slots(voice, &s.slurs, voice_number(part, si, vi));
+                    let mut placed = slots(voice, &s.bars, &s.slurs, voice_number(part, si, vi));
                     for p in &mut placed {
                         let is_grace = matches!(p.what, Slot::Grace { .. });
                         p.is_small = !is_grace && voice.small.iter().any(|s| s.contains(p.at));
@@ -104,10 +104,25 @@ pub fn write(piece: &Piece) -> String {
         let (mut directions, joined) = printed_directions(part, divisions);
         let mut pedals = printed_pedals(part);
         let mut prev_time_sig = None;
-        for bar in &staff.bars {
+        for (n, bar) in staff.bars.iter().enumerate() {
+            let next = staff.bars.get(n + 1);
+            let is_next = |k: Option<u32>| next.is_some_and(|b| b.ending == k);
+            // The bracket of an ending: its first bar and its last, on which it stays open if the music
+            // goes on (contract 0.13, D2).
+            let ending = |kind: &str| {
+                let number = bar.ending.unwrap_or_default();
+                format!("<ending number=\"{number}\" type=\"{kind}\"/>")
+            };
+            let ending_starts = bar.ending.is_some()
+                && !(n.checked_sub(1)).is_some_and(|b| staff.bars[b].ending == bar.ending);
+            let ending_stops = bar.ending.is_some() && !is_next(bar.ending);
             let _ = writeln!(out, "    <measure number=\"{}\">", bar.number);
             if bar.repeat_start {
                 out.push_str("      <barline location=\"left\"><bar-style>heavy-light</bar-style><repeat direction=\"forward\"/></barline>\n");
+            }
+            if ending_starts {
+                let start = ending("start");
+                let _ = writeln!(out, "      <barline location=\"left\">{start}</barline>");
             }
             // The key in force: the last span that starts at or before this bar.
             let key = staff
@@ -452,10 +467,19 @@ pub fn write(piece: &Piece) -> String {
             } else {
                 ""
             };
-            if bar.repeat_end || staff.bars.last().is_some_and(|b| b.number == bar.number) {
+            let stop = match ending_stops {
+                true if bar.repeat_end => ending("stop"),
+                true => ending("discontinue"),
+                false => String::new(),
+            };
+            let style = match bar.repeat_end || next.is_none() {
+                true => "<bar-style>light-heavy</bar-style>",
+                false => "",
+            };
+            if !style.is_empty() || ending_stops {
                 let _ = writeln!(
                     out,
-                    "      <barline location=\"right\"><bar-style>light-heavy</bar-style>{back}</barline>"
+                    "      <barline location=\"right\">{style}{stop}{back}</barline>"
                 );
             }
             out.push_str("    </measure>\n");
@@ -798,6 +822,10 @@ fn printed_tempos(piece: &Piece) -> VecDeque<PrintedTempo> {
         .map(|mark| print(Time::from_integer(0), mark, None));
     let mut out: VecDeque<PrintedTempo> = first.collect();
     let changes = &piece.tempo_changes;
+    // How fast it is at a place when it is played the first time.
+    let sound = piece.unfold();
+    let sound_at = |at: Time| sound.tempo_at(piece.first_heard(at));
+    let later = later_endings(piece.parts.first().map_or(&[][..], |p| &p.staves[0].bars));
     for (i, change) in changes.iter().enumerate() {
         let (to, what) = match &change.kind {
             TempoKind::Tempo { tempo, mark } => {
@@ -807,7 +835,7 @@ fn printed_tempos(piece: &Piece) -> VecDeque<PrintedTempo> {
             // The score is of the piece as written, which has none.
             TempoKind::Again { .. } => continue,
             TempoKind::ATempo => {
-                let tempo = piece.tempo_at(change.at);
+                let tempo = sound_at(change.at);
                 out.push_back(word(change.at, "a tempo", Some(tempo)));
                 continue;
             }
@@ -821,7 +849,11 @@ fn printed_tempos(piece: &Piece) -> VecDeque<PrintedTempo> {
             next.at == to && matches!(next.kind, TempoKind::Tempo { .. } | TempoKind::ATempo)
         });
         if !said && to < piece.length() {
-            let tempo = decimal(piece.tempo_before(to));
+            // Behind an ending that goes back, another bar is played than the next one.
+            let tempo = decimal(match later.iter().any(|(start, _)| *start == to) {
+                true => sound_at(to),
+                false => sound.tempo_before(piece.first_heard(change.at) + (to - change.at)),
+            });
             out.push_back(PrintedTempo {
                 at: to,
                 xml: [
@@ -973,10 +1005,14 @@ fn printed_directions(part: &Part, divisions: i64) -> (Vec<Vec<Direction>>, Vec<
         let others = || part.staves.iter().enumerate().filter(|(i, _)| *i != si);
         let mut printed: Vec<Direction> = Vec::new();
         // `cresc { … } ff :|`: the dynamic stands before the sign, and holds behind it too.
+        // Not at the start of `ending 2`: it does not follow the end of `ending 1`.
+        let endings = later_endings(&staff.bars);
         let is_said = |d: &Dynamic| {
+            if endings.iter().any(|e| e.0 == d.at) {
+                return false;
+            }
             let mut ends = staff.hairpins.iter().filter(|h| h.to == d.at);
-            ends.any(|h| h.arrives == Some(d.level))
-                && staff.bars.iter().any(|b| b.repeat_end && b.end() == d.at)
+            ends.any(|h| h.arrives == Some(d.level)) && is_a_join(&staff.bars, d.at)
         };
         for d in staff.dynamics.iter().filter(|d| !is_said(d)) {
             let other = others().find_map(|(_, s)| s.dynamics.iter().find(|o| o.at == d.at));
@@ -1154,7 +1190,9 @@ impl Printed {
     }
 }
 
-fn slots(voice: &Voice, slurs: &[Slur], slur_no: usize) -> Vec<Placed> {
+fn slots(voice: &Voice, bars: &[Bar], slurs: &[Slur], slur_no: usize) -> Vec<Placed> {
+    // A later ending goes on from the bar before the first one, with its ties.
+    let mut later = later_endings(bars).into_iter().peekable();
     let events = &voice.events;
     let mut out: Vec<Placed> = Vec::new();
     // The marks of one written piece of an event, with the ends of its slur (0.9, D7, D14).
@@ -1167,6 +1205,9 @@ fn slots(voice: &Voice, slurs: &[Slur], slur_no: usize) -> Vec<Placed> {
     // The pitches the event before ties on into this one.
     let mut tied_in: Vec<Pitch> = Vec::new();
     for event in events {
+        if let Some((_, body)) = later.next_if(|(start, _)| event.at.time == *start) {
+            tied_in = voice.tied_over(body);
+        }
         let mut tied_out: Vec<Pitch> = Vec::new();
         let ornament = event.kind.as_ornament().map(|(o, _)| o);
         let finger = event.kind.as_finger();

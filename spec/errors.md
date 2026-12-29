@@ -1221,7 +1221,7 @@ help: write `:|` after its last bar
 
 ### E0409
 
-Two lines of a block write repeat signs at different places. One line may write them for all.
+Two lines of a block write repeat signs or endings at different places. One line may write them for all.
 
 ```zy
 part pno piano
@@ -1236,7 +1236,7 @@ help: write the repeat signs on one line, or at the same places on both
 
 ### E0410
 
-A hairpin, a slur, `rit`, `accel`, `small`, `8va` or `8vb` goes over a repeat sign.
+A hairpin, a slur, `rit`, `accel`, `small`, `8va` or `8vb` goes over a repeat sign, or into or out of an ending; or the pedal is still down where the endings start.
 
 ```zy
 melody: |: C5/2 cresc { D :| E } F
@@ -1245,6 +1245,19 @@ melody: |: C5/2 cresc { D :| E } F
 ```text
 E0410: Error 1:17 this `cresc` goes over the repeat sign after bar 1
 help: end it before the sign, and start another behind it
+```
+
+### E0411
+
+An ending is not written as `ending 1 { … :| } ending 2 { … }`. It has a number, braces, and whole bars; the endings follow each other from 1, there are two or more, and each but the last closes with `:|`. The section has a bar before the first one, and no other repeat sign stands inside an ending.
+
+```zy
+melody: |: C5/1 | ending 1 { D/1 } ending 2 { E/1 }
+```
+
+```text
+E0411: Error 1:19 `ending 1` does not go back
+help: every ending but the last closes with `:|`, before its `}`
 ```
 
 ## Pitches

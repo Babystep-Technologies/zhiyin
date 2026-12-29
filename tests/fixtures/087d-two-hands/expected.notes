@@ -1,0 +1,18 @@
+# Contract 0.13, D2 and D6. Every note as it sounds; the bars are counted as they are played.
+# staff bar start length pitch
+pno.rh 1 0 1/2 C5
+pno.rh 1 1/2 1/2 D5
+pno.rh 2 1 1 E5
+pno.rh 3 2 1/2 F5
+pno.rh 3 5/2 1/2 G5
+pno.rh 4 3 1/2 C5
+pno.rh 4 7/2 1/2 D5
+pno.rh 5 4 1/2 E5
+pno.rh 5 9/2 1/2 D5
+pno.rh 6 5 1 C5
+pno.lh 1 0 1 C3
+pno.lh 2 1 1 G3
+pno.lh 3 2 1 G3
+pno.lh 4 3 1 C3
+pno.lh 5 4 1 C3
+pno.lh 6 5 1 G3

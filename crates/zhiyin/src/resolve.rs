@@ -9,6 +9,7 @@
 //! the key in force (the block's `key` scope, else the header's `key`, else C major),
 //! and every bar must fill its time signature (R6). Header defaults are 4/4 and 120 (R3).
 
+use crate::syntax::NewTempoSyntax;
 use crate::syntax::{
     BarItem, BarRange, Bend, ChordSyntax, DynamicSyntax, File, GraceSyntax, Hand, MarkSyntax,
     NamedOrnament, NeighbourSyntax, NoteSyntax, OrnamentSyntax, RepeatSyntax, RestSyntax,
@@ -21,7 +22,8 @@ use zy_ir::{
     Bar, ChordNote, Clef, ClefChange, Duration, Dynamic, EndNote, Event, EventKind, Hairpin,
     HairpinKind, Instrument, Key, KeySpan, Letter, Level, Mark, Metronome, OctaveLine, Ornament,
     Part, Passage, Pedal, Piece, Pitch, Position, RestStyle, Sign, Slur, Span, Staff, TempoChange,
-    TempoKind, TempoMark, Time, TimeSig, TrillEnd, Tuplet, TupletRatio, Voice, fmt_time, is_struck,
+    TempoKind, TempoMark, Time, TimeSig, TrillEnd, Tuplet, TupletRatio, Voice, fmt_time, is_a_join,
+    is_struck, later_endings,
 };
 
 const DEFAULT_TIME: TimeSig = TimeSig { beats: 4, unit: 4 };
@@ -123,12 +125,13 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
     let mut hairpins: Vec<Vec<Hairpin>> = vec![Vec::new(); parts.len()];
     // The dynamic after the last `}` of each staff's line before, and those that turned out to be
     // where a hairpin arrives: the staff, which of its hairpins, and the place (0.10, D3).
-    let mut line_ends: Vec<Option<&DynamicSyntax>> = vec![None; parts.len()];
+    let mut line_ends: Vec<Option<DynamicSyntax>> = vec![None; parts.len()];
     let mut arrivals: Vec<(usize, usize, Span)> = Vec::new();
     // The same for a dynamic before a `:|`, when the hairpin goes that way (0.13, D1).
     let mut before_repeats: Vec<(usize, usize, Level)> = Vec::new();
     // The repeat signs of the piece, what may not go over them, and what is tied over a barline.
     let mut signs: Vec<repeats::Sign> = Vec::new();
+    let mut endings: Vec<repeats::Ending> = Vec::new();
     let mut passages: Vec<repeats::Passage> = Vec::new();
     let mut tied_out: Vec<repeats::TiedOut> = Vec::new();
     let mut next_id = 1;
@@ -197,10 +200,21 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
             None => "the music".to_string(),
         };
 
-        let (block_signs, wrong) = repeats::of_block(source, block.lines, start);
+        let (block_signs, block_endings, wrong) = repeats::of_block(source, block.lines, start);
         diags.extend(wrong);
-        // No note is split over a repeat sign for the writer: they say where a tie goes.
-        let is_sign = |bar: u64| block_signs.iter().any(|s| s.after == bar);
+        // No note is split over a repeat sign or an end of an ending for the writer: they say where a
+        // tie goes.
+        let is_sign = |bar: u64| {
+            block_signs.iter().any(|s| s.after == bar)
+                || block_endings
+                    .iter()
+                    .any(|e| [e.first - 1, e.last].contains(&bar))
+        };
+        // An ending that goes back: what comes next in the text is not what comes next in the music.
+        let goes_back = |bar: u64| {
+            let closed = block_signs.iter().any(|s| !s.starts && s.after == bar);
+            closed && block_endings.iter().any(|e| e.last == bar)
+        };
         if block.free {
             let mut longest: Vec<Time> = Vec::new();
             for line in block.lines {
@@ -319,6 +333,15 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                 continue;
             };
             let v = if voice == Some(1) { k + second } else { k };
+            let staff_name = line.staff.as_str();
+            let turned = turned_back(source, line, |bar| goes_back(start + bar as u64));
+            let line = match &turned {
+                Some((line, wrong)) => {
+                    diags.extend(wrong.iter().cloned());
+                    line
+                }
+                None => line,
+            };
             diags.extend(wrong_in_voice(source, line, voice, block.free));
 
             if let Some(c) =
@@ -348,6 +371,8 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
             let mut pending: Vec<Tied> = Vec::new();
             // The trill still sounding on a tied note.
             let mut trill: Option<TiedTrill> = None;
+            // Both, as they are before the first ending: every ending goes on from there.
+            let mut into_endings: (Vec<Tied>, Option<TiedTrill>) = (Vec::new(), None);
             // The last chord of this line, for `q`: what it sounds, not how it was written.
             let mut last_chord: Option<Vec<ChordNote>> = None;
             // T12: how much of a note split at the last barline runs on into this bar.
@@ -359,6 +384,16 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
             for (j, written) in full.iter().enumerate() {
                 // Fits u32: a block's bar count matches its lines, or it was reported above.
                 let number = (start + j as u64) as u32;
+                let ending = block_endings.iter().find(|e| e.first == u64::from(number));
+                match ending.map(|e| e.number) {
+                    Some(1) => into_endings = (pending.clone(), trill),
+                    Some(_) => (pending, trill) = into_endings.clone(),
+                    None => {}
+                }
+                // The first note of a later ending goes on with a tie, but as a note of its own.
+                let enters = |now: Time| {
+                    ending.is_some_and(|e| e.number > 1) && now == layout.start(number.into())
+                };
                 if written.is_empty() {
                     // At the `|` that closes the bar, or the staff name if there is none.
                     let at = line.pipes.get(j).copied().unwrap_or(line.staff_span);
@@ -473,6 +508,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                         // `cresc { … } ff` at the end of the block before: with this one after it,
                         // that is where the hairpin arrives (0.10, D3).
                         if let Some(end) = line_ends[k]
+                            .clone()
                             .filter(|_| dynamics[k].last().is_some_and(|before| before.at == now))
                         {
                             let hairpin = hairpins[k].iter().rposition(|h| h.to == now);
@@ -558,7 +594,12 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                             continue;
                         }
                         Item::BarRest(span, marks) => {
-                            diags.extend(no_note_to_join(source, std::mem::take(&mut pending)));
+                            let ending = ending.filter(|_| enters(now)).map(|e| e.number);
+                            diags.extend(no_note_to_join(
+                                source,
+                                std::mem::take(&mut pending),
+                                ending,
+                            ));
                             events[v].push(Event {
                                 id: next_id,
                                 at: Position {
@@ -579,7 +620,12 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                         }
                         Item::Rest(r, dur) => {
                             let dur = *dur;
-                            diags.extend(no_note_to_join(source, std::mem::take(&mut pending)));
+                            let ending = ending.filter(|_| enters(now)).map(|e| e.number);
+                            diags.extend(no_note_to_join(
+                                source,
+                                std::mem::take(&mut pending),
+                                ending,
+                            ));
                             events[v].push(Event {
                                 id: next_id,
                                 at: Position {
@@ -700,7 +746,9 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                             );
                             // The ties waiting for this chord must find their pitch in it (D8).
                             diags.extend(match_ties(source, &pending, &seen, true, c.span));
-                            set_note_ties(&pending, &seen, &mut events[v]);
+                            if !enters(now) {
+                                set_note_ties(&pending, &seen, &mut events[v]);
+                            }
                             pending.clear();
                             // The ties this chord starts, one per tied pitch.
                             let chord_text = source[c.span.start as usize..c.span.end as usize]
@@ -801,7 +849,9 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                             diags.extend(held_dynamic(source, dynamic, held_over));
                             let marks =
                                 played(source, &r.marks, held_over, r.tie.is_some(), &mut diags);
-                            set_note_ties(&pending, &names, &mut events[v]);
+                            if !enters(now) {
+                                set_note_ties(&pending, &names, &mut events[v]);
+                            }
                             pending.clear();
                             if let Some(tie) = r.tie {
                                 let text = source[r.span.start as usize..r.span.end as usize]
@@ -899,8 +949,11 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                     // A note after a `~` of the same pitch is another piece of the tied note.
                     let key_alter = block.key.map_or(0, |k| k.alter_for(n.letter));
                     let name = spell(pitch, n.accidental == Some(0), key_alter);
+                    let goes_on =
+                        matches!(pending.as_slice(), [t] if t.from_note && t.pitch == pitch);
                     let joined = match pending.as_slice() {
-                        [t] if t.from_note && t.pitch == pitch => {
+                        _ if goes_on && enters(now) => false,
+                        [t] if goes_on => {
                             if let EventKind::Note { tied, .. } = &mut events[v][t.event].kind {
                                 tied.push(dur);
                                 tied.extend(&more);
@@ -925,7 +978,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                     diags.extend(held_finger(source, n, held));
                     diags.extend(held_dynamic(source, dynamic, held));
                     let marks = played(source, &n.marks, held, n.tie.is_some(), &mut diags);
-                    if let Some(t) = pending.first().filter(|_| joined)
+                    if let Some(t) = pending.first().filter(|_| goes_on)
                         && let EventKind::Note { marks: before, .. } = &mut events[v][t.event].kind
                     {
                         // The tied note is one event with one touch: `C4/2-~ C4/2'` is Q11 of 0.9.
@@ -940,7 +993,8 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                                     Some("keep one of the two".into()),
                                 ));
                             }
-                            _ => before.extend(&marks),
+                            _ if joined => before.extend(&marks),
+                            _ => {}
                         }
                     }
                     if !joined {
@@ -965,7 +1019,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                     }
                     let before = std::mem::take(&mut pending);
                     let chain_name = match before.first() {
-                        Some(t) if joined => t.name.clone(),
+                        Some(t) if goes_on => t.name.clone(),
                         _ => name,
                     };
                     pending = n
@@ -993,6 +1047,12 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                         bar: number.into(),
                         pitches: pitches.collect(),
                     });
+                    if goes_back(number.into()) {
+                        let same: Vec<_> =
+                            pending.iter().map(|t| (t.pitch, t.name.clone())).collect();
+                        set_note_ties(&pending, &same, &mut events[v]);
+                        pending.clear();
+                    }
                 }
                 if block.free && now < ends && j + 1 < full.len() && !pending.is_empty() {
                     let tie = pending[0].tie;
@@ -1021,10 +1081,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                         diags.extend(wrong_hand(source, word, d.hand, d.span, &parts[k]));
                         arrivals.push((k, hairpins[k].len(), d.span));
                     }
-                    let last = start + h.to.0 as u64;
-                    if let Some(d) = &h.before_barline
-                        && block_signs.iter().any(|s| !s.starts && s.after == last)
-                    {
+                    if let Some(d) = &h.before_barline {
                         before_repeats.push((k, hairpins[k].len(), d.level));
                     }
                     passages.push(repeats::Passage {
@@ -1050,7 +1107,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                         level: d.level,
                         one_hand: parts[k].two_staff,
                     });
-                    line_ends[k] = Some(d);
+                    line_ends[k] = Some(d.clone());
                 }
             }
             tuplets[v].extend(groups.iter().filter_map(|(bar, items, ratio, number)| {
@@ -1095,7 +1152,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                 Some((ClefChange { at: place.1, clef }, c.span))
             }));
             // A `~` on the line's last note or chord has nothing to join.
-            diags.extend(no_note_to_join(source, std::mem::take(&mut pending)));
+            diags.extend(no_note_to_join(source, std::mem::take(&mut pending), None));
             for t in &line.tempos {
                 // None after an error in the line's bars, which are then not all timed.
                 let Some(place) = spans.iter().find(|s| s.0 == (t.bar, t.item)) else {
@@ -1115,7 +1172,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                     at: place.1,
                     to: place.1,
                     staff: line.staff.clone(),
-                    what: t.tempo.as_ref().map_or(PaceKind::Back, PaceKind::New),
+                    what: t.tempo.clone().map_or(PaceKind::Back, PaceKind::New),
                 };
                 if let Some(d) = tempo_twice(source, &tempos, &pace, word) {
                     diags.push(d);
@@ -1157,7 +1214,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                         part: &parts[k].part,
                         at: on.or_else(ends)?,
                         down: p.down,
-                        staff: &line.staff,
+                        staff: staff_name,
                         span: p.span,
                     })
                 }));
@@ -1347,6 +1404,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
             }
         }
         signs.extend(block_signs);
+        endings.extend(block_endings);
         next_bar = start + count;
     }
     // After another error the `)` may be on a line that was not read.
@@ -1377,7 +1435,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
     if !diags.is_empty() {
         return Err(diags);
     }
-    let sections = repeats::sections(source, &mut signs)?;
+    let sections = repeats::sections(source, &mut signs, &endings)?;
     diags = repeats::crossed(source, &passages, &sections, |bar| layout.start(bar));
     if !diags.is_empty() {
         return Err(diags);
@@ -1391,13 +1449,13 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
             at,
             what: PaceKind::New(tempo),
             ..
-        }) if *at == Time::from_integer(0) => Some(*tempo),
+        }) if *at == Time::from_integer(0) => Some(tempo.clone()),
         _ => None,
     };
     if first.is_some() {
         tempos.remove(0);
     }
-    let (tempo, tempo_mark) = match (&file.tempo, first) {
+    let (tempo, tempo_mark) = match (&file.tempo, &first) {
         (_, Some(tempo)) => (speed(tempo), Some(printed_tempo(tempo))),
         // On its header line, a number alone prints nothing (D9).
         (Some(tempo), None) => {
@@ -1409,8 +1467,8 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
     let written = file
         .tempo
         .iter()
-        .chain(first)
-        .chain(tempos.iter().filter_map(|t| match t.what {
+        .chain(&first)
+        .chain(tempos.iter().filter_map(|t| match &t.what {
             PaceKind::New(tempo) => Some(tempo),
             _ => None,
         }));
@@ -1419,7 +1477,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
         .iter()
         .map(|t| TempoChange {
             at: t.at,
-            kind: match t.what {
+            kind: match &t.what {
                 PaceKind::New(tempo) => TempoKind::Tempo {
                     tempo: speed(tempo),
                     mark: printed_tempo(tempo),
@@ -1444,14 +1502,23 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
         return Err(cut);
     }
     let mut bars = layout.bars((next_bar - 1) as u32);
-    for (first, last) in &sections {
+    for section in &sections {
         // A `:|` that goes back to the beginning has no `|:` to print.
-        let written = signs.iter().any(|s| s.starts && s.after + 1 == *first);
-        bars[*first as usize - 1].repeat_start = written;
-        bars[*last as usize - 1].repeat_end = true;
+        let first = section.first;
+        let written = signs.iter().any(|s| s.starts && s.after + 1 == first);
+        bars[first as usize - 1].repeat_start = written;
+        for last in section.goes_back() {
+            bars[last as usize - 1].repeat_end = true;
+        }
+        for (number, (first, last)) in (1..).zip(&section.endings) {
+            for bar in &mut bars[*first as usize - 1..*last as usize] {
+                bar.ending = Some(number);
+            }
+        }
     }
     let goes_back: Vec<Time> = (bars.iter().filter(|b| b.repeat_end).map(Bar::end)).collect();
-    let pedals = pedals(source, presses, &goes_back)?;
+    let into: Vec<Time> = later_endings(&bars).iter().map(|(_, body)| *body).collect();
+    let pedals = pedals(source, presses, (&goes_back, &into))?;
     let mut piece = Piece {
         title: file.title.clone(),
         tempo,
@@ -1521,9 +1588,9 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
             Some((p, i))
         });
         let Some((p, i)) = place else { continue };
-        let part = &piece.parts[p];
-        let h = part.staves[i].hairpins[n];
-        if h.arrives.is_none() && h.goes(part.starts_at(i, &h), level) {
+        let h = piece.parts[p].staves[i].hairpins[n];
+        let joins = is_a_join(&piece.parts[p].staves[i].bars, h.to);
+        if joins && h.arrives.is_none() && h.goes(piece.heard_from(p, i, &h), level) {
             piece.parts[p].staves[i].hairpins[n].arrives = Some(level);
         }
     }
@@ -1563,7 +1630,7 @@ struct Press<'a> {
 fn pedals(
     source: &str,
     mut presses: Vec<Press>,
-    goes_back: &[Time],
+    (goes_back, into_endings): (&[Time], &[Time]),
 ) -> Result<HashMap<String, Vec<Pedal>>, Vec<Diagnostic>> {
     let mut out: HashMap<String, Vec<Pedal>> = HashMap::new();
     let mut diags = Vec::new();
@@ -1610,6 +1677,19 @@ fn pedals(
     for pedals in out.values_mut() {
         if let Some(end) = goes_back.last() {
             lift_at_repeats(pedals, goes_back, end + 1);
+        }
+    }
+    // Each ending would need its own `*`, and only the first could have one.
+    for p in presses.iter().filter(|p| p.down) {
+        let mut pedals = out.get(p.part).into_iter().flatten();
+        let Some(pedal) = pedals.find(|pedal| pedal.down == p.at) else {
+            continue;
+        };
+        let over = |at: &Time| pedal.down < *at && pedal.up.is_none_or(|up| *at < up);
+        if diags.is_empty() && into_endings.iter().any(over) {
+            let message = "the pedal is still down where the endings start".into();
+            let help = "write `*` before `ending 1`, and `ped` again in each ending".into();
+            diags.push(error(source, "E0410", p.span, message, Some(help)));
         }
     }
     if diags.is_empty() {
@@ -1799,6 +1879,7 @@ impl Layout {
             time: self.time,
             free: self.free.contains_key(&n.into()),
             repeat_start: false,
+            ending: None,
             repeat_end: false,
         };
         (1..=count).map(bar).collect()
@@ -2001,16 +2082,16 @@ fn holes(source: &str, staff: &str, voices: [&[Event]; 2], layout: &Layout) -> V
 }
 
 /// A change of the tempo, and the staff it is written on.
-struct Pace<'a> {
+struct Pace {
     at: Time,
     /// Where it ends: `at`, or later for a `rit` or `accel`.
     to: Time,
     staff: String,
-    what: PaceKind<'a>,
+    what: PaceKind,
 }
 
-enum PaceKind<'a> {
-    New(&'a TempoSyntax),
+enum PaceKind {
+    New(TempoSyntax),
     /// `a-tempo`.
     Back,
     Bends(Bend),
@@ -2163,12 +2244,12 @@ fn arrives_wrong_way(
     n: usize,
     at: Span,
 ) -> Option<Diagnostic> {
-    let (part, i) = piece.parts.iter().find_map(|p| {
-        let i = p.staves.iter().position(|s| s.id == staff)?;
+    let (p, i) = piece.parts.iter().enumerate().find_map(|(p, part)| {
+        let i = part.staves.iter().position(|s| s.id == staff)?;
         Some((p, i))
     })?;
-    let h = &part.staves[i].hairpins[n];
-    let (start, end) = (part.starts_at(i, h), h.arrives?);
+    let h = &piece.parts[p].staves[i].hairpins[n];
+    let (start, end) = (piece.heard_from(p, i, h), h.arrives?);
     let word = match h.kind {
         HairpinKind::Cresc => "cresc",
         HairpinKind::Dim => "dim",
@@ -2186,6 +2267,43 @@ fn arrives_wrong_way(
             Some("leave out one of the two dynamics".into()),
         )
     })
+}
+
+/// The line without what stands at the end of an ending that goes back and would hold from the next bar on, which
+/// is not the next one played: a dynamic after a hairpin is only where that arrives, and an `a-tempo` or `tempo`
+/// after a *rit.* is a mistake. None for a line that has none of it.
+fn turned_back(
+    source: &str,
+    line: &StaffLine,
+    goes_back: impl Fn(usize) -> bool,
+) -> Option<(StaffLine, Vec<Diagnostic>)> {
+    let mut out = line.clone();
+    for h in &mut out.hairpins {
+        if let Some(d) = h.before_barline.take_if(|_| goes_back(h.to.0)) {
+            out.dynamics.retain(|other| other.span != d.span);
+            h.arrives.get_or_insert(d);
+        }
+    }
+    let early = |t: &NewTempoSyntax| {
+        let bar = t.bar.checked_sub(1).filter(|bar| goes_back(*bar))?;
+        let close = line.pipes.get(bar)?;
+        (t.span.start < close.start).then_some(t.span)
+    };
+    let wrong: Vec<Diagnostic> = (out.tempos.iter())
+        .filter_map(|t| Some((t, early(t)?)))
+        .map(|(t, span)| {
+            let written = &source[span.start as usize..span.end as usize];
+            error(
+                source,
+                if t.tempo.is_some() { "E0221" } else { "E0219" },
+                span,
+                format!("`{written}` has no note after it in this ending"),
+                Some("leave it out: the music goes back here, to the tempo it had there".into()),
+            )
+        })
+        .collect();
+    out.tempos.retain(|t| early(t).is_none());
+    (out != *line).then_some((out, wrong))
 }
 
 /// E0219: a dynamic on a note that a tie leads into. It is sounding already, so nothing starts
@@ -3508,6 +3626,7 @@ fn spell_named<'a>(
 }
 
 /// A note or chord pitch that a `~` has just tied, while the next event is awaited.
+#[derive(Clone)]
 struct Tied {
     /// Its event's index in the staff's events.
     event: usize,
@@ -3524,7 +3643,8 @@ struct Tied {
 
 /// E0313: the ties of a note or chord have nothing to join. A tie on a whole chord is one
 /// mistake, so it gives one message.
-fn no_note_to_join(source: &str, ties: Vec<Tied>) -> Vec<Diagnostic> {
+fn no_note_to_join(source: &str, ties: Vec<Tied>, ending: Option<u32>) -> Vec<Diagnostic> {
+    let place = ending.map_or(String::new(), |n| format!(" in `ending {n}`"));
     let mut seen: Vec<Span> = Vec::new();
     let mut out = Vec::new();
     for t in ties {
@@ -3536,7 +3656,7 @@ fn no_note_to_join(source: &str, ties: Vec<Tied>) -> Vec<Diagnostic> {
             source,
             "E0313",
             t.tie,
-            format!("the tie after `{}` has no note to join", t.text),
+            format!("the tie after `{}` has no note to join{place}", t.text),
             Some(if t.from_note {
                 "remove the `~`, or write the note it joins".into()
             } else {

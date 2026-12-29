@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0219",
+    "severity": "error",
+    "line": 1,
+    "column": 42,
+    "message": "`a-tempo` has no note after it in this ending",
+    "help": "leave it out: the music goes back here, to the tempo it had there"
+  }
+]

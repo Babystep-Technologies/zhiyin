@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0411",
+    "severity": "error",
+    "line": 1,
+    "column": 34,
+    "message": "there is a barline on both sides of this `}`",
+    "help": "leave out the `|` behind it"
+  }
+]

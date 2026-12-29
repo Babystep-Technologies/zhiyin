@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0411",
+    "severity": "error",
+    "line": 1,
+    "column": 34,
+    "message": "`ending 2` cannot start inside `ending 1 { }`",
+    "help": "close that before it"
+  }
+]

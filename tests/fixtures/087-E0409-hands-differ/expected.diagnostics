@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0409",
+    "severity": "error",
+    "line": 5,
+    "column": 20,
+    "message": "pno.lh has `ending 1` for bar 3, but pno.rh does not",
+    "help": "write the endings on one line, or at the same places on both"
+  }
+]

@@ -28,8 +28,8 @@
       "depends_on": [
         "F108"
       ],
-      "passes": false,
-      "evidence": null
+      "passes": true,
+      "evidence": "verify PASS 18496/18496 and selftest 28/28 at the commit 'F109: endings'"
     },
     {
       "id": "F110",

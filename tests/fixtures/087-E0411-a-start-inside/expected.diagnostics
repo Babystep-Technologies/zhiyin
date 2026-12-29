@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0411",
+    "severity": "error",
+    "line": 1,
+    "column": 54,
+    "message": "`|:` cannot stand inside `ending 2 { }`",
+    "help": "a new section starts behind the last ending"
+  }
+]

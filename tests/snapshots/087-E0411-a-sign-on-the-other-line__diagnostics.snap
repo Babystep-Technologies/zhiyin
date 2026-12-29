@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0411",
+    "severity": "error",
+    "line": 5,
+    "column": 18,
+    "message": "this sign stands inside `ending 1`",
+    "help": "a `:|` closes an ending, and a `|:` stands behind the last one"
+  }
+]

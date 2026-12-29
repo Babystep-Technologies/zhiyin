@@ -1,0 +1,5 @@
+# Contract 0.13, section 6, 087c-a-tie-into-both. Every note as it sounds; the bars are counted as they are played.
+# staff bar start length pitch
+melody 1 0 2 C5
+melody 3 2 3/2 C5
+melody 4 7/2 1/2 D5

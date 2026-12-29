@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0411",
+    "severity": "error",
+    "line": 1,
+    "column": 20,
+    "message": "the section is closed before `ending 1`",
+    "help": "write `|` in place of the `:|` before it: the ending has its own"
+  }
+]

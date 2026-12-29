@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0411",
+    "severity": "error",
+    "line": 1,
+    "column": 56,
+    "message": "a new bar starts after `ending 2 { }`",
+    "help": "write `|` after the `}`"
+  }
+]

@@ -8,7 +8,7 @@ Layers (see zhiyin-studio/loops/LOOP-DESIGN.md, section 6):
   5 reader          music21 and mido read the outputs; they must equal expected.notes, and
                     expected.rests, .names, .marks, .loudness, .directions, .tempo, .beams,
                     .tuplets, .small, .octaves, .clefs,
-                    .repeats and .played where those exist; a piece with repeat signs
+                    .repeats, .endings and .played where those exist; a piece with repeat signs
                     must sound exactly as its written-out.zy
   6 diagnostics     diagnostics.json equals expected.diagnostics
   7 render          Verovio renders every score (skipped with --no-render)

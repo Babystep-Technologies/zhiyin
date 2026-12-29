@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0410",
+    "severity": "error",
+    "line": 5,
+    "column": 9,
+    "message": "the pedal is still down where the endings start",
+    "help": "write `*` before `ending 1`, and `ped` again in each ending"
+  }
+]

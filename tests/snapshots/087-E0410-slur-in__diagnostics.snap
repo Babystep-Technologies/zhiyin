@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0410",
+    "severity": "error",
+    "line": 1,
+    "column": 17,
+    "message": "this slur goes into `ending 1`",
+    "help": "end it at the barline, and start another behind it"
+  }
+]

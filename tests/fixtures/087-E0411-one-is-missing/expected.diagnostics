@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0411",
+    "severity": "error",
+    "line": 1,
+    "column": 39,
+    "message": "there is no `ending 2` right before `ending 3`",
+    "help": "such as `ending 1 { D/1 :| } ending 2 { E/1 }`"
+  }
+]

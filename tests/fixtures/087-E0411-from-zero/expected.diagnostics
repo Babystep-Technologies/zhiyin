@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0411",
+    "severity": "error",
+    "line": 1,
+    "column": 19,
+    "message": "the endings are numbered from 1",
+    "help": "such as `ending 1 { D/1 :| } ending 2 { E/1 }`"
+  }
+]

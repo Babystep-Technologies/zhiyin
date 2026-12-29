@@ -194,18 +194,45 @@ def repeat_signs(part) -> list[tuple[bool, bool]]:
     return [("forward" in s, "backward" in s) for s in said]
 
 
-def order_played(signs: list[tuple[bool, bool]]) -> list[int]:
+def ending_numbers(part) -> list[int | None]:
+    """The number of the ending each bar of a part stands in, read from the brackets: from the bar where one
+    starts to the bar where it stops, or is left open."""
+    out, now = [], None
+    for measure in part.findall("measure"):
+        ends = {b.get("location"): b.find("ending") for b in measure.findall("barline") if b.find("ending") is not None}
+        if "left" in ends:
+            assert now is None and ends["left"].get("type") == "start", f"bar {measure.get('number')}: a bracket starts wrongly"
+            now = int(ends["left"].get("number"))
+        out.append(now)
+        if "right" in ends:
+            assert ends["right"].get("type") in ("stop", "discontinue") and ends["right"].get("number") == str(now), f"bar {measure.get('number')}: a bracket stops wrongly"
+            now = None
+    assert now is None, "a bracket is never closed"
+    return out
+
+
+def order_played(part) -> list[int]:
     """The bars in the order they sound, counted from 0: a section that ends with `:|` sounds twice, from the
-    last `|:` before it, or from the beginning."""
+    last `|:` before it, or from the beginning. One with endings sounds once with each of them: on pass k, the
+    bars in the brackets with other numbers are left out."""
+    signs, endings = repeat_signs(part), ending_numbers(part)
     out: list[int] = []
-    since = 0
-    for i, (starts, ends) in enumerate(signs):
-        if starts:
+    since = i = 0
+    while i < len(signs):
+        if signs[i][0]:
             since = i
-        out.append(i)
-        if ends:
-            out += range(since, i + 1)
-            since = i + 1
+        last = next(k for k in range(i, len(signs)) if k + 1 == len(signs) or signs[k][1] or signs[k + 1][0])
+        if not signs[last][1]:
+            out += range(i, last + 1)
+            i = last + 1
+            continue
+        # The brackets of this section follow each other.
+        while endings[last] is not None and last + 1 < len(signs) and endings[last + 1] is not None and endings[last + 1] >= endings[last]:
+            last += 1
+        passes = max([k for k in endings[i : last + 1] if k is not None], default=2)
+        for k in range(1, passes + 1):
+            out += [n for n in range(since, last + 1) if endings[n] in (None, k)]
+        since = i = last + 1
     return out
 
 
@@ -217,14 +244,15 @@ def bars_played(xml: Path) -> list[int]:
         return json.loads(beside.read_text())
     part = next(ET.parse(xml).getroot().iter("part"))
     numbers = [int(m.get("number")) for m in part.findall("measure")]
-    return [numbers[i] for i in order_played(repeat_signs(part))]
+    return [numbers[i] for i in order_played(part)]
 
 
 def played_out(out: Path) -> Path:
     """The folder with the score as it sounds: the one given, or, for a score with repeat signs, one with
     the bars written out in the order they are played, numbered from 1, and the same two MIDI files. Where the
     music goes back, the page says once what holds twice, so it is said again there: the key, the clef and
-    the time signature, and the dynamic and the tempo that the place had the first time (D6)."""
+    the time signature, and the dynamic and the tempo that the place had the first time (D6). Where it goes on
+    into a later ending, everything is as it was at the end of the bar before."""
     xml = out / "score.musicxml"
     if not xml.exists() or "<repeat " not in xml.read_text():
         return out
@@ -234,38 +262,53 @@ def played_out(out: Path) -> Path:
         if (out / name).exists():
             shutil.copy(out / name, folder / name)
     root = ET.parse(xml).getroot()
-    printed, tempos = directions_from_musicxml(xml), tempos_of(xml)
-    starts = [at for at, _ in bar_starts(xml)] + [score_end(xml)]
-    order = order_played(repeat_signs(next(root.iter("part"))))
-    for index, part in enumerate(root.iter("part")):
-        measures = part.findall("measure")
+    parts = list(root.iter("part"))
+    order, numbers = order_played(parts[0]), ending_numbers(parts[0])
+    pages = [part.findall("measure") for part in parts]
+    for part, measures in zip(parts, pages):
         for measure in measures:
             part.remove(measure)
-        standing, divisions = attributes_before(measures)
-        down = False
-        written: list = []
-        for n, i in enumerate(order):
-            measure = copy.deepcopy(measures[i])
+    before = [attributes_before(measures) for measures in pages]
+    lengths = [Fraction(max(ends_of(m), default=0), 4 * d) for m, d in zip(pages[0], before[0][1])]
+    starts = [sum((lengths[k] for k in order[:n]), Fraction(0)) for n in range(len(order) + 1)]
+    down = [False] * len(parts)
+    # The bars that end at a repeat sign, or right before the first ending.
+    joins = [any(b.find("repeat[@direction='backward']") is not None for b in m.findall("barline")) or numbers[i + 1 : i + 2] == [1] and numbers[i] != 1 for i, m in enumerate(pages[0])]
+    target = folder / "score.musicxml"
+    for n, i in enumerate(order):
+        jumps = n > 0 and order[n - 1] != i - 1
+        there = order.index(i)
+        if jumps:
+            # What is written out so far says how loud and how fast it is.
+            target.write_text(ET.tostring(root, encoding="unicode"))
+            PAGES.pop(target, None)
+            printed, tempos = directions_from_musicxml(target), tempos_of(target)
+        for index, part in enumerate(parts):
+            measure = copy.deepcopy(pages[index][i])
             measure.set("number", str(n + 1))
             for barline in measure.findall("barline"):
-                if barline.find("repeat") is not None:
+                if barline.find("repeat") is not None or barline.find("ending") is not None:
                     measure.remove(barline)
-            if n and order[n - 1] != i - 1:
-                last = order[n - 1]
-                hidden = Hidden(measure, measures[last], divisions[i])
+            goes_back = n + 1 < len(order) and order[n + 1] != i + 1
+            if jumps:
+                standing, divisions = before[index]
+                hidden = Hidden(measure, divisions[i])
                 hidden.attributes(standing[i])
-                hidden.dynamics(part, printed, starts[i], starts[last + 1], last + 1)
-                hidden.tempo(tempos, starts[i], starts[last + 1], index == 0)
-                hidden.ties(written[-1])
-            down = lift_pedal(measure, down, goes_back=n + 1 < len(order) and order[n + 1] != i + 1)
-            if n + 1 < len(order) and order[n + 1] != i + 1:
+                # An ending that is played for the first time.
+                first = starts[there] if there < n else None
+                hidden.dynamics(part, printed, first, starts[n], n)
+                hidden.tempo(tempos, first, starts[n], index == 0)
+                hidden.ties(part.findall("measure")[-1])
+            down[index] = lift_pedal(measure, down[index], goes_back)
+            if goes_back:
                 # What a hairpin arrives at there is not what the next bar starts with.
                 arrivals_only(measure)
-            written.append(measure)
-        part.extend(written)
-    (folder / "score.musicxml").write_text(ET.tostring(root, encoding="unicode"))
-    (folder / "played.json").write_text(json.dumps([int(measures[i].get("number")) for i in order]))
-    PAGES.pop(folder / "score.musicxml", None)
+            if n > 0 and joins[order[n - 1]]:
+                settle_arrivals(target, root, part, measure, starts[n], jumps)
+            part.append(measure)
+    target.write_text(ET.tostring(root, encoding="unicode"))
+    (folder / "played.json").write_text(json.dumps([int(pages[0][i].get("number")) for i in order]))
+    PAGES.pop(target, None)
     return folder
 
 
@@ -283,10 +326,10 @@ def attributes_before(measures: list) -> tuple[list[dict], list[int]]:
 
 
 class Hidden:
-    """What a player keeps in mind where the music goes back to `measure` from the end of `last`."""
+    """What a player keeps in mind where the music jumps to `measure`."""
 
-    def __init__(self, measure, last, divisions: int):
-        self.measure, self.last, self.divisions = measure, last, divisions
+    def __init__(self, measure, divisions: int):
+        self.measure, self.divisions = measure, divisions
 
     def attributes(self, standing: dict) -> None:
         if not standing:
@@ -305,16 +348,16 @@ class Hidden:
     def before_the_notes(self, el) -> None:
         self.measure.insert(1 if self.measure[0].tag == "attributes" else 0, el)
 
-    def dynamics(self, part, printed: list[tuple], to: Fraction, end: Fraction, last_bar: int) -> None:
-        """The dynamic of each staff the first time, unless the page says it there again."""
+    def dynamics(self, part, printed: list[tuple], first: Fraction | None, now: Fraction, last_bar: int) -> None:
+        """The dynamic each staff had when this bar began the first time, unless the page says it there again;
+        with no `first`, the one it has now. `printed` is what is written out so far, `last_bar` bars."""
         names = [part.get("id")] if self.staves(part) == 1 else [f"{part.get('id')}.rh", f"{part.get('id')}.lh"]
-        # What stands at the end of the bar before the sign, without what the bar behind it starts with.
-        until_sign = [r for r in printed if r[1] <= last_bar]
+        said = [where for where, _ in dynamics_at_start(part.get("id"), self.measure)]
         for n, staff in enumerate(names, 1):
-            here = {r[4] for r in printed if r[2] == to and r[3] in LEVELS and heard_by(staff, r)}
-            arrives = any(r[2] == end and (r[3] in LEVELS or r[3].startswith("arrive:")) and heard_by(staff, r) for r in until_sign)
-            level = level_at(printed, staff, to)
-            if here or not arrives and level == level_at(until_sign, staff, end):
+            here = any(heard_by(staff, (where, 0, 0, "", place)) for where, place in said)
+            arrives = any(r[2] == now and (r[3] in LEVELS or r[3].startswith("arrive:")) and heard_by(staff, r) for r in printed)
+            level = level_at(printed, staff, now if first is None else first)
+            if here or not arrives and level == level_at(printed, staff, now):
                 continue
             word = next(w for w, v in LEVELS.items() if v == level)
             place = "above" if staff.endswith(".rh") else "below"
@@ -323,24 +366,27 @@ class Hidden:
     def staves(self, part) -> int:
         return int(self.measure.findtext("attributes/staves") or 1)
 
-    def tempo(self, tempos: list, to: Fraction, end: Fraction, says: bool) -> None:
+    def tempo(self, tempos: list, first: Fraction | None, now: Fraction, says: bool) -> None:
         """The tempo of the first time, and the one that *a tempo* goes back to, unless a new one is
-        printed there. `main` is not in MusicXML: only `tempos_of` reads it."""
-        first = to == 0
+        printed there. `main` and `lands` are not in MusicXML: only `tempos_of` reads them."""
         pos = 0
         for child in list(self.measure):
             pos += int(child.findtext("duration") or 0) if child.tag in ("note", "forward") else 0
             if pos:
                 break
-            if child.tag == "sound" or first and child.find("sound") is not None:
+            if child.tag == "sound" or first == 0 and child.find("sound") is not None:
                 self.measure.remove(child)  # the tempo of the piece is said once
-        before = [t for t in tempos if t[0] < end]
-        again = [t for t in tempos if t[0] <= to and t[2] is None]
-        bends = before[-1][2] is not None
-        now, main = again[-1][1], main_tempo(tempos, to)
+        bends = tempos[-1][2] is not None
         printed = any(c.find("sound") is not None and c.find("direction-type/words[@font-style='italic']") is None for c in self.at_start())
-        if says and not printed and (bends or (before[-1][1], main_tempo(tempos, end, before=True)) != (now, main)):
-            self.before_the_notes(ET.fromstring(f'<sound tempo="{float(now)}" main="{float(main)}"/>'))
+        if first is None:
+            # A *rit.* that ends here goes where it went the first time, or two thirds down.
+            if says and bends and not any(c.find("sound") is not None for c in self.at_start()):
+                self.before_the_notes(ET.fromstring('<sound tempo="1" lands="yes"/>'))
+            return
+        again = [t for t in tempos if t[0] <= first and t[2] is None]
+        there = again[-1][1], main_tempo(tempos, first)
+        if says and not printed and (bends or (tempos[-1][1], main_tempo(tempos, now)) != there):
+            self.before_the_notes(ET.fromstring(f'<sound tempo="{float(there[0])}" main="{float(there[1])}"/>'))
 
     def at_start(self) -> list:
         out = []
@@ -377,6 +423,22 @@ class Hidden:
                 notations.insert(0, ET.fromstring('<tied type="stop"/>'))
 
 
+def dynamics_at_start(part: str, measure) -> list[tuple[tuple[str, str], str]]:
+    """The staff and the side of every dynamic at the start of a bar, and which one it is."""
+    two, pos, out = int(measure.findtext("attributes/staves") or 1) > 1, 0, []
+    two = two or any(note.findtext("staff") == "2" for note in measure.findall("note"))
+    for child in measure:
+        if pos == 0:
+            for word in child.findall("direction-type/dynamics/*"):
+                hand = "" if not two else ".rh" if (child.findtext("staff") or "1") == "1" else ".lh"
+                out += [((part + hand, child.get("placement") or "unplaced"), word.tag)] if word.tag in LEVELS else []
+        if child.tag == "backup":
+            pos -= int(child.findtext("duration"))
+        elif child.tag == "forward" or child.tag == "note" and child.find("chord") is None:
+            pos += int(child.findtext("duration") or 0)
+    return out
+
+
 def heard_by(staff: str, row: tuple) -> bool:
     """Whether what is printed at `row` holds for a staff: between the staves it is for both hands."""
     where, place = row[0], row[4]
@@ -385,9 +447,9 @@ def heard_by(staff: str, row: tuple) -> bool:
     )
 
 
-def main_tempo(tempos: "Tempos", at: Fraction, before: bool = False) -> Fraction:
+def main_tempo(tempos: "Tempos", at: Fraction) -> Fraction:
     """The tempo that *a tempo* goes back to at `at`."""
-    return [tempo for start, tempo in tempos.mains if start < at or start == at and not before][-1]
+    return [tempo for start, tempo in tempos.mains if start <= at][-1]
 
 
 def spelled(note) -> tuple:
@@ -445,9 +507,53 @@ def arrivals_only(measure) -> None:
             child.insert(list(child).index(child.findall("direction-type")[-1]) + 1, ET.fromstring("<offset>-1</offset>"))
 
 
+def settle_arrivals(target: Path, root, part, measure, now: Fraction, jumps: bool) -> None:
+    """What stands before a sign or the first ending, and what stands behind it, may be one dynamic: said twice
+    here, the second one is not sudden. One that a hairpin does not go to, `cresc { } p :|`, is no arrival; where
+    the music goes on, it is simply the next dynamic."""
+    before = part.findall("measure")[-1]
+    ends = [c for c in before if c.find("offset") is not None and any(w.tag in LEVELS for w in c.findall("direction-type/dynamics/*"))]
+    if not ends:
+        return
+    target.write_text(ET.tostring(root, encoding="unicode"))
+    PAGES.pop(target, None)
+    printed, order = directions_from_musicxml(target), list(LEVELS)
+    lines = next(staff_names_of(p) for p in page(target).iter("part") if p.get("id") == part.get("id"))
+    staves = list(dict.fromkeys(staff_of(line) for line in lines))
+    for child in ends:
+        staff, side = staves[int(child.findtext("staff") or 1) - 1], child.get("placement")
+        word = child.find("direction-type/dynamics/*").tag
+        begin, kind = max((r[2], r[3]) for r in printed if r[0] == staff and r[4] == side and r[3] in ("cresc", "dim"))
+        step = order.index(word) - [LEVELS[w] for w in order].index(level_at(printed, staff, begin))
+        goes = step > 0 if kind == "cresc" else step < 0
+        behind = [w for where, w in dynamics_at_start(part.get("id"), measure) if heard_by(staff, (where[0], 0, 0, "", where[1]))]
+        if not behind and not jumps:
+            child.remove(child.find("offset"))
+        elif not goes or word in behind:
+            before.remove(child)
+
+
+def ties_into_endings(part) -> list[str]:
+    """A tie before the first ending goes into every ending: each starts with the end of a tie on that pitch,
+    and with no accidental for it."""
+    measures, numbers, problems = part.findall("measure"), ending_numbers(part), []
+    before = None
+    for i, number in enumerate(numbers):
+        if number is None or i and numbers[i - 1] == number:
+            continue
+        before = measures[i - 1] if number == 1 else before
+        length = max(ends_of(before), default=0)
+        held = Counter(spelled(n) for n, _, end in placed_notes(before) if end == length and n.find("tie[@type='start']") is not None)
+        first = [n for n, start, _ in placed_notes(measures[i]) if start == 0 and n.find("tie[@type='stop']") is not None]
+        if held != Counter(spelled(n) for n in first):
+            problems.append(f"bar {measures[i].get('number')} of {part.get('id')}: the ties into ending {number} are not those before ending 1")
+        problems += [f"bar {measures[i].get('number')} of {part.get('id')}: an accidental on a tied note" for n in first if n.find("accidental") is not None]
+    return problems
+
+
 def check_played(fixture: Path, out: Path) -> dict:
-    """expected.repeats: `bar |:` or `bar :|` for every sign, which every staff has. expected.played: the bars
-    in the order they sound."""
+    """expected.repeats: `bar |:` or `bar :|` for every sign, which every staff has. expected.endings: `number
+    first-bar last-bar` for every bracket. expected.played: the bars in the order they sound."""
     layer, xml = "5-played", out / "score.musicxml"
     paths = fixture / "expected.repeats", fixture / "expected.played"
     if not xml.exists():
@@ -467,6 +573,24 @@ def check_played(fixture: Path, out: Path) -> dict:
             return result(layer, False, f"the score has repeat signs, but there is no {' and no '.join(missing)}")
         if lines(paths[0]) != read[0]:
             problems.append(f"the signs are {read[0]}, expected {lines(paths[0])}")
+        brackets = fixture / "expected.endings"
+        try:
+            for part in ET.parse(xml).getroot().iter("part"):
+                bars = list(zip((int(m.get("number")) for m in part.findall("measure")), ending_numbers(part)))
+                starts = [(n, k) for (n, k), before in zip(bars, [(0, None), *bars]) if k is not None and k != before[1]]
+                got = [f"{k} {n} {max(b for b, j in bars if j == k and all(i == k for a, i in bars if n <= a <= b) and b >= n)}" for n, k in starts]
+                if got != (lines(brackets) if brackets.exists() else []):
+                    problems.append(f"{part.get('id')} has the brackets {got}, which are not those of expected.endings")
+            for part in ET.parse(xml).getroot().iter("part"):
+                for measure in part.findall("measure"):
+                    back = measure.find("barline/repeat[@direction='backward']") is not None
+                    stop = measure.find("barline[@location='right']/ending")
+                    if stop is not None and stop.get("type") != ("stop" if back else "discontinue"):
+                        problems.append(f"bar {measure.get('number')}: a bracket is closed only where the music goes back")
+            for part in ET.parse(xml).getroot().iter("part"):
+                problems += ties_into_endings(part)
+        except AssertionError as e:
+            return result(layer, False, str(e))
         want = [int(n) for n in " ".join(lines(paths[1])).split()]
         if want != bars_played(xml):
             problems.append(f"by its signs the score is played {bars_played(xml)}, expected {want}")
@@ -1503,7 +1627,7 @@ def tempos_of(xml: Path) -> Tempos:
                 words = [BENDS.get(w.text) for w in child.findall("direction-type/words") if w.get("font-style") == "italic"]
                 if sound is not None and sound.get("tempo"):
                     found[at] = Fraction(sound.get("tempo"))
-                    kinds[at] = "back" if "a-tempo" in words else "new" if sound.get("main") else "unprinted" if child.tag == "sound" else "new"
+                    kinds[at] = "back" if "a-tempo" in words else "new" if sound.get("main") else "lands" if sound.get("lands") else "unprinted" if child.tag == "sound" else "new"
                     if sound.get("main"):  # from `played_out`: the music goes back
                         mains[at] = Fraction(sound.get("main"))
                 bends += [(at, w) for w in words if w in ("rit", "accel")]
@@ -1521,6 +1645,8 @@ def tempos_of(xml: Path) -> Tempos:
     out.mains = []
     for at in sorted(found.keys() | {at for at, _ in bends}):
         if at in found:
+            if kinds[at] == "lands":
+                found[at] = arrives
             if kinds[at] == "new" or at in mains:
                 main = mains.get(at, found[at])
                 out.mains.append((at, main))
@@ -1607,6 +1733,8 @@ def ending_is_written(xml: Path, written: Tempos, begin: Fraction) -> bool:
     until there (Q17) or longer. A tempo at the very start of the piece is its tempo, not an ending."""
     loud = set(LEVELS) | {"cresc", "dim", "cresc-end", "dim-end"}
     said = [at for _, _, at, name, _ in directions_from_musicxml(xml) if name not in loud and not name.startswith("arrive:")]
+    # Where the music goes back, the tempo of the first time is said again.
+    said += [at for (at, _), m in zip(bar_starts(xml), page(xml).find("part").findall("measure")) if m.find("sound[@main]") is not None]
     waits = [end for _, end, _ in written.holds]
     bends = [until for _, _, until, _ in written if until is not None]
     return any(at >= begin and at > 0 for at in said) or any(end > begin for end in waits) or any(end >= begin for end in bends)
@@ -2946,7 +3074,9 @@ def check_final_barline(out: Path) -> dict:
     for part in ET.parse(xml).getroot().iter("part"):
         measures = part.findall("measure")
         for measure in measures:
-            got = [(b.get("location"), [c.get("direction") or c.text for c in b]) for b in measure.findall("barline")]
+            # `check_played` reads the brackets of the endings, which stand on a barline without changing it.
+            got = [(b.get("location"), [c.get("direction") or c.text for c in b if c.tag != "ending"]) for b in measure.findall("barline")]
+            got = [(where, signs) for where, signs in got if signs]
             said = {r.get("direction") for r in measure.findall("barline/repeat")}
             starts = [("left", ["heavy-light", "forward"])] if "forward" in said else []
             ends = [("right", ["light-heavy", "backward"])] if "backward" in said else [("right", ["light-heavy"])] if measure is measures[-1] else []

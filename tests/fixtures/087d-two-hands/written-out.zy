@@ -1,0 +1,5 @@
+tempo 120
+part pno piano
+
+pno.rh: p C5/2 D | E/1 | cresc { F/2 G } mf | p C/2 D | mf E/2 D | C/1
+pno.lh: C3/1 | G | G | C | C | G

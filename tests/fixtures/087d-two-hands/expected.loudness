@@ -1,0 +1,18 @@
+# The hairpin goes from 52 to 80; the repeat goes back to `p`. The left hand has no dynamic.
+# staff bar start pitch loudness
+pno.rh 1 0 C5 52
+pno.rh 1 1/2 D5 52
+pno.rh 2 1 E5 52
+pno.rh 3 2 F5 52
+pno.rh 3 5/2 G5 66
+pno.rh 4 3 C5 52
+pno.rh 4 7/2 D5 52
+pno.rh 5 4 E5 80
+pno.rh 5 9/2 D5 80
+pno.rh 6 5 C5 80
+pno.lh 1 0 C3 80
+pno.lh 2 1 G3 80
+pno.lh 3 2 G3 80
+pno.lh 4 3 C3 80
+pno.lh 5 4 C3 80
+pno.lh 6 5 G3 80

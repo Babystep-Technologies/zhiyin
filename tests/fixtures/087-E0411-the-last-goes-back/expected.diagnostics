@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0411",
+    "severity": "error",
+    "line": 1,
+    "column": 39,
+    "message": "`ending 2` goes back, but there is no `ending 3` after it",
+    "help": "leave out the `:|`: the music goes on after the last ending"
+  }
+]

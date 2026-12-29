@@ -431,6 +431,16 @@ pub struct RepeatSign {
     pub span: Span,
 }
 
+/// `ending 1 { … }`: whole bars of a repeated section, played on one pass (contract 0.13, D2).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EndingSyntax {
+    pub number: u32,
+    /// Its first bar of the line, and the one behind its last.
+    pub bars: (usize, usize),
+    /// The word and its number.
+    pub span: Span,
+}
+
 /// `trill-end { E5 F }`, after the item whose trill it ends (contract 0.12, D10).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TrillEndSyntax {
@@ -466,6 +476,8 @@ pub struct StaffLine {
     pub pipes: Vec<Span>,
     /// Every repeat sign, in order; a `:|:` is two (contract 0.13, D1).
     pub repeats: Vec<RepeatSign>,
+    /// Every `ending 1 { }`, in order.
+    pub endings: Vec<EndingSyntax>,
     /// The dynamics among the notes, in order.
     pub dynamics: Vec<DynamicSyntax>,
     /// The hairpins, in order.
@@ -2069,6 +2081,7 @@ fn staff_line(
         bars: vec![Vec::new()],
         pipes: Vec::new(),
         repeats: Vec::new(),
+        endings: Vec::new(),
         dynamics: Vec::new(),
         hairpins: Vec::new(),
         slurs: Vec::new(),
@@ -2120,6 +2133,7 @@ fn staff_line(
                             Braced::Run(_) => "a run".into(),
                             Braced::Small => "`small`".into(),
                             Braced::Octave(way) => format!("`{}`", way.word()),
+                            Braced::Ending(_) => "an ending".into(),
                             _ => "a hairpin".into(),
                         } + " cannot end between grace notes and their note";
                         let help = "write the `}` after the note";
@@ -2146,6 +2160,51 @@ fn staff_line(
                         to,
                         span,
                     }),
+                    Braced::Ending(number) => {
+                        // Closed by a sign or a `|` inside the braces, or by what comes behind them.
+                        let closed = line.bars[bar].is_empty();
+                        line.endings.push(EndingSyntax {
+                            number,
+                            bars: (from.0, bar + usize::from(!closed)),
+                            span,
+                        });
+                        let word = text_of(source, span);
+                        match toks.get(*i + 1) {
+                            Some((Tok::Pipe | Tok::RepeatSign { .. }, next)) if closed => {
+                                let sign = toks[*i - 1].1;
+                                *i += 1;
+                                // `ending 1 { D/1 :| } | E/1`: what is wrong is that no other one follows.
+                                let follows = toks.get(*i + 1).map(|t| text_of(source, t.1));
+                                let is_last =
+                                    text_of(source, sign) == ":|" && follows != Some("ending");
+                                let both = Span {
+                                    start: sign.start,
+                                    end: next.end,
+                                };
+                                let message = "there is a barline on both sides of this `}`";
+                                let help = if text_of(source, sign) == ":|" {
+                                    format!("leave out the `{}` behind it", text_of(source, *next))
+                                } else {
+                                    "leave out the one before it".into()
+                                };
+                                if !is_last {
+                                    diags.push(err(source, "E0411", both, message, Some(&help)));
+                                }
+                            }
+                            None | Some((Tok::Newline | Tok::RBrace, _)) => {}
+                            Some((Tok::Pipe | Tok::RepeatSign { .. }, _)) => {}
+                            _ if closed => {}
+                            Some((_, next)) => {
+                                if text_of(source, *next) != "ending" {
+                                    let message = format!("a new bar starts after `{word} {{ }}`");
+                                    let help = "write `|` after the `}`";
+                                    diags.push(err(source, "E0411", *next, &message, Some(help)));
+                                }
+                                line.bars.push(Vec::new());
+                                line.pipes.push(toks[*i].1);
+                            }
+                        }
+                    }
                     Braced::Small => line.small.push(SmallSyntax {
                         place: [from, to],
                         span,
@@ -2304,8 +2363,25 @@ fn staff_line(
                 }
             },
             Tok::RepeatSign { ends, starts } => {
+                let inside = open.iter().find(|b| matches!(b.what, Braced::Ending(_)));
+                let is_last = matches!(toks.get(*i + 1), Some((Tok::RBrace, _)));
                 if let Some(d) = beside_a_sign(source, &line, toks, *i) {
                     diags.push(d);
+                } else if let Some(ending) = inside.filter(|_| *starts || !is_last) {
+                    let word = text_of(source, ending.span);
+                    let (message, help) = if *starts {
+                        let message = format!("`{text}` cannot stand inside `{word} {{ }}`");
+                        (message, "a new section starts behind the last ending")
+                    } else {
+                        let message =
+                            format!("this `:|` closes `{word}`, so nothing comes after it there");
+                        (message, "write the `}` right after it")
+                    };
+                    diags.push(err(source, "E0411", *span, &message, Some(help)));
+                    if !line.bars[bar].is_empty() {
+                        line.bars.push(Vec::new());
+                        line.pipes.push(*span);
+                    }
                 } else if *ends && line.pipes.is_empty() && line.bars[0].is_empty() {
                     let message = format!("there is no bar before this `{text}`");
                     let help = if *starts {
@@ -2658,6 +2734,70 @@ fn staff_line(
                         errors: diags.len(),
                         code: "E0220",
                     });
+                }
+            }
+            // `ending 1 { … }`: whole bars.
+            Tok::Name(_)
+                if ending_word(text)
+                    && (!known.contains(text)
+                        || matches!(toks.get(*i + 1), Some((Tok::LBrace | Tok::Int(_), _)))) =>
+            {
+                let number = match toks.get(*i + 1) {
+                    Some((Tok::Int(n), _)) => {
+                        *i += 1;
+                        Some(*n)
+                    }
+                    _ => None,
+                };
+                let whole = Span {
+                    start: span.start,
+                    end: toks[*i].1.end,
+                };
+                let shown = text_of(source, whole);
+                let braced = matches!(toks.get(*i + 1), Some((Tok::LBrace, _)));
+                let outer = open.last().filter(|b| b.what != Braced::Unclosed);
+                let such_as = "such as `ending 1 { D/1 :| } ending 2 { E/1 }`";
+                let wrong = if text != "ending" {
+                    Some((format!("`{text}` is written `ending`"), such_as))
+                } else if number.is_none() {
+                    Some(("`ending` needs its number".into(), such_as))
+                } else if !braced {
+                    Some((format!("`{shown}` needs braces around its bars"), such_as))
+                } else if let Some(outer) = outer {
+                    let around = text_of(source, outer.span);
+                    let message = format!("`{shown}` cannot start inside `{around} {{ }}`");
+                    Some((message, "close that before it"))
+                } else if !line.bars[bar].is_empty() {
+                    let message = format!("`{shown}` starts in the middle of a bar");
+                    Some((message, "an ending has whole bars: write `|` before it"))
+                } else {
+                    None
+                };
+                let is_wrong = wrong.is_some();
+                if let Some((message, help)) = wrong {
+                    diags.push(err(source, "E0411", whole, &message, Some(help)));
+                }
+                if outer.is_none() && !line.bars[bar].is_empty() {
+                    line.bars.push(Vec::new());
+                    line.pipes.push(whole);
+                }
+                if braced {
+                    *i += 1;
+                    let bar = line.bars.len() - 1;
+                    open.push(OpenBraces {
+                        what: match number {
+                            _ if closing_brace(toks, *i).is_none() => Braced::Unclosed,
+                            Some(number) if !is_wrong => Braced::Ending(number),
+                            _ => Braced::Wrong,
+                        },
+                        from: (bar, line.bars[bar].len()),
+                        span: whole,
+                        brace: toks[*i].1,
+                        errors: diags.len(),
+                        code: "E0411",
+                    });
+                } else {
+                    unopened += 1;
                 }
             }
             // `small { … }` or `8va { … }`, read like a hairpin.
@@ -3606,6 +3746,8 @@ enum Braced {
     Small,
     /// `8va` or `8vb`: printed an octave away.
     Octave(Octave),
+    /// `ending 1`: bars under a bracket with its number.
+    Ending(u32),
     /// One inside another of its kind, which already has its error.
     Wrong,
     /// One whose `}` is missing: nothing after it counts as inside, so that this is the one error.
@@ -3901,6 +4043,12 @@ fn hairpin_word(word: &str) -> Option<(HairpinKind, bool)> {
         _ => return None,
     };
     Some((kind, word == kind_word(kind)))
+}
+
+/// `ending`, or what a person may write for it.
+fn ending_word(word: &str) -> bool {
+    let number = |after: &str| after.bytes().all(|b| b.is_ascii_digit());
+    word == "volta" || word.strip_prefix("ending").is_some_and(number)
 }
 
 /// The word that takes braces that `word` means, `cresc`, `dim`, `rit`, `accel`, `small` or `8va`, and the

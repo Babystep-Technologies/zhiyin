@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0221",
+    "severity": "error",
+    "line": 1,
+    "column": 34,
+    "message": "`tempo 80` has no note after it in this bar",
+    "help": "it goes before the note it starts on: `tempo 80 D/1`"
+  }
+]

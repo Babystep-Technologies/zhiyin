@@ -14,7 +14,7 @@ pub struct Played {
 }
 
 /// The bars in the order they sound (contract 0.13, D5). A `:|` goes back to the last `|:`, or to the
-/// beginning, once.
+/// beginning, once; one that closes an ending goes back as well, and then on to the next ending (D2).
 pub fn play_order(bars: &[Bar]) -> Vec<Played> {
     let mut out = Vec::new();
     let mut start = 0;
@@ -24,7 +24,11 @@ pub fn play_order(bars: &[Bar]) -> Vec<Played> {
         }
         out.push(Played { bar: n, pass: 1 });
         if bar.repeat_end {
-            out.extend((start..=n).map(|bar| Played { bar, pass: 2 }));
+            // Up to its first ending, if it has any.
+            let endings = bars[start..=n].iter().position(|b| b.ending.is_some());
+            let end = endings.map_or(n + 1, |body| start + body);
+            let pass = bar.ending.unwrap_or(1) + 1;
+            out.extend((start..end).map(|bar| Played { bar, pass }));
         }
     }
     out
@@ -68,6 +72,29 @@ fn runs(bars: &[Bar]) -> Vec<Run> {
     out
 }
 
+/// Every ending but the first of a section starts behind another bar in the order played than in the
+/// text: where it starts, and where the bar before its section's first ending ends.
+pub fn later_endings(bars: &[Bar]) -> Vec<(Time, Time)> {
+    let mut out = Vec::new();
+    let mut body = Time::from_integer(0);
+    for (n, bar) in bars.iter().enumerate() {
+        if bar.ending.is_none() {
+            body = bar.end();
+        } else if n > 0 && bars[n - 1].ending.is_some() && bars[n - 1].ending != bar.ending {
+            out.push((bar.start, body));
+        }
+    }
+    out
+}
+
+/// Where the music goes back, or into an ending, from the bar that ends there: a dynamic that a hairpin
+/// arrives at there is said once, and holds behind each of them.
+pub fn is_a_join(bars: &[Bar], at: Time) -> bool {
+    let next = |n: usize| bars.get(n + 1).and_then(|b| b.ending);
+    let mut bars = bars.iter().enumerate();
+    bars.any(|(n, b)| b.end() == at && (b.repeat_end || b.ending.is_none() && next(n).is_some()))
+}
+
 impl Voice {
     /// What sounds at the start of a bar: the pitches struck or held there; none for a rest or a grace note.
     pub fn pitches_at(&self, at: Time) -> Vec<Pitch> {
@@ -81,7 +108,7 @@ impl Voice {
     }
 
     /// The pitches that are tied over the barline at `at`.
-    fn tied_over(&self, at: Time) -> Vec<Pitch> {
+    pub fn tied_over(&self, at: Time) -> Vec<Pitch> {
         let ends = |e: &Event| e.at.time + e.kind.length();
         let mut out = Vec::new();
         for e in self.events.iter().filter(|e| e.at.time < at) {
@@ -149,13 +176,31 @@ impl Piece {
                 .map(|part| Part {
                     id: part.id.clone(),
                     instrument: part.instrument.clone(),
-                    staves: (0..part.staves.len())
-                        .map(|i| unfold_staff(part, i, &runs, again))
+                    staves: (unfold_dynamics(part, &runs).into_iter().enumerate())
+                        .map(|(i, marks)| unfold_staff(part, i, &runs, again, marks))
                         .collect(),
                     pedals: unfold_pedals(&part.pedals, &runs),
                 })
                 .collect(),
         })
+    }
+
+    /// Where the unfolded piece has for the first time what is written at `at`.
+    pub fn first_heard(&self, at: Time) -> Time {
+        let bars = self.bars();
+        if !bars.iter().any(|b| b.repeat_end) {
+            return at;
+        }
+        let runs = runs(bars);
+        let run = runs.iter().find(|r| r.has(at)).or(runs.last());
+        run.map_or(at, |r| at + r.later)
+    }
+
+    /// The dynamic that a hairpin of part `p`, staff `i`, starts from the first time it is played.
+    pub fn heard_from(&self, p: usize, i: usize, h: &Hairpin) -> Level {
+        let from = self.first_heard(h.from);
+        let to = from + (h.to - h.from);
+        self.unfold().parts[p].starts_at(i, &Hairpin { from, to, ..*h })
     }
 
     /// The id on the page of an event of the unfolded piece.
@@ -178,30 +223,38 @@ impl Piece {
     fn tempo_into(&self, at: Time) -> (Time, Time) {
         let written = self.tempo_changes.iter().rev().filter(|c| c.at < at);
         let main = written.clone().find_map(|c| match c.kind {
-            TempoKind::Tempo { tempo, .. } => Some(tempo),
+            TempoKind::Tempo { tempo, .. } | TempoKind::Again { main: tempo, .. } => Some(tempo),
             _ => None,
         });
         (self.tempo_before(at), main.unwrap_or(self.tempo))
     }
 
     fn unfold_tempos(&self, runs: &[Run]) -> Vec<TempoChange> {
-        let mut out = Vec::new();
+        // What is written out so far.
+        let mut so_far = Piece {
+            tempo_changes: Vec::new(),
+            parts: Vec::new(),
+            title: None,
+            tempo_mark: None,
+            ..*self
+        };
         for (n, run) in runs.iter().enumerate() {
             let here = || self.tempo_changes.iter().filter(|c| run.has(c.at));
-            let (tempo, main) = self.tempo_into(run.from);
+            let now = run.from + run.later;
             let says =
                 here().any(|c| c.at == run.from && matches!(c.kind, TempoKind::Tempo { .. }));
             // Where a *rit.* ends at the sign, how fast it is by then depends on what comes next.
-            let is_new = n.checked_sub(1).map(|b| runs[b].to).is_some_and(|at| {
-                let mut bends = self.stretches().into_iter().filter_map(|s| s.bend);
-                bends.any(|(to, _)| to == at) || self.tempo_into(at) != (tempo, main)
-            });
-            if is_new && !says {
-                out.push(TempoChange {
-                    at: run.from + run.later,
-                    kind: TempoKind::Again { tempo, main },
-                });
+            if let Some(at) = heard_before(runs, n).filter(|_| !says) {
+                let (tempo, main) = so_far.tempo_into(at);
+                let mut bends = so_far.stretches().into_iter().filter_map(|s| s.bend);
+                if bends.any(|(to, _)| to == now) || so_far.tempo_into(now) != (tempo, main) {
+                    so_far.tempo_changes.push(TempoChange {
+                        at: now,
+                        kind: TempoKind::Again { tempo, main },
+                    });
+                }
             }
+            let out = &mut so_far.tempo_changes;
             out.extend(here().map(|c| TempoChange {
                 at: c.at + run.later,
                 kind: match &c.kind {
@@ -215,7 +268,7 @@ impl Piece {
                 },
             }));
         }
-        out
+        so_far.tempo_changes
     }
 
     /// Invariant 27 (contract 0.13, D1): every staff has its repeat signs at the same bars. A `|:` has a
@@ -223,11 +276,14 @@ impl Piece {
     /// hairpin, an `8va`, a small passage, a *rit.*, an *accel.* or the pedal may end or start at a sign,
     /// but does not go over one, only the pedal over a `|:`. What is tied over a `:|` is also what the
     /// section starts with.
+    ///
+    /// Endings (D2): at least one bar of the section is before the first; they follow each other from 1, two
+    /// or more, and each but the last closes with `:|`. Nothing goes into or out of one but a tie.
     pub(crate) fn validate_repeats(&self) -> Result<(), Invalid> {
         let bars = self.bars();
         let err = |msg: String| Err(Invalid(msg));
-        let signs = |s: &Staff| -> Vec<(bool, bool)> {
-            let signs = s.bars.iter().map(|b| (b.repeat_start, b.repeat_end));
+        let signs = |s: &Staff| -> Vec<(bool, bool, Option<u32>)> {
+            let signs = (s.bars.iter()).map(|b| (b.repeat_start, b.repeat_end, b.ending));
             signs.collect()
         };
         let mut staves = self.parts.iter().flat_map(|p| &p.staves);
@@ -237,7 +293,37 @@ impl Piece {
         }
         let (mut open, mut any) = (None, false);
         let mut goes_back: Vec<(Time, Time)> = Vec::new();
-        for bar in bars {
+        for (n, bar) in bars.iter().enumerate() {
+            let before = n.checked_sub(1).map(|b| &bars[b]);
+            let was = before.and_then(|b| b.ending);
+            let next = bars.get(n + 1).and_then(|b| b.ending);
+            let fits = match bar.ending {
+                None => true,
+                Some(1) if was.is_none() => before.is_some() && !bar.repeat_start,
+                Some(_) if was == bar.ending => {
+                    !bar.repeat_start && !before.is_some_and(|b| b.repeat_end)
+                }
+                Some(k) => {
+                    let goes_back = before.is_some_and(|b| b.repeat_end);
+                    k > 1 && was == Some(k - 1) && goes_back && !bar.repeat_start
+                }
+            };
+            // An ending that closes with `:|` has the next one behind it, and only that.
+            let closes = bar.ending.is_none()
+                || match bar.repeat_end {
+                    true => next == bar.ending.map(|k| k + 1),
+                    false => next == bar.ending || next.is_none() && bar.ending != Some(1),
+                };
+            if !fits || !closes {
+                return err(format!("the ending at bar {} does not fit", bar.number));
+            }
+            if let (Some(k), true) = (bar.ending, bar.repeat_end)
+                && k > 1
+            {
+                let start = goes_back.last().map(|g: &(Time, Time)| g.1);
+                goes_back.push((bar.end(), start.expect("the ending before goes back")));
+                continue;
+            }
             if bar.repeat_start && open.replace(bar.start).is_some() {
                 return err(format!(
                     "the repeat at bar {} is inside another",
@@ -259,8 +345,12 @@ impl Piece {
         if open.is_some() {
             return err("the last repeat has no end".into());
         }
-        let starts = bars.iter().filter(|b| b.repeat_start).map(|b| b.start);
+        let later = later_endings(bars);
+        let starts = (bars.iter().enumerate())
+            .filter(|(n, b)| b.repeat_start || *n > 0 && bars[n - 1].ending != b.ending)
+            .map(|(_, b)| b.start);
         let places: Vec<Time> = starts.chain(goes_back.iter().map(|g| g.0)).collect();
+        let into: Vec<Time> = later.iter().map(|(_, body)| *body).collect();
         let crossed = |from: Time, to: Time| places.iter().find(|p| from < **p && **p < to);
         let bends = self.tempo_changes.iter().filter_map(|c| match c.kind {
             TempoKind::Rit { to } | TempoKind::Accel { to } => Some((c.at, to)),
@@ -270,7 +360,8 @@ impl Piece {
         for part in &self.parts {
             for pedal in &part.pedals {
                 let up = pedal.up.unwrap_or_else(|| self.length());
-                if goes_back.iter().any(|(at, _)| pedal.down < *at && *at < up) {
+                let over = |at: &Time| pedal.down < *at && *at < up;
+                if goes_back.iter().any(|(at, _)| over(at)) || into.iter().any(over) {
                     return err(format!("part {}: a pedal goes on over a repeat", part.id));
                 }
             }
@@ -286,6 +377,15 @@ impl Piece {
                     }));
                     for (at, start) in &goes_back {
                         let begins = voice.pitches_at(*start);
+                        // Behind an ending that goes back, the text goes on with another bar than the music.
+                        let mut ends = later.iter().map(|(start, _)| start);
+                        let on = |e: &Event| e.at.time < *at && *at < e.at.time + e.kind.length();
+                        if ends.any(|e| e == at) && voice.events.iter().any(on) {
+                            return err(format!(
+                                "staff {}: a note goes on over an ending",
+                                staff.id
+                            ));
+                        }
                         if voice.tied_over(*at).iter().any(|p| !begins.contains(p)) {
                             return err(format!(
                                 "staff {}: a tie over the repeat at {} is not in its first bar",
@@ -323,16 +423,99 @@ fn unfold_pedals(pedals: &[Pedal], runs: &[Run]) -> Vec<Pedal> {
     out
 }
 
-fn unfold_staff(part: &Part, i: usize, runs: &[Run], again: u32) -> Staff {
+/// Where a run starts, if the music goes back there: when it was there the first time. The first time it comes
+/// to an ending it goes on from the bar before, as if that were the next bar.
+fn heard_before(runs: &[Run], n: usize) -> Option<Time> {
+    let at = runs[n].from;
+    let first = runs[..n].iter().find(|r| r.has(at));
+    first.map(|r| at + r.later)
+}
+
+/// The dynamics and hairpins of each staff written out. Where the music goes back, the dynamic is the one the
+/// place had the first time (D6), which is said again if it is another by then.
+fn unfold_dynamics(part: &Part, runs: &[Run]) -> Vec<(Vec<Dynamic>, Vec<Hairpin>)> {
+    let bars = part.staves.first().map_or(&[][..], |s| &s.bars);
+    // What is written out so far.
+    let empty = |s: &Staff| Staff {
+        dynamics: Vec::new(),
+        hairpins: Vec::new(),
+        bars: Vec::new(),
+        voices: Vec::new(),
+        ..s.clone()
+    };
+    let mut so_far = Part {
+        pedals: Vec::new(),
+        id: part.id.clone(),
+        instrument: part.instrument.clone(),
+        staves: part.staves.iter().map(empty).collect(),
+    };
+    for (n, run) in runs.iter().enumerate() {
+        let is_last = n + 1 == runs.len();
+        let now = run.from + run.later;
+        let says = |i: usize| part.staves[i].dynamics.iter().any(|d| d.at == run.from);
+        let again = |i: usize| -> Option<Dynamic> {
+            let before = &runs[n.checked_sub(1)?];
+            let mut ends = part.staves[i].hairpins.iter();
+            let arrives = ends.any(|h| h.to == before.to && h.arrives.is_some());
+            let is_now = so_far.level_out_of(i, now);
+            let level = heard_before(runs, n).map_or(is_now, |at| so_far.level_before(i, at));
+            (!says(i) && (arrives || level != is_now)).then_some(Dynamic {
+                at: now,
+                level,
+                one_hand: part.staves.len() > 1,
+            })
+        };
+        let again: Vec<Option<Dynamic>> = (0..part.staves.len()).map(again).collect();
+        for ((staff, again), out) in part.staves.iter().zip(again).zip(&mut so_far.staves) {
+            out.dynamics.extend(again);
+            let here = staff.dynamics.iter();
+            let here = here.filter(|d| run.has(d.at) || is_last && d.at == run.to);
+            out.dynamics.extend(here.map(|d| Dynamic {
+                at: d.at + run.later,
+                ..*d
+            }));
+            let here = staff.hairpins.iter().filter(|h| run.has(h.from));
+            out.hairpins.extend(here.map(|h| Hairpin {
+                from: h.from + run.later,
+                to: h.to + run.later,
+                ..*h
+            }));
+        }
+    }
+    // `cresc { … } ff :|`, where the very same dynamic comes next: that one stands there by itself.
+    let joins = |h: &Hairpin| {
+        let mut here = runs.iter().filter(|r| r.has(h.from - r.later));
+        here.any(|r| is_a_join(bars, h.to - r.later))
+    };
+    let out = so_far.staves.into_iter().map(|staff| {
+        let dynamics = staff.dynamics;
+        let hairpins = staff.hairpins.into_iter().map(|h| {
+            let stands = |l: &Level| dynamics.iter().any(|d| d.at == h.to && d.level == *l);
+            Hairpin {
+                arrives: h.arrives.filter(|l| !(joins(&h) && stands(l))),
+                ..h
+            }
+        });
+        let hairpins = hairpins.collect();
+        (dynamics, hairpins)
+    });
+    out.collect()
+}
+
+fn unfold_staff(
+    part: &Part,
+    i: usize,
+    runs: &[Run],
+    again: u32,
+    (dynamics, hairpins): (Vec<Dynamic>, Vec<Hairpin>),
+) -> Staff {
     let staff = &part.staves[i];
     let mut bars: Vec<Bar> = Vec::new();
     let mut keys: Vec<KeySpan> = Vec::new();
-    let mut dynamics = Vec::new();
-    let mut hairpins = Vec::new();
     let mut clefs = Vec::new();
     let mut octaves = Vec::new();
     let mut key_now = None;
-    for (n, run) in runs.iter().enumerate() {
+    for run in runs {
         for bar in &staff.bars[run.first..=run.last] {
             let number = bars.len() as u32 + 1;
             let key = staff.keys.iter().rfind(|k| k.from_bar <= bar.number);
@@ -349,42 +532,10 @@ fn unfold_staff(part: &Part, i: usize, runs: &[Run], again: u32) -> Staff {
                 start: bar.start + run.later,
                 repeat_start: false,
                 repeat_end: false,
+                ending: None,
                 ..bar.clone()
             });
         }
-        let is_last = n + 1 == runs.len();
-        // D6: the dynamic is the one the place had the first time.
-        let says = staff.dynamics.iter().any(|d| d.at == run.from);
-        if let Some(before) = n.checked_sub(1).map(|b| &runs[b]).filter(|_| !says) {
-            let level = part.level_before(i, run.from);
-            let arrives = staff
-                .hairpins
-                .iter()
-                .any(|h| h.to == before.to && h.arrives.is_some());
-            if arrives || level != part.level_out_of(i, before.to) {
-                dynamics.push(Dynamic {
-                    at: run.from + run.later,
-                    level,
-                    one_hand: part.staves.len() > 1,
-                });
-            }
-        }
-        let here = staff.dynamics.iter();
-        let here = here.filter(|d| run.has(d.at) || is_last && d.at == run.to);
-        dynamics.extend(here.map(|d| Dynamic {
-            at: d.at + run.later,
-            ..*d
-        }));
-        let here = staff.hairpins.iter().filter(|h| run.has(h.from));
-        hairpins.extend(here.map(|h| {
-            let repeats = staff.bars.iter().any(|b| b.repeat_end && b.end() == h.to);
-            let hairpin = Hairpin {
-                from: h.from + run.later,
-                to: h.to + run.later,
-                ..*h
-            };
-            (hairpin, repeats)
-        }));
         let here = staff.clefs.iter().filter(|c| run.has(c.at));
         clefs.extend(here.map(|c| crate::ClefChange {
             at: c.at + run.later,
@@ -397,15 +548,6 @@ fn unfold_staff(part: &Part, i: usize, runs: &[Run], again: u32) -> Staff {
             ..*l
         }));
     }
-    // `cresc { … } ff :|`, where the very same dynamic comes next: that one stands there by itself.
-    let hairpins = hairpins.into_iter().map(|(h, repeats): (Hairpin, bool)| {
-        let stands = |l: &Level| dynamics.iter().any(|d| d.at == h.to && d.level == *l);
-        Hairpin {
-            arrives: h.arrives.filter(|l| !(repeats && stands(l))),
-            ..h
-        }
-    });
-    let hairpins = hairpins.collect();
     let mut slurs = Vec::new();
     let mut voices = Vec::new();
     for voice in &staff.voices {

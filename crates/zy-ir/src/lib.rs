@@ -10,7 +10,7 @@
 mod repeats;
 
 use num_rational::Ratio;
-pub use repeats::{Played, play_order};
+pub use repeats::{Played, is_a_join, later_endings, play_order};
 use serde::{Deserialize, Serialize};
 
 /// An exact fraction of a whole note.
@@ -742,6 +742,9 @@ pub struct Bar {
     /// `|:` stands before it: a repeated section starts here (contract 0.13, D1).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub repeat_start: bool,
+    /// The ending it belongs to, from 1, under a bracket with that number (contract 0.13, D2).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ending: Option<u32>,
     /// `:|` stands after it: the music goes back to the last `|:`, or to the beginning.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub repeat_end: bool,
@@ -1646,7 +1649,7 @@ impl Piece {
         self.validate_free_bars()?;
         self.validate_repeats()?;
         let mut ids = std::collections::HashSet::new();
-        for part in &self.parts {
+        for (p, part) in self.parts.iter().enumerate() {
             if part.staves.is_empty() {
                 return Err(Invalid(format!("part {} has no staves", part.id)));
             }
@@ -1663,12 +1666,13 @@ impl Piece {
             }
             validate_pedals(part).map_err(|msg| Invalid(format!("part {}: {msg}", part.id)))?;
             // Invariant 17 (contract 0.10, D13): where a hairpin `arrives` is the way it goes, and
-            // another dynamic of the staff starts there.
+            // another dynamic of the staff starts there, or it closes an ending that goes back.
             for (i, staff) in part.staves.iter().enumerate() {
                 let wrong = staff.hairpins.iter().any(|h| {
                     h.arrives.is_some_and(|end| {
-                        !h.goes(part.starts_at(i, h), end)
-                            || !staff.dynamics.iter().any(|d| d.at == h.to)
+                        let goes_back = || later_endings(&staff.bars).iter().any(|l| l.0 == h.to);
+                        !h.goes(self.heard_from(p, i, h), end)
+                            || !staff.dynamics.iter().any(|d| d.at == h.to) && !goes_back()
                     })
                 });
                 if wrong {
@@ -2033,8 +2037,16 @@ fn validate_staff(staff: &Staff, ids: &mut std::collections::HashSet<u32>) -> Re
         let mut wanted: Vec<Pitch> = Vec::new();
         // A trill that ties carry on, and its upper note: no chord on the way may hold that.
         let mut trill: Option<(Pitch, Pitch)> = None;
+        // The first event of a later ending comes behind the bar before the first one.
+        let mut later = later_endings(&staff.bars).into_iter().peekable();
+        let mut trills: Vec<(Time, Option<(Pitch, Pitch)>)> = Vec::new();
         let mut ends = 0;
         for event in &voice.events {
+            if let Some((_, body)) = later.next_if(|(start, _)| event.at.time == *start) {
+                wanted = voice.tied_over(body);
+                let there = trills.iter().rfind(|(from, _)| *from < body);
+                trill = there.and_then(|(_, trill)| *trill);
+            }
             // Invariant 14 (contract 0.8, D9): fingers are 1 to 5, and a change is to another.
             if event.kind.fingers().any(|f| !f.is_of_a_hand()) {
                 return err(format!("event {} has a finger no hand has", event.id));
@@ -2060,6 +2072,7 @@ fn validate_staff(staff: &Staff, ids: &mut std::collections::HashSet<u32>) -> Re
                 )) => Some((main, above)),
                 _ => trill.filter(|(main, _)| wanted.contains(main)),
             };
+            trills.push((event.at.time, trill));
             if trill.is_some_and(|(_, above)| here.iter().any(|p| p.midi() == above.midi())) {
                 return err(format!(
                     "event {} holds the upper note of a trill tied into it",
@@ -2556,6 +2569,57 @@ mod tests {
         assert_eq!(order(&[start, end, both]), two);
     }
 
+    /// The same with the ending each bar is in, 0 for none; every ending is one bar.
+    fn with_endings(signs: &[(bool, bool)], endings: &[u32]) -> Piece {
+        let mut piece = whole_notes(signs);
+        let bars = &mut piece.parts[0].staves[0].bars;
+        for (bar, ending) in bars.iter_mut().zip(endings) {
+            bar.ending = Some(*ending).filter(|k| *k > 0);
+        }
+        piece
+    }
+
+    #[test]
+    fn a_section_is_played_once_for_each_ending() {
+        let order = |signs: &[(bool, bool)], endings: &[u32]| -> Vec<(usize, u32)> {
+            let piece = with_endings(signs, endings);
+            assert_eq!(piece.validate(), Ok(()));
+            let written_out = piece.unfold().into_owned();
+            assert_eq!(written_out.validate(), Ok(()));
+            let bars = &written_out.parts[0].staves[0].bars;
+            assert!(bars.iter().all(|b| b.ending.is_none() && !b.repeat_end));
+            let played = piece.play_order();
+            assert_eq!(bars.len(), played.len());
+            played.iter().map(|p| (p.bar + 1, p.pass)).collect()
+        };
+        let (none, start, end) = ((false, false), (true, false), (false, true));
+        let two = [(1, 1), (2, 1), (1, 2), (3, 1)];
+        assert_eq!(order(&[start, end, none], &[0, 1, 2]), two);
+        // With no `|:`, from the beginning.
+        assert_eq!(order(&[none, end, none], &[0, 1, 2]), two);
+        let three = [(1, 1), (2, 1), (1, 2), (3, 1), (1, 3), (4, 1)];
+        assert_eq!(order(&[start, end, end, none], &[0, 1, 2, 3]), three);
+    }
+
+    /// Invariant 28.
+    #[test]
+    fn endings_that_do_not_fit_are_refused() {
+        let why = |signs: &[(bool, bool)], endings: &[u32]| {
+            let piece = with_endings(signs, endings);
+            piece.validate().unwrap_err().0
+        };
+        let (none, start, end, both) = ((false, false), (true, false), (false, true), (true, true));
+        let at = |bar: u32| format!("the ending at bar {bar} does not fit");
+        // No bar before it, no other one, one that does not go back, the last that does, and a gap.
+        assert_eq!(why(&[end, none], &[1, 2]), at(1));
+        assert_eq!(why(&[start, end, none], &[0, 1, 0]), at(2));
+        assert_eq!(why(&[start, none, end], &[0, 1, 2]), at(2));
+        assert_eq!(why(&[start, end, end], &[0, 1, 2]), at(3));
+        assert_eq!(why(&[start, end, none], &[0, 1, 3]), at(2));
+        assert_eq!(why(&[start, end, none], &[0, 2, 3]), at(2));
+        assert_eq!(why(&[none, both, none], &[0, 1, 2]), at(2));
+    }
+
     #[test]
     fn a_piece_written_out_has_no_repeats() {
         let piece = whole_notes(&[(true, true), (false, false)]);
@@ -2647,6 +2711,7 @@ mod tests {
                         time,
                         free: false,
                         repeat_start: false,
+                        ending: None,
                         repeat_end: false,
                     }],
                     keys: Vec::new(),

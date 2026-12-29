@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0411",
+    "severity": "error",
+    "line": 1,
+    "column": 34,
+    "message": "this `:|` closes `ending 1`, so nothing comes after it there",
+    "help": "write the `}` right after it"
+  }
+]
