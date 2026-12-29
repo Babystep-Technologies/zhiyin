@@ -1,9 +1,10 @@
 //! Repeat signs (contract 0.13, D1): which bars they stand between, whether they pair, and what may not
 //! go over them.
 
+use crate::resolve::{amount_in_words, bar_time, silence};
 use crate::syntax::StaffLine;
 use crate::{Diagnostic, error};
-use zy_ir::{Bar, Pitch, Span, Time, Voice};
+use zy_ir::{Bar, Pitch, Span, Time, Voice, joins};
 
 /// `|:` or `:|`, or one half of a `:|:`.
 #[derive(Debug, Clone, Copy)]
@@ -74,6 +75,7 @@ pub fn of_block(
     source: &str,
     lines: &[StaffLine],
     first: u64,
+    named: &dyn Fn(u64) -> String,
 ) -> (Vec<Sign>, Vec<Ending>, Vec<Diagnostic>) {
     let mut signs: Vec<Sign> = Vec::new();
     for starts in [false, true] {
@@ -83,8 +85,11 @@ pub fn of_block(
                 at: (s.after, s.after, 0),
                 word: if starts { "|:" } else { ":|" }.into(),
                 place: match starts {
-                    true => format!("before bar {}", first + s.after as u64),
-                    false => format!("after bar {}", first + s.after as u64 - 1),
+                    true => format!("before {}", named(first + s.after as u64)),
+                    false => match (first + s.after as u64).checked_sub(1) {
+                        Some(before) if before > 0 => format!("after {}", named(before)),
+                        _ => "before any bar".into(),
+                    },
                 },
                 span: s.span,
             });
@@ -106,8 +111,12 @@ pub fn of_block(
             at: (e.bars.0, e.bars.1, e.number),
             word: format!("ending {}", e.number),
             place: match (first + e.bars.0 as u64, first + e.bars.1 as u64 - 1) {
-                (a, b) if a >= b => format!("for bar {a}"),
-                (a, b) => format!("for bars {a} to {b}"),
+                (a, b) if a >= b => format!("for {}", named(a)),
+                (a, b) => format!(
+                    "for bars {} to {}",
+                    named(a).trim_start_matches("bar "),
+                    named(b).trim_start_matches("bar ")
+                ),
             },
             span: e.span,
         });
@@ -307,7 +316,7 @@ pub fn crossed(
     source: &str,
     passages: &[Passage],
     sections: &[Section],
-    start: impl Fn(u64) -> Time,
+    bar: impl Fn(u64) -> (Time, String),
 ) -> Vec<Diagnostic> {
     // The number of the bar behind each sign, and what is there.
     let mut bars: Vec<(u64, String)> = Vec::new();
@@ -316,16 +325,19 @@ pub fn crossed(
             bars.push((*first, format!("goes into `ending {n}`")));
             bars.push((last + 1, format!("goes out of `ending {n}`")));
         }
-        for bar in [s.first, s.last + 1] {
-            let sign = format!("goes over the repeat sign after bar {}", bar - 1);
-            bars.push((bar, sign));
+        for behind in [s.first, s.last + 1].into_iter().filter(|b| *b > 1) {
+            let sign = format!("goes over the repeat sign after {}", bar(behind).1);
+            bars.push((behind, sign));
         }
     }
     // At one place, the ending says more than the sign.
     bars.sort_by_key(|b| b.0);
     let mut out: Vec<Diagnostic> = Vec::new();
     for p in passages {
-        let over = |bar: &&(u64, String)| p.from < start(bar.0) && start(bar.0) < p.to;
+        let over = |behind: &&(u64, String)| {
+            let start = bar(behind.0).0;
+            p.from < start && start < p.to
+        };
         if let Some((_, over)) = bars.iter().find(over) {
             let help = if over.contains("ending") {
                 "end it at the barline, and start another behind it"
@@ -368,7 +380,11 @@ pub fn ties(
         let Some(Section { first, .. }) = sections.iter().find(goes_back) else {
             continue;
         };
-        let start = bars[*first as usize - 1].start;
+        let Bar { start, number, .. } = bars[*first as usize - 1];
+        let back = match number {
+            0 => "the upbeat".to_string(),
+            number => format!("bar {number}"),
+        };
         let begins = voices[t.voice].pitches_at(start);
         let mut events = voices[t.voice].events.iter();
         let grace = events.any(|e| e.at.time == start && e.kind.as_grace().is_some());
@@ -381,12 +397,132 @@ pub fn ties(
                 let help = "remove the `~`: a tie does not go over a grace note".into();
                 ("starts with a grace note".to_string(), help)
             } else {
-                let help = format!("start bar {first} with `{name}` too, or remove the `~`");
+                let help = format!("start {back} with `{name}` too, or remove the `~`");
                 (format!("does not start with `{name}`"), help)
             };
             let message =
-                format!("`{name}` is tied, but the repeat goes back to bar {first}, which {why}");
+                format!("`{name}` is tied, but the repeat goes back to {back}, which {why}");
             out.push(error(source, "E0503", *tie, message, Some(help)));
+        }
+    }
+    out
+}
+
+/// A short bar of one line, and where it begins.
+pub struct Short {
+    pub bar: u64,
+    pub staff: String,
+    pub lasts: Time,
+    pub at: Span,
+}
+
+/// E0413, where two bars that meet in the order played do not fill their time signature together (D3), and E0401 for
+/// a bar that is just too short: whatever comes next, a new bar begins there.
+pub fn fits(source: &str, bars: &[Bar], signs: &[Sign], short: &[Short]) -> Vec<Diagnostic> {
+    let named = |b: usize| match bars[b].number {
+        0 => "the upbeat".to_string(),
+        number => format!("bar {number}"),
+    };
+    let zero = Time::from_integer(0);
+    let all = joins(bars);
+    let mut seen: Vec<Span> = Vec::new();
+    let mut parts: Vec<usize> = Vec::new();
+    let mut out: Vec<Diagnostic> = Vec::new();
+    for &(a, b, _) in all.iter().filter(|(.., fits)| !fits) {
+        let bar = &bars[a];
+        let (full, meter) = (
+            bar.time.bar_length(),
+            format!("{}/{}", bar.time.beats, bar.time.unit),
+        );
+        let starts = |b: Option<usize>| b.map_or(zero, |b| bars[b].offset);
+        let new_bar = all.iter().filter(|j| j.0 == a).all(|j| starts(j.1) == zero);
+        if new_bar && bar.offset == zero {
+            let missing = full - bar.length;
+            let lines = short.iter().filter(|s| s.bar == a as u64 + 1);
+            let lines = lines.map(|s| {
+                error(
+                    source,
+                    "E0401",
+                    s.at,
+                    format!(
+                        "{} of {} lasts {}; {meter} needs {} more",
+                        named(a),
+                        s.staff,
+                        bar_time(s.lasts),
+                        bar_time(missing)
+                    ),
+                    Some(silence(missing)),
+                )
+            });
+            let lines: Vec<Diagnostic> = lines.collect();
+            out.extend(
+                lines
+                    .into_iter()
+                    .filter(|d| !out.contains(d))
+                    .collect::<Vec<_>>(),
+            );
+            continue;
+        }
+        // The sign the music goes back at, or goes on over.
+        let sign = |ends: bool| {
+            let here = |s: &&Sign| s.after == a as u64 + 1 && s.starts != ends;
+            signs.iter().find(here).map(|s| s.span)
+        };
+        let back = b.is_some_and(|b| b <= a);
+        let first = || short.iter().find(|s| s.bar == a as u64 + 1).map(|s| s.at);
+        let at = sign(true).or_else(|| sign(false)).or_else(first);
+        let Some(at) = at else { continue };
+        let together = bar.filled() + full - starts(b);
+        let (amount, more) = match together > full {
+            true => (together - full, true),
+            false => (full - together, false),
+        };
+        let differ = match more {
+            true => format!("{} too long", amount_in_words(amount)),
+            false => format!("{} too short", amount_in_words(amount)),
+        };
+        let short = amount_in_words(full - bar.filled());
+        let bar_a = named(a);
+        let (message, help) = match b {
+            // What follows is no upbeat, but a new bar.
+            Some(_) if back && starts(b) == zero => (
+                format!("{bar_a} is {short} short, and the repeat goes back to a full bar"),
+                format!("fill {bar_a}, or start the section with a pickup of {short}"),
+            ),
+            Some(_) if starts(b) == zero => (
+                format!("{bar_a} is {short} short, and the bar after the repeat is a full one"),
+                format!("start what follows with a pickup of {short}, or write two endings"),
+            ),
+            _ => {
+                let message = match b {
+                    Some(b) if back => {
+                        let goes_to = match bars[b].number {
+                            0 => "the upbeat".to_string(),
+                            _ => format!("the pickup inside {}", named(b)),
+                        };
+                        format!(
+                            "on the repeat, {bar_a} and {goes_to} make one bar, and it is {differ}"
+                        )
+                    }
+                    Some(_) => format!(
+                        "{bar_a} is split by the repeat sign, and its two parts are {differ}"
+                    ),
+                    None => format!("{bar_a} is the last, and it is {differ}"),
+                };
+                let help = match more {
+                    true => format!("shorten {bar_a} by {}", amount_in_words(amount)),
+                    false => silence(amount),
+                };
+                (message, help)
+            }
+        };
+        // One message for each sign, and for each short part: all its joins have the same mistake.
+        let part = b.filter(|&b| bars[b].offset > zero && bars[b].number > 0);
+        let is_known = part.is_some_and(|b| parts.contains(&b));
+        parts.extend(part);
+        if !seen.contains(&at) && !is_known {
+            seen.push(at);
+            out.push(error(source, "E0413", at, message, Some(help)));
         }
     }
     out

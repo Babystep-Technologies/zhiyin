@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0412",
+    "severity": "error",
+    "line": 3,
+    "column": 1,
+    "message": "an upbeat goes in its own block",
+    "help": "write `block upbeat {`, and its notes in it"
+  }
+]

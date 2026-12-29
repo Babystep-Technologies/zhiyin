@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0303",
+    "severity": "error",
+    "line": 10,
+    "column": 3,
+    "message": "pno.rh repeats in the middle of bar 2, but pno.lh has no barline there",
+    "help": "split bar 2 of pno.lh with `|` at the same beat"
+  }
+]

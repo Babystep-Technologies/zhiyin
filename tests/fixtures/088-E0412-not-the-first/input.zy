@@ -1,0 +1,11 @@
+time 3/4
+
+block 1 {
+  melody: C5/2.
+}
+block upbeat {
+  melody: G4/4
+}
+block 2 {
+  melody: C5/2.
+}

@@ -1,0 +1,7 @@
+# Two notes under a slur: the second is softer (contract 0.9).
+# staff bar start pitch loudness
+melody 1 0 F5 80
+melody 2 1 D5 80
+melody 2 3/2 F5 80
+melody 4 3 F5 80
+melody 4 7/2 G5 72

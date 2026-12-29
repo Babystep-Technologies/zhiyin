@@ -1,0 +1,14 @@
+# Contract 0.13, D3: the parts of a bar can stand in two blocks, with a key change between them. Every note as it sounds; the bars are counted as they are played, from 0 for an upbeat.
+# staff bar start length pitch  sign
+melody 0 0 1/4 G4 -
+melody 1 1/4 3/4 C5 -
+melody 2 1 1/4 F#5 sharp
+melody 2 3/2 1/4 G4 -
+melody 3 7/4 3/4 C5 -
+melody 4 5/2 1/4 F#5 sharp
+melody 4 3 1/4 F#5 sharp
+melody 5 13/4 3/4 G5 -
+melody 6 4 1/2 A5 -
+melody 6 9/2 1/4 F#5 sharp
+melody 7 19/4 3/4 G5 -
+melody 8 11/2 1/2 A5 -

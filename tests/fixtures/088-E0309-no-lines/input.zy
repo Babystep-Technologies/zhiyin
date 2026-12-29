@@ -1,0 +1,7 @@
+time 3/4
+
+block upbeat {
+}
+block 1 {
+  melody: C5/2.
+}

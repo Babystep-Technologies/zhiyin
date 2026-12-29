@@ -1,0 +1,11 @@
+time 3/4
+part pno piano
+
+block upbeat {
+  pno.rh: G4/4
+  pno.lh: r/8
+}
+block 1 {
+  pno.rh: C5/2.
+  pno.lh: C3/2.
+}

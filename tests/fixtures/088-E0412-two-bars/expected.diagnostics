@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0412",
+    "severity": "error",
+    "line": 4,
+    "column": 16,
+    "message": "an upbeat ends at the first barline",
+    "help": "write the bars behind it in `block 1`"
+  }
+]

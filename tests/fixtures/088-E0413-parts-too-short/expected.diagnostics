@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0413",
+    "severity": "error",
+    "line": 7,
+    "column": 25,
+    "message": "bar 2 is split by the repeat sign, and its two parts are an eighth note too short",
+    "help": "add an eighth note of silence, such as `r/8`"
+  }
+]

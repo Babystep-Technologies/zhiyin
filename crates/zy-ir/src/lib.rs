@@ -10,7 +10,7 @@
 mod repeats;
 
 use num_rational::Ratio;
-pub use repeats::{Played, is_a_join, later_endings, play_order};
+pub use repeats::{Played, is_a_join, joins, later_endings, play_order};
 use serde::{Deserialize, Serialize};
 
 /// An exact fraction of a whole note.
@@ -565,6 +565,11 @@ impl Staff {
 /// Whether event `i` is a note or chord with something struck: not a rest, a grace note, or one that
 /// ties from the event before hold whole.
 pub fn is_struck(events: &[Event], i: usize) -> bool {
+    is_struck_after(events, i, i.checked_sub(1))
+}
+
+/// The same, where another event is played before it than in the list: the start of a later ending (0.13).
+pub fn is_struck_after(events: &[Event], i: usize, before: Option<usize>) -> bool {
     let sounds = |e: &Event| -> Vec<(Pitch, bool)> {
         match &e.kind {
             EventKind::Note {
@@ -574,9 +579,7 @@ pub fn is_struck(events: &[Event], i: usize) -> bool {
             _ => Vec::new(),
         }
     };
-    let held = i
-        .checked_sub(1)
-        .map_or(Vec::new(), |before| sounds(&events[before]));
+    let held = before.map_or(Vec::new(), |before| sounds(&events[before]));
     sounds(&events[i])
         .iter()
         .any(|(pitch, _)| !held.contains(&(*pitch, true)))
@@ -735,6 +738,10 @@ pub struct Bar {
     #[serde(with = "time_serde")]
     pub length: Time,
     pub time: TimeSig,
+    /// How far into its time signature it starts: 0, but for an upbeat, which is short by it, and for the rest
+    /// of a bar that a repeat sign cuts, which has the number of the part before the sign (contract 0.13, D3).
+    #[serde(default = "zero", skip_serializing_if = "is_zero", with = "time_serde")]
+    pub offset: Time,
     /// In free time (contract 0.12, D6): as long as the longest voice in it, whatever `time` says. A
     /// voice may end before the bar does.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -750,9 +757,30 @@ pub struct Bar {
     pub repeat_end: bool,
 }
 
+fn zero() -> Time {
+    Time::from_integer(0)
+}
+
+fn is_zero(time: &Time) -> bool {
+    *time == zero()
+}
+
 impl Bar {
     pub fn end(&self) -> Time {
         self.start + self.length
+    }
+
+    /// How much of the time signature is over where it ends. Less than all of it when what comes next in the
+    /// order played goes on from there. A bar in free time is always whole.
+    pub fn filled(&self) -> Time {
+        if self.free {
+            return self.time.bar_length();
+        }
+        self.offset + self.length
+    }
+
+    pub fn is_whole(&self) -> bool {
+        is_zero(&self.offset) && self.filled() == self.time.bar_length()
     }
 }
 
@@ -772,6 +800,8 @@ impl TimeSig {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct KeySpan {
+    /// The place of a bar among those of the staff, from 1. That is its number, but behind an upbeat or a
+    /// bar that a repeat sign cuts.
     pub from_bar: u32,
     pub key: Option<Key>,
 }
@@ -1648,6 +1678,7 @@ impl Piece {
         self.validate_tempo()?;
         self.validate_free_bars()?;
         self.validate_repeats()?;
+        self.validate_joins()?;
         let mut ids = std::collections::HashSet::new();
         for (p, part) in self.parts.iter().enumerate() {
             if part.staves.is_empty() {
@@ -1716,11 +1747,14 @@ fn validate_pedals(part: &Part) -> Result<(), String> {
 fn validate_staff(staff: &Staff, ids: &mut std::collections::HashSet<u32>) -> Result<(), Invalid> {
     let err = |msg: String| Err(Invalid(format!("staff {}: {msg}", staff.id)));
     // Invariant 4: bars are contiguous, numbered from 1, and each bar has its signature's length,
-    // unless it is free (contract 0.12, D6).
+    // unless it is free (contract 0.12, D6). An upbeat is bar 0, and the rest of a bar that a sign cuts has
+    // the number of its first part (contract 0.13, D3); `validate_joins` says which may be short.
     let mut expected_start = Ratio::from_integer(0);
     for (i, bar) in staff.bars.iter().enumerate() {
-        if bar.number != i as u32 + 1 {
-            return err(format!("bar {} should be numbered {}", bar.number, i + 1));
+        let before = i.checked_sub(1).map_or(0, |b| staff.bars[b].number);
+        let number = before + u32::from(is_zero(&bar.offset));
+        if bar.number != number {
+            return err(format!("bar {} should be numbered {number}", bar.number));
         }
         if bar.start != expected_start {
             return err(format!(
@@ -1733,7 +1767,9 @@ fn validate_staff(staff: &Staff, ids: &mut std::collections::HashSet<u32>) -> Re
         if bar.free && bar.length <= Ratio::from_integer(0) {
             return err(format!("free bar {} is empty", bar.number));
         }
-        if !bar.free && bar.length != bar.time.bar_length() {
+        let whole = bar.time.bar_length();
+        let fits = bar.length > zero() && bar.offset >= zero() && bar.filled() <= whole;
+        if !bar.free && !fits || bar.free && !is_zero(&bar.offset) {
             return err(format!(
                 "bar {} is {} long but its time signature needs {}",
                 bar.number,
@@ -2529,7 +2565,7 @@ mod tests {
     fn whole_notes(signs: &[(bool, bool)]) -> Piece {
         let note = |n: usize| EventKind::Note {
             pitch: Pitch {
-                letter: [Letter::C, Letter::D, Letter::E, Letter::F][n],
+                letter: [Letter::C, Letter::D, Letter::E, Letter::F][n % 4],
                 alter: 0,
                 octave: 4,
             },
@@ -2660,6 +2696,77 @@ mod tests {
         );
     }
 
+    /// Bars of whole notes in 4/4, cut to the given quarters: how far in each starts, and how long it is.
+    fn cut(signs: &[(bool, bool)], quarters: &[(i64, i64)]) -> Piece {
+        let mut piece = whole_notes(signs);
+        let staff = &mut piece.parts[0].staves[0];
+        let (mut now, mut number) = (Ratio::from_integer(0), 0);
+        let events = staff.voices[0].events.iter_mut();
+        for ((bar, event), &(offset, length)) in staff.bars.iter_mut().zip(events).zip(quarters) {
+            number += u32::from(offset == 0);
+            (bar.number, bar.start, event.at.time) = (number, now, now);
+            (bar.offset, bar.length) = (Ratio::new(offset, 4), Ratio::new(length, 4));
+            if let EventKind::Note { written, .. } = &mut event.kind {
+                *written = match length {
+                    3 => Duration::new(2, 1),
+                    _ => Duration::new(4 / length as u8, 0),
+                };
+            }
+            now += bar.length;
+        }
+        piece
+    }
+
+    /// Invariant 29.
+    #[test]
+    fn bars_that_meet_fill_their_time_signature() {
+        let (none, start, end) = ((false, false), (true, false), (false, true));
+        let sound = |signs: &[(bool, bool)], quarters: &[(i64, i64)]| -> Vec<(u32, i64)> {
+            let piece = cut(signs, quarters);
+            assert_eq!(piece.validate(), Ok(()));
+            let written_out = piece.unfold().into_owned();
+            assert_eq!(written_out.validate(), Ok(()));
+            let bars = written_out.parts[0].staves[0].bars.iter();
+            let quarters = |b: &Bar| (b.length * Ratio::from_integer(4)).to_integer();
+            bars.map(|b| (b.number, quarters(b))).collect()
+        };
+        // An upbeat, and a last bar that is short by it or full.
+        let upbeat = [(3, 1), (0, 4), (0, 3)];
+        assert_eq!(sound(&[none; 3], &upbeat), [(0, 1), (1, 4), (2, 3)]);
+        let full = [(3, 1), (0, 4), (0, 4)];
+        assert_eq!(sound(&[none; 3], &full), [(0, 1), (1, 4), (2, 4)]);
+        // The end and the upbeat it goes back to are one bar.
+        let twice = [(0, 1), (1, 4), (2, 4), (3, 4), (4, 3)];
+        assert_eq!(sound(&[none, none, end], &upbeat), twice);
+        // A sign inside bar 2.
+        let inside = [(3, 1), (0, 4), (0, 3), (3, 1), (0, 3)];
+        let heard = [(0, 1), (1, 4), (2, 4), (3, 4), (4, 4), (5, 4), (6, 3)];
+        assert_eq!(sound(&[none, none, end, start, end], &inside), heard);
+
+        let why = |signs: &[(bool, bool)], quarters: &[(i64, i64)]| {
+            cut(signs, quarters).validate().unwrap_err().0
+        };
+        let of =
+            |a: &str, b: &str| format!("{a} and {b} do not fill their time signature together");
+        assert_eq!(
+            why(&[none; 3], &[(3, 1), (0, 4), (0, 2)]),
+            of("bar 2", "the end")
+        );
+        assert_eq!(why(&[none; 2], &[(0, 3), (0, 4)]), of("bar 1", "bar 2"));
+        assert_eq!(why(&[none, none, end], &full), of("bar 2", "bar 0"));
+        let short = [(3, 1), (0, 4), (0, 2), (3, 1), (0, 3)];
+        assert_eq!(
+            why(&[none, none, end, start, end], &short),
+            of("bar 2", "bar 0")
+        );
+    }
+
+    #[test]
+    fn a_whole_bar_has_no_offset_in_json() {
+        let json = serde_json::to_string(&cut(&[(false, false); 2], &[(3, 1), (0, 4)])).unwrap();
+        assert_eq!(json.matches("\"offset\"").count(), 1);
+    }
+
     #[test]
     fn time_round_trip() {
         for text in ["0", "1", "3/4", "15/16"] {
@@ -2709,6 +2816,7 @@ mod tests {
                         start: Ratio::from_integer(0),
                         length: time.bar_length(),
                         time,
+                        offset: zero(),
                         free: false,
                         repeat_start: false,
                         ending: None,

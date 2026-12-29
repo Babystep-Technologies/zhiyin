@@ -1,0 +1,7 @@
+# Contract 0.13, D2: the tie before the sign goes back to bar 1, so the F of ending 2 is a new note and a slur may start on it.
+# staff bar start length pitch
+melody 1 0 1 F5
+melody 2 1 1/2 D5
+melody 2 3/2 3/2 F5
+melody 4 3 1/2 F5
+melody 4 7/2 7/16 G5

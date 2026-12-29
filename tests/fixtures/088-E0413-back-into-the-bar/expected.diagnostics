@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0413",
+    "severity": "error",
+    "line": 7,
+    "column": 47,
+    "message": "on the repeat, bar 4 and the pickup inside bar 2 make one bar, and it is a quarter note too long",
+    "help": "shorten bar 4 by a quarter note"
+  }
+]

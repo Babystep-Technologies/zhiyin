@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0304",
+    "severity": "error",
+    "line": 6,
+    "column": 7,
+    "message": "this block starts at bar 0; the piece starts at bar 1",
+    "help": "start this block at bar 1"
+  }
+]

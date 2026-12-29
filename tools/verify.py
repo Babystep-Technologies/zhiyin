@@ -405,8 +405,8 @@ def tampered_sign_checks() -> list[tuple[str, bool, str]]:
     """Self-test of two signs of contract 0.11 (Q15, E11): the oracle must catch a score without its
     final barline, and one whose dynamic for the right hand stands where one for both hands does. And of five
     of contract 0.12 (Q25): an `8va` turned into an `8vb`, a clef that is missing, a small note of the usual
-    size, a wrong note at the end of a trill, and a performance without the romantic style. And one of contract
-    0.13: a repeat sign that is missing."""
+    size, a wrong note at the end of a trill, and a performance without the romantic style. And two of contract
+    0.13: a repeat sign that is missing, and an upbeat that the page counts as a bar."""
     results = []
     for what, name, cut, put, layers in (
         ("no-final-barline", "001-one-note", r"\s*<barline.*?</barline>", "", {"5-barline"}),
@@ -416,6 +416,7 @@ def tampered_sign_checks() -> list[tuple[str, bool, str]]:
         ("small-note-of-usual-size", "075a-small", r'\A(.*?)<type size="cue">', r"\1<type>", {"5-small"}),
         ("wrong-note-at-a-trill's-end", "077a-trill-end", r"(<grace[^>]*/>\s*<pitch><step>)E", r"\1D", {"5-reader"}),
         ("repeat-sign-missing", "086a-a-repeat", r'<repeat direction="backward"/>', "", {"5-played", "5-reader"}),
+        ("upbeat-counted-as-a-bar", "088a-an-upbeat", r' implicit="yes"', "", {"5-played"}),
         ("performance-without-its-style", "084f-a-cadenza", None, "084g-without-the-line", {"5-performance"}),
     ):
         fixture, out = FIXTURES / name, OUT / "selftest-signs" / what

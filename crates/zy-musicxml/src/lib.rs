@@ -116,7 +116,13 @@ pub fn write(piece: &Piece) -> String {
             let ending_starts = bar.ending.is_some()
                 && !(n.checked_sub(1)).is_some_and(|b| staff.bars[b].ending == bar.ending);
             let ending_stops = bar.ending.is_some() && !is_next(bar.ending);
-            let _ = writeln!(out, "    <measure number=\"{}\">", bar.number);
+            // The upbeat, and the rest of a bar that a sign cuts, are not counted (contract 0.13, D3).
+            let implicit = match bar.offset > Time::from_integer(0) {
+                true => " implicit=\"yes\"",
+                false => "",
+            };
+            let number = bar.number;
+            let _ = writeln!(out, "    <measure number=\"{number}\"{implicit}>");
             if bar.repeat_start {
                 out.push_str("      <barline location=\"left\"><bar-style>heavy-light</bar-style><repeat direction=\"forward\"/></barline>\n");
             }
@@ -128,16 +134,16 @@ pub fn write(piece: &Piece) -> String {
             let key = staff
                 .keys
                 .iter()
-                .rfind(|k| k.from_bar <= bar.number)
+                .rfind(|k| k.from_bar as usize <= n + 1)
                 .and_then(|k| k.key);
-            let key_starts = staff.keys.iter().any(|k| k.from_bar == bar.number);
+            let key_starts = staff.keys.iter().any(|k| k.from_bar as usize == n + 1);
             let clef_starts = clefs.iter().flatten().any(|c| c.at == bar.start);
-            if bar.number == 1 || prev_time_sig != Some(bar.time) || key_starts || clef_starts {
+            if n == 0 || prev_time_sig != Some(bar.time) || key_starts || clef_starts {
                 out.push_str("      <attributes>\n");
-                if bar.number == 1 {
+                if n == 0 {
                     let _ = writeln!(out, "        <divisions>{divisions}</divisions>");
                 }
-                if bar.number == 1 || key_starts {
+                if n == 0 || key_starts {
                     // No key means C major, with no signature.
                     let (fifths, mode) = key.map_or((0, "major"), |k| {
                         (
@@ -154,17 +160,17 @@ pub fn write(piece: &Piece) -> String {
                         "        <key><fifths>{fifths}</fifths><mode>{mode}</mode></key>"
                     );
                 }
-                if bar.number == 1 || prev_time_sig != Some(bar.time) {
+                if n == 0 || prev_time_sig != Some(bar.time) {
                     let _ = writeln!(
                         out,
                         "        <time><beats>{}</beats><beat-type>{}</beat-type></time>",
                         bar.time.beats, bar.time.unit
                     );
                 }
-                if bar.number == 1 && multi {
+                if n == 0 && multi {
                     let _ = writeln!(out, "        <staves>{}</staves>", part.staves.len());
                 }
-                if bar.number == 1 {
+                if n == 0 {
                     for (si, clef) in first_clefs.iter().enumerate() {
                         out.push_str(&clef_xml(*clef, multi.then_some(si), false));
                     }
@@ -181,7 +187,7 @@ pub fn write(piece: &Piece) -> String {
                 out.push_str("      </attributes>\n");
                 prev_time_sig = Some(bar.time);
             }
-            if bar.number == 1 {
+            if n == 0 {
                 let _ = writeln!(out, "      <sound tempo=\"{}\"/>", decimal(piece.tempo));
             }
             // What each voice has in this bar. One that is hidden all bar is not written, unless it
@@ -454,7 +460,7 @@ pub fn write(piece: &Piece) -> String {
                 }
                 // A hairpin that ends with the bar stops before the barline, with the dynamic it
                 // arrives at if another follows, and in the last bar so does the only one.
-                let is_last_bar = staff.bars.last().is_some_and(|b| b.number == bar.number);
+                let is_last_bar = n + 1 == staff.bars.len();
                 while let Some((_, _, direction)) = directions[si].pop_if(|(at, order, _)| {
                     *at <= end && (*order <= Order::Arrival || is_last_bar)
                 }) {

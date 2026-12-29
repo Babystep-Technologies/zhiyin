@@ -34,6 +34,33 @@ pub fn play_order(bars: &[Bar]) -> Vec<Played> {
     out
 }
 
+/// Where two bars meet in the order played (contract 0.13, D3), and whether they fit: one that ends short of its
+/// time signature goes on with what starts there, and one that is full with the beginning of a bar. Each pair
+/// once, by their places counted from 0; the last bar meets nothing, and is full or short by the upbeat,
+/// of the piece or of the section it closes.
+pub fn joins(bars: &[Bar]) -> Vec<(usize, Option<usize>, bool)> {
+    let order = play_order(bars);
+    let mut out: Vec<(usize, Option<usize>, bool)> = Vec::new();
+    for (n, now) in order.iter().enumerate() {
+        let next = order.get(n + 1).map(|p| p.bar);
+        let bar = &bars[now.bar];
+        let whole = bar.filled() == bar.time.bar_length();
+        let starts = next.map_or(bars[0].offset, |b| bars[b].offset);
+        let zero = Time::from_integer(0);
+        // The last one of a section that begins with an upbeat of its own has room for that.
+        let goes_back = next.is_none() && out.iter().any(|(a, _, fits)| *a == now.bar && *fits);
+        let fits = match whole {
+            _ if goes_back => true,
+            true => next.is_none() || starts == zero,
+            false => starts > zero && bar.filled() == starts,
+        };
+        if !out.iter().any(|(a, b, _)| (*a, *b) == (now.bar, next)) {
+            out.push((now.bar, next, fits));
+        }
+    }
+    out
+}
+
 /// Bars that are played one after the other as they are written.
 struct Run {
     /// The first bar and the last, counted from 0.
@@ -269,6 +296,21 @@ impl Piece {
             }));
         }
         so_far.tempo_changes
+    }
+
+    /// Invariant 29 (contract 0.13, D3): wherever two bars meet in the order played, they fit.
+    pub(crate) fn validate_joins(&self) -> Result<(), Invalid> {
+        let bars = self.bars();
+        for (a, b, fits) in joins(bars) {
+            if !fits {
+                let next = b.map_or("the end".into(), |b| format!("bar {}", bars[b].number));
+                return Err(Invalid(format!(
+                    "bar {} and {next} do not fill their time signature together",
+                    bars[a].number
+                )));
+            }
+        }
+        Ok(())
     }
 
     /// Invariant 27 (contract 0.13, D1): every staff has its repeat signs at the same bars. A `|:` has a
@@ -516,17 +558,32 @@ fn unfold_staff(
     let mut octaves = Vec::new();
     let mut key_now = None;
     for run in runs {
-        for bar in &staff.bars[run.first..=run.last] {
-            let number = bars.len() as u32 + 1;
-            let key = staff.keys.iter().rfind(|k| k.from_bar <= bar.number);
+        for (n, bar) in (run.first..).zip(&staff.bars[run.first..=run.last]) {
+            // What goes on in the middle of a bar belongs to the bar before it (0.13, D3).
+            let goes_on = bar.offset > Time::from_integer(0);
+            let before = bars.last_mut().filter(|_| goes_on);
+            let is_new = before.is_none();
+            if let Some(before) = before {
+                before.length += bar.length;
+            }
+            let place = bars.len() as u32 + u32::from(is_new);
+            let key = staff.keys.iter().rfind(|k| k.from_bar as usize <= n + 1);
             let key = key.and_then(|k| k.key);
             if key != key_now {
                 key_now = key;
+                keys.pop_if(|k| k.from_bar == place);
                 keys.push(KeySpan {
-                    from_bar: number,
+                    from_bar: place,
                     key,
                 });
             }
+            if !is_new {
+                continue;
+            }
+            let number = match bars.last() {
+                Some(before) => before.number + 1,
+                None => u32::from(!goes_on),
+            };
             bars.push(Bar {
                 number,
                 start: bar.start + run.later,

@@ -23,7 +23,7 @@ use zy_ir::{
     HairpinKind, Instrument, Key, KeySpan, Letter, Level, Mark, Metronome, OctaveLine, Ornament,
     Part, Passage, Pedal, Piece, Pitch, Position, RestStyle, Sign, Slur, Span, Staff, TempoChange,
     TempoKind, TempoMark, Time, TimeSig, TrillEnd, Tuplet, TupletRatio, Voice, fmt_time, is_a_join,
-    is_struck, later_endings,
+    is_struck, is_struck_after, later_endings,
 };
 
 const DEFAULT_TIME: TimeSig = TimeSig { beats: 4, unit: 4 };
@@ -62,6 +62,8 @@ struct BlockView<'a> {
     explicit: bool,
     /// `block 32 free {`.
     free: bool,
+    /// `block upbeat {`.
+    upbeat: bool,
     lines: &'a [StaffLine],
     /// The key in force for the block: its scope's, else the header's, else none.
     key: Option<Key>,
@@ -80,6 +82,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
             range: None,
             explicit: false,
             free: false,
+            upbeat: false,
             lines: &file.lines,
             key: file.key,
             scope: None,
@@ -92,6 +95,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                 range: b.range,
                 explicit: true,
                 free: b.free,
+                upbeat: b.upbeat,
                 lines: &b.lines,
                 key: b.key.or(file.key),
                 scope: b.scope,
@@ -143,10 +147,22 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
     let mut key_now: Option<Key> = None;
     let mut layout = Layout {
         time,
-        free: BTreeMap::new(),
+        odd: BTreeMap::new(),
+        less: Vec::new(),
     };
-    for block in &blocks {
+    // The lines with a bar that is short beside a sign, and where: its joins are checked at the end (0.13, D3).
+    let mut short_lines: Vec<repeats::Short> = Vec::new();
+    for (nth, block) in blocks.iter().enumerate() {
         let start = next_bar;
+        if block.upbeat && nth > 0 {
+            diags.push(upbeat_error(
+                source,
+                block.anchor,
+                "an upbeat can only open the piece",
+                "for a section that begins with one, write the sign inside the bar, such as `C5/2. :|: G4/4`",
+            ));
+            continue;
+        }
         if block.key != key_now {
             key_now = block.key;
             if let Ok(from_bar) = u32::try_from(start) {
@@ -156,10 +172,54 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                 });
             }
         }
+        let short = match block.free {
+            true => Vec::new(),
+            false => {
+                let ended = signs.iter().any(|s| !s.starts && s.after + 1 == start);
+                let next = blocks.get(nth + 1).map_or(&[][..], |b| b.lines);
+                let goes_on = next.iter().flat_map(|l| &l.repeats).any(|s| s.after == 0);
+                let is_last = nth + 1 == blocks.len();
+                short_bars(
+                    source,
+                    block,
+                    &names,
+                    time,
+                    (ended, goes_on, is_last, start),
+                    &layout,
+                )
+            }
+        };
+        if block.upbeat {
+            layout.uncounted(start);
+        }
+        for bar in &short {
+            let place = start + bar.nth as u64;
+            layout.add(place, bar.length, false, bar.offset);
+            if bar.offset > Time::from_integer(0) && !block.upbeat {
+                layout.uncounted(place);
+            }
+        }
+        if block.upbeat
+            && let Some(d) = wrong_upbeat(source, block, &short)
+        {
+            diags.push(d);
+            next_bar = start + 1;
+            continue;
+        }
+        // How many bars of the lines have no number of their own.
+        let zero = Time::from_integer(0);
+        let cuts = short.iter().filter(|b| b.offset > zero && !block.upbeat);
+        let cuts = cuts.count() as u64;
+        let first_number = layout.number(start)
+            + u64::from(
+                short
+                    .first()
+                    .is_some_and(|b| b.nth == 0 && b.offset > zero && !block.upbeat),
+            );
         // R4: a written range starts where the previous block ended, and fits its lines.
         if let Some(r) = block.range {
-            if u64::from(r.first) != start {
-                let message = if start == 1 {
+            if u64::from(r.first) != first_number {
+                let message = if first_number == 1 {
                     format!(
                         "this block starts at bar {}; the piece starts at bar 1",
                         r.first
@@ -168,7 +228,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                     format!(
                         "this block starts at bar {}; the previous block ended at bar {}",
                         r.first,
-                        start - 1
+                        first_number - 1
                     )
                 };
                 diags.push(error(
@@ -176,7 +236,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                     "E0304",
                     r.span,
                     message,
-                    Some(format!("start this block at bar {start}")),
+                    Some(format!("start this block at bar {first_number}")),
                 ));
             }
             if r.last < r.first {
@@ -191,16 +251,21 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
             }
         }
         let count = match block.range {
-            Some(r) => u64::from(r.last - r.first) + 1,
+            Some(r) => u64::from(r.last - r.first) + 1 + cuts,
+            None if block.upbeat => 1,
             None => block.lines.first().map_or(0, |l| l.bars.len() as u64),
         };
         let label = match block.range {
             Some(r) => format!("block {}", r.label()),
-            None if block.explicit => format!("block {}", bar_label(start, count)),
+            None if block.upbeat => "the upbeat".to_string(),
+            None if block.explicit => {
+                format!("block {}", bar_label(first_number, count - cuts.min(count)))
+            }
             None => "the music".to_string(),
         };
 
-        let (block_signs, block_endings, wrong) = repeats::of_block(source, block.lines, start);
+        let (block_signs, block_endings, wrong) =
+            repeats::of_block(source, block.lines, start, &|bar| layout.named(bar));
         diags.extend(wrong);
         // No note is split over a repeat sign or an end of an ending for the writer: they say where a
         // tie goes.
@@ -284,7 +349,37 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
             }
             seen.extend(target.map(|k| (k, voice, line)));
             let bars = line.bars.len() as u64;
+            // One hand has the sign inside a bar, and this one does not cut it.
+            let whole = |b: &&ShortBar| {
+                let earlier = short.iter().filter(|c| c.offset > zero && c.nth < b.nth);
+                b.offset > zero && b.nth > 0 && earlier.count() == 0
+            };
+            if let Some(cut) = short.iter().find(whole)
+                && bars + cuts == count
+                && !block.upbeat
+                && line.repeats.is_empty()
+            {
+                let bar = layout.named(start + cut.nth as u64);
+                let other = &block.lines[cut.line].staff;
+                diags.push(error(
+                    source,
+                    "E0303",
+                    line.staff_span,
+                    format!(
+                        "{other} repeats in the middle of {bar}, but {} has no barline there",
+                        line.staff
+                    ),
+                    Some(format!(
+                        "split {bar} of {} with `|` at the same beat",
+                        line.staff
+                    )),
+                ));
+                slurs_unread |= unread;
+                continue;
+            }
             if bars != count {
+                // By their numbers: both parts of a bar that a sign cuts are one.
+                let (bars, count) = (bars - cuts.min(bars), count - cuts);
                 let message = match block.range {
                     Some(r) => format!(
                         "block {} has {count} {}; {} has {bars}",
@@ -383,26 +478,30 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
             let errors_before = diags.len();
             for (j, written) in full.iter().enumerate() {
                 // Fits u32: a block's bar count matches its lines, or it was reported above.
-                let number = (start + j as u64) as u32;
-                let ending = block_endings.iter().find(|e| e.first == u64::from(number));
+                let number = start + j as u64;
+                let ending = block_endings.iter().find(|e| e.first == number);
                 match ending.map(|e| e.number) {
                     Some(1) => into_endings = (pending.clone(), trill),
                     Some(_) => (pending, trill) = into_endings.clone(),
                     None => {}
                 }
                 // The first note of a later ending goes on with a tie, but as a note of its own.
-                let enters = |now: Time| {
-                    ending.is_some_and(|e| e.number > 1) && now == layout.start(number.into())
-                };
+                let enters =
+                    |now: Time| ending.is_some_and(|e| e.number > 1) && now == layout.start(number);
                 if written.is_empty() {
                     // At the `|` that closes the bar, or the staff name if there is none.
                     let at = line.pipes.get(j).copied().unwrap_or(line.staff_span);
+                    // An upbeat has no length of its own to be silent for.
+                    let help = match block.upbeat && block.lines.len() == 1 {
+                        true => "write its notes, or remove the block",
+                        false => "write `R` for a bar of silence",
+                    };
                     diags.push(error(
                         source,
                         "E0403",
                         at,
-                        format!("bar {number} of {} is empty", line.staff),
-                        Some("write `R` for a bar of silence".into()),
+                        format!("{} of {} is empty", layout.named(number), line.staff),
+                        Some(help.into()),
                     ));
                     continue;
                 }
@@ -430,17 +529,33 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                 let next = full.get(j + 1);
                 let unchecked =
                     first_note_error || whole_bar || block.free || unfilled.contains(&j);
-                let split = if unchecked || is_sign(number.into()) {
+                let split = if unchecked || is_sign(number) {
                     None
                 } else {
                     split_last_note(time, held, written, next.map(Vec::as_slice))
                 };
                 if !unchecked && split.is_none() {
-                    diags.extend(bar_check(source, &line.staff, number, time, held, written));
+                    let staff = &line.staff;
+                    match short.iter().find(|b| b.nth == j) {
+                        Some(short) => {
+                            let of = (layout.named(number), &block.lines[short.line].staff[..]);
+                            diags.extend(shorter(source, staff, of, short.length, written));
+                            short_lines.push(repeats::Short {
+                                bar: number,
+                                staff: staff.clone(),
+                                lasts: short.length,
+                                at: written[0].span(),
+                            });
+                        }
+                        None => {
+                            let named = layout.named(number);
+                            diags.extend(bar_check(source, staff, &named, time, held, written));
+                        }
+                    }
                 }
                 let incoming = std::mem::replace(&mut held, Time::from_integer(0));
-                let bar_length = layout.length(number.into());
-                let mut now = layout.start(number.into()) + incoming;
+                let bar_length = layout.length(number);
+                let mut now = layout.start(number) + incoming;
                 if let Some(s) = &split {
                     held = s.over;
                 }
@@ -942,7 +1057,13 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                     if let Some(s) = split.as_ref().filter(|_| at + 1 == written.len()) {
                         let text = source[n.span.start as usize..n.span.end as usize]
                             .trim_end_matches('~');
-                        hints.push(split_hint(source, n, text, number, s));
+                        hints.push(split_hint(
+                            source,
+                            n,
+                            text,
+                            [number, number + 1].map(|n| layout.named(n)),
+                            s,
+                        ));
                         dur = s.inside[0];
                         more = s.inside[1..].iter().chain(&s.outside).copied().collect();
                     }
@@ -1039,15 +1160,15 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                     now += dur.value();
                 }
                 // What is tied over the barline of a free bar must reach it.
-                let ends = layout.start(number.into()) + bar_length;
+                let ends = layout.start(number) + bar_length;
                 if !pending.is_empty() {
                     let pitches = pending.iter().map(|t| (t.pitch, t.name.clone(), t.tie));
                     tied_out.push(repeats::TiedOut {
                         voice: v,
-                        bar: number.into(),
+                        bar: number,
                         pitches: pitches.collect(),
                     });
-                    if goes_back(number.into()) {
+                    if goes_back(number) {
                         let same: Vec<_> =
                             pending.iter().map(|t| (t.pitch, t.name.clone())).collect();
                         set_note_ties(&pending, &same, &mut events[v]);
@@ -1057,7 +1178,12 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                 if block.free && now < ends && j + 1 < full.len() && !pending.is_empty() {
                     let tie = pending[0].tie;
                     pending.clear();
-                    diags.push(tied_too_early(source, number, &line.staff, tie));
+                    diags.push(tied_too_early(
+                        source,
+                        layout.number(number),
+                        &line.staff,
+                        tie,
+                    ));
                 }
             }
             for h in &line.hairpins {
@@ -1245,6 +1371,22 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
             let wrong_tie = diags[errors_before..]
                 .iter()
                 .any(|d| matches!(d.code.as_str(), "E0313" | "E0503"));
+            // A later ending goes on from the bar before the first one, not from the ending before it.
+            let struck = |events: &[Event], i: usize| {
+                let now = events[i].at.time;
+                let mut body = None;
+                for e in &block_endings {
+                    match layout.start(e.first) {
+                        at if e.number == 1 => body = Some(at),
+                        at if at == now => {
+                            let before = events.iter().rposition(|e| Some(e.at.time) < body);
+                            return is_struck_after(events, i, before);
+                        }
+                        _ => {}
+                    }
+                }
+                is_struck(events, i)
+            };
             for paren in &line.slurs {
                 let place = |item| {
                     let at = spans.iter().position(|s| s.0 == (paren.bar, item))?;
@@ -1277,7 +1419,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                             }
                             // It could not be read, and that is reported already.
                             Item::Chord(..) | Item::Repeat(..) if from == to => return None,
-                            _ if from == to || !is_struck(&events[v], from) => {
+                            _ if from == to || !struck(&events[v], from) => {
                                 "a slur starts on the first note of a tie"
                             }
                             _ => return Some(from),
@@ -1383,7 +1525,10 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                         "E0309",
                         block.anchor,
                         format!("{label} has no lines"),
-                        Some(format!("give the block a line, such as `{}: R`", part.id)),
+                        Some(match block.upbeat {
+                            true => "write its notes, or remove the block".into(),
+                            false => format!("give the block a line, such as `{}: R`", part.id),
+                        }),
                     ));
                 }
                 continue;
@@ -1436,7 +1581,9 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
         return Err(diags);
     }
     let sections = repeats::sections(source, &mut signs, &endings)?;
-    diags = repeats::crossed(source, &passages, &sections, |bar| layout.start(bar));
+    diags = repeats::crossed(source, &passages, &sections, |bar| {
+        (layout.start(bar), layout.named(bar - 1))
+    });
     if !diags.is_empty() {
         return Err(diags);
     }
@@ -1515,6 +1662,10 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                 bar.ending = Some(number);
             }
         }
+    }
+    diags = repeats::fits(source, &bars, &signs, &short_lines);
+    if !diags.is_empty() {
+        return Err(diags);
     }
     let goes_back: Vec<Time> = (bars.iter().filter(|b| b.repeat_end).map(Bar::end)).collect();
     let into: Vec<Time> = later_endings(&bars).iter().map(|(_, body)| *body).collect();
@@ -1822,72 +1973,261 @@ fn lengths<'a>(
     }
 }
 
-/// Where each bar of the piece starts and how long it is: as the time signature says, or in a free block as
-/// long as the longest voice in it (contract 0.12, D6).
+/// E0412.
+fn upbeat_error(source: &str, at: Span, message: &str, help: &str) -> Diagnostic {
+    error(source, "E0412", at, message.into(), Some(help.into()))
+}
+
+/// E0412: an upbeat that is not one short bar.
+fn wrong_upbeat(source: &str, block: &BlockView, short: &[ShortBar]) -> Option<Diagnostic> {
+    let line = block.lines.iter().find(|l| !l.bars.is_empty())?;
+    if line.bars.len() > 1 {
+        let message = "an upbeat ends at the first barline";
+        let help = "write the bars behind it in `block 1`";
+        let at = line.pipes.first().copied().unwrap_or(line.staff_span);
+        return Some(upbeat_error(source, at, message, help));
+    }
+    // An empty one, or one that could not be read, has its own message.
+    if !short.is_empty() || line.bars[0].is_empty() {
+        return None;
+    }
+    let message = "this upbeat fills a whole bar, so it is bar 1";
+    let help = "write it as the first bar of `block 1`";
+    Some(upbeat_error(source, block.anchor, message, help))
+}
+
+/// A bar of a block that is shorter than its time signature, and may be (contract 0.13, D3).
+struct ShortBar {
+    /// Which of the block's bars, and which of its lines says how long it is: one that has the most.
+    nth: usize,
+    line: usize,
+    length: Time,
+    /// How far into its bar it starts: the upbeat, and the second part of a bar that a sign cuts.
+    offset: Time,
+}
+
+/// The bars of a block that are short: an upbeat, those beside a repeat sign, and the last of a piece whose
+/// upbeat it leaves room for. Two of them with a sign between are one bar, if they are no more than that.
+/// `(ended, goes_on, start)`: whether a `:|` stands right before the block, whether a `|:` stands right behind it,
+/// and the place of its first bar.
+fn short_bars(
+    source: &str,
+    block: &BlockView,
+    names: &Names,
+    time: TimeSig,
+    (ended, goes_on, is_last, start): (bool, bool, bool, u64),
+    layout: &Layout,
+) -> Vec<ShortBar> {
+    let (full, zero) = (time.bar_length(), Time::from_integer(0));
+    let count = block.lines.iter().map(|l| l.bars.len()).max().unwrap_or(0);
+    let mut signs: Vec<usize> = (block.lines.iter().flat_map(|l| &l.repeats))
+        .map(|s| s.after)
+        .collect();
+    signs.extend(ended.then_some(0));
+    signs.extend(goes_on.then_some(count));
+    let upbeat = layout.odd.get(&1).map_or(zero, |odd| odd.offset);
+    let beside = |n: usize| block.upbeat || signs.contains(&n) || signs.contains(&(n + 1));
+    let ends = |n: usize| is_last && n + 1 == count && upbeat > zero;
+    if !(0..count).any(|n| beside(n) || ends(n)) {
+        return Vec::new();
+    }
+    // A line with fewer bars than the others has not cut one that they have cut.
+    let read = |line: &StaffLine| match line.bars.len() == count {
+        true => written_lengths(source, line, names, block, time, &signs),
+        false => Vec::new(),
+    };
+    let lines: Vec<Vec<Option<Time>>> = block.lines.iter().map(read).collect();
+    let mut out: Vec<ShortBar> = Vec::new();
+    for nth in 0..count {
+        let known = lines.iter().enumerate();
+        let known = known.filter_map(|(i, bars)| Some((bars.get(nth).copied()??, i)));
+        // Where two lines are as long, the first.
+        let longest = known.max_by_key(|(length, i)| (*length, std::cmp::Reverse(*i)));
+        let Some((length, line)) = longest.filter(|(length, _)| zero < *length && *length < full)
+        else {
+            continue;
+        };
+        if !beside(nth) && !(ends(nth) && length == upbeat) {
+            continue;
+        }
+        let is_ending = |l: &StaffLine| l.endings.iter().any(|e| e.bars.0 == nth);
+        // Two short bars with a sign between them are the parts of one, even where they are too long for it.
+        let cut = match nth {
+            0 => (ended || signs.contains(&0) && start > 1)
+                .then(|| layout.odd.get(&(start - 1)))
+                .flatten()
+                .is_some_and(|odd| !odd.free && odd.offset == zero),
+            _ => (out.last())
+                .is_some_and(|b| b.nth + 1 == nth && b.offset == zero && signs.contains(&nth)),
+        };
+        let offset = match block.upbeat || cut && !block.lines.iter().any(is_ending) {
+            true => full - length,
+            false => zero,
+        };
+        out.push(ShortBar {
+            nth,
+            line,
+            length,
+            offset,
+        });
+    }
+    out
+}
+
+/// How long each bar of a line is as it is written; none where a mistake or an `R` says nothing.
+fn written_lengths(
+    source: &str,
+    line: &StaffLine,
+    names: &Names,
+    block: &BlockView,
+    time: TimeSig,
+    signs: &[usize],
+) -> Vec<Option<Time>> {
+    let read = lengths(
+        source,
+        line,
+        names,
+        block,
+        voice_of(&line.staff).1.is_none(),
+    );
+    let mut held = Time::from_integer(0);
+    let mut out = Vec::new();
+    for (n, bar) in read.items.iter().enumerate() {
+        let next = read.items.get(n + 1).map(Vec::as_slice);
+        let split = split_last_note(time, held, bar, next).filter(|_| !signs.contains(&(n + 1)));
+        let total: Time = bar
+            .iter()
+            .filter_map(Item::length)
+            .map(Duration::value)
+            .sum();
+        let unknown =
+            read.unfilled.contains(&n) || bar.iter().any(|i| matches!(i, Item::BarRest(..)));
+        out.push((!unknown).then_some(held + total));
+        held = split.map_or(Time::from_integer(0), |s| s.over);
+    }
+    out
+}
+
+/// Where each bar of the piece starts and how long it is: as the time signature says, in a free block as long as
+/// the longest voice in it (contract 0.12, D6), or short beside a repeat sign (contract 0.13, D3). A bar that a
+/// sign cuts is two here. They go by their place, from 1; `named` has their numbers.
 struct Layout {
     time: TimeSig,
-    /// For each free bar its length, and how much later everything after it starts than without it.
-    free: BTreeMap<u64, (Time, Time)>,
+    /// For each bar that is not as the time signature says its length, and how much later everything after it
+    /// starts than if it were.
+    odd: BTreeMap<u64, Odd>,
+    /// From which bar on the numbers are how much less than the places: the upbeat is 0, and both parts of a bar
+    /// that is cut have one number.
+    less: Vec<(u64, u64)>,
+}
+
+#[derive(Clone, Copy)]
+struct Odd {
+    length: Time,
+    later: Time,
+    free: bool,
+    /// How far into its bar it starts.
+    offset: Time,
 }
 
 impl Layout {
     fn length(&self, bar: u64) -> Time {
-        let free = self.free.get(&bar);
-        free.map_or(self.time.bar_length(), |(length, _)| *length)
+        let odd = self.odd.get(&bar);
+        odd.map_or(self.time.bar_length(), |odd| odd.length)
     }
 
     fn start(&self, bar: u64) -> Time {
-        let before = self.free.range(..bar).next_back();
-        let later = before.map_or(Time::from_integer(0), |(_, (_, later))| *later);
+        let before = self.odd.range(..bar).next_back();
+        let later = before.map_or(Time::from_integer(0), |(_, odd)| odd.later);
         self.time.bar_length() * (bar as i64 - 1) + later
+    }
+
+    fn add(&mut self, bar: u64, length: Time, free: bool, offset: Time) {
+        let usual = self.time.bar_length();
+        let later = self.start(bar) - usual * (bar as i64 - 1) + length - usual;
+        let odd = Odd {
+            length,
+            later,
+            free,
+            offset,
+        };
+        self.odd.insert(bar, odd);
     }
 
     /// Adds free bars, which come after all that are here. One in which every line rests is as long as
     /// the time signature says.
     fn add_free(&mut self, first: u64, longest: Vec<Time>) {
-        let usual = self.time.bar_length();
         for (bar, length) in (first..).zip(longest) {
-            let length = if length > Time::from_integer(0) {
-                length
+            let is_empty = length <= Time::from_integer(0);
+            let length = if is_empty {
+                self.time.bar_length()
             } else {
-                usual
+                length
             };
-            let later = self.start(bar) - usual * (bar as i64 - 1) + length - usual;
-            self.free.insert(bar, (length, later));
+            self.add(bar, length, true, Time::from_integer(0));
         }
     }
 
     /// The bar in which `at` lies, where that is not a free one.
-    fn number_at(&self, at: Time) -> u64 {
-        let free = self.free.keys().rev().find(|&&b| self.start(b) <= at);
-        let first = free.map_or(1, |b| b + 1);
-        let bars = (at - self.start(first)) / self.time.bar_length();
-        first + bars.to_integer() as u64
+    fn place_at(&self, at: Time) -> u64 {
+        let mut odd = self.odd.iter().rev();
+        let last = odd.find(|(b, _)| self.start(**b) <= at);
+        let Some((bar, odd)) = last else {
+            return 1 + (at / self.time.bar_length()).to_integer() as u64;
+        };
+        let behind = at - self.start(*bar) - odd.length;
+        if behind < Time::from_integer(0) {
+            return *bar;
+        }
+        bar + 1 + (behind / self.time.bar_length()).to_integer() as u64
     }
 
     /// Whether what starts at `at` is in a free bar.
     fn is_free(&self, at: Time) -> bool {
-        let mut bars = self.free.keys();
-        bars.any(|&b| self.start(b) <= at && at < self.start(b) + self.length(b))
+        let mut bars = self.odd.iter().filter(|(_, odd)| odd.free);
+        bars.any(|(&b, odd)| self.start(b) <= at && at < self.start(b) + odd.length)
+    }
+
+    fn number(&self, bar: u64) -> u64 {
+        let less = self.less.iter().rfind(|(from, _)| *from <= bar);
+        bar - less.map_or(0, |(_, less)| *less)
+    }
+
+    /// The bar has no number of its own.
+    fn uncounted(&mut self, bar: u64) {
+        let less = self.less.last().map_or(0, |(_, less)| *less);
+        self.less.push((bar, less + 1));
+    }
+
+    /// A bar as a message calls it.
+    fn named(&self, bar: u64) -> String {
+        match self.number(bar) {
+            0 => "the upbeat".into(),
+            number => format!("bar {number}"),
+        }
     }
 
     fn bars(&self, count: u32) -> Vec<Bar> {
-        let bar = |n: u32| Bar {
-            number: n,
-            start: self.start(n.into()),
-            length: self.length(n.into()),
-            time: self.time,
-            free: self.free.contains_key(&n.into()),
-            repeat_start: false,
-            ending: None,
-            repeat_end: false,
+        let bar = |n: u32| {
+            let odd = self.odd.get(&n.into());
+            Bar {
+                number: self.number(n.into()) as u32,
+                start: self.start(n.into()),
+                length: self.length(n.into()),
+                time: self.time,
+                offset: odd.map_or(Time::from_integer(0), |odd| odd.offset),
+                free: odd.is_some_and(|odd| odd.free),
+                repeat_start: false,
+                ending: None,
+                repeat_end: false,
+            }
         };
         (1..=count).map(bar).collect()
     }
 }
 
 /// E0407: a tie out of a bar in free time that goes on when the note ends (contract 0.12, D6).
-fn tied_too_early(source: &str, number: u32, staff: &str, tie: Span) -> Diagnostic {
+fn tied_too_early(source: &str, number: u64, staff: &str, tie: Span) -> Diagnostic {
     error(
         source,
         "E0407",
@@ -2064,7 +2404,7 @@ fn holes(source: &str, staff: &str, voices: [&[Event]; 2], layout: &Layout) -> V
     let mut last_bar = 0;
     for (from, to, src) in lower.into_iter().filter(|l| !layout.is_free(l.0)) {
         let next = upper.partition_point(|(_, end, _)| *end <= from);
-        let bar = layout.number_at(from);
+        let bar = layout.place_at(from);
         if let (true, Some(at)) = (upper.get(next).is_some_and(|u| u.0 < to), src)
             && bar != last_bar
         {
@@ -2073,7 +2413,10 @@ fn holes(source: &str, staff: &str, voices: [&[Event]; 2], layout: &Layout) -> V
                 source,
                 "E0406",
                 at,
-                format!("both voices of `{staff}` have `_` here, so bar {bar} has a hole in it"),
+                format!(
+                    "both voices of `{staff}` have `_` here, so {} has a hole in it",
+                    layout.named(bar)
+                ),
                 Some("write a rest the score draws, such as `r/4`, in one of them".into()),
             ));
         }
@@ -3805,7 +4148,7 @@ fn spell(pitch: Pitch, written_natural: bool, key_alter: i8) -> String {
 fn bar_check(
     source: &str,
     staff: &str,
-    number: u32,
+    bar: &str,
     time: TimeSig,
     held: Time,
     items: &[Item<'_>],
@@ -3828,16 +4171,10 @@ fn bar_check(
             "E0401",
             items[0].span(),
             format!(
-                "bar {number} of {staff} lasts {lasts}; {meter} needs {} more",
+                "{bar} of {staff} lasts {lasts}; {meter} needs {} more",
                 bar_time(full - total)
             ),
-            Some(match rests_for(full - total) {
-                Some(rests) => format!(
-                    "add {} of silence, such as {rests}",
-                    amount_in_words(full - total)
-                ),
-                None => format!("add {} of silence", bar_time(full - total)),
-            }),
+            Some(silence(full - total)),
         ))
     } else {
         first_over.map(|span| {
@@ -3846,7 +4183,7 @@ fn bar_check(
                 "E0402",
                 span,
                 format!(
-                    "bar {number} of {staff} lasts {lasts}; {meter} is {} shorter",
+                    "{bar} of {staff} lasts {lasts}; {meter} is {} shorter",
                     bar_time(total - full)
                 ),
                 Some(format!(
@@ -3856,6 +4193,42 @@ fn bar_check(
             )
         })
     }
+}
+
+/// The help for a bar that is too short.
+pub(crate) fn silence(missing: Time) -> String {
+    match rests_for(missing) {
+        Some(rests) => format!(
+            "add {} of silence, such as {rests}",
+            amount_in_words(missing)
+        ),
+        None => format!("add {} of silence", bar_time(missing)),
+    }
+}
+
+/// E0401 for a line that has less in a short bar than another one: `of` is the bar, and the staff of that line.
+fn shorter(
+    source: &str,
+    staff: &str,
+    (bar, other): (String, &str),
+    length: Time,
+    items: &[Item<'_>],
+) -> Option<Diagnostic> {
+    let lasts = items.iter().filter_map(Item::length);
+    let missing = length - lasts.map(Duration::value).sum::<Time>();
+    if missing <= Time::from_integer(0) {
+        return None;
+    }
+    Some(error(
+        source,
+        "E0401",
+        items[0].span(),
+        format!(
+            "{bar} is {} shorter in {staff} than in {other}",
+            amount_in_words(missing)
+        ),
+        Some(silence(missing)),
+    ))
 }
 
 /// The groups of one `triplet { }` or `tuplet 5:4 { }` (contract 0.12, D1): the bar and the items of
@@ -4043,7 +4416,13 @@ fn split_last_note(
 }
 
 /// H0401: a note was cut at the barline. Says how to write the tie by hand.
-fn split_hint(source: &str, n: &NoteSyntax, text: &str, number: u32, split: &Split) -> Diagnostic {
+fn split_hint(
+    source: &str,
+    n: &NoteSyntax,
+    text: &str,
+    [bar, next]: [String; 2],
+    split: &Split,
+) -> Diagnostic {
     let (span, tied_on) = (n.span, n.tie.is_some());
     let name = crate::syntax::pitch_text(source, n);
     // Staccato and portato go on the last note of the tie, every other mark on the first (0.9, D3).
@@ -4074,10 +4453,7 @@ fn split_hint(source: &str, n: &NoteSyntax, text: &str, number: u32, split: &Spl
         Severity::Hint,
         "H0401",
         span,
-        format!(
-            "`{text}` runs past the end of bar {number}, so it is split and tied into bar {}",
-            number + 1
-        ),
+        format!("`{text}` runs past the end of {bar}, so it is split and tied into {next}"),
         Some(format!(
             "write the tie yourself, such as `{} | {}`",
             write(&split.inside, &first, "", true),
@@ -4131,7 +4507,7 @@ fn pieces(amount: Time) -> Option<Vec<Duration>> {
 }
 
 /// "a quarter note", "a dotted eighth note", or the fraction when one note does not fit.
-fn amount_in_words(amount: Time) -> String {
+pub(crate) fn amount_in_words(amount: Time) -> String {
     match pieces(amount).as_deref() {
         Some([d]) => {
             let name = match d.base {
@@ -4170,7 +4546,7 @@ fn rests_for(amount: Time) -> Option<String> {
 
 /// A length in a bar message: "5/4", or "3 whole notes" when it is a whole number,
 /// so it can't be read as beats (Q10).
-fn bar_time(t: Time) -> String {
+pub(crate) fn bar_time(t: Time) -> String {
     if *t.denom() == 1 {
         let n = *t.numer();
         format!("{n} whole {}", if n == 1 { "note" } else { "notes" })

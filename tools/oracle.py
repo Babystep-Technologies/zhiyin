@@ -236,6 +236,48 @@ def order_played(part) -> list[int]:
     return out
 
 
+def is_later_part(measure) -> bool:
+    """Whether a bar is counted from its end: an upbeat, or the part of a bar behind a sign inside it
+    (contract 0.13, D3). The page gives it no number of its own."""
+    return measure.get("implicit") == "yes"
+
+
+def bar_labels(part) -> list[str]:
+    """What the expected files call each bar: its number, `u` for an upbeat, `2b` for the second part of bar 2."""
+    return ["u" if is_later_part(m) and i == 0 else m.get("number") + "b" * is_later_part(m) for i, m in enumerate(part.findall("measure"))]
+
+
+def bars_that_do_not_fit(part, free: set[int]) -> list[str]:
+    """In the order played, every bar is as long as its time signature, a bar in two parts together (contract
+    0.13, D3). Only an upbeat is shorter, and then the last bar may be short by its length. `free` has the
+    numbers of the bars in free time, which are as long as they are."""
+    measures, labels = part.findall("measure"), bar_labels(part)
+    lengths, divisions, whole = [], 1, Fraction(1)
+    for measure in measures:
+        divisions = int(measure.findtext("attributes/divisions") or divisions)
+        if measure.find("attributes/time") is not None:
+            whole = Fraction(int(measure.findtext("attributes/time/beats")), int(measure.findtext("attributes/time/beat-type")))
+        lengths.append((Fraction(max(ends_of(measure), default=0), 4 * divisions), whole))
+    order, heard = order_played(part), []
+    for n, i in enumerate(order):
+        if n and is_later_part(measures[i]):
+            heard[-1].append(i)
+        else:
+            heard.append([i])
+    upbeat = lengths[0][0] if is_later_part(measures[0]) else Fraction(0)
+    problems = []
+    for n, bar in enumerate(heard):
+        lasts, whole = sum(lengths[i][0] for i in bar), lengths[bar[-1]][1]
+        fits = {whole} | ({whole - upbeat} if n == len(heard) - 1 else set())
+        if n == 0 and upbeat:
+            ok = lasts < whole
+        else:
+            ok = lasts in fits or any(int(measures[i].get("number")) in free for i in bar)
+        if not ok:
+            problems.append(f"{part.get('id')}: {' and '.join(labels[i] for i in bar)}, heard as one bar, last {lasts} and not {whole}")
+    return list(dict.fromkeys(problems))
+
+
 def bars_played(xml: Path) -> list[int]:
     """The number each bar of the sound has on the page. For a score written out by `played_out`, which has
     it beside it, that is the page it comes from."""
@@ -249,7 +291,8 @@ def bars_played(xml: Path) -> list[int]:
 
 def played_out(out: Path) -> Path:
     """The folder with the score as it sounds: the one given, or, for a score with repeat signs, one with
-    the bars written out in the order they are played, numbered from 1, and the same two MIDI files. Where the
+    the bars written out in the order they are played, numbered from 1, or from 0 for an upbeat, and the same two
+    MIDI files. Two parts of one bar have the same number (0.13, D3). Where the
     music goes back, the page says once what holds twice, so it is said again there: the key, the clef and
     the time signature, and the dynamic and the tempo that the place had the first time (D6). Where it goes on
     into a later ending, everything is as it was at the end of the bar before."""
@@ -275,7 +318,10 @@ def played_out(out: Path) -> Path:
     # The bars that end at a repeat sign, or right before the first ending.
     joins = [any(b.find("repeat[@direction='backward']") is not None for b in m.findall("barline")) or numbers[i + 1 : i + 2] == [1] and numbers[i] != 1 for i, m in enumerate(pages[0])]
     target = folder / "score.musicxml"
+    later = [is_later_part(m) for m in pages[0]]
+    number = 0 if later[0] else 1
     for n, i in enumerate(order):
+        number += n > 0 and not later[i]
         jumps = n > 0 and order[n - 1] != i - 1
         there = order.index(i)
         if jumps:
@@ -285,7 +331,8 @@ def played_out(out: Path) -> Path:
             printed, tempos = directions_from_musicxml(target), tempos_of(target)
         for index, part in enumerate(parts):
             measure = copy.deepcopy(pages[index][i])
-            measure.set("number", str(n + 1))
+            measure.set("number", str(number))
+            measure.attrib.pop("implicit", None)
             for barline in measure.findall("barline"):
                 if barline.find("repeat") is not None or barline.find("ending") is not None:
                     measure.remove(barline)
@@ -553,7 +600,7 @@ def ties_into_endings(part) -> list[str]:
 
 def check_played(fixture: Path, out: Path) -> dict:
     """expected.repeats: `bar |:` or `bar :|` for every sign, which every staff has. expected.endings: `number
-    first-bar last-bar` for every bracket. expected.played: the bars in the order they sound."""
+    first-bar last-bar` for every bracket. expected.played: the bars in the order they sound, by `bar_labels`."""
     layer, xml = "5-played", out / "score.musicxml"
     paths = fixture / "expected.repeats", fixture / "expected.played"
     if not xml.exists():
@@ -561,16 +608,17 @@ def check_played(fixture: Path, out: Path) -> dict:
         return result(layer, not there, f"there is no score, but there is {there}" if there else "")
     problems, read = [], []
     for part in ET.parse(xml).getroot().iter("part"):
-        numbers = [m.get("number") for m in part.findall("measure")]
+        numbers = bar_labels(part)
         signs = repeat_signs(part)
         read.append([f"{n} {sign}" for n, both in zip(numbers, signs) for sign, there in zip(("|:", ":|"), both) if there])
         if read[-1] != read[0]:
             problems.append(f"{part.get('id')} has the signs {read[-1]}, but the first part {read[0]}")
     lines = lambda path: [" ".join(l.split()) for l in path.read_text().splitlines() if l.strip() and not l.startswith("#")]
-    if read[0] or any(p.exists() for p in paths):
+    parts = list(ET.parse(xml).getroot().iter("part"))
+    if read[0] or any(is_later_part(m) for m in parts[0].findall("measure")) or any(p.exists() for p in paths):
         missing = [p.name for p in paths if not p.exists()]
         if missing:
-            return result(layer, False, f"the score has repeat signs, but there is no {' and no '.join(missing)}")
+            return result(layer, False, f"the score has repeat signs or an upbeat, but there is no {' and no '.join(missing)}")
         if lines(paths[0]) != read[0]:
             problems.append(f"the signs are {read[0]}, expected {lines(paths[0])}")
         brackets = fixture / "expected.endings"
@@ -591,9 +639,13 @@ def check_played(fixture: Path, out: Path) -> dict:
                 problems += ties_into_endings(part)
         except AssertionError as e:
             return result(layer, False, str(e))
-        want = [int(n) for n in " ".join(lines(paths[1])).split()]
-        if want != bars_played(xml):
-            problems.append(f"by its signs the score is played {bars_played(xml)}, expected {want}")
+        want = " ".join(lines(paths[1])).split()
+        for part in parts:
+            labels = bar_labels(part)
+            got = [labels[i] for i in order_played(part)]
+            if want != got:
+                problems.append(f"by its signs {part.get('id')} is played {got}, expected {want}")
+            problems += bars_that_do_not_fit(part, free_bars(fixture))
     return result(layer, not problems, "\n".join(problems))
 
 
@@ -954,15 +1006,17 @@ def under_the_melody(xml: Path) -> dict[str, set[tuple[int, Fraction]]]:
     unless the page gives the two hands different dynamics or hairpins there."""
     out: dict[str, set[tuple[int, Fraction]]] = {}
     directions = directions_from_musicxml(xml)
-    starts = {number: start for start, number in bar_starts(xml)}
+    starts = measure_starts(xml)
     for part in page(xml).iter("part"):
         if not any(name.endswith(".rh") for name in staff_names_of(part)):
             continue
         right, left = part.get("id") + ".rh", part.get("id") + ".lh"
-        divisions = 1
-        for measure in part.findall("measure"):
+        divisions, last = 1, None
+        for measure, start in zip(part.findall("measure"), starts):
             divisions = int(measure.findtext("attributes/divisions") or divisions)
-            number, at, places, melody = int(measure.get("number")), 0, set(), False
+            number, at = int(measure.get("number")), 0
+            if number != last:  # two parts of one bar are read together (contract 0.13, D3)
+                places, melody, last = set(), False, number
             for el in measure:
                 length = int(el.findtext("duration") or 0)
                 if el.tag == "backup":
@@ -971,7 +1025,7 @@ def under_the_melody(xml: Path) -> dict[str, set[tuple[int, Fraction]]]:
                     at += length
                 elif el.tag == "note":
                     if el.find("rest") is None and staff_of(line_of(part, el)) == left:
-                        places.add(starts[number] + Fraction(at, 4 * divisions))
+                        places.add(start + Fraction(at, 4 * divisions))
                     elif el.find("rest") is None:
                         melody = True
                     at += length if el.find("chord") is None else 0
@@ -992,12 +1046,22 @@ def as_performed(written: int, key: int, under: int, gesture: bool = False) -> i
 
 
 def bar_starts(xml: Path) -> list[tuple[Fraction, int]]:
-    """Where each bar starts, in whole notes, and its number, from what is in the bars: one in free time
+    """Where each bar starts, in whole notes, and its number. Two parts of one bar, which have one number, are
+    one bar (contract 0.13, D3)."""
+    out: list[tuple[Fraction, int]] = []
+    for start, measure in zip(measure_starts(xml), ET.parse(xml).getroot().find("part").findall("measure")):
+        if not out or out[-1][1] != int(measure.get("number")):
+            out.append((start, int(measure.get("number"))))
+    return out
+
+
+def measure_starts(xml: Path) -> list[Fraction]:
+    """Where each `<measure>` starts, in whole notes, from what is in the ones before it: one in free time
     may be longer or shorter than its time signature (contract 0.12, D6)."""
     out, at, divisions = [], Fraction(0), 1
     for measure in ET.parse(xml).getroot().find("part").findall("measure"):
         divisions = int(measure.findtext("attributes/divisions") or divisions)
-        out.append((at, int(measure.get("number"))))
+        out.append(at)
         pos = longest = 0
         for el in measure:
             length = int(el.findtext("duration") or 0) if el.find("chord") is None else 0
@@ -1021,9 +1085,9 @@ def printed_ornaments(xml: Path) -> dict[str, list[dict | None]]:
     for part in page(xml).iter("part"):
         fifths, found = 0, {}
         names, shifts = staff_names_of(part), octave_shifts(xml)
-        keys = {int(m.get("number")): m.findtext("attributes/key/fifths") for m in part.findall("measure")}
-        for number, bar in printed_events(part):
-            fifths = int(keys[number] or fifths)
+        keys = [m.findtext("attributes/key/fifths") for m in part.findall("measure")]
+        for key, (_, bar) in zip(keys, printed_events(part)):
+            fifths = int(key or fifths)
             sharps, flats = "FCGDAEB"[: max(fifths, 0)], "BEADGCF"[: max(-fifths, 0)]
             in_force: dict[tuple[str, str, int], int | None] = {}
             # From left to right, grace notes before the notes at their place, the upper voice first.
@@ -1330,15 +1394,15 @@ class Romantic:
         self.bars = [at for at, _ in bar_starts(xml)] + [score_end(xml)]
         self.leads: dict[str, list[tuple]] = {}
         self.gestures: dict[str, list[dict]] = {}
-        order = {number: n for n, (_, number) in enumerate(bar_starts(xml))}
+        starts = measure_starts(xml)
         for part in page(xml).iter("part"):
             names = staff_names_of(part)
             for staff in dict.fromkeys(staff_of(n) for n in names):
                 self.leads[staff] = self.leads_of(staff)
             divisions = int(part.findtext("measure/attributes/divisions"))
-            for number, lines in printed_events(part):
+            for start, (number, lines) in zip(starts, printed_events(part)):
                 for line, events in lines.items() if number in free else ():
-                    self.gestures.setdefault(line, []).extend(self.gestures_in(staff_of(line), events, self.bars[order[number]], 4 * divisions))
+                    self.gestures.setdefault(line, []).extend(self.gestures_in(staff_of(line), events, start, 4 * divisions))
 
     def for_hand(self, staff: str) -> tuple[dict, list[tuple]]:
         """The dynamics one hand reads, by place, and its hairpins: start, end, kind, and whether a dynamic of its
@@ -1475,14 +1539,19 @@ def romantic_of(fixture: Path, xml: Path) -> Romantic | None:
         text = (fixture / "input.zy").read_text()
         if re.search(r"^[ \t]*style[ \t]+romantic\b", text, re.M) is None:
             return None
-        blocks = re.findall(r"^[ \t]*block[ \t]+(\d+)(?:\.\.(\d+))?[ \t]+free\b", text, re.M)
-        free = {n for a, b in blocks for n in range(int(a), int(b or a) + 1)}
-        return Romantic(xml, {n for n, printed in enumerate(bars_played(xml), 1) if printed in free})
-    piece = json.loads((fixture / "input.ir.json").read_text())
-    if piece.get("style") != "romantic":
+    elif json.loads((fixture / "input.ir.json").read_text()).get("style") != "romantic":
         return None
-    free = {b["number"] for b in piece["parts"][0]["staves"][0]["bars"] if b.get("free")}
-    return Romantic(xml, {n for n, printed in enumerate(bars_played(xml), 1) if printed in free})
+    free, measures = free_bars(fixture), ET.parse(xml).getroot().find("part").findall("measure")
+    return Romantic(xml, {int(m.get("number")) for m, printed in zip(measures, bars_played(xml)) if printed in free})
+
+
+def free_bars(fixture: Path) -> set[int]:
+    """The numbers the page gives the bars in free time, from the input."""
+    if (fixture / "input.zy").exists():
+        blocks = re.findall(r"^[ \t]*block[ \t]+(\d+)(?:\.\.(\d+))?[ \t]+free\b", (fixture / "input.zy").read_text(), re.M)
+        return {n for a, b in blocks for n in range(int(a), int(b or a) + 1)}
+    piece = json.loads((fixture / "input.ir.json").read_text())
+    return {b["number"] for b in piece["parts"][0]["staves"][0]["bars"] if b.get("free")}
 
 
 def early(length: Fraction, touch: set[str], tempos: list, end: Fraction) -> Fraction:
@@ -1734,7 +1803,7 @@ def ending_is_written(xml: Path, written: Tempos, begin: Fraction) -> bool:
     loud = set(LEVELS) | {"cresc", "dim", "cresc-end", "dim-end"}
     said = [at for _, _, at, name, _ in directions_from_musicxml(xml) if name not in loud and not name.startswith("arrive:")]
     # Where the music goes back, the tempo of the first time is said again.
-    said += [at for (at, _), m in zip(bar_starts(xml), page(xml).find("part").findall("measure")) if m.find("sound[@main]") is not None]
+    said += [at for at, m in zip(measure_starts(xml), page(xml).find("part").findall("measure")) if m.find("sound[@main]") is not None]
     waits = [end for _, end, _ in written.holds]
     bends = [until for _, _, until, _ in written if until is not None]
     return any(at >= begin and at > 0 for at in said) or any(end > begin for end in waits) or any(end >= begin for end in bends)
@@ -2086,12 +2155,10 @@ def rests_from_musicxml(xml: Path) -> list[dict]:
                 "style": styles[i] if i < len(styles) else "?",
             })
         # A voice that is silent for a whole bar may not be in the file at all.
-        written = [m for m in part_el.findall("measure") if any(line_of(part_el, n) == line for n in m.findall("note"))]
-        there = {int(m.get("number")) for m in written}
-        ends = [start for start, _ in bar_starts(xml)][1:] + [score_end(xml)]
-        for (start, number), end in zip(bar_starts(xml), ends):
-            if number not in there:
-                rows.append({"staff": staff_of(line), "line": line, "bar": number, "start": start, "length": end - start, "style": "hidden"})
+        starts = measure_starts(xml)
+        for m, start, end in zip(part_el.findall("measure"), starts, starts[1:] + [score_end(xml)]):
+            if not any(line_of(part_el, n) == line for n in m.findall("note")):
+                rows.append({"staff": staff_of(line), "line": line, "bar": int(m.get("number")), "start": start, "length": end - start, "style": "hidden"})
     return rows
 
 
@@ -2668,7 +2735,9 @@ def check_beams(fixture: Path, out: Path) -> dict:
             unit = int(measure.findtext("attributes/time/beat-type") or unit)
             for number in range(1, len(names) + 1):
                 staff = label(names[number - 1], names)
-                place, at, bar, graces = f"{staff} bar {measure.get('number')}", Fraction(0), [], [[]]
+                # An upbeat, or the part of a bar behind a sign, is counted from the end of its bar (0.13, D3).
+                begins = Fraction(beats, unit) - Fraction(max(ends_of(measure), default=0), 4 * divisions) if is_later_part(measure) else Fraction(0)
+                place, at, bar, graces = f"{staff} bar {measure.get('number')}", begins, [], [[]]
                 tuplet, count = None, 0
                 for note in measure.findall("note"):
                     if int(note.findtext("staff") or 1) != number:
@@ -2727,14 +2796,14 @@ def check_tuplets(fixture: Path, out: Path) -> dict:
         return result("5-tuplets", not path.exists(), "expected.tuplets exists but there is no score" if path.exists() else "")
     base = {"whole": 1, "half": 2, "quarter": 4, "eighth": 8, "16th": 16, "32nd": 32, "64th": 64}
     problems, lines = [], []
-    starts = {number: start for start, number in bar_starts(xml)}
+    starts = measure_starts(xml)
     for part in page(xml).iter("part"):
         divisions, names = 1, staff_names_of(part)
-        for measure in part.findall("measure"):
+        for measure, start in zip(part.findall("measure"), starts):
             divisions, number = int(measure.findtext("attributes/divisions") or divisions), int(measure.get("number"))
             for hand in range(1, len(names) + 1):
                 staff = label(names[hand - 1], names)
-                place, at, group = f"{staff} bar {number}", starts[number], None
+                place, at, group = f"{staff} bar {number}", start, None
                 for note in measure.findall("note"):
                     if int(note.findtext("staff") or 1) != hand:
                         continue
@@ -2810,11 +2879,10 @@ def check_small(fixture: Path, out: Path) -> dict:
         return result("5-small", not path.exists(), "expected.small exists but there is no score" if path.exists() else "")
     problems, lines = [], []
     sign = {"-2": "bb", "-1": "b", "1": "#", "2": "##"}
-    root, starts = page(xml), bar_starts(xml)
+    root, starts = page(xml), measure_starts(xml)
     for part in root.iter("part"):
         names, divisions = staff_names_of(part), int(part.findtext("measure/attributes/divisions"))
-        for number, bar in printed_events(part):
-            begin = next(at for at, n in starts if n == number)
+        for begin, (number, bar) in zip(starts, printed_events(part)):
             for name, events in bar.items():
                 for e in events:
                     start, place = begin + Fraction(e["from"], 4 * divisions), f"{label(name, names)} {number}"
@@ -2915,12 +2983,10 @@ def check_signs(out: Path) -> dict:
         return result("5-signs", True, "skipped: no score")
     problems, shifts = [], octave_shifts(xml)
     for part in page(xml).iter("part"):
-        fifths = {}
+        fifths = []
         for measure in part.findall("measure"):
-            before = list(fifths.values())[-1] if fifths else 0
-            fifths[int(measure.get("number"))] = int(measure.findtext("attributes/key/fifths") or before)
-        for number, bar in printed_events(part):
-            n = fifths[number]
+            fifths.append(int(measure.findtext("attributes/key/fifths") or (fifths[-1] if fifths else 0)))
+        for n, (number, bar) in zip(fifths, printed_events(part)):
             key = {step: 1 for step in "FCGDAEB"[: max(n, 0)]} | {step: -1 for step in "BEADGCF"[: max(-n, 0)]}
             for staff in dict.fromkeys(map(staff_of, bar)):
                 notes = []

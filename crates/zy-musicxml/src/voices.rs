@@ -103,7 +103,7 @@ pub(crate) fn print_signs(staff: &Staff, voices: &mut [Vec<Placed>]) {
     // The same of the bar before the endings, which each of them goes on from.
     let mut body: HashSet<Line> = HashSet::new();
     let mut ending = None;
-    for bar in &staff.bars {
+    for (n, bar) in staff.bars.iter().enumerate() {
         if bar.ending != ending {
             match (ending, bar.ending) {
                 (None, _) => body = ended.clone(),
@@ -114,7 +114,7 @@ pub(crate) fn print_signs(staff: &Staff, voices: &mut [Vec<Placed>]) {
         }
         let mut spans = staff.keys.iter();
         let key = spans
-            .rfind(|k| k.from_bar <= bar.number)
+            .rfind(|k| k.from_bar as usize <= n + 1)
             .and_then(|k| k.key);
         let from_key = |letter: Letter| key.map_or(0, |k| k.alter_for(letter));
         // The order in which a reader meets the notes: grace notes before the notes at their place.

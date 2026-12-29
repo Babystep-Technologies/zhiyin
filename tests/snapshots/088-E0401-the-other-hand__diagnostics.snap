@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0401",
+    "severity": "error",
+    "line": 6,
+    "column": 11,
+    "message": "the upbeat is an eighth note shorter in pno.lh than in pno.rh",
+    "help": "add an eighth note of silence, such as `r/8`"
+  }
+]

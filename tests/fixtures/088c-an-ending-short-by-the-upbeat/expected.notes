@@ -1,0 +1,8 @@
+# Contract 0.13, section 6, 088c-an-ending-short-by-the-upbeat. Every note as it sounds; the bars are counted as they are played, from 0 for an upbeat.
+# staff bar start length pitch
+melody 0 0 1/8 E5
+melody 1 1/8 3/8 C5
+melody 2 1/2 1/4 D5
+melody 2 3/4 1/8 E5
+melody 3 7/8 3/8 C5
+melody 4 5/4 3/8 C5

@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0403",
+    "severity": "error",
+    "line": 4,
+    "column": 3,
+    "message": "the upbeat of melody is empty",
+    "help": "write its notes, or remove the block"
+  }
+]

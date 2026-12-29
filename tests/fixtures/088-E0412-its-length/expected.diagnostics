@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0412",
+    "severity": "error",
+    "line": 3,
+    "column": 14,
+    "message": "`1/4` does not go with `upbeat`",
+    "help": "write `block upbeat {`; the bar behind it is bar 1"
+  }
+]

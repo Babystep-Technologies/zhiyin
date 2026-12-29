@@ -1,0 +1,22 @@
+# Contract 0.13, section 6, 088b-inside-a-bar. Every note as it sounds; the bars are counted as they are played, from 0 for an upbeat.
+# staff bar start length pitch
+melody 0 0 1/16 B4
+melody 0 1/16 1/16 C5
+melody 0 1/8 1/16 D5
+melody 1 3/16 3/8 E5
+melody 2 9/16 1/8 C5
+melody 2 3/4 1/16 B4
+melody 2 13/16 1/16 C5
+melody 2 7/8 1/16 D5
+melody 3 15/16 3/8 E5
+melody 4 21/16 1/8 C5
+melody 4 3/2 1/16 G4
+melody 4 25/16 1/16 A4
+melody 4 13/8 1/16 B4
+melody 5 27/16 3/8 C5
+melody 6 33/16 1/8 C5
+melody 6 9/4 1/16 G4
+melody 6 37/16 1/16 A4
+melody 6 19/8 1/16 B4
+melody 7 39/16 3/8 C5
+melody 8 45/16 1/8 C5

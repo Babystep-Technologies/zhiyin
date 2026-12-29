@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0309",
+    "severity": "error",
+    "line": 3,
+    "column": 1,
+    "message": "the upbeat has no lines",
+    "help": "write its notes, or remove the block"
+  }
+]

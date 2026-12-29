@@ -43,8 +43,8 @@
       "depends_on": [
         "F109"
       ],
-      "passes": false,
-      "evidence": null
+      "passes": true,
+      "evidence": "verify PASS 19303/19303 and selftest 29/29 at the commit 'F110: the upbeat, and signs inside a bar'"
     },
     {
       "id": "F111",

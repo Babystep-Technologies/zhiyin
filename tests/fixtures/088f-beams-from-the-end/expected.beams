@@ -1,0 +1,4 @@
+# staff bar beams: brackets hold the notes under one beam (contract 0.11, D1), the bars as they are played
+melody 0 G [A B]
+melody 1 C
+melody 2 [B A] G

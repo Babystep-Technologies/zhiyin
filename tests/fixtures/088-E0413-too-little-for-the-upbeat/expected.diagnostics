@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0413",
+    "severity": "error",
+    "line": 7,
+    "column": 23,
+    "message": "on the repeat, bar 2 and the upbeat make one bar, and it is a quarter note too short",
+    "help": "add a quarter note of silence, such as `r/4`"
+  }
+]

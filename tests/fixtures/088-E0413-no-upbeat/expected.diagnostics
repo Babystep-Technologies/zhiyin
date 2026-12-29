@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0413",
+    "severity": "error",
+    "line": 3,
+    "column": 21,
+    "message": "bar 2 is a quarter note short, and the repeat goes back to a full bar",
+    "help": "fill bar 2, or start the section with a pickup of a quarter note"
+  }
+]

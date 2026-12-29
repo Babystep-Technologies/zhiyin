@@ -1,0 +1,13 @@
+time 3/4
+
+block upbeat {
+  melody: G4/4
+}
+block 1..2 {
+  melody: C5/2. | F#5/4 r :|
+}
+key G major {
+  block 3..4 {
+    melody: |: F5/4 | G/2. | A/2 :|
+  }
+}

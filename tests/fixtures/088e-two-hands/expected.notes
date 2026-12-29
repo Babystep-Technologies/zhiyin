@@ -1,0 +1,20 @@
+# Contract 0.13, D3: one hand writes `|` where the other writes the sign. Every note as it sounds; the bars are counted as they are played, from 0 for an upbeat.
+# staff bar start length pitch
+pno.rh 0 0 1/4 G4
+pno.rh 1 1/4 3/4 C5
+pno.rh 2 1 1/4 E5
+pno.rh 2 3/2 1/4 G4
+pno.rh 3 7/4 3/4 C5
+pno.rh 4 5/2 1/4 E5
+pno.rh 4 3 1/4 G4
+pno.rh 5 13/4 1/2 A4
+pno.rh 5 15/4 1/4 G4
+pno.rh 6 4 1/2 A4
+pno.lh 1 1/4 3/4 C3
+pno.lh 2 1 1/2 C3
+pno.lh 3 7/4 3/4 C3
+pno.lh 4 5/2 1/2 C3
+pno.lh 4 3 1/4 D3
+pno.lh 5 13/4 1/2 C3
+pno.lh 5 15/4 1/4 D3
+pno.lh 6 4 1/2 C3

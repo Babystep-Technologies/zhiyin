@@ -73,7 +73,8 @@ pub(crate) fn mark_tuplets(tuplets: &[Tuplet], placed: &mut [Placed]) {
 /// The notes of a bar in the groups their beams make; a note alone, or a rest, is a group of one.
 fn runs(bar: &Bar, tuplets: &[Tuplet], columns: &[usize], placed: &[Placed]) -> Vec<Vec<usize>> {
     let group = |i: usize| tuplet_at(tuplets, placed[i].at);
-    let beat_no = |i: usize| beat_number(bar.time, placed[i].at - bar.start);
+    // An upbeat counts from the end of its bar (contract 0.13, D3).
+    let beat_no = |i: usize| beat_number(bar.time, placed[i].at - bar.start + bar.offset);
     let last = columns
         .iter()
         .map(|&i| beat_no(i))

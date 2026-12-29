@@ -1,0 +1,9 @@
+// A key cannot change inside a bar, so here the sharps are written.
+time 3/4
+
+block upbeat {
+  melody: G4/4
+}
+block 1..8 {
+  melody: C5/2. | F#5/4 r G4 | C5/2. | F#5/4 r F#5 | G5/2. | A5/2 F#5/4 | G5/2. | A5/2
+}

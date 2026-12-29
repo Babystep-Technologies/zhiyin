@@ -509,6 +509,8 @@ pub struct Block {
     pub range: Option<BarRange>,
     /// `block 32 free {`: its bars need not fill the time signature (contract 0.12, D6).
     pub free: bool,
+    /// `block upbeat {`: one bar, shorter than the time signature and without a number (contract 0.13, D3).
+    pub upbeat: bool,
     pub lines: Vec<StaffLine>,
     /// The `key … { }` scope this block is inside, if any (K1).
     pub key: Option<Key>,
@@ -753,6 +755,20 @@ pub fn parse(source: &str) -> (File, Vec<Diagnostic>) {
             Tok::Other(d) => {
                 diags.push((**d).clone());
                 i = line_end(&toks, i);
+            }
+            // `upbeat {`, or `upbeat 1/8`, as if it were a header line.
+            Tok::Name(w) if w == "upbeat" && !colon_next => {
+                let message = "an upbeat goes in its own block";
+                let help = "write `block upbeat {`, and its notes in it";
+                diags.push(err(source, "E0412", *span, message, Some(help)));
+                if matches!(toks.get(i + 1), Some((Tok::LBrace, _))) {
+                    // Read as the block it is, whose word would be right before the `{`.
+                    let mut block = block(source, &toks, &mut i, &mut diags, &known);
+                    block.upbeat = true;
+                    file.blocks.push(block);
+                } else {
+                    i = line_end(&toks, i);
+                }
             }
             Tok::LBrace => {
                 diags.push(scope_error(
@@ -1171,6 +1187,70 @@ fn line_end(toks: &[(Tok, Span)], i: usize) -> usize {
         .map_or(toks.len(), |n| i + n)
 }
 
+/// `upbeat` behind `block`, with an error for another word for it, and for what does not go with it. Leaves `i`
+/// at the `{`.
+fn upbeat_word(
+    source: &str,
+    toks: &[(Tok, Span)],
+    i: &mut usize,
+    range: Option<BarRange>,
+    diags: &mut Vec<Diagnostic>,
+) -> bool {
+    let word = |i: usize| {
+        let (tok, at) = toks.get(i)?;
+        matches!(tok, Tok::Name(_) | Tok::Other(_)).then(|| text_of(source, *at))
+    };
+    let is_upbeat = |w: &str| {
+        let w = w.to_ascii_lowercase();
+        [
+            "upbeat",
+            "pickup",
+            "anacrusis",
+            "auftakt",
+            "levare",
+            "levee",
+        ]
+        .contains(&w.as_str())
+    };
+    let first = *i;
+    let Some(said) = word(first).filter(|w| is_upbeat(w)) else {
+        return false;
+    };
+    *i += 1;
+    // Everything up to the `{` belongs to it.
+    let brace = toks[*i..]
+        .iter()
+        .position(|(t, _)| matches!(t, Tok::LBrace | Tok::Newline));
+    let end = brace.map_or(toks.len(), |n| *i + n);
+    let message = if said != "upbeat" {
+        let message = match said.to_ascii_lowercase().as_str() {
+            "upbeat" => format!("`{said}` is written `upbeat`"),
+            "pickup" => "a pickup is called `upbeat` here".into(),
+            _ => format!("`{said}` is called `upbeat` here"),
+        };
+        Some((toks[first].1, message))
+    } else if let Some(r) = range {
+        Some((
+            r.span,
+            "an upbeat is not counted, so it has no bar number".into(),
+        ))
+    } else {
+        let more = (*i < end).then(|| toks[*i].1);
+        more.map(|at| {
+            (
+                at,
+                format!("`{}` does not go with `upbeat`", text_of(source, at)),
+            )
+        })
+    };
+    *i = end;
+    if let Some((at, message)) = message {
+        let help = "write `block upbeat {`; the bar behind it is bar 1";
+        diags.push(err(source, "E0412", at, &message, Some(help)));
+    }
+    true
+}
+
 /// `block [range] "{" { NL } { staff_line } "}"`, starting at the `block` keyword.
 /// Leaves `i` after the closing brace.
 fn block(
@@ -1203,6 +1283,7 @@ fn block(
         }
         _ => None,
     };
+    let upbeat = upbeat_word(source, toks, i, range, diags);
     let is_free = |tok: Option<&(Tok, Span)>| matches!(tok, Some((Tok::Name(w), _)) if w == "free");
     // `Free`: read as the word it is.
     let capital = toks.get(*i).filter(|(tok, at)| {
@@ -1274,6 +1355,7 @@ fn block(
         keyword_span,
         range,
         free,
+        upbeat,
         lines: Vec::new(),
         key: None,
         scope: None,

@@ -679,7 +679,7 @@ help: write the length after the octave, such as `C4/4`
 
 ### E0303
 
-The bars do not match: the lines have different numbers of bars, or the bar numbers of the block are wrong.
+The bars do not match: the lines have different numbers of bars, or the bar numbers of the block are wrong. Or one line has a repeat sign inside a bar and another has that bar in one piece.
 
 ```zy
 block 1..3 {
@@ -1258,6 +1258,46 @@ melody: |: C5/1 | ending 1 { D/1 } ending 2 { E/1 }
 ```text
 E0411: Error 1:19 `ending 1` does not go back
 help: every ending but the last closes with `:|`, before its `}`
+```
+
+### E0412
+
+An upbeat is not written as `block upbeat { … }`, the first block of the piece, with one bar that is shorter than the time signature. It has no number, and the bar behind it is bar 1.
+
+```zy
+time 3/4
+
+block pickup {
+  melody: G4/4
+}
+block 1 {
+  melody: C5/2.
+}
+```
+
+```text
+E0412: Error 3:7 a pickup is called `upbeat` here
+help: write `block upbeat {`; the bar behind it is bar 1
+```
+
+### E0413
+
+Two bars that meet at a repeat sign do not fill the time signature together. A bar beside a repeat sign may be short, but only by as much as what is heard right behind it: an upbeat, or the other part of the bar.
+
+```zy
+time 3/4
+
+block upbeat {
+  melody: G4/4
+}
+block 1..2 {
+  melody: C5/2. | E/2. :|
+}
+```
+
+```text
+E0413: Error 7:24 on the repeat, bar 2 and the upbeat make one bar, and it is a quarter note too long
+help: shorten bar 2 by a quarter note
 ```
 
 ## Pitches
