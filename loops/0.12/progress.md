@@ -55,3 +55,7 @@
 ## Gate B · 2026-12-28 · Marshall approved 0.12
 
 "approve 0.12, set the version to 0.12.0". The version is 0.12.0 and the playground builds to `/v0.12/`. Then: "yes, tag v0.12.0 and publish it once it's green".
+
+## Published · 2026-12-28 · v0.12.0
+
+"yes, tag v0.12.0 and publish it once it's green". The tag is on 667ac02 (CI green, 16526/16526). https://playground.zhiyin-lang.org opens `/v0.12/`; the older versions stay at their own addresses.
