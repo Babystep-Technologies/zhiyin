@@ -10,9 +10,10 @@ Exits 0 when the piece has no errors, 1 when it has some, 2 when the file cannot
     ),
     (
         "play",
-        "usage: zy play <piece.zy> [--soundfont <file.sf2>] [--out <file.wav>]
+        "usage: zy play <piece.zy | 'notes'> [--soundfont <file.sf2>] [--out <file.wav>]
 
-Plays the piece. The first time, it downloads the sounds (32 MB) and keeps them.
+Plays a piece, or notes typed in single quotes: zy play 'C4/4 D E F'
+The first time, it downloads the sounds (32 MB) and keeps them.
   --soundfont <file.sf2>  use these sounds instead
   --out <file.wav>        write a sound file, and play nothing",
     ),
@@ -39,6 +40,7 @@ const ALL: &str = "zy: write music as text, get a score and a performance
   zy <piece.zy> --written    the same, with the sound exactly as written
   zy check <piece.zy>        look for errors, and write nothing
   zy play <piece.zy>         play the piece
+  zy play 'C4/4 D E F'       play notes, typed in single quotes
   zy render <piece.zy> --out <folder>
                              draw the score as SVG pictures
   zy build <piece.zy> --out <folder>

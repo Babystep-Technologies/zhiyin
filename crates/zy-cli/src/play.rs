@@ -1,5 +1,5 @@
 //! `zy play` (contract 0.5, Revision 1, D17): compile, make the sound with the SoundFont, write a
-//! WAV file, and hand it to the system player.
+//! WAV file, and hand it to the system player. The piece is a file, or notes typed in quotes.
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
@@ -16,7 +16,7 @@ pub struct Request {
     pub out: Option<PathBuf>,
 }
 
-/// Reads `zy play <input> [--soundfont file] [--out file.wav]`.
+/// Reads `zy play <input | notes> [--soundfont file] [--out file.wav]`.
 pub fn parse(args: &[String]) -> Option<Request> {
     let (input, mut rest) = args.split_first()?;
     let mut request = Request {
@@ -36,12 +36,49 @@ pub fn parse(args: &[String]) -> Option<Request> {
     Some(request)
 }
 
+/// The piece itself, when the argument is music and not a file: `zy play 'C4/4 D E F'`.
+fn typed(input: &Path) -> Option<&str> {
+    let text = input.to_str()?;
+    // An argument ending in `.zy` is always a file (spec/cli.md, rule 1).
+    if text.ends_with(".zy") || text.ends_with(".ir.json") || input.exists() {
+        return None;
+    }
+    let mut chars = text.chars();
+    let note = matches!(chars.next(), Some('A'..='G'))
+        && matches!(chars.next(), Some('0'..='9' | '#' | 'b' | '='));
+    (note || text.starts_with('[') || text.contains(char::is_whitespace)).then_some(text)
+}
+
+/// Compiles typed music. Notes alone are given the staff name a piece needs; positions in the
+/// messages stay those of what was typed.
+fn compile_typed(text: &str) -> zhiyin::Output {
+    const STAFF: &str = "melody: ";
+    let output = zhiyin::compile(text);
+    let starts_with_notes = output.diagnostics.first().is_some_and(|d| {
+        (d.line, d.column) == (1, 1) && matches!(d.code.as_str(), "E0104" | "E0105" | "E0207")
+    });
+    if !starts_with_notes {
+        return output;
+    }
+    let mut output = zhiyin::compile(&format!("{STAFF}{text}"));
+    for d in &mut output.diagnostics {
+        if d.line == 1 {
+            d.column = d.column.saturating_sub(STAFF.len() as u32).max(1);
+        }
+    }
+    output
+}
+
 pub fn run(request: Request) -> ExitCode {
-    let output = match zhiyin::build_file(&request.input) {
-        Ok(o) => o,
-        Err(e) => {
-            eprintln!("cannot read {}: {e}", request.input.display());
-            return ExitCode::from(2);
+    let output = if let Some(text) = typed(&request.input) {
+        compile_typed(text)
+    } else {
+        match zhiyin::build_file(&request.input) {
+            Ok(o) => o,
+            Err(e) => {
+                eprintln!("cannot read {}: {e}", request.input.display());
+                return ExitCode::from(2);
+            }
         }
     };
     crate::report(&output);

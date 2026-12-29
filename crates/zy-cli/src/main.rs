@@ -11,7 +11,8 @@
 //!     Writes score.musicxml, score.mid (as written), performance.mid, ir.json and
 //!     diagnostics.json into <dir>.
 //!     Exits 1 when there are errors.
-//! zy play <input.zy> [--soundfont <file.sf2>] [--out <file.wav>]
+//! zy play <input.zy | 'notes'> [--soundfont <file.sf2>] [--out <file.wav>]
+//!     Plays a file, or notes given as the argument: zy play 'C4/4 D E F'.
 //!     Makes the sound with a SoundFont and plays it, or with --out writes the WAV file only.
 //!     Exits 1 when there are errors; exits 2 when the sound cannot be made.
 //! zy render <input.zy> --out <dir>
@@ -55,7 +56,9 @@ fn main() -> ExitCode {
             eprintln!("       zy check <piece.zy>");
             eprintln!("       zy build <input.zy | input.ir.json> --out <dir>");
             eprintln!("       zy render <input.zy> --out <dir>");
-            eprintln!("       zy play <input.zy> [--soundfont <file.sf2>] [--out <file.wav>]");
+            eprintln!(
+                "       zy play <input.zy | 'notes'> [--soundfont <file.sf2>] [--out <file.wav>]"
+            );
             eprintln!("       zy help [command]");
             eprintln!("       zy --version");
             ExitCode::from(2)
