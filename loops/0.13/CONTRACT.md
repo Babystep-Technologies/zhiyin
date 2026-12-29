@@ -1,6 +1,6 @@
 # Version 0.13 contract: repeats, endings, the upbeat, and words
 
-**Status: DRAFT, 2026-12-28.** Asked for by Marshall: "start drafting the 0.13 contract". Q1 to Q10 in `QUESTIONS.md` are answered: Marshall, 2026-12-28, "approve all recommendations, write the full texts of the pieces". The texts are in section 6. Nothing is built before Gate A.
+**Status: APPROVED by Marshall at Gate A on 2026-12-28** ("approve the 0.13 contract, start with repeat signs"). Asked for by Marshall: "start drafting the 0.13 contract". Q1 to Q10 in `QUESTIONS.md` are answered: Marshall, 2026-12-28, "approve all recommendations, write the full texts of the pieces". The texts are in section 6.
 
 **Process:** the same loop as 0.1 to 0.12: a contract approved by Marshall (Gate A), one feature per session checked by `./verify`, an independent evaluation, then `VERIFY.md` and Gate B. Scope: "0.13" and "Repeats and endings" of the implementation plan.
 
