@@ -5,6 +5,7 @@
 //! source text, syntax tree (`syntax`), Core IR (`resolve`), then both readings.
 
 mod chordname;
+mod repeats;
 mod resolve;
 mod syntax;
 

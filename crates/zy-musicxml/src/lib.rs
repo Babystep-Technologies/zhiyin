@@ -16,9 +16,9 @@ use std::collections::{BTreeSet, HashSet, VecDeque};
 use std::fmt::Write;
 use voices::{print_signs, share_staff};
 use zy_ir::{
-    ChordName, Clef, ClefChange, Duration, Event, EventKind, Finger, Hairpin, HairpinKind, Mark,
-    Mode, Octave, Ornament, Part, Piece, Pitch, PitchClass, Place, RestStyle, Sign, Slur, Staff,
-    TempoKind, TempoMark, Time, Voice, midi_channel,
+    ChordName, Clef, ClefChange, Duration, Dynamic, Event, EventKind, Finger, Hairpin, HairpinKind,
+    Mark, Mode, Octave, Ornament, Part, Piece, Pitch, PitchClass, Place, RestStyle, Sign, Slur,
+    Staff, TempoKind, TempoMark, Time, Voice, midi_channel,
 };
 
 /// Lowers a piece to a MusicXML 4.0 document.
@@ -106,6 +106,9 @@ pub fn write(piece: &Piece) -> String {
         let mut prev_time_sig = None;
         for bar in &staff.bars {
             let _ = writeln!(out, "    <measure number=\"{}\">", bar.number);
+            if bar.repeat_start {
+                out.push_str("      <barline location=\"left\"><bar-style>heavy-light</bar-style><repeat direction=\"forward\"/></barline>\n");
+            }
             // The key in force: the last span that starts at or before this bar.
             let key = staff
                 .keys
@@ -444,8 +447,16 @@ pub fn write(piece: &Piece) -> String {
                 }
             }
             // The piece ends with a thin and a thick line, on every part (contract 0.11, D2).
-            if staff.bars.last().is_some_and(|b| b.number == bar.number) {
-                out.push_str("      <barline location=\"right\"><bar-style>light-heavy</bar-style></barline>\n");
+            let back = if bar.repeat_end {
+                "<repeat direction=\"backward\"/>"
+            } else {
+                ""
+            };
+            if bar.repeat_end || staff.bars.last().is_some_and(|b| b.number == bar.number) {
+                let _ = writeln!(
+                    out,
+                    "      <barline location=\"right\"><bar-style>light-heavy</bar-style>{back}</barline>"
+                );
             }
             out.push_str("    </measure>\n");
         }
@@ -793,6 +804,8 @@ fn printed_tempos(piece: &Piece) -> VecDeque<PrintedTempo> {
                 out.push_back(print(change.at, mark, Some(*tempo)));
                 continue;
             }
+            // The score is of the piece as written, which has none.
+            TempoKind::Again { .. } => continue,
             TempoKind::ATempo => {
                 let tempo = piece.tempo_at(change.at);
                 out.push_back(word(change.at, "a tempo", Some(tempo)));
@@ -959,7 +972,13 @@ fn printed_directions(part: &Part, divisions: i64) -> (Vec<Vec<Direction>>, Vec<
         let closing = |at: Time| earlier.filter(|_| Some(at) == end);
         let others = || part.staves.iter().enumerate().filter(|(i, _)| *i != si);
         let mut printed: Vec<Direction> = Vec::new();
-        for d in &staff.dynamics {
+        // `cresc { … } ff :|`: the dynamic stands before the sign, and holds behind it too.
+        let is_said = |d: &Dynamic| {
+            let mut ends = staff.hairpins.iter().filter(|h| h.to == d.at);
+            ends.any(|h| h.arrives == Some(d.level))
+                && staff.bars.iter().any(|b| b.repeat_end && b.end() == d.at)
+        };
+        for d in staff.dynamics.iter().filter(|d| !is_said(d)) {
             let other = others().find_map(|(_, s)| s.dynamics.iter().find(|o| o.at == d.at));
             let twin = other.is_some_and(|o| o.level == d.level);
             let own = other.is_some() || part.is_one_hand(si, d);

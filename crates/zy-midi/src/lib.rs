@@ -1,6 +1,8 @@
 //! The sound reading: lowers a Core IR `Piece` to a Standard MIDI File (format 1).
 //!
 //! 960 ticks per quarter note, so every planned length lands on a whole tick.
+//! Repeats are written out before anything else is worked out (contract 0.13, D5), so every function
+//! here is about the bars in the order they are played.
 //! There are two of them (contract 0.10, D4): the piece as written, and the performance, which the
 //! rules of a player make from it. No rule moves a note in its bar: what bends is the tempo.
 //! Track 0 holds the tempo and time signature; each part gets its own track,
@@ -78,6 +80,7 @@ fn floor(t: Time) -> i64 {
 /// In the performance the tempo bends in each steady bar too, and may slow down at the end of a longer
 /// piece (contract 0.10, D9, D10); and `style romantic` hurries a cadenza (contract 0.12, D16).
 pub fn tempo_track(piece: &Piece, reading: Reading) -> Vec<(i64, u32)> {
+    let piece = &*piece.unfold();
     let clock = Clock::new(piece);
     let written = written_tempos(&clock);
     match reading {
@@ -469,6 +472,7 @@ pub fn notes(piece: &Piece) -> Vec<MidiNote> {
 
 /// The notes of one of the two sounds, in track order, then time order.
 pub fn notes_of(piece: &Piece, reading: Reading) -> Vec<MidiNote> {
+    let piece = &*piece.unfold();
     let Struck {
         notes,
         ornaments,
@@ -606,6 +610,7 @@ fn expand(clock: &Clock, note: &MidiNote, ornament: Ornament, end: &[EndNote]) -
 /// time; and which of them, by index, have an ornament to be played in their place. The playground
 /// times its marks by these, because an ornament is one note on the page (contract 0.8, D12).
 pub fn written_notes(piece: &Piece) -> (Vec<MidiNote>, Vec<(usize, Ornament)>) {
+    let piece = &*piece.unfold();
     let struck = struck_notes(piece, Reading::Written);
     (struck.notes, struck.ornaments)
 }
@@ -973,6 +978,7 @@ pub fn acciaccatura_ticks(tempo: Time, count: i64, first_piece: i64) -> i64 {
 
 /// The tick at which the file ends: the end of the last bar, so a rest at the end is heard (T8).
 pub fn end_tick(piece: &Piece) -> i64 {
+    let piece = &*piece.unfold();
     piece
         .parts
         .iter()
@@ -995,6 +1001,7 @@ fn pedal_ticks(piece: &Piece, part: &Part) -> Vec<(i64, i64)> {
 
 /// A readable dump of the file's musical content, for snapshots.
 pub fn dump(piece: &Piece) -> String {
+    let piece = &*piece.unfold();
     let mut s = format!("ticks-per-quarter {TICKS_PER_QUARTER}\n");
     for (tick, us) in tempo_track(piece, Reading::Written) {
         // The first one reads as it did when a piece had only one.
@@ -1033,6 +1040,7 @@ pub fn dump(piece: &Piece) -> String {
 
 /// Writes the Standard MIDI File of one of the two sounds.
 pub fn write(piece: &Piece, reading: Reading) -> Vec<u8> {
+    let piece = &*piece.unfold();
     let mut tracks: Vec<Vec<u8>> = Vec::new();
 
     // Track 0: the tempos and the first time signature.

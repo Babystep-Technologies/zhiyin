@@ -1,0 +1,9 @@
+# As they sound: the tie goes back into bar 1, and on into bar 2.
+pno.rh 1 0 1/2 D5
+pno.rh 1 1/2 1/4 C5
+pno.rh 1 3/4 3/4 D5
+pno.rh 2 3/2 1/4 C5
+pno.rh 2 7/4 5/4 D5
+pno.lh 1 0 1 C3
+pno.lh 2 1 1 C3
+pno.lh 3 2 1 C3

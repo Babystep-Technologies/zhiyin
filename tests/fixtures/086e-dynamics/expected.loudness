@@ -1,0 +1,7 @@
+# Contract 0.13, section 6: D5 is 52 both times, E5 is 96.
+# staff bar start pitch loudness
+melody 1 0 C5 52
+melody 2 1 D5 52
+melody 3 2 E5 96
+melody 4 3 D5 52
+melody 5 4 E5 96

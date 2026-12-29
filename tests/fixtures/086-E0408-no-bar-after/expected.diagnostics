@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0408",
+    "severity": "error",
+    "line": 1,
+    "column": 18,
+    "message": "there is no bar after this `|:`",
+    "help": "it goes before the first bar of a repeated section, such as `|: C5/1 | D :|`"
+  }
+]

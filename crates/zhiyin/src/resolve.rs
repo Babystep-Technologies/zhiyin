@@ -14,13 +14,13 @@ use crate::syntax::{
     NamedOrnament, NeighbourSyntax, NoteSyntax, OrnamentSyntax, RepeatSyntax, RestSyntax,
     ScopeInfo, Sharing, StaffLine, TempoSpeed, TempoSyntax, TrillEndSyntax, TupletSyntax,
 };
-use crate::{Diagnostic, Severity, diagnostic, error};
+use crate::{Diagnostic, Severity, diagnostic, error, repeats};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::ops::Range;
 use zy_ir::{
     Bar, ChordNote, Clef, ClefChange, Duration, Dynamic, EndNote, Event, EventKind, Hairpin,
-    HairpinKind, Instrument, Key, KeySpan, Letter, Mark, Metronome, OctaveLine, Ornament, Part,
-    Passage, Pedal, Piece, Pitch, Position, RestStyle, Sign, Slur, Span, Staff, TempoChange,
+    HairpinKind, Instrument, Key, KeySpan, Letter, Level, Mark, Metronome, OctaveLine, Ornament,
+    Part, Passage, Pedal, Piece, Pitch, Position, RestStyle, Sign, Slur, Span, Staff, TempoChange,
     TempoKind, TempoMark, Time, TimeSig, TrillEnd, Tuplet, TupletRatio, Voice, fmt_time, is_struck,
 };
 
@@ -125,6 +125,12 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
     // where a hairpin arrives: the staff, which of its hairpins, and the place (0.10, D3).
     let mut line_ends: Vec<Option<&DynamicSyntax>> = vec![None; parts.len()];
     let mut arrivals: Vec<(usize, usize, Span)> = Vec::new();
+    // The same for a dynamic before a `:|`, when the hairpin goes that way (0.13, D1).
+    let mut before_repeats: Vec<(usize, usize, Level)> = Vec::new();
+    // The repeat signs of the piece, what may not go over them, and what is tied over a barline.
+    let mut signs: Vec<repeats::Sign> = Vec::new();
+    let mut passages: Vec<repeats::Passage> = Vec::new();
+    let mut tied_out: Vec<repeats::TiedOut> = Vec::new();
     let mut next_id = 1;
     // u64: a written range can end at u32::MAX, and one past it must not overflow (E01).
     let mut next_bar: u64 = 1;
@@ -191,6 +197,10 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
             None => "the music".to_string(),
         };
 
+        let (block_signs, wrong) = repeats::of_block(source, block.lines, start);
+        diags.extend(wrong);
+        // No note is split over a repeat sign for the writer: they say where a tie goes.
+        let is_sign = |bar: u64| block_signs.iter().any(|s| s.after == bar);
         if block.free {
             let mut longest: Vec<Time> = Vec::new();
             for line in block.lines {
@@ -385,7 +395,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                 let next = full.get(j + 1);
                 let unchecked =
                     first_note_error || whole_bar || block.free || unfilled.contains(&j);
-                let split = if unchecked {
+                let split = if unchecked || is_sign(number.into()) {
                     None
                 } else {
                     split_last_note(time, held, written, next.map(Vec::as_slice))
@@ -976,6 +986,14 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                 }
                 // What is tied over the barline of a free bar must reach it.
                 let ends = layout.start(number.into()) + bar_length;
+                if !pending.is_empty() {
+                    let pitches = pending.iter().map(|t| (t.pitch, t.name.clone(), t.tie));
+                    tied_out.push(repeats::TiedOut {
+                        voice: v,
+                        bar: number.into(),
+                        pitches: pitches.collect(),
+                    });
+                }
                 if block.free && now < ends && j + 1 < full.len() && !pending.is_empty() {
                     let tie = pending[0].tie;
                     pending.clear();
@@ -1003,6 +1021,18 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                         diags.extend(wrong_hand(source, word, d.hand, d.span, &parts[k]));
                         arrivals.push((k, hairpins[k].len(), d.span));
                     }
+                    let last = start + h.to.0 as u64;
+                    if let Some(d) = &h.before_barline
+                        && block_signs.iter().any(|s| !s.starts && s.after == last)
+                    {
+                        before_repeats.push((k, hairpins[k].len(), d.level));
+                    }
+                    passages.push(repeats::Passage {
+                        from: hairpin.from,
+                        to: hairpin.to,
+                        what: format!("this `{word}`"),
+                        span: h.span,
+                    });
                     hairpins[k].push(hairpin);
                 }
             }
@@ -1038,10 +1068,24 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                 let first = inside.next()?;
                 Some((first.1, inside.next_back().unwrap_or(first).2))
             };
-            let passages = line.small.iter().filter_map(timed);
-            small[v].extend(passages.map(|(from, to)| Passage { from, to }));
+            let mut keep = |(from, to), what: &str, span| {
+                let what = format!("this `{what}`");
+                passages.push(repeats::Passage {
+                    from,
+                    to,
+                    what,
+                    span,
+                });
+            };
+            for s in &line.small {
+                if let Some((from, to)) = timed(&s.place) {
+                    keep((from, to), "small", s.span);
+                    small[v].push(Passage { from, to });
+                }
+            }
             octaves[k].extend(line.octaves.iter().filter_map(|o| {
                 let (from, to) = timed(&o.place)?;
+                keep((from, to), o.sounds.word(), o.span);
                 let sounds = o.sounds;
                 Some((OctaveLine { from, to, sounds }, o.span))
             }));
@@ -1129,6 +1173,12 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                     staff: line.staff.clone(),
                     what: PaceKind::Bends(b.kind),
                 };
+                passages.push(repeats::Passage {
+                    from: pace.at,
+                    to: pace.to,
+                    what: format!("this `{}`", b.kind.word()),
+                    span: b.span,
+                });
                 match tempo_twice(source, &tempos, &pace, b.span) {
                     Some(d) => diags.push(d),
                     None => tempos.push(pace),
@@ -1226,6 +1276,13 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                                     let message = "a slur needs two notes or more";
                                     diags.push(slur_error(source, at, message, None));
                                 } else {
+                                    let end = &events[v][last];
+                                    passages.push(repeats::Passage {
+                                        from: events[v][first].at.time,
+                                        to: end.at.time + end.kind.length(),
+                                        what: "this slur".into(),
+                                        span: at,
+                                    });
                                     slurs[v].push(Slur {
                                         first: events[v][first].id,
                                         last: events[v][last].id,
@@ -1289,6 +1346,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                 events[k].extend(bars.map(|bar| whole_bar(bar, &layout, &mut next_id)));
             }
         }
+        signs.extend(block_signs);
         next_bar = start + count;
     }
     // After another error the `)` may be on a line that was not read.
@@ -1316,6 +1374,11 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
             ));
         }
     }
+    if !diags.is_empty() {
+        return Err(diags);
+    }
+    let sections = repeats::sections(source, &mut signs)?;
+    diags = repeats::crossed(source, &passages, &sections, |bar| layout.start(bar));
     if !diags.is_empty() {
         return Err(diags);
     }
@@ -1369,6 +1432,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
         .collect();
 
     // With no errors, every bar was written out, so the numbers fit u32.
+    let staves: Vec<String> = parts.iter().map(|p| p.id.clone()).collect();
     let places: Vec<(String, usize, Span)> = arrivals
         .into_iter()
         .map(|(k, n, at)| (parts[k].id.clone(), n, at))
@@ -1379,9 +1443,16 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
     if !cut.is_empty() {
         return Err(cut);
     }
-    let bars = layout.bars((next_bar - 1) as u32);
-    let pedals = pedals(source, presses)?;
-    let piece = Piece {
+    let mut bars = layout.bars((next_bar - 1) as u32);
+    for (first, last) in &sections {
+        // A `:|` that goes back to the beginning has no `|:` to print.
+        let written = signs.iter().any(|s| s.starts && s.after + 1 == *first);
+        bars[*first as usize - 1].repeat_start = written;
+        bars[*last as usize - 1].repeat_end = true;
+    }
+    let goes_back: Vec<Time> = (bars.iter().filter(|b| b.repeat_end).map(Bar::end)).collect();
+    let pedals = pedals(source, presses, &goes_back)?;
+    let mut piece = Piece {
         title: file.title.clone(),
         tempo,
         tempo_mark,
@@ -1401,6 +1472,10 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                     trill_ends,
                 })
                 .collect();
+            let wrong = repeats::ties(source, &tied_out, &sections, &voices, &bars);
+            if !wrong.is_empty() {
+                return Err(wrong);
+            }
             let lower = voices.split_off(second);
             let lower_slurs = slurs.split_off(second);
             let voices = voices.into_iter().zip(lower).zip(two);
@@ -1439,6 +1514,19 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
         },
     };
     // Only now is it known how loud each hairpin starts, which the other hand may have said.
+    for (k, n, level) in before_repeats {
+        let id = &staves[k];
+        let place = piece.parts.iter().enumerate().find_map(|(p, part)| {
+            let i = part.staves.iter().position(|s| s.id == *id)?;
+            Some((p, i))
+        });
+        let Some((p, i)) = place else { continue };
+        let part = &piece.parts[p];
+        let h = part.staves[i].hairpins[n];
+        if h.arrives.is_none() && h.goes(part.starts_at(i, &h), level) {
+            piece.parts[p].staves[i].hairpins[n].arrives = Some(level);
+        }
+    }
     let wrong_ways: Vec<Diagnostic> = places
         .into_iter()
         .filter_map(|(staff, n, at)| arrives_wrong_way(source, &piece, &staff, n, at))
@@ -1470,10 +1558,12 @@ struct Press<'a> {
 }
 
 /// Each time a pedal is down, by part. At one moment it comes up before it goes down, so a `ped` while
-/// it is down is a change. E0331: a `*` with no pedal to lift, and one the other line has already.
+/// it is down is a change, and it comes up where the music `goes_back` (contract 0.13, D1). E0331: a `*` with
+/// no pedal to lift, and one the other line has already.
 fn pedals(
     source: &str,
     mut presses: Vec<Press>,
+    goes_back: &[Time],
 ) -> Result<HashMap<String, Vec<Pedal>>, Vec<Diagnostic>> {
     let mut out: HashMap<String, Vec<Pedal>> = HashMap::new();
     let mut diags = Vec::new();
@@ -1482,6 +1572,7 @@ fn pedals(
         let earlier = presses[..i].iter().rfind(|e| e.part == p.part);
         let twin = earlier.filter(|e| (e.at, e.down) == (p.at, p.down));
         let pedals = out.entry(p.part.to_string()).or_default();
+        let sign = lift_at_repeats(pedals, goes_back, p.at);
         let is_down = pedals.last_mut().filter(|pedal| pedal.up.is_none());
         let word = if p.down { "presses" } else { "lifts" };
         let wrong =
@@ -1495,6 +1586,12 @@ fn pedals(
         }
         match is_down {
             Some(pedal) => pedal.up = Some(p.at),
+            None if !p.down && sign => {
+                diags.push(wrong(
+                    "the pedal is up here, so `*` has nothing to lift".into(),
+                    "it comes up at the `:|` by itself; `ped` behind that presses it again",
+                ));
+            }
             None if !p.down => {
                 diags.push(wrong(
                     "the pedal is up here, so `*` has nothing to lift".into(),
@@ -1510,11 +1607,29 @@ fn pedals(
             });
         }
     }
+    for pedals in out.values_mut() {
+        if let Some(end) = goes_back.last() {
+            lift_at_repeats(pedals, goes_back, end + 1);
+        }
+    }
     if diags.is_empty() {
         Ok(out)
     } else {
         Err(diags)
     }
+}
+
+/// Lifts a pedal that is still down at a `:|` before `now`, and says whether that was the last thing to
+/// happen to it.
+fn lift_at_repeats(pedals: &mut [Pedal], goes_back: &[Time], now: Time) -> bool {
+    let Some(pedal) = pedals.last_mut() else {
+        return false;
+    };
+    if pedal.up.is_none() {
+        let mut signs = goes_back.iter().copied();
+        pedal.up = signs.find(|at| pedal.down < *at && *at < now);
+    }
+    pedal.up.is_some_and(|up| goes_back.contains(&up))
 }
 
 /// The staff a line is for, and which of its voices: 0 for `pno.lh.1`, 1 for `pno.lh.2`, a number past
@@ -1683,6 +1798,8 @@ impl Layout {
             length: self.length(n.into()),
             time: self.time,
             free: self.free.contains_key(&n.into()),
+            repeat_start: false,
+            repeat_end: false,
         };
         (1..=count).map(bar).collect()
     }

@@ -1,0 +1,8 @@
+# Contract 0.13, section 6, 086d-written-once. Every note as it sounds; the bars are counted as they are played.
+# staff bar start length pitch
+pno.rh 1 0 1 C5
+pno.rh 2 1 1 C5
+pno.rh 3 2 1 D5
+pno.lh 1 0 1 C3
+pno.lh 2 1 1 C3
+pno.lh 3 2 1 D3

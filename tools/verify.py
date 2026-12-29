@@ -7,7 +7,9 @@ Layers (see zhiyin-studio/loops/LOOP-DESIGN.md, section 6):
   4 schema          MusicXML validates against the official XSD
   5 reader          music21 and mido read the outputs; they must equal expected.notes, and
                     expected.rests, .names, .marks, .loudness, .directions, .tempo, .beams,
-                    .tuplets, .small, .octaves and .clefs where those exist
+                    .tuplets, .small, .octaves, .clefs,
+                    .repeats and .played where those exist; a piece with repeat signs
+                    must sound exactly as its written-out.zy
   6 diagnostics     diagnostics.json equals expected.diagnostics
   7 render          Verovio renders every score (skipped with --no-render)
   8 playground      browser tests P1-P80 in headless Chromium via Playwright
@@ -131,6 +133,8 @@ def check_fixture(d: Path, render: bool) -> list[dict]:
     results.append({"layer": "9-determinism", "ok": same, "detail": "" if same else "two builds of the same input differ"})
     # Layers 4-7.
     results.extend(ask_oracle(d, out_a, render))
+    if (out_a / "score.musicxml").exists() and ("<repeat " in (out_a / "score.musicxml").read_text() or (d / "written-out.zy").exists()):
+        results.append(check_written_out(d, out_a))
     # Layer 5b (contract 0.5, Revision 1, D19): listen to the notes and the rests.
     if not (d / ".selftest").exists() and (d / "expected.notes").exists():
         wav = OUT / "sound" / f"{d.name}.wav"
@@ -140,7 +144,9 @@ def check_fixture(d: Path, render: bool) -> list[dict]:
         if proc.returncode != 0 or not wav.exists():
             results.append({"layer": "5b-sound", "ok": False, "detail": f"zy play exited {proc.returncode}: {tail(proc.stderr)}"})
         else:
-            results.append(check_sound_wav(d, out_a, wav.read_bytes()))
+            # Where the oracle has written the score out in the order it is played, listen by that one.
+            played = out_a / "played"
+            results.append(check_sound_wav(d, played if played.exists() else out_a, wav.read_bytes()))
     # Layer 7b-play (contract 0.5, Revision 1, D17): `zy play` as the fixture says it should.
     if (d / "expected.play").exists():
         results.append(check_zy_play(d, inp))
@@ -148,6 +154,23 @@ def check_fixture(d: Path, render: bool) -> list[dict]:
     if render and (d / "expected.render").exists():
         results.append(check_zy_render(d, inp))
     return results
+
+
+def check_written_out(d: Path, out: Path) -> dict:
+    """A piece with repeat signs sounds exactly as its twin `written-out.zy`, which has every bar as often as
+    it is played and no signs (contract 0.13, D5)."""
+    layer, twin = "5-written-out", OUT / "fixtures-written-out" / d.name
+    if not (d / "written-out.zy").exists():
+        return {"layer": layer, "ok": False, "detail": "the score has repeat signs but written-out.zy is missing"}
+    shutil.rmtree(twin, ignore_errors=True)
+    proc = subprocess.run([str(ZY), "build", str(d / "written-out.zy"), "--out", str(twin)], cwd=ROOT, capture_output=True, text=True)
+    if proc.returncode != 0 or not (twin / "score.musicxml").exists():
+        return {"layer": layer, "ok": False, "detail": f"written-out.zy: {tail(proc.stdout + proc.stderr)}"}
+    problems = ["written-out.zy has repeat signs itself"] if "<repeat " in (twin / "score.musicxml").read_text() else []
+    for name in ("score.mid", "performance.mid"):
+        if (out / name).read_bytes() != (twin / name).read_bytes():
+            problems.append(f"{name} is not the one of written-out.zy")
+    return {"layer": layer, "ok": not problems, "detail": "\n".join(problems)}
 
 
 def check_zy_render(d: Path, inp: Path) -> dict:
@@ -382,7 +405,8 @@ def tampered_sign_checks() -> list[tuple[str, bool, str]]:
     """Self-test of two signs of contract 0.11 (Q15, E11): the oracle must catch a score without its
     final barline, and one whose dynamic for the right hand stands where one for both hands does. And of five
     of contract 0.12 (Q25): an `8va` turned into an `8vb`, a clef that is missing, a small note of the usual
-    size, a wrong note at the end of a trill, and a performance without the romantic style."""
+    size, a wrong note at the end of a trill, and a performance without the romantic style. And one of contract
+    0.13: a repeat sign that is missing."""
     results = []
     for what, name, cut, put, layers in (
         ("no-final-barline", "001-one-note", r"\s*<barline.*?</barline>", "", {"5-barline"}),
@@ -391,6 +415,7 @@ def tampered_sign_checks() -> list[tuple[str, bool, str]]:
         ("clef-missing", "076b-clef", r'\s*<clef number="2"><sign>G</sign><line>2</line></clef>', "", {"5-clef"}),
         ("small-note-of-usual-size", "075a-small", r'\A(.*?)<type size="cue">', r"\1<type>", {"5-small"}),
         ("wrong-note-at-a-trill's-end", "077a-trill-end", r"(<grace[^>]*/>\s*<pitch><step>)E", r"\1D", {"5-reader"}),
+        ("repeat-sign-missing", "086a-a-repeat", r'<repeat direction="backward"/>', "", {"5-played", "5-reader"}),
         ("performance-without-its-style", "084f-a-cadenza", None, "084g-without-the-line", {"5-performance"}),
     ):
         fixture, out = FIXTURES / name, OUT / "selftest-signs" / what

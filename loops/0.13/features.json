@@ -14,8 +14,8 @@
         "086e"
       ],
       "depends_on": [],
-      "passes": false,
-      "evidence": null
+      "passes": true,
+      "evidence": "verify PASS 17736/17736 and selftest 28/28 at the commit 'F108: repeat signs and the order played'"
     },
     {
       "id": "F109",

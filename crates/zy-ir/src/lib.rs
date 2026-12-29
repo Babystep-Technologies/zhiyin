@@ -7,7 +7,10 @@
 //!
 //! Time is exact: every position and length is a fraction of a whole note.
 
+mod repeats;
+
 use num_rational::Ratio;
+pub use repeats::{Played, play_order};
 use serde::{Deserialize, Serialize};
 
 /// An exact fraction of a whole note.
@@ -180,6 +183,10 @@ pub enum TempoKind {
     },
     /// `a-tempo`: back to the last tempo written with `tempo`.
     ATempo,
+    /// Only in a piece written out by `Piece::unfold`: the music has gone back to a place that had
+    /// this tempo, and an `a-tempo` after it goes to `main` (contract 0.13, D6).
+    #[serde(skip)]
+    Again { tempo: Time, main: Time },
 }
 
 /// How fast the music goes from one place on, worked out from what is written.
@@ -732,6 +739,12 @@ pub struct Bar {
     /// voice may end before the bar does.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub free: bool,
+    /// `|:` stands before it: a repeated section starts here (contract 0.13, D1).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub repeat_start: bool,
+    /// `:|` stands after it: the music goes back to the last `|:`, or to the beginning.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub repeat_end: bool,
 }
 
 impl Bar {
@@ -1512,6 +1525,11 @@ impl Piece {
                     out.push(steady(change.at, now));
                     continue;
                 }
+                TempoKind::Again { tempo, main: back } => {
+                    (main, now) = (back, tempo);
+                    out.push(steady(change.at, now));
+                    continue;
+                }
                 TempoKind::ATempo => {
                     now = main;
                     out.push(steady(change.at, now));
@@ -1520,13 +1538,15 @@ impl Piece {
                 TempoKind::Rit { to } => (to, true),
                 TempoKind::Accel { to } => (to, false),
             };
-            let written = self
-                .tempo_changes
-                .get(i + 1)
-                .and_then(|next| match next.kind {
-                    TempoKind::Tempo { tempo, .. } if next.at == to => Some(tempo),
-                    _ => None,
-                });
+            let mut next = self.tempo_changes[i + 1..].iter().filter(|c| c.at == to);
+            let written = match (next.next().map(|c| &c.kind), next.next().map(|c| &c.kind)) {
+                // Back to a bar that starts with `a-tempo`.
+                (Some(TempoKind::Again { .. }), Some(TempoKind::ATempo)) => None,
+                (Some(TempoKind::Tempo { tempo, .. } | TempoKind::Again { tempo, .. }), _) => {
+                    Some(*tempo)
+                }
+                _ => None,
+            };
             let usual = now * Time::new(if slower { 2 } else { 4 }, 3);
             let arrives = written
                 .filter(|t| if slower { *t < now } else { *t > now })
@@ -1569,7 +1589,9 @@ impl Piece {
         for change in &self.tempo_changes {
             let (to, bends) = match change.kind {
                 TempoKind::Rit { to } | TempoKind::Accel { to } => (to, true),
-                TempoKind::Tempo { .. } | TempoKind::ATempo => (change.at, false),
+                TempoKind::Tempo { .. } | TempoKind::ATempo | TempoKind::Again { .. } => {
+                    (change.at, false)
+                }
             };
             let clear = change.at > before || (change.at == before && (bends || !taken));
             let long = !bends || to > change.at;
@@ -1622,6 +1644,7 @@ impl Piece {
     pub fn validate(&self) -> Result<(), Invalid> {
         self.validate_tempo()?;
         self.validate_free_bars()?;
+        self.validate_repeats()?;
         let mut ids = std::collections::HashSet::new();
         for part in &self.parts {
             if part.staves.is_empty() {
@@ -2489,6 +2512,90 @@ mod tests {
         assert_eq!(p(Letter::G, 0, 9), 127);
     }
 
+    /// A piece with a whole note in each bar, C D E …, and the repeat signs given for each bar.
+    fn whole_notes(signs: &[(bool, bool)]) -> Piece {
+        let note = |n: usize| EventKind::Note {
+            pitch: Pitch {
+                letter: [Letter::C, Letter::D, Letter::E, Letter::F][n],
+                alter: 0,
+                octave: 4,
+            },
+            tied: Vec::new(),
+            written: Duration::new(1, 0),
+            tie_next: false,
+            finger: None,
+            ornament: None,
+            marks: Vec::new(),
+        };
+        let mut piece = one_bar((0..signs.len()).map(note).collect());
+        let staff = &mut piece.parts[0].staves[0];
+        staff.bars = (signs.iter().enumerate())
+            .map(|(n, &(repeat_start, repeat_end))| Bar {
+                number: n as u32 + 1,
+                start: Ratio::from_integer(n as i64),
+                repeat_start,
+                repeat_end,
+                ..staff.bars[0].clone()
+            })
+            .collect();
+        piece
+    }
+
+    #[test]
+    fn repeats_are_played_twice() {
+        let order = |signs: &[(bool, bool)]| -> Vec<(usize, u32)> {
+            let played = whole_notes(signs).play_order();
+            played.iter().map(|p| (p.bar + 1, p.pass)).collect()
+        };
+        let (none, start, end, both) = ((false, false), (true, false), (false, true), (true, true));
+        assert_eq!(order(&[none, none]), [(1, 1), (2, 1)]);
+        assert_eq!(order(&[both, none]), [(1, 1), (1, 2), (2, 1)]);
+        // With no `|:`, from the beginning.
+        assert_eq!(order(&[none, end]), [(1, 1), (2, 1), (1, 2), (2, 2)]);
+        let two = [(1, 1), (2, 1), (1, 2), (2, 2), (3, 1), (3, 2)];
+        assert_eq!(order(&[start, end, both]), two);
+    }
+
+    #[test]
+    fn a_piece_written_out_has_no_repeats() {
+        let piece = whole_notes(&[(true, true), (false, false)]);
+        let written_out = piece.unfold().into_owned();
+        assert_eq!(written_out.validate(), Ok(()));
+        let staff = &written_out.parts[0].staves[0];
+        assert_eq!(staff.bars.len(), 3);
+        let events = staff.voices[0].events.iter();
+        let letters: Vec<Letter> = events
+            .filter_map(|e| e.kind.as_note().map(|(p, _)| p.letter))
+            .collect();
+        assert_eq!(letters, [Letter::C, Letter::C, Letter::D]);
+        assert!(!written_out.play_order().iter().any(|p| p.pass > 1));
+    }
+
+    /// Invariant 27.
+    #[test]
+    fn repeats_that_do_not_fit_are_refused() {
+        let why = |signs: &[(bool, bool)]| whole_notes(signs).validate().unwrap_err().0;
+        let (none, start, end) = ((false, false), (true, false), (false, true));
+        assert_eq!(why(&[start, none]), "the last repeat has no end");
+        assert_eq!(
+            why(&[start, start, end]),
+            "the repeat at bar 2 is inside another"
+        );
+        assert_eq!(why(&[end, end]), "the repeat that ends bar 2 has no start");
+        let mut piece = whole_notes(&[none, end, none]);
+        piece.parts[0].staves[0].hairpins.push(Hairpin {
+            from: Ratio::from_integer(1),
+            to: Ratio::from_integer(3),
+            kind: HairpinKind::Cresc,
+            one_hand: false,
+            arrives: None,
+        });
+        assert_eq!(
+            piece.validate().unwrap_err().0,
+            "something goes over the repeat at 2"
+        );
+    }
+
     #[test]
     fn time_round_trip() {
         for text in ["0", "1", "3/4", "15/16"] {
@@ -2539,6 +2646,8 @@ mod tests {
                         length: time.bar_length(),
                         time,
                         free: false,
+                        repeat_start: false,
+                        repeat_end: false,
                     }],
                     keys: Vec::new(),
                     dynamics: Vec::new(),

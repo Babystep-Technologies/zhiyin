@@ -233,6 +233,8 @@ fn grace_times(piece: &zy_ir::Piece) -> Vec<(i64, i64)> {
 }
 
 fn timeline(source: &str, piece: &zy_ir::Piece) -> Timeline {
+    // Its times are those of the sound, in which a repeated bar comes twice (contract 0.13, D5).
+    let piece = &*piece.unfold();
     let quarters = |t: Time| *t.numer() as f64 * 4.0 / *t.denom() as f64;
     let in_quarters = |ticks: i64| ticks as f64 / zy_midi::TICKS_PER_QUARTER as f64;
     let mut graces = grace_times(piece).into_iter();

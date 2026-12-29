@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0408",
+    "severity": "error",
+    "line": 1,
+    "column": 17,
+    "message": "a repeat sign is a barline itself",
+    "help": "write `:|:` in place of `:| |:`"
+  }
+]

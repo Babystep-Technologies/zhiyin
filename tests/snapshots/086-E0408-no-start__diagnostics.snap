@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0408",
+    "severity": "error",
+    "line": 1,
+    "column": 19,
+    "message": "there is no `|:` between this `:|` and the one before it",
+    "help": "write `|:` where the second section starts, or `:|:` where one ends and the next starts"
+  }
+]

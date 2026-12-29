@@ -1,0 +1,52 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: zy_midi_dump(ir)
+---
+ticks-per-quarter 960
+tempo-us-per-quarter 500000
+tempo-us-per-quarter 503739 from 1920
+tempo-us-per-quarter 511526 from 2040
+tempo-us-per-quarter 519819 from 2160
+tempo-us-per-quarter 528677 from 2280
+tempo-us-per-quarter 538172 from 2400
+tempo-us-per-quarter 548388 from 2520
+tempo-us-per-quarter 559427 from 2640
+tempo-us-per-quarter 571412 from 2760
+tempo-us-per-quarter 584496 from 2880
+tempo-us-per-quarter 598868 from 3000
+tempo-us-per-quarter 614767 from 3120
+tempo-us-per-quarter 632503 from 3240
+tempo-us-per-quarter 652481 from 3360
+tempo-us-per-quarter 675253 from 3480
+tempo-us-per-quarter 701582 from 3600
+tempo-us-per-quarter 732573 from 3720
+tempo-us-per-quarter 500000 from 3840
+tempo-us-per-quarter 503739 from 5760
+tempo-us-per-quarter 511526 from 5880
+tempo-us-per-quarter 519819 from 6000
+tempo-us-per-quarter 528677 from 6120
+tempo-us-per-quarter 538172 from 6240
+tempo-us-per-quarter 548388 from 6360
+tempo-us-per-quarter 559427 from 6480
+tempo-us-per-quarter 571412 from 6600
+tempo-us-per-quarter 584496 from 6720
+tempo-us-per-quarter 598868 from 6840
+tempo-us-per-quarter 614767 from 6960
+tempo-us-per-quarter 632503 from 7080
+tempo-us-per-quarter 652481 from 7200
+tempo-us-per-quarter 675253 from 7320
+tempo-us-per-quarter 701582 from 7440
+tempo-us-per-quarter 732573 from 7560
+tempo-us-per-quarter 750000 from 7680
+track pno channel 1 program 1
+note pno key 74 start 0 length 1920
+note pno key 72 start 1920 length 960
+note pno key 74 start 2880 length 2880
+note pno key 72 start 5760 length 960
+note pno key 74 start 6720 length 4800
+note pno key 48 start 0 length 3840
+note pno key 48 start 3840 length 3840
+note pno key 48 start 7680 length 3840
+pedal pno down 0 up 3840
+pedal pno down 3840 up 7680
+end 11520

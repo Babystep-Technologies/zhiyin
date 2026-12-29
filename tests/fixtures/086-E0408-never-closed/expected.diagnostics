@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0408",
+    "severity": "error",
+    "line": 1,
+    "column": 9,
+    "message": "this repeated section is never closed",
+    "help": "write `:|` after its last bar"
+  }
+]

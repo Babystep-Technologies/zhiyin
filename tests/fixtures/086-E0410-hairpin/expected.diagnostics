@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0410",
+    "severity": "error",
+    "line": 1,
+    "column": 17,
+    "message": "this `cresc` goes over the repeat sign after bar 1",
+    "help": "end it before the sign, and start another behind it"
+  }
+]

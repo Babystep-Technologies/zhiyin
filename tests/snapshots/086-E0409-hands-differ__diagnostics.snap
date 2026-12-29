@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0409",
+    "severity": "error",
+    "line": 4,
+    "column": 14,
+    "message": "pno.lh has `:|` after bar 1, but pno.rh does not",
+    "help": "write the repeat signs on one line, or at the same places on both"
+  }
+]

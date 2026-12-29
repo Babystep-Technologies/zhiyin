@@ -1206,6 +1206,47 @@ E0407: Error 3:17 `melody.2` ends before free bar 1 does, so this tie does not r
 help: leave the `~` out: the note sounds until the barline anyway; or write it longer
 ```
 
+### E0408
+
+A repeat sign has no partner: a `|:` with no `:|` after it or with another `|:` before that, a second `:|` with no `|:` since the first, or a sign with no bar beside it. The first `:|` needs none: it goes back to the beginning.
+
+```zy
+melody: |: C5/1 | D
+```
+
+```text
+E0408: Error 1:9 this repeated section is never closed
+help: write `:|` after its last bar
+```
+
+### E0409
+
+Two lines of a block write repeat signs at different places. One line may write them for all.
+
+```zy
+part pno piano
+pno.rh: C5/1 | D :| E
+pno.lh: C3/1 :| D | E
+```
+
+```text
+E0409: Error 3:14 pno.lh has `:|` after bar 1, but pno.rh does not
+help: write the repeat signs on one line, or at the same places on both
+```
+
+### E0410
+
+A hairpin, a slur, `rit`, `accel`, `small`, `8va` or `8vb` goes over a repeat sign.
+
+```zy
+melody: |: C5/2 cresc { D :| E } F
+```
+
+```text
+E0410: Error 1:17 this `cresc` goes over the repeat sign after bar 1
+help: end it before the sign, and start another behind it
+```
+
 ## Pitches
 
 ### E0501
@@ -1237,7 +1278,7 @@ help: Ab major sounds the same and needs 4 flats
 
 ### E0503
 
-A tie joins two notes that are not the same.
+A tie joins two notes that are not the same. One before a `:|` also goes into the bar the music goes back to.
 
 ```zy
 melody: C4/2~ D/2

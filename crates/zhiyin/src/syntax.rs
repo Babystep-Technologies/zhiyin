@@ -283,6 +283,9 @@ pub struct HairpinSyntax {
     pub to: (usize, usize),
     /// The first of two dynamics after it, `} ff | p`: where it arrives (contract 0.10, D3).
     pub arrives: Option<DynamicSyntax>,
+    /// The dynamic between its `}` and a barline, `} ff |`. Where the music goes back at that barline, it
+    /// has reached it already (contract 0.13, D1).
+    pub before_barline: Option<DynamicSyntax>,
     /// The word, with its hand.
     pub span: Span,
 }
@@ -392,6 +395,14 @@ impl PedalSyntax {
     }
 }
 
+/// `small { … }`: the bar and item it starts before, and those it ends before.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SmallSyntax {
+    pub place: [(usize, usize); 2],
+    /// The word.
+    pub span: Span,
+}
+
 /// `8va { … }`: the bar and item it starts before, and those it ends before, as for `small`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct OctaveSyntax {
@@ -407,6 +418,16 @@ pub struct ClefSyntax {
     pub clef: Clef,
     pub bar: usize,
     pub item: usize,
+    pub span: Span,
+}
+
+/// `|:` or `:|` as written, or one half of a `:|:` (contract 0.13, D1).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RepeatSign {
+    /// `|:`: a repeated section starts.
+    pub starts: bool,
+    /// How many bars of its line are before it.
+    pub after: usize,
     pub span: Span,
 }
 
@@ -441,8 +462,10 @@ pub struct StaffLine {
     pub staff: String,
     pub staff_span: Span,
     pub bars: Vec<Vec<BarItem>>,
-    /// Every `|` in the line, in order: bar k is closed by `pipes[k]`, if any.
+    /// Every barline in the line, a repeat sign too, in order: bar k is closed by `pipes[k]`, if any.
     pub pipes: Vec<Span>,
+    /// Every repeat sign, in order; a `:|:` is two (contract 0.13, D1).
+    pub repeats: Vec<RepeatSign>,
     /// The dynamics among the notes, in order.
     pub dynamics: Vec<DynamicSyntax>,
     /// The hairpins, in order.
@@ -458,7 +481,7 @@ pub struct StaffLine {
     /// Every `ped` and `*`, as written.
     pub pedals: Vec<PedalSyntax>,
     /// Every `small { }`: the bar and item it starts before, and those it ends before.
-    pub small: Vec<[(usize, usize); 2]>,
+    pub small: Vec<SmallSyntax>,
     /// Every `8va { }` and `8vb { }`, in order.
     pub octaves: Vec<OctaveSyntax>,
     /// Every clef, in order.
@@ -591,6 +614,11 @@ enum Tok {
     BadStr,
     Colon,
     Pipe,
+    /// `|:`, `:|` or `:|:`: a barline where a repeated section ends, or starts, or both.
+    RepeatSign {
+        ends: bool,
+        starts: bool,
+    },
     Newline,
     /// A word the lexer could not read, with the error to report if the parser
     /// meets it where a note or a line start belongs. On a header line the
@@ -1812,7 +1840,7 @@ fn parse_chord(
                 closed = Some((*length, *tie, *ornament, marks.clone(), *sp));
                 break;
             }
-            Tok::Newline | Tok::RBrace | Tok::Pipe => break,
+            Tok::Newline | Tok::RBrace | Tok::Pipe | Tok::RepeatSign { .. } => break,
             // `]/3`: the chord is closed, but its length is not one (E0103); the chord is read
             // with no length so nothing else is reported.
             Tok::Other(d) if source[sp.start as usize..].starts_with(']') => {
@@ -2040,6 +2068,7 @@ fn staff_line(
         staff_span: *span,
         bars: vec![Vec::new()],
         pipes: Vec::new(),
+        repeats: Vec::new(),
         dynamics: Vec::new(),
         hairpins: Vec::new(),
         slurs: Vec::new(),
@@ -2108,6 +2137,7 @@ fn staff_line(
                         from,
                         to,
                         arrives: None,
+                        before_barline: None,
                         span,
                     }),
                     Braced::Bend(kind) => line.bends.push(BendSyntax {
@@ -2116,7 +2146,10 @@ fn staff_line(
                         to,
                         span,
                     }),
-                    Braced::Small => line.small.push([from, to]),
+                    Braced::Small => line.small.push(SmallSyntax {
+                        place: [from, to],
+                        span,
+                    }),
                     Braced::Octave(way) => {
                         let items = line.bars[from.0..].iter().enumerate();
                         let mut inside = items.flat_map(|(n, bar)| {
@@ -2263,9 +2296,38 @@ fn staff_line(
                     }),
                 }
             }
-            Tok::Pipe => {
-                line.bars.push(Vec::new());
-                line.pipes.push(*span);
+            Tok::Pipe => match beside_a_sign(source, &line, toks, *i) {
+                Some(d) => diags.push(d),
+                None => {
+                    line.bars.push(Vec::new());
+                    line.pipes.push(*span);
+                }
+            },
+            Tok::RepeatSign { ends, starts } => {
+                if let Some(d) = beside_a_sign(source, &line, toks, *i) {
+                    diags.push(d);
+                } else if *ends && line.pipes.is_empty() && line.bars[0].is_empty() {
+                    let message = format!("there is no bar before this `{text}`");
+                    let help = if *starts {
+                        "write `|:` here, and `:|` at the end of the line of the block before"
+                    } else {
+                        "it goes after the last bar of a repeated section, such as `|: C5/1 | D :|`"
+                    };
+                    diags.push(err(source, "E0408", *span, &message, Some(help)));
+                } else {
+                    // At the start of a line, `|:` closes no bar.
+                    if !(line.pipes.is_empty() && line.bars[0].is_empty()) {
+                        line.bars.push(Vec::new());
+                        line.pipes.push(*span);
+                    }
+                    let signs = [(*ends, false), (*starts, true)];
+                    let signs = signs.into_iter().filter(|(is, _)| *is);
+                    line.repeats.extend(signs.map(|(_, starts)| RepeatSign {
+                        starts,
+                        after: line.bars.len() - 1,
+                        span: *span,
+                    }));
+                }
             }
             // `r4` inside a bar: a rest with an octave. It keeps its (carried) length.
             Tok::Name(word) if rest_octave_suffix(word).is_some() => {
@@ -3126,7 +3188,24 @@ fn staff_line(
     if line.bars.len() > 1 && line.bars.last().is_some_and(Vec::is_empty) {
         line.bars.pop();
     }
+    let last = |s: &&RepeatSign| s.starts && s.after == line.bars.len();
+    if let Some(sign) = line.repeats.iter().find(last).filter(|_| !skipped) {
+        let text = text_of(source, sign.span);
+        let message = format!("there is no bar after this `{text}`");
+        let help = if text == "|:" {
+            "it goes before the first bar of a repeated section, such as `|: C5/1 | D :|`"
+        } else {
+            "write `:|` here, and `|:` at the start of the line of the next block"
+        };
+        diags.push(err(source, "E0408", sign.span, &message, Some(help)));
+    }
     grace_places(source, &mut line, &unread, diags);
+    // `cresc { … } ff :|`; the sign may be on another line.
+    for h in &mut line.hairpins {
+        let bar_is_done = line.bars.get(h.to.0).is_none_or(|b| b.len() == h.to.1);
+        let mut here = line.dynamics.iter().filter(|d| (d.bar, d.item) == h.to);
+        h.before_barline = here.next().filter(|_| bar_is_done).cloned();
+    }
     // `dim { … } pp |`: right after the `}`, a barline may still stand before the note (D6).
     let mut arrivals: Vec<(usize, usize)> = Vec::new();
     for (k, d) in line.dynamics.iter_mut().enumerate() {
@@ -3171,6 +3250,49 @@ fn staff_line(
         slur_places(source, &line, &unread, diags);
     }
     line
+}
+
+/// Whether the line being read has a `:` already.
+fn is_after_colon(toks: &[(Tok, Span)]) -> bool {
+    let line = toks.iter().rev().take_while(|(t, _)| *t != Tok::Newline);
+    line.into_iter().any(|(t, _)| *t == Tok::Colon)
+}
+
+/// E0408: a barline or repeat sign right beside another, where one of them is a repeat sign, which is a
+/// barline itself. An empty section, `|: :|`, is an empty bar like any other.
+fn beside_a_sign(
+    source: &str,
+    line: &StaffLine,
+    toks: &[(Tok, Span)],
+    i: usize,
+) -> Option<Diagnostic> {
+    let sign = |i: usize| match toks.get(i) {
+        Some((Tok::Pipe, _)) => Some((false, false)),
+        Some((Tok::RepeatSign { ends, starts }, _)) => Some((*ends, *starts)),
+        _ => None,
+    };
+    let (before, here) = (sign(i.checked_sub(1)?)?, sign(i)?);
+    if before.0 == here.0 && before.1 == here.1 || before.1 && here.0 {
+        return None;
+    }
+    let (ends, starts) = (before.0 || here.0, before.1 || here.1);
+    let both = Span {
+        start: toks[i - 1].1.start,
+        end: toks[i].1.end,
+    };
+    let one = match (ends, starts) {
+        (true, true) => ":|:",
+        (true, _) => ":|",
+        _ => "|:",
+    };
+    let at_start = line.bars.len() == 1 && line.pipes.is_empty();
+    let message = "a repeat sign is a barline itself";
+    let help = if at_start {
+        format!("write only `{one}`")
+    } else {
+        format!("write `{one}` in place of `{}`", text_of(source, both))
+    };
+    Some(err(source, "E0408", both, message, Some(&help)))
 }
 
 /// What belongs to a `tempo` in a bar: every token after it that can be part of a number, a beat or
@@ -3942,7 +4064,10 @@ fn hand_after(
     let mut end = colon.end;
     let mut hand = None;
     if let Some((tok, at)) = toks.get(*i + 1).filter(|(_, at)| at.start == colon.end)
-        && !matches!(tok, Tok::Newline | Tok::RBrace | Tok::Pipe)
+        && !matches!(
+            tok,
+            Tok::Newline | Tok::RBrace | Tok::Pipe | Tok::RepeatSign { .. }
+        )
     {
         *i += 1;
         end = at.end;
@@ -5474,6 +5599,7 @@ fn split_finger_end(source: &str, word: &str, end: usize) -> usize {
 /// True at the `:` of `^3:below`: it belongs to the finger before it, not to a staff's name.
 fn side_follows(source: &str, start: usize, i: usize) -> bool {
     source.as_bytes()[i] == b':'
+        && source.as_bytes().get(i + 1) != Some(&b'|')
         && source[start..i].rsplit_once('^').is_some_and(|(_, f)| {
             f.starts_with(|c: char| c.is_ascii_digit())
                     // `^3:below:above` is one word too, so that it is one mistake.
@@ -6091,6 +6217,17 @@ fn lex(source: &str, lets: &HashSet<String>) -> (Vec<(Tok, Span)>, Vec<Diagnosti
                 while i < bytes.len() && bytes[i] != b'\n' {
                     i += 1;
                 }
+            }
+            // The first `:` of a line belongs to the staff's name: `melody:|: C5/1 :|`.
+            b':' if bytes.get(i + 1) == Some(&b'|') && is_after_colon(&toks) => {
+                let starts = bytes.get(i + 2) == Some(&b':');
+                i += if starts { 3 } else { 2 };
+                toks.push((Tok::RepeatSign { ends: true, starts }, span(i)));
+            }
+            b'|' if bytes.get(i + 1) == Some(&b':') => {
+                i += 2;
+                let (ends, starts) = (false, true);
+                toks.push((Tok::RepeatSign { ends, starts }, span(i)));
             }
             b':' => {
                 toks.push((Tok::Colon, span(i + 1)));

@@ -1,0 +1,5 @@
+tempo 120
+part pno piano
+
+pno.rh: D5/2 rit { C5/4 D5~ } | tempo 120 D5/2 rit { C5/4 D5~ } | D5/1
+pno.lh: ped C3/1 * | ped C3 * | C3
