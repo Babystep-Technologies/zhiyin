@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0119",
+    "severity": "error",
+    "line": 1,
+    "column": 16,
+    "message": "`style` takes one word",
+    "help": "write `style romantic`"
+  }
+]

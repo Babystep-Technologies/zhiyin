@@ -14,6 +14,7 @@ import { LineNumbers } from "./lines.mjs";
 import { Link } from "./link.mjs";
 import { indentWithTab } from "./tab.mjs";
 import { Follow } from "./follow.mjs";
+import { loadScore } from "./runs.mjs";
 import { Spotlight } from "./spotlight.mjs";
 import { Transport } from "./transport.mjs";
 import { decodeSource, shareLink } from "./share.mjs";
@@ -132,11 +133,12 @@ function render(musicxml) {
     footer: "none",
     svgViewBox: true,
   });
-  toolkit.loadData(musicxml);
+  const printNumbers = loadScore(toolkit, musicxml);
   signMordents(toolkit, musicxml);
   const pages = [];
   for (let n = 1; n <= toolkit.getPageCount(); n++) pages.push(toolkit.renderToSVG(n));
   score.innerHTML = pages.join("");
+  printNumbers(score);
   spotlight.scoreChanged();
   link.scoreChanged();
 }

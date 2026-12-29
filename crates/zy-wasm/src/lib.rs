@@ -94,12 +94,20 @@ struct Timeline {
 /// The words of a tied note, `C4/8~ | C/2`, each with its own length. They are one event in the
 /// Core IR, whose `src` is the first word, but the score prints a note for each. None when the
 /// words do not add up to the event exactly.
+///
+/// A note of a run states no length: it is one printed note, whatever its length is.
 fn tied_words(source: &str, first: Span, pieces: &[Duration]) -> Option<Vec<(Time, Span)>> {
-    let length: Time = pieces.iter().map(|p| p.printed()).sum();
-    let mut words = Vec::new();
+    let mut words: Vec<(Option<Time>, bool, Span)> = Vec::new();
     let mut span = first;
     let mut carried = None;
+    // The braces open where the word stands, and whether each is a run's.
+    let mut braces: Vec<bool> = Vec::new();
+    let line_start = source[..first.start as usize]
+        .rfind('\n')
+        .map_or(0, |n| n + 1);
+    follow_braces(&source[line_start..first.start as usize], &mut braces);
     loop {
+        let in_run = braces.contains(&true);
         let word = source.get(span.start as usize..span.end as usize)?;
         if let Some((_, after)) = word.split_once('/') {
             let digits = after.len() - after.trim_start_matches(|c: char| c.is_ascii_digit()).len();
@@ -108,7 +116,7 @@ fn tied_words(source: &str, first: Span, pieces: &[Duration]) -> Option<Vec<(Tim
             let halves = 2_i64.checked_pow(dots)?;
             carried = Some(Time::new(2 * halves - 1, base.checked_mul(halves)?));
         }
-        words.push((carried, span));
+        words.push((carried, in_run, span));
         if !word.contains('~') {
             break;
         }
@@ -122,9 +130,7 @@ fn tied_words(source: &str, first: Span, pieces: &[Duration]) -> Option<Vec<(Tim
             .find(|word| word.starts_with(|c: char| ('A'..='G').contains(&c)))
             .filter(|_| !line.contains('"'))?;
         let between = next.as_ptr() as usize - rest.as_ptr() as usize;
-        if rest[..between].contains("run ") {
-            carried = None; // the notes of a run have a length of their own
-        }
+        follow_braces(&rest[..between], &mut braces);
         let start = span.end + between as u32;
         let end = next.len() as u32;
         span = Span {
@@ -132,38 +138,65 @@ fn tied_words(source: &str, first: Span, pieces: &[Duration]) -> Option<Vec<(Tim
             end: start + end,
         };
     }
-    // Words before the first written length all have the one carried into the tie: an equal share
-    // of what the others leave.
+    // Words before the first written length all have the one carried into the tie. The notes of a run
+    // take a printed note each, so what is left for those words is found by trying.
     let zero = Time::from_integer(0);
-    let left = length - words.iter().filter_map(|w| w.0).sum::<Time>();
-    let unwritten = words.iter().filter(|w| w.0.is_none()).count() as i64;
-    let share = if unwritten == 0 {
-        zero
-    } else {
-        left / unwritten
-    };
-    let exact = if unwritten == 0 {
-        left == zero
-    } else {
-        share > zero
-    };
-    if !exact {
-        return None;
-    }
-    // Each word sounds as long as its written pieces: more than one where a barline cuts it.
-    let mut pieces = pieces.iter();
-    words
-        .into_iter()
-        .map(|(value, span)| {
+    let walk = |share: Time| -> Option<Vec<(Time, Span)>> {
+        let mut pieces = pieces.iter();
+        let mut out = Vec::new();
+        for &(value, in_run, span) in &words {
+            // More than one piece where a barline cuts the word.
             let (mut printed, mut sounds) = (zero, zero);
-            while printed < value.unwrap_or(share) {
+            let whole = value.unwrap_or(share);
+            loop {
                 let piece = pieces.next()?;
                 printed += piece.printed();
                 sounds += piece.value();
+                if in_run || printed >= whole {
+                    break;
+                }
             }
-            (printed == value.unwrap_or(share)).then_some((sounds, span))
-        })
-        .collect()
+            if !in_run && printed != whole {
+                return None;
+            }
+            out.push((sounds, span));
+        }
+        pieces.next().is_none().then_some(out)
+    };
+    if words
+        .iter()
+        .all(|(value, in_run, _)| *in_run || value.is_some())
+    {
+        return walk(zero);
+    }
+    let mut shares = Vec::new();
+    for from in 0..pieces.len() {
+        let mut share = zero;
+        for piece in &pieces[from..] {
+            share += piece.printed();
+            shares.push(share);
+        }
+    }
+    shares.into_iter().find_map(walk)
+}
+
+/// Goes through `text` and keeps which braces are open: for each, whether it is a run's.
+fn follow_braces(text: &str, open: &mut Vec<bool>) {
+    let mut from = 0;
+    for (at, c) in text.char_indices() {
+        match c {
+            '{' => {
+                let mut before = text[from..at].split_whitespace().rev();
+                before.next(); // the run's length
+                open.push(before.next() == Some("run"));
+            }
+            '}' => {
+                open.pop();
+            }
+            _ => continue,
+        }
+        from = at + 1;
+    }
 }
 
 /// When each grace note sounds, in ticks (start, length), in the order the events are written:
@@ -255,21 +288,32 @@ fn timeline(source: &str, piece: &zy_ir::Piece) -> Timeline {
             }
             words_of.insert(e.id, (first..notes.len()).collect());
             // The small notes that end its trill, which take its last moments.
-            for (nth, end) in v.trill_end(e.id).iter().enumerate() {
-                let sound = written.iter().find(|n| n.events == [end.id]);
-                let (Some(src), Some(sound)) = (end.src, sound) else {
+            // Another voice may strike the same key then: the two are one sound, as long as the longer.
+            let ends: Vec<(&zy_ir::EndNote, f64, f64)> = v
+                .trill_end(e.id)
+                .iter()
+                .filter_map(|end| {
+                    let sound = written.iter().find(|n| n.events.contains(&end.id))?;
+                    let start = in_quarters(sound.start);
+                    Some((end, start, in_quarters(sound.start + sound.length)))
+                })
+                .collect();
+            for (nth, &(end, start, until)) in ends.iter().enumerate() {
+                let Some(src) = end.src else {
                     continue;
                 };
-                let start = in_quarters(sound.start);
+                // A tied note so short that they begin before it keeps its place in the score.
                 if nth == 0
                     && let Some(main) = notes.last_mut()
+                    && main.start < start
                 {
                     main.end = start;
                 }
+                let next = ends.get(nth + 1).map_or(quarters(at), |next| next.1);
                 words_of.insert(end.id, vec![notes.len()]);
                 notes.push(Sounding {
                     start,
-                    end: in_quarters(sound.start + sound.length),
+                    end: until.min(next),
                     from: src.start,
                     to: src.end,
                     staff,

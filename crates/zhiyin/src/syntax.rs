@@ -725,6 +725,16 @@ pub fn parse(source: &str) -> (File, Vec<Diagnostic>) {
                 i = line_end(&toks, i);
             }
             Tok::RBrace if brace_line_reported => i = line_end(&toks, i),
+            Tok::RBrace => {
+                diags.push(err(
+                    source,
+                    "E0207",
+                    *span,
+                    "this `}` closes nothing",
+                    Some("take it out, or look for a missing `{` before it"),
+                ));
+                i = line_end(&toks, i);
+            }
             _ => {
                 diags.push(err(
                     source,
@@ -1170,6 +1180,23 @@ fn block(
             *at,
             message,
             Some("such as `block 1 free {`"),
+        ));
+    }
+    // `free free`: said once, and read as one.
+    let mut again = None;
+    while is_free(toks.get(*i)) && is_free(toks.get(*i + 1)) {
+        *i += 1;
+        again = again.or(Some(toks[*i].1));
+    }
+    if let Some(at) = again {
+        let bars = range.map_or("1", |r| text_of(source, r.span));
+        let help = format!("write `block {bars} free {{`");
+        diags.push(err(
+            source,
+            "E0209",
+            at,
+            "`free` is written twice",
+            Some(&help),
         ));
     }
     let free = capital.is_some() || is_free(toks.get(*i));
@@ -4150,7 +4177,7 @@ fn grace(source: &str, toks: &[(Tok, Span)], i: &mut usize, long: bool) -> Grace
                 "E0215",
                 *span,
                 &format!("an acciaccatura has at most {MAX_ACCIACCATURAS} notes"),
-                Some("write a longer run as ordinary notes"),
+                Some("write a longer run in `small { }`, or with `run`"),
             ));
         }
         // An appoggiatura's length is checked against its main note, once that is known (D2).
@@ -4546,20 +4573,20 @@ fn header(source: &str, file: &mut File, line: &[(Tok, Span)]) -> Option<Diagnos
             file.style = Some(Style::Romantic);
             return None;
         }
-        let (at, message) = match wrong_at {
+        let one = "the one style so far is `style romantic`";
+        let (at, message, help) = match wrong_at {
+            Some((_, span)) if known => (
+                *span,
+                "`style` takes one word".to_string(),
+                "write `style romantic`",
+            ),
             Some((_, span)) => {
                 let text = &source[span.start as usize..span.end as usize];
-                (*span, format!("`{text}` is not a style"))
+                (*span, format!("`{text}` is not a style"), one)
             }
-            None => (whole, "`style` needs a value".to_string()),
+            None => (whole, "`style` needs a value".to_string(), one),
         };
-        return Some(err(
-            source,
-            "E0119",
-            at,
-            &message,
-            Some("the one style so far is `style romantic`"),
-        ));
+        return Some(err(source, "E0119", at, &message, Some(help)));
     }
     if keyword == "part" {
         return match line {

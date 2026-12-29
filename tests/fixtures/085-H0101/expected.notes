@@ -1,0 +1,8 @@
+# Q25 of 0.12 (E06 of the evaluation), 085-H0101: the brackets are a chord.
+# staff bar start length pitch
+melody 1 0 1/24 D5
+melody 1 1/24 1/24 C5
+melody 1 1/12 1/24 B4
+melody 1 1/8 3/8 C5
+melody 1 1/2 1/2 Db5
+melody 1 1/2 1/2 B5

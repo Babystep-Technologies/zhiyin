@@ -307,3 +307,5 @@ F105 is built and not committed: the heading says 0.12, All syntax has a 0.12 se
    E0215 changes one approved fixture and its snapshot, `043-E0215-nine`.
 4. **E09, what the tests do not see.** Recommendation: one browser test with the signs mixed and in both hands (the inputs of E01, E02, E04 and E05), a fixture for E03, and five selftest cases that break `style romantic`, `8va`, a clef, small notes and the end of a trill on purpose. That changes `tools/verify.py`, and the selftest goes from 22 to 27.
 5. **E08, the version number.** Recommendation: 0.12.0 at Gate B, as in earlier versions. Nothing to do now.
+
+**Answer:** approved, all of it (Marshall, 2026-12-28: "approve Q25, make all the fixes").

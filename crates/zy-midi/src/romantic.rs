@@ -84,13 +84,33 @@ struct Gesture {
 
 fn gestures(part: &Part, staff: usize, voice: &Voice) -> Vec<Gesture> {
     let small = |at: Time| voice.small.iter().any(|p| p.contains(at));
+    // Until where an event is small: a tie may hold it on as a usual note.
+    let small_until = |i: usize| {
+        let at = voice.events[i].at.time;
+        let end = at + voice.events[i].kind.length();
+        let reach = voice
+            .small
+            .iter()
+            .fold(at, |reach, p| if p.contains(reach) { p.to } else { reach });
+        (reach.min(end), reach < end)
+    };
     let mut out = Vec::new();
     for bar in part.staves[staff].bars.iter().filter(|b| b.free) {
         let events: Vec<usize> = (0..voice.events.len())
             .filter(|&i| (bar.start..bar.end()).contains(&voice.events[i].at.time))
             .filter(|&i| voice.events[i].kind.as_grace().is_none())
             .collect();
-        for run in events.split(|&i| !small(voice.events[i].at.time)) {
+        let mut runs: Vec<Vec<usize>> = vec![Vec::new()];
+        for &i in &events {
+            let in_row = small(voice.events[i].at.time);
+            if in_row {
+                runs.last_mut().expect("one run").push(i);
+            }
+            if !in_row || small_until(i).1 {
+                runs.push(Vec::new());
+            }
+        }
+        for run in &runs {
             let sounds = |i: &&usize| voice.events[**i].kind.as_rest().is_none();
             let (Some(&first), Some(&last)) = (run.iter().find(sounds), run.iter().rfind(sounds))
             else {
@@ -109,7 +129,7 @@ fn gestures(part: &Part, staff: usize, voice: &Voice) -> Vec<Gesture> {
                 continue;
             }
             let from = voice.events[first].at.time;
-            let to = voice.events[last].at.time + voice.events[last].kind.length();
+            let to = small_until(last).0.min(bar.end());
             let ends = part.hairpins_of(staff);
             let ends = ends.filter(|h| h.kind == HairpinKind::Cresc).map(|h| h.to);
             let top = ends.filter(|&t| from < t && t <= to).max();

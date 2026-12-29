@@ -1,0 +1,5 @@
+style romantic
+tempo 60
+block 1 free {
+  melody: small { C5/16 D E F G A B C6~ } C/1
+}

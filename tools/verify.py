@@ -380,18 +380,32 @@ def tampered_tie_checks() -> list[tuple[str, bool, str]]:
 
 def tampered_sign_checks() -> list[tuple[str, bool, str]]:
     """Self-test of two signs of contract 0.11 (Q15, E11): the oracle must catch a score without its
-    final barline, and one whose dynamic for the right hand stands where one for both hands does."""
+    final barline, and one whose dynamic for the right hand stands where one for both hands does. And of five
+    of contract 0.12 (Q25): an `8va` turned into an `8vb`, a clef that is missing, a small note of the usual
+    size, a wrong note at the end of a trill, and a performance without the romantic style."""
     results = []
     for what, name, cut, put, layers in (
         ("no-final-barline", "001-one-note", r"\s*<barline.*?</barline>", "", {"5-barline"}),
         ("dynamic-for-the-wrong-hand", "068a-right-hand-only", r'placement="above"', 'placement="below"', {"5-directions", "5-loudness"}),
+        ("8va-turned-over", "076a-8va", r'type="down"', 'type="up"', {"5-octaves"}),
+        ("clef-missing", "076b-clef", r'\s*<clef number="2"><sign>G</sign><line>2</line></clef>', "", {"5-clef"}),
+        ("small-note-of-usual-size", "075a-small", r'\A(.*?)<type size="cue">', r"\1<type>", {"5-small"}),
+        ("wrong-note-at-a-trill's-end", "077a-trill-end", r"(<grace[^>]*/>\s*<pitch><step>)E", r"\1D", {"5-reader"}),
+        ("performance-without-its-style", "084f-a-cadenza", None, "084g-without-the-line", {"5-performance"}),
     ):
         fixture, out = FIXTURES / name, OUT / "selftest-signs" / what
         shutil.rmtree(out, ignore_errors=True)
         subprocess.run([str(ZY), "build", str(fixture / "input.zy"), "--out", str(out)], cwd=ROOT, capture_output=True, text=True)
         xml = out / "score.musicxml"
-        text, count = re.subn(cut, put, xml.read_text(), flags=re.DOTALL)
-        xml.write_text(text)
+        if cut is None:  # the performance of another fixture, with the same score
+            other = OUT / "selftest-signs" / put
+            subprocess.run([str(ZY), "build", str(FIXTURES / put / "input.zy"), "--out", str(other)], cwd=ROOT, capture_output=True, text=True)
+            same = (other / "score.musicxml").read_bytes() == xml.read_bytes()
+            shutil.copy(other / "performance.mid", out / "performance.mid")
+            count = int(same)
+        else:
+            text, count = re.subn(cut, put, xml.read_text(), flags=re.DOTALL)
+            xml.write_text(text)
         proc = subprocess.run([str(PY), str(ROOT / "tools" / "oracle.py"), str(fixture), str(out)], cwd=ROOT, capture_output=True, text=True)
         try:
             failed = {r["layer"] for r in json.loads(proc.stdout) if not r["ok"]}

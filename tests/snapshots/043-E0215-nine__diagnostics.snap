@@ -9,6 +9,6 @@ expression: out.diagnostics_json()
     "line": 1,
     "column": 42,
     "message": "an acciaccatura has at most 8 notes",
-    "help": "write a longer run as ordinary notes"
+    "help": "write a longer run in `small { }`, or with `run`"
   }
 ]

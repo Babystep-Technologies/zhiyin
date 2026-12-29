@@ -288,10 +288,10 @@ export class Transport {
     this.running = true;
     const frame = () => {
       this.running = this.#player.playing;
+      // First, so that a fault in one text does not stop the line in the next.
+      if (this.running) requestAnimationFrame(frame);
       this.show();
-      if (!this.running) return;
-      this.#scroll(this.#shown());
-      requestAnimationFrame(frame);
+      if (this.running) this.#scroll(this.#shown());
     };
     requestAnimationFrame(frame);
   }

@@ -247,7 +247,7 @@ help: write `let x = [C4 E4 G4]`
 
 ### E0119
 
-`ornaments` has a value other than `baroque` or `modern`, or `style` another than `romantic`.
+`ornaments` has a value other than `baroque` or `modern`, or `style` another than `romantic`, or more than one.
 
 ```zy
 ornaments classical
@@ -259,7 +259,7 @@ E0119: Error 1:11 `classical` is not an ornaments style
 help: `ornaments baroque` or `ornaments modern`
 ```
 
-For `style` it says `` `classical` is not a style ``, with the help "the one style so far is `style romantic`".
+For `style` it says `` `classical` is not a style ``, with the help "the one style so far is `style romantic`", and for a second word "`style` takes one word".
 
 ### E0120
 
@@ -376,7 +376,7 @@ help: write a note, such as `D4/2`, or define `dom` with `let` first
 
 ### E0207
 
-A line starts with something that cannot start a line.
+A line starts with something that cannot start a line, or a `}` closes nothing.
 
 ```zy
 C4/4 D E F
@@ -751,7 +751,7 @@ help: with no `part` line, the piece has one staff, `melody`
 
 ### E0308
 
-A line names a hand of an instrument that has one staff.
+A line names a hand of an instrument that has one staff, or a voice with one number too many (`melody.1.2`).
 
 ```zy
 part vc cello
@@ -1286,6 +1286,19 @@ E0506: Error 1:18 `!mordent` needs E4, which the chord already holds
 ```
 
 ## Hints
+
+### H0101
+
+An ornament with a space before its brackets: they are then a chord of their own.
+
+```zy
+melody: C5/2!turn [Db B=]
+```
+
+```text
+H0101: Hint 1:19 this is a chord, not the signs of the `!turn`
+help: for the signs, take out the space: `!turn[Db B=]`
+```
 
 ### H0203
 

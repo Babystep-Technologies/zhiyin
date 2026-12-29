@@ -2649,6 +2649,16 @@ fn line_part(
                     "write `{part_name}.rh:` for the right hand or `{part_name}.lh:` for the left"
                 ),
             )),
+            // `melody.1.2`: one number too many.
+            Some(more)
+                if voice.is_some() && more.bytes().all(|b| b.is_ascii_digit() || b == b'.') =>
+            {
+                Err(fail(
+                    "E0308",
+                    format!("`{}` is not a staff or a voice", line.staff),
+                    format!("a voice has one number: `{part_name}.1` or `{part_name}.2`"),
+                ))
+            }
             Some(staff) => Err(fail(
                 "E0308",
                 format!(
@@ -2862,6 +2872,7 @@ fn carry<'a>(
                         // Each pitch takes the octave of the one written before it (R13); the
                         // leap hint looks only from the previous event to the chord's first pitch.
                         let mut octaves = Vec::new();
+                        diags.extend(signs_hint(source, c));
                         for (k, n) in c.notes.iter().enumerate() {
                             let octave = match previous {
                                 None => {
@@ -3954,6 +3965,39 @@ fn pitch_name(n: &NoteSyntax, octave: i8) -> String {
         _ => "",
     };
     format!("{}{sign}{octave}", n.letter.as_str())
+}
+
+/// H0101: `!turn [Db B=]`. With a space the brackets are a chord, and nothing in it says that it is one.
+fn signs_hint(source: &str, c: &ChordSyntax) -> Option<Diagnostic> {
+    let before = &source[..c.open.start as usize];
+    let word = before.trim_end_matches([' ', '\t']);
+    let sign = ["!turn", "!tr", "!prall", "!mordent"]
+        .into_iter()
+        .find(|sign| word.ends_with(sign) && word.len() < before.len())?;
+    let bare = |n: &NoteSyntax| {
+        n.accidental.is_some() && n.octave.is_none() && n.tie.is_none() && n.finger.is_none()
+    };
+    let plain = c.named.is_none()
+        && c.length.is_none()
+        && c.tie.is_none()
+        && c.ornament.is_none()
+        && c.marks.is_empty()
+        && c.sym.is_none();
+    let takes = if sign == "!turn" { 2 } else { 1 };
+    if !plain || c.notes.len() != takes || !c.notes.iter().all(bare) {
+        return None;
+    }
+    let brackets = &source[c.open.start as usize..c.close.end as usize];
+    Some(diagnostic(
+        source,
+        Severity::Hint,
+        "H0101",
+        c.open,
+        format!("this is a chord, not the signs of the `{sign}`"),
+        Some(format!(
+            "for the signs, take out the space: `{sign}{brackets}`"
+        )),
+    ))
 }
 
 /// H0301 when a carried octave makes a leap larger than a fifth (open question 3).

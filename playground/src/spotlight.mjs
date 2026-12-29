@@ -51,7 +51,7 @@ export function printedNotes(toolkit, timeline) {
         note.start = words[at].start;
         note.end = words[at].end;
       } else if (note.start === end) {
-        note.start = words[at + 1].start; // each note of a chord
+        note.start = words[at + 1]?.start ?? note.start; // each note of a chord
       }
     }
   }
@@ -164,8 +164,9 @@ export class Spotlight {
         this.#clear();
         return;
       }
-      this.#show();
+      // First, so that a fault in one text does not end the marks of the next.
       requestAnimationFrame(frame);
+      this.#show();
     };
     requestAnimationFrame(frame);
   }

@@ -392,6 +392,16 @@ All fixtures begin with `style romantic` and `tempo 60`, unless they say otherwi
 
 One fixture for each mistake: `084-E0119`, `084-E0203`, `084-E0201`, `084-E0118`.
 
+### After the evaluation (Q25)
+
+Approved by Marshall: "approve Q25, make all the fixes". `playground/tests/evaluation-0-12.spec.mjs` has the browser tests for E01, E02, E04 and E05.
+
+| Fixture | Source | What it shows |
+| --- | --- | --- |
+| 085a a tied cadenza | `style romantic`, `tempo 60`, free, `melody: small { C5/16 D E F G A B C6~ } C/1` | D16 ends where the last small note does: 54 53 63 66 81 67 64 55, with D at 0.231 s (E03) |
+| 085-H0101, 085-H0101-free | `!turn [Db B=]`, `!mordent [D#]` | a chord, and a hint that says so (E06) |
+| 085-E0119-twice, 085-E0308-two-numbers, 085-E0209-free-twice, 085-E0207-brace | `style romantic romantic`; `melody.1.2:`; `free free`; an extra `}` | the new messages (E07, E10) |
+
 ### Playground browser tests
 
 Written with F105, from D13 (Q24, approved by Marshall: "approve Q24, finish F105").
@@ -420,6 +430,8 @@ Written with F105, from D13 (Q24, approved by Marshall: "approve Q24, finish F10
 | `crates/zy-wasm`, unit test `each_struck_note_knows_its_words` (Q17) | one key in both hands is two notes | one note with the words of both |
 | `080a`, `input.zy` and its `ir` snapshot; `tools/oracle.py` (Q21) | no style | `style romantic` in its second line; the oracle works out D15 and D16 |
 | `playground/tests/beams.spec.mjs`, P61; `tools/verify.py` (Q24) | P61 checks that the heading says 0.11; P1 to P72 are required | P73 checks the heading; P1 to P80 are required |
+| `043-E0215-nine` and its snapshot (Q25) | "write a longer run as ordinary notes" | "write a longer run in `small { }`, or with `run`" |
+| `tools/verify.py`, selftest (Q25) | 22 cases | 27: `8va`, a clef, a small note, the end of a trill and `style romantic`, each broken on purpose |
 | `spec/grammar-and-core-ir.md`, `spec/errors.md` | up to 0.11 | R34 onward, the new codes, A5 replaced (Q3b) |
 
 No other approved score or sound changes.

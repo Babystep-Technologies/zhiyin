@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "H0101",
+    "severity": "hint",
+    "line": 1,
+    "column": 19,
+    "message": "this is a chord, not the signs of the `!turn`",
+    "help": "for the signs, take out the space: `!turn[Db B=]`"
+  }
+]

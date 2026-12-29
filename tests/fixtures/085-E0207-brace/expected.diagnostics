@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0207",
+    "severity": "error",
+    "line": 1,
+    "column": 14,
+    "message": "this `}` closes nothing",
+    "help": "take it out, or look for a missing `{` before it"
+  }
+]

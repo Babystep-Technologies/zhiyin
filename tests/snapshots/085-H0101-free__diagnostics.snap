@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "H0101",
+    "severity": "hint",
+    "line": 2,
+    "column": 24,
+    "message": "this is a chord, not the signs of the `!mordent`",
+    "help": "for the signs, take out the space: `!mordent[D#]`"
+  }
+]
