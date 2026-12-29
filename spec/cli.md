@@ -18,6 +18,7 @@ zhiyin ships as one binary named `zy`. Where a package registry needs a name, th
 | `zy init`, `zy add`, `zy install`, `zy update`, `zy vendor`, `zy bao build`, `zy bao push` | Baos (packages) | First bao release |
 | `zy render piece.zy --out dir` | Draws the score as SVG with the `verovio` program (found on the PATH): `score.svg`, then `score-2.svg` and so on for more pages. Prints the diagnostics as `zy build` does; with an error it writes nothing and exits 1; without `verovio` it says so and exits 2. SVG ids are fixed by the score, so one score gives one file | 0.4 |
 | `zy render piece.zy --pdf` | PDF output | later |
+| `zy play 'C4/4 D E F'` | The same for notes typed in quotes, with no file: notes alone play on one staff, and a whole piece may be typed too. An argument that names a file, or ends in `.zy`, is a file. Use single quotes, so the shell leaves `!` and `\|` alone | 0.12.1 |
 | `zy play piece.zy [--soundfont f.sf2] [--out f.wav]` | Makes the sound of the performance (0.10) with a SoundFont (GeneralUser GS, fetched once with `curl` and checked by SHA-256) and plays the WAV file with the system player (`afplay`, `paplay`/`aplay`, PowerShell); with `--out` it writes the WAV and plays nothing. Exit 0 played or written, 1 the piece has errors or no music (it says "nothing to play"), 2 the sound could not be made, or `--out` names the input file | 0.5 |
 
 ## Rules
@@ -29,17 +30,17 @@ zhiyin ships as one binary named `zy`. Where a package registry needs a name, th
 5. **One compiler.** Every command that compiles calls `zhiyin::compile(source)`, the same function the playground's WebAssembly build calls.
 6. **Harness mode stays.** `zy build <input> --out <dir>` writes `diagnostics.json`, `score.musicxml`, `score.mid` (the written sound), `performance.mid` (0.10) and `ir.json`, and accepts `.ir.json` input. `./verify` depends on it, so it does not change without Marshall's approval.
 
-## Installing (from 1.0)
+## Installing (alpha from 0.12.1, decided by Marshall 2026-12-29)
 
-The install script and the public pages live at zhiyin-lang.org.
+The install script and the public pages live at zhiyin-lang.org. `install.sh` and `install.ps1` there lead to the installers of the newest GitHub Release. Homebrew and crates.io come later.
 
 ```sh
 curl -fsSL https://zhiyin-lang.org/install.sh | sh    # macOS and Linux
-brew install zhiyin                                  # Homebrew
-cargo install zhiyin                                 # from source
+brew install zhiyin                                  # Homebrew (later)
+cargo install zhiyin                                 # from source (later)
 ```
 
-Windows gets a one-line PowerShell installer. Prebuilt binaries cover macOS (Apple silicon, Intel), Linux (x86-64, ARM) and Windows (x86-64) and are attached to each GitHub Release, built by `dist` (formerly cargo-dist).
+Windows, in PowerShell: `irm https://zhiyin-lang.org/install.ps1 | iex`. Prebuilt binaries cover macOS (Apple silicon, Intel), Linux (x86-64, ARM) and Windows (x86-64) and are attached to each GitHub Release, built by `dist` (formerly cargo-dist).
 
 ## Open
 
