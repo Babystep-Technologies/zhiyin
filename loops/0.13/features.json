@@ -1,0 +1,169 @@
+{
+  "version": "0.13",
+  "status": "draft",
+  "rules": "Agents may change only `passes` and `evidence`. Everything else changes only in a commit marked approved-by: Marshall.",
+  "features": [
+    {
+      "id": "F108",
+      "title": "Repeat signs and the order played (D1, D5, D6); the oracle works out the order by itself, and compares each fixture with its written-out twin; one selftest case",
+      "fixtures": [
+        "086a",
+        "086b",
+        "086c",
+        "086d",
+        "086e"
+      ],
+      "depends_on": [],
+      "passes": false,
+      "evidence": null
+    },
+    {
+      "id": "F109",
+      "title": "Endings (D2)",
+      "fixtures": [
+        "087a",
+        "087b",
+        "087c"
+      ],
+      "depends_on": [
+        "F108"
+      ],
+      "passes": false,
+      "evidence": null
+    },
+    {
+      "id": "F110",
+      "title": "The upbeat, and repeat signs inside a bar (D3); one selftest case",
+      "fixtures": [
+        "088a",
+        "088b",
+        "088c",
+        "088d"
+      ],
+      "depends_on": [
+        "F109"
+      ],
+      "passes": false,
+      "evidence": null
+    },
+    {
+      "id": "F111",
+      "title": "Jumps (D4); one selftest case",
+      "fixtures": [
+        "089a",
+        "089b",
+        "089c",
+        "089d",
+        "089e"
+      ],
+      "depends_on": [
+        "F109"
+      ],
+      "passes": false,
+      "evidence": null
+    },
+    {
+      "id": "F112",
+      "title": "The playground follows the order played (D12), P81 to P84",
+      "fixtures": [],
+      "depends_on": [
+        "F110",
+        "F111"
+      ],
+      "passes": false,
+      "evidence": null
+    },
+    {
+      "id": "F113",
+      "title": "Words and tempo words (D7, D8)",
+      "fixtures": [
+        "090a",
+        "090b",
+        "090c",
+        "090d"
+      ],
+      "depends_on": [],
+      "passes": false,
+      "evidence": null
+    },
+    {
+      "id": "F114",
+      "title": "The wavy line (D9), marcato and staccatissimo (D10)",
+      "fixtures": [
+        "091a",
+        "091b",
+        "091c"
+      ],
+      "depends_on": [],
+      "passes": false,
+      "evidence": null
+    },
+    {
+      "id": "F115",
+      "title": "*Für Elise* and the Nocturne as printed",
+      "fixtures": [
+        "079a",
+        "080a"
+      ],
+      "depends_on": [
+        "F110",
+        "F113",
+        "F114"
+      ],
+      "passes": false,
+      "evidence": null
+    },
+    {
+      "id": "F116",
+      "title": "Mozart, K. 545, with its repeats",
+      "fixtures": [
+        "067a"
+      ],
+      "depends_on": [
+        "F108"
+      ],
+      "passes": false,
+      "evidence": null
+    },
+    {
+      "id": "F117",
+      "title": "*Maple Leaf Rag*",
+      "fixtures": [
+        "092a"
+      ],
+      "depends_on": [
+        "F110"
+      ],
+      "passes": false,
+      "evidence": null
+    },
+    {
+      "id": "F118",
+      "title": "Tárrega, *Lágrima*, for guitar",
+      "fixtures": [
+        "093a"
+      ],
+      "depends_on": [
+        "F111"
+      ],
+      "passes": false,
+      "evidence": null
+    },
+    {
+      "id": "F119",
+      "title": "`spec/errors.md` has every new code; All syntax and the heading for 0.13 (D12), P85, P86",
+      "fixtures": [],
+      "depends_on": [
+        "F112",
+        "F113",
+        "F114",
+        "F115",
+        "F116",
+        "F117",
+        "F118"
+      ],
+      "passes": false,
+      "evidence": null
+    }
+  ]
+}
