@@ -1,6 +1,6 @@
 # Questions for 0.13
 
-**Status:** Q1 to Q10 are open. The draft contract follows the recommendations.
+**Status:** Q1 to Q10 are answered (Marshall, 2026-12-28: "approve all recommendations, write the full texts of the pieces"). No question is open.
 
 ## Q1 · how much goes into 0.13
 
@@ -12,7 +12,7 @@ The plan puts two large things here: **repeats** (signs, endings, the upbeat, *D
 
 **Recommendation:** A. All the pieces we have need only the first half, and `form` deserves a contract of its own.
 
-**Answer:**
+**Answer:** as recommended (Marshall, 2026-12-28).
 
 ## Q2 · repeat signs
 
@@ -25,7 +25,7 @@ pno.lh: C3/1 | G2/1 | C3/1
 
 The other choices are the signs in every line, which is more typing and one more thing to get wrong, or braces around blocks, `repeat { block 1..8 { … } }`, which cannot say that a repeat starts inside a bar, as in *Für Elise*.
 
-**Answer:**
+**Answer:** as recommended (Marshall, 2026-12-28).
 
 ## Q3 · first and second endings
 
@@ -35,7 +35,7 @@ melody: |: C5/1 | ending 1 { D/1 :| } ending 2 { E/1 }
 
 **Recommendation:** this. It reads like `rit { }`, and the braces show how far the bracket goes. The repeat sign that closes the first ending is written, so the text has every sign the page has.
 
-**Answer:**
+**Answer:** as recommended (Marshall, 2026-12-28).
 
 ## Q4 · the upbeat
 
@@ -55,7 +55,7 @@ The other choice is a line at the top, `upbeat 1/8`, with the notes in block 1; 
 
 **b. Bars that a repeat cuts.** When a section begins with an upbeat, the bar before the repeat sign is short, or the sign stands inside a bar. **Recommendation:** allow both, and check what is heard: at every join the two parts must fill a bar.
 
-**Answer:**
+**Answer:** as recommended (Marshall, 2026-12-28).
 
 ## Q5 · *D.C.*, *D.S.*, *Fine* and coda
 
@@ -67,7 +67,7 @@ melody: C5/1 | D fine | E | F dc-al-fine
 
 *Da capo* always jumps at the end of its bar, and after it repeated sections are played once, with their last ending, as players do.
 
-**Answer:**
+**Answer:** as recommended (Marshall, 2026-12-28).
 
 ## Q6 · how loud and how fast after going back
 
@@ -78,7 +78,7 @@ A section starts `p`, ends `f`, and goes back to a place that has no dynamic of 
 
 **Recommendation:** A, which is what a pianist would do. The plan's draft had B.
 
-**Answer:**
+**Answer:** as recommended (Marshall, 2026-12-28).
 
 ## Q7 · words
 
@@ -88,19 +88,19 @@ A section starts `p`, ends `f`, and goes back to a place that has no dynamic of 
 
 **c. *Più mosso*, *Meno mosso*, *Tempo I*.** **Recommendation:** `tempo "Più mosso"` inside a piece is a fifth faster than the music before it, *Meno mosso* a fifth slower, and *Tempo I* the first tempo again. The hint says the number, and you can write your own: `tempo 4=120 "Più mosso"`. The fifth is my choice; no rule gives it, and your ear decides at Gate B.
 
-**Answer:**
+**Answer:** as recommended (Marshall, 2026-12-28).
 
 ## Q8 · the wavy line of a trill
 
 **Recommendation:** the line appears by itself where the trilled note is tied, and nowhere else. The other choice is on every trill of a half note or longer, as some editions have it.
 
-**Answer:**
+**Answer:** as recommended (Marshall, 2026-12-28).
 
 ## Q9 · marcato and staccatissimo
 
 The Nocturne has both in a few places, and they have no version yet. **Recommendation:** take them now, as `!marcato` and `!staccatissimo`, so the Nocturne loses two of its listed differences. A slur inside another slur stays out.
 
-**Answer:**
+**Answer:** as recommended (Marshall, 2026-12-28).
 
 ## Q10 · the pieces
 
@@ -108,4 +108,4 @@ The Nocturne has both in a few places, and they have no version yet. **Recommend
 
 With its repeats the Mozart is twice as long: 146 bars. The player can start from any bar, so I propose no switch that skips repeats.
 
-**Answer:**
+**Answer:** as recommended (Marshall, 2026-12-28). The print confirms the form of *Lágrima*: two repeated sections of eight bars, *Fin* at the end of the first, *D.C. hasta Fin* at the end of the second.
