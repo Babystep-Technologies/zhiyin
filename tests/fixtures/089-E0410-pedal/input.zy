@@ -1,0 +1,5 @@
+part pno piano
+
+pno.rh: C5/1 | D to-coda | E dc-al-coda | coda F
+pno.lh: ped C3/1 | D | E | F
+

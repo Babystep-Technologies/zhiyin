@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0414",
+    "severity": "error",
+    "line": 1,
+    "column": 39,
+    "message": "`coda` takes no braces",
+    "help": "such as `| coda D/1 |`"
+  }
+]

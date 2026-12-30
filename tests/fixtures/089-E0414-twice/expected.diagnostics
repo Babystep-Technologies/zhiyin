@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0414",
+    "severity": "error",
+    "line": 1,
+    "column": 27,
+    "message": "there is a `fine` already, in bar 2",
+    "help": "a piece has only one: leave one of the two out"
+  }
+]

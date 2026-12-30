@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0503",
+    "severity": "error",
+    "line": 1,
+    "column": 13,
+    "message": "`C5` is tied, but the piece ends at this `fine`",
+    "help": "remove the `~`: the last note ends with its bar"
+  }
+]

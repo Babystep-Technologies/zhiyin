@@ -211,8 +211,8 @@ def ending_numbers(part) -> list[int | None]:
     return out
 
 
-def order_played(part) -> list[int]:
-    """The bars in the order they sound, counted from 0: a section that ends with `:|` sounds twice, from the
+def order_by_signs(part) -> list[int]:
+    """The bars in the order the repeat signs give, counted from 0: a section that ends with `:|` sounds twice, from the
     last `|:` before it, or from the beginning. One with endings sounds once with each of them: on pass k, the
     bars in the brackets with other numbers are left out."""
     signs, endings = repeat_signs(part), ending_numbers(part)
@@ -236,6 +236,74 @@ def order_played(part) -> list[int]:
     return out
 
 
+# What a page can say about where the music goes (contract 0.13, D4), and the attribute of `<sound>` that says the
+# same to a player.
+JUMPS = {"Fine": "fine", "To Coda": "tocoda", "D.C.": "dacapo", "D.S.": "dalsegno"}
+JUMPS |= {f"D.{letter}. al {end}": JUMPS[f"D.{letter}."] for letter in "CS" for end in ("Fine", "Coda")}
+
+
+def jump_marks(measure) -> list[tuple]:
+    """The segno, the coda and the words for a jump in a bar, each with its `<direction>` and its place in the
+    bar. What is printed and what a player is told must agree."""
+    out = []
+    for child, pos in zip(measure, ends_of(measure)):
+        sound = child.find("sound") if child.tag == "direction" else None
+        told = [a for a in ("segno", "coda", "fine", "tocoda", "dacapo", "dalsegno") if sound is not None and sound.get(a)]
+        printed = [m.tag for m in child.findall("direction-type/*") if m.tag in ("segno", "coda")]
+        printed += [w.text for w in child.findall("direction-type/words") if w.text in JUMPS]
+        assert told == [JUMPS.get(p, p) for p in printed], f"bar {measure.get('number')} prints {printed} and tells a player {told}"
+        out += [(p, child, pos) for p in printed]
+    return out
+
+
+def jumps_of(part) -> list[str]:
+    """`bar sign` for each of them: the signs at the start of a bar, and the words at its end."""
+    out = []
+    for label, measure in zip(bar_labels(part), part.findall("measure")):
+        for name, child, pos in jump_marks(measure):
+            at = 0 if name in ("segno", "coda") else max(ends_of(measure), default=0)
+            assert pos == at, f"{name} stands in the middle of bar {label}"
+            assert child.get("placement") == "above" and child.findtext("staff") in (None, "1"), f"{name} is not above the first staff"
+            words = [w for w in child.findall("direction-type/words") if w.text in JUMPS]
+            assert all(w.get("halign") == "right" for w in words), f"{name} hangs over the barline after bar {label}"
+            out.append(f"{label} {name}")
+    return out
+
+
+def order_played(part, page=None) -> list[int]:
+    """The bars in the order they sound, counted from 0. The words that jump are read from the first part of the
+    `page`, which has them for all. Up to the last time the bar with *D.C.* or *D.S.* ends, the repeat signs give
+    the order. Then the bars from the beginning or the segno sound once each, without the brackets that are not
+    the last of their section, up to *Fine* and no further, or up to *To Coda* and on with what the coda sign
+    stands at; or past the jump. Everything that comes after it in the text has its repeats."""
+    order = order_by_signs(part)
+    names = [{name for name, *_ in jump_marks(m)} for m in (page if page is not None else part).findall("measure")]
+    at = lambda *words: next((i for i, here in enumerate(names) if here & set(words)), None)
+    back = [i for i, here in enumerate(names) if any(JUMPS.get(n) in ("dacapo", "dalsegno") for n in here)]
+    if not back:
+        return order
+    assert len(back) == 1, "the music goes back twice"
+    jump = back[0]
+    start = at("segno") if any(JUMPS.get(n) == "dalsegno" for n in names[jump]) else 0
+    assert start is not None, "there is no segno to go back to"
+    ends = len(order) - order[::-1].index(jump)
+    rest = order[ends:]
+    brackets = ending_numbers(part) + [None]
+    skipped, later = set(), None
+    for i in reversed(range(len(names))):
+        # The bracket right behind this one has a higher number: this one is not the last.
+        later = brackets[i + 1] if brackets[i + 1] != brackets[i] else later
+        if brackets[i] is not None and later is not None and later > brackets[i]:
+            skipped.add(i)
+    again = [i for i in range(start, jump + 1) if i not in skipped]
+    if at("Fine") in again:
+        return order[:ends] + again[: again.index(at("Fine")) + 1]
+    if at("To Coda") in again:
+        assert rest and rest[0] == at("coda"), "the coda does not come right behind the jump"
+        return order[:ends] + again[: again.index(at("To Coda")) + 1] + rest
+    return order[:ends] + again + rest
+
+
 def is_later_part(measure) -> bool:
     """Whether a bar is counted from its end: an upbeat, or the part of a bar behind a sign inside it
     (contract 0.13, D3). The page gives it no number of its own."""
@@ -247,7 +315,7 @@ def bar_labels(part) -> list[str]:
     return ["u" if is_later_part(m) and i == 0 else m.get("number") + "b" * is_later_part(m) for i, m in enumerate(part.findall("measure"))]
 
 
-def bars_that_do_not_fit(part, free: set[int]) -> list[str]:
+def bars_that_do_not_fit(part, free: set[int], page) -> list[str]:
     """In the order played, every bar is as long as its time signature, a bar in two parts together (contract
     0.13, D3). Only an upbeat is shorter, and then the last bar may be short by its length. `free` has the
     numbers of the bars in free time, which are as long as they are."""
@@ -258,7 +326,7 @@ def bars_that_do_not_fit(part, free: set[int]) -> list[str]:
         if measure.find("attributes/time") is not None:
             whole = Fraction(int(measure.findtext("attributes/time/beats")), int(measure.findtext("attributes/time/beat-type")))
         lengths.append((Fraction(max(ends_of(measure), default=0), 4 * divisions), whole))
-    order, heard = order_played(part), []
+    order, heard = order_played(part, page), []
     for n, i in enumerate(order):
         if n and is_later_part(measures[i]):
             heard[-1].append(i)
@@ -290,14 +358,14 @@ def bars_played(xml: Path) -> list[int]:
 
 
 def played_out(out: Path) -> Path:
-    """The folder with the score as it sounds: the one given, or, for a score with repeat signs, one with
+    """The folder with the score as it sounds: the one given, or, for a score with repeat signs or jumps, one with
     the bars written out in the order they are played, numbered from 1, or from 0 for an upbeat, and the same two
     MIDI files. Two parts of one bar have the same number (0.13, D3). Where the
     music goes back, the page says once what holds twice, so it is said again there: the key, the clef and
     the time signature, and the dynamic and the tempo that the place had the first time (D6). Where it goes on
     into a later ending, everything is as it was at the end of the bar before."""
     xml = out / "score.musicxml"
-    if not xml.exists() or "<repeat " not in xml.read_text():
+    if not xml.exists() or not any(sign in xml.read_text() for sign in ("<repeat ", 'dacapo="', 'dalsegno="')):
         return out
     folder = out / "played"
     folder.mkdir(exist_ok=True)
@@ -315,8 +383,14 @@ def played_out(out: Path) -> Path:
     lengths = [Fraction(max(ends_of(m), default=0), 4 * d) for m, d in zip(pages[0], before[0][1])]
     starts = [sum((lengths[k] for k in order[:n]), Fraction(0)) for n in range(len(order) + 1)]
     down = [False] * len(parts)
-    # The bars that end at a repeat sign, or right before the first ending.
+    # The bars that end at a repeat sign or a jump, or right before the first ending.
     joins = [any(b.find("repeat[@direction='backward']") is not None for b in m.findall("barline")) or numbers[i + 1 : i + 2] == [1] and numbers[i] != 1 for i, m in enumerate(pages[0])]
+    marks = [[name for name, *_ in jump_marks(m)] for m in pages[0]]
+    joins = [there or any(name in JUMPS for name in names) for there, names in zip(joins, marks)]
+    # Written out, there is nothing left to say about them.
+    for measure in pages[0]:
+        for _, direction, _ in jump_marks(measure):
+            measure.remove(direction)
     target = folder / "score.musicxml"
     later = [is_later_part(m) for m in pages[0]]
     number = 0 if later[0] else 1
@@ -580,6 +654,21 @@ def settle_arrivals(target: Path, root, part, measure, now: Fraction, jumps: boo
             before.remove(child)
 
 
+def ties_into_the_coda(part, first_part) -> list[str]:
+    """A tie at *To Coda* goes into the coda as well as into the next bar."""
+    measures = part.findall("measure")
+    names = [[name for name, *_ in jump_marks(m)] for m in first_part.findall("measure")]
+    leaves, coda = ([m for m, here in zip(measures, names) if sign in here] for sign in ("To Coda", "coda"))
+    if not leaves or not coda:
+        return []
+    length = max(ends_of(leaves[0]), default=0)
+    held = Counter(spelled(n) for n, _, end in placed_notes(leaves[0]) if end == length and n.find("tie[@type='start']") is not None)
+    first = [n for n, start, _ in placed_notes(coda[0]) if start == 0 and n.find("tie[@type='stop']") is not None]
+    if held != Counter(spelled(n) for n in first):
+        return [f"bar {coda[0].get('number')} of {part.get('id')}: the ties into the coda are not those at To Coda"]
+    return [f"bar {coda[0].get('number')} of {part.get('id')}: an accidental on a tied note" for n in first if n.find("accidental") is not None]
+
+
 def ties_into_endings(part) -> list[str]:
     """A tie before the first ending goes into every ending: each starts with the end of a tie on that pitch,
     and with no accidental for it."""
@@ -600,7 +689,8 @@ def ties_into_endings(part) -> list[str]:
 
 def check_played(fixture: Path, out: Path) -> dict:
     """expected.repeats: `bar |:` or `bar :|` for every sign, which every staff has. expected.endings: `number
-    first-bar last-bar` for every bracket. expected.played: the bars in the order they sound, by `bar_labels`."""
+    first-bar last-bar` for every bracket. expected.jumps: `bar sign` for every segno, coda, *Fine*, *D.C.* and so
+    on, which stand in the first part alone. expected.played: the bars in the order they sound, by `bar_labels`."""
     layer, xml = "5-played", out / "score.musicxml"
     paths = fixture / "expected.repeats", fixture / "expected.played"
     if not xml.exists():
@@ -615,10 +705,17 @@ def check_played(fixture: Path, out: Path) -> dict:
             problems.append(f"{part.get('id')} has the signs {read[-1]}, but the first part {read[0]}")
     lines = lambda path: [" ".join(l.split()) for l in path.read_text().splitlines() if l.strip() and not l.startswith("#")]
     parts = list(ET.parse(xml).getroot().iter("part"))
-    if read[0] or any(is_later_part(m) for m in parts[0].findall("measure")) or any(p.exists() for p in paths):
+    wanted = fixture / "expected.jumps"
+    try:
+        jumps = [jumps_of(part) for part in parts]
+    except AssertionError as e:
+        return result(layer, False, str(e))
+    if any(jumps[1:]) or jumps[0] != (lines(wanted) if wanted.exists() else []):
+        problems.append(f"the jumps are {jumps}, which are not those of expected.jumps, once in the first part")
+    if jumps[0] or read[0] or any(is_later_part(m) for m in parts[0].findall("measure")) or any(p.exists() for p in paths):
         missing = [p.name for p in paths if not p.exists()]
         if missing:
-            return result(layer, False, f"the score has repeat signs or an upbeat, but there is no {' and no '.join(missing)}")
+            return result(layer, False, f"the score has repeat signs, jumps or an upbeat, but there is no {' and no '.join(missing)}")
         if lines(paths[0]) != read[0]:
             problems.append(f"the signs are {read[0]}, expected {lines(paths[0])}")
         brackets = fixture / "expected.endings"
@@ -636,16 +733,16 @@ def check_played(fixture: Path, out: Path) -> dict:
                     if stop is not None and stop.get("type") != ("stop" if back else "discontinue"):
                         problems.append(f"bar {measure.get('number')}: a bracket is closed only where the music goes back")
             for part in ET.parse(xml).getroot().iter("part"):
-                problems += ties_into_endings(part)
+                problems += ties_into_endings(part) + ties_into_the_coda(part, parts[0])
         except AssertionError as e:
             return result(layer, False, str(e))
         want = " ".join(lines(paths[1])).split()
         for part in parts:
             labels = bar_labels(part)
-            got = [labels[i] for i in order_played(part)]
+            got = [labels[i] for i in order_played(part, parts[0])]
             if want != got:
                 problems.append(f"by its signs {part.get('id')} is played {got}, expected {want}")
-            problems += bars_that_do_not_fit(part, free_bars(fixture))
+            problems += bars_that_do_not_fit(part, free_bars(fixture), parts[0])
     return result(layer, not problems, "\n".join(problems))
 
 
@@ -1291,6 +1388,8 @@ def directions_from_musicxml(xml: Path, drawn: bool = False) -> list[tuple]:
                     place = Fraction(pos + (earlier if drawn else 0), 4 * divisions)
                     staff = staff_of(line_of(part, child))
                     for mark in child.findall("direction-type/*"):
+                        if mark.tag == "words" and mark.text in JUMPS:
+                            continue  # `check_played` reads those
                         if mark.tag == "words":
                             italic = mark.get("font-style") == "italic"
                             name = BENDS.get(mark.text, "?") if italic else "_".join(mark.text.split())

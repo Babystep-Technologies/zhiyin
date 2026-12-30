@@ -8,7 +8,7 @@
 use crate::Diagnostic;
 use std::collections::HashSet;
 use zy_ir::{
-    Clef, Duration, Finger, HairpinKind, Key, Letter, Level, Mark, Metronome, Mode, Octave,
+    Clef, Duration, Finger, HairpinKind, Jump, Key, Letter, Level, Mark, Metronome, Mode, Octave,
     OrnamentStyle, Place, Sign, Span, Style, Time, TimeSig, TupletRatio,
 };
 
@@ -431,6 +431,49 @@ pub struct RepeatSign {
     pub span: Span,
 }
 
+/// A word for where the music goes, for everyone (contract 0.13, D4).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum JumpWord {
+    /// `segno` and `coda`, before the first note of a bar.
+    Segno,
+    Coda,
+    /// `fine`, `dc-al-fine` and the others, before a barline.
+    End(Jump),
+}
+
+impl JumpWord {
+    pub const ALL: [JumpWord; 10] = {
+        let mut all = [JumpWord::Segno; 10];
+        all[1] = JumpWord::Coda;
+        let mut n = 0;
+        while n < Jump::ALL.len() {
+            all[n + 2] = JumpWord::End(Jump::ALL[n]);
+            n += 1;
+        }
+        all
+    };
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            JumpWord::Segno => "segno",
+            JumpWord::Coda => "coda",
+            JumpWord::End(jump) => jump.as_str(),
+        }
+    }
+
+    pub fn goes_back(self) -> bool {
+        matches!(self, JumpWord::End(jump) if jump.goes_back())
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct JumpSyntax {
+    pub word: JumpWord,
+    pub bar: usize,
+    pub item: usize,
+    pub span: Span,
+}
+
 /// `ending 1 { … }`: whole bars of a repeated section, played on one pass (contract 0.13, D2).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct EndingSyntax {
@@ -478,6 +521,8 @@ pub struct StaffLine {
     pub repeats: Vec<RepeatSign>,
     /// Every `ending 1 { }`, in order.
     pub endings: Vec<EndingSyntax>,
+    /// Every `segno`, `fine`, `dc-al-fine` and so on, in order.
+    pub jumps: Vec<JumpSyntax>,
     /// The dynamics among the notes, in order.
     pub dynamics: Vec<DynamicSyntax>,
     /// The hairpins, in order.
@@ -2164,6 +2209,7 @@ fn staff_line(
         pipes: Vec::new(),
         repeats: Vec::new(),
         endings: Vec::new(),
+        jumps: Vec::new(),
         dynamics: Vec::new(),
         hairpins: Vec::new(),
         slurs: Vec::new(),
@@ -3185,6 +3231,46 @@ fn staff_line(
                     }),
                 }
             }
+            // `segno`, `fine`, `dc-al-fine`, and what is almost one of them. Each may still name a chord.
+            Tok::Name(_) | Tok::Other(_)
+                if !known.contains(text) && jump_word(source, &toks[*i..]).is_some() =>
+            {
+                let (word, count) = jump_word(source, &toks[*i..]).expect("just looked");
+                *i += count - 1;
+                let whole = Span {
+                    start: span.start,
+                    end: toks[*i].1.end,
+                };
+                let (shown, name) = (text_of(source, whole), word.as_str());
+                let hand = matches!(toks.get(*i + 1), Some((Tok::Colon, _)));
+                let _ = hand_after(source, toks, i, whole);
+                let wrong = if shown != name {
+                    Some(format!("`{shown}` is written `{name}`"))
+                } else if hand {
+                    Some(format!("`{name}` is for everyone, so it takes no hand"))
+                } else if opens_brace(toks, *i) {
+                    Some(format!("`{name}` takes no braces"))
+                } else {
+                    None
+                };
+                match wrong {
+                    Some(message) => {
+                        let help = format!("such as {}", jump_example(word));
+                        diags.push(err(source, "E0414", whole, &message, Some(&help)));
+                        if opens_brace(toks, *i) {
+                            *i = line_end(toks, *i);
+                            skipped = true;
+                            break;
+                        }
+                    }
+                    None => line.jumps.push(JumpSyntax {
+                        word,
+                        bar,
+                        item: line.bars[bar].len(),
+                        span: whole,
+                    }),
+                }
+            }
             Tok::Name(_) | Tok::Other(_) if near_ped(text) && !known.contains(text) => {
                 let message = format!("`{text}` is written `ped`");
                 let help = "such as `ped C3/4 E G *`";
@@ -3469,6 +3555,7 @@ fn staff_line(
     pedal_places(source, &line, &unread, diags);
     clef_places(source, &line, &unread, diags);
     if !skipped {
+        jump_places(source, &line, diags);
         slur_places(source, &line, &unread, diags);
     }
     line
@@ -4181,6 +4268,7 @@ fn read_clef(
         let named = ["treble", "bass"].map(|clef| text.eq_ignore_ascii_case(clef));
         let music = ["r", "q", "ped", "a-tempo", "tempo"].contains(&text)
             || is_dynamic(text)
+            || is_jump(text)
             || lowercase_note(source, text, *at).is_some();
         let other = matches!(tok, Tok::Name(_)) && !music;
         (named.contains(&true) || other).then_some((text, named))
@@ -4242,6 +4330,77 @@ fn clef_places(
             continue;
         };
         diags.push(err(source, "E0227", c.span, &message, Some(&help)));
+    }
+}
+
+/// The jump that the words at the start of `toks` mean, and how many they are: `dc-al-fine`, or what a person may
+/// write for it, such as `D.C. al Fine` or `da capo al fine`.
+fn jump_word(source: &str, toks: &[(Tok, Span)]) -> Option<(JumpWord, usize)> {
+    let is_word = |(tok, _): &&(Tok, Span)| matches!(tok, Tok::Name(_) | Tok::Other(_));
+    let words: Vec<&str> = (toks.iter().take_while(is_word).take(5))
+        .map(|(_, at)| text_of(source, *at))
+        .collect();
+    // The longest first: `dc al fine` is no `dc`.
+    (1..=words.len()).rev().find_map(|count| {
+        let written = words[..count].concat().to_lowercase();
+        let letters = written.replace(['.', '-', '_'], "");
+        let (back, word) = [("dacapo", "dc"), ("dalsegno", "ds")]
+            .into_iter()
+            .find_map(|(long, short)| Some((letters.strip_prefix(long)?, short)))
+            .unwrap_or((&letters, ""));
+        let letters = format!("{word}{back}");
+        let letters = match letters.as_str() {
+            "alfine" | "fin" => "fine",
+            "alcoda" => "tocoda",
+            other => other,
+        };
+        let is_it = |w: &JumpWord| w.as_str().replace('-', "") == letters;
+        let word = JumpWord::ALL.into_iter().find(is_it)?;
+        Some((word, count))
+    })
+}
+
+/// Where a jump word stands, for a help.
+fn jump_example(word: JumpWord) -> String {
+    match word {
+        JumpWord::Segno | JumpWord::Coda => format!("`| {} D/1 |`", word.as_str()),
+        JumpWord::End(_) => format!("`D/1 {} |`", word.as_str()),
+    }
+}
+
+/// E0414: `segno` and `coda` go before the first note of a bar, the others before its barline.
+fn jump_places(source: &str, line: &StaffLine, diags: &mut Vec<Diagnostic>) {
+    for jump in &line.jumps {
+        let items = line.bars.get(jump.bar).map_or(0, Vec::len);
+        let word = jump.word.as_str();
+        let such_as = jump_example(jump.word);
+        let (message, help) = match jump.word {
+            JumpWord::Segno | JumpWord::Coda if jump.item == 0 && items > 0 => continue,
+            JumpWord::Segno | JumpWord::Coda if jump.item == items => {
+                let message = format!("`{word}` has no note after it in this bar");
+                let help = format!("it goes before the first note of a bar, such as {such_as}");
+                (message, help)
+            }
+            JumpWord::Segno | JumpWord::Coda => {
+                let message = format!("`{word}` stands in the middle of a bar");
+                let help = format!("it goes before the first note of a bar, such as {such_as}");
+                (message, help)
+            }
+            JumpWord::End(_) if jump.item == items && items > 0 => continue,
+            JumpWord::End(_) if jump.item == 0 => {
+                let message = format!("`{word}` stands at the start of a bar");
+                let help =
+                    format!("it goes at the end of one, before the barline, such as {such_as}");
+                (message, help)
+            }
+            JumpWord::End(_) => {
+                let message = format!("`{word}` stands in the middle of a bar");
+                let help =
+                    format!("it goes at the end of one, before the barline, such as {such_as}");
+                (message, help)
+            }
+        };
+        diags.push(err(source, "E0414", jump.span, &message, Some(&help)));
     }
 }
 
@@ -4400,7 +4559,11 @@ fn may_be_note(text: &str) -> bool {
     let rest = text
         .strip_prefix(['r', 'R', '_'])
         .is_some_and(|after| !after.starts_with(char::is_alphabetic));
-    !(text.starts_with(['!', '~']) || text == "*" || playing_word(text).is_some() || rest)
+    !(text.starts_with(['!', '~'])
+        || text == "*"
+        || playing_word(text).is_some()
+        || is_jump(text)
+        || rest)
 }
 
 /// The most notes one `acciaccatura { }` may have (contract 0.7, section 8).
@@ -5143,6 +5306,10 @@ fn bend_word(word: &str) -> Option<(Bend, bool)> {
         _ => return None,
     };
     Some((kind, word == kind.word()))
+}
+
+fn is_jump(word: &str) -> bool {
+    JumpWord::ALL.iter().any(|j| j.as_str() == word)
 }
 
 /// True for `ped` written almost right: `Ped.`, `Ped`, `pedal`.

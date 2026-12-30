@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0414",
+    "severity": "error",
+    "line": 1,
+    "column": 23,
+    "message": "`D.C. al Fine` is written `dc-al-fine`",
+    "help": "such as `D/1 dc-al-fine |`"
+  }
+]

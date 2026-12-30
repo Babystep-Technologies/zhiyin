@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0414",
+    "severity": "error",
+    "line": 1,
+    "column": 26,
+    "message": "this `dc-al-fine` stands inside a repeated section",
+    "help": "write it right before the `:|`, where it waits for the last time through"
+  }
+]

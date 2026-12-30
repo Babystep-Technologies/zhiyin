@@ -565,11 +565,12 @@ impl Staff {
 /// Whether event `i` is a note or chord with something struck: not a rest, a grace note, or one that
 /// ties from the event before hold whole.
 pub fn is_struck(events: &[Event], i: usize) -> bool {
-    is_struck_after(events, i, i.checked_sub(1))
+    is_struck_after(events, i, i.checked_sub(1), events[i].at.time)
 }
 
-/// The same, where another event is played before it than in the list: the start of a later ending (0.13).
-pub fn is_struck_after(events: &[Event], i: usize, before: Option<usize>) -> bool {
+/// The same, where another event is played before it than in the list, up to the end of its bar at `over`: the
+/// start of a later ending, or of the coda (0.13).
+pub fn is_struck_after(events: &[Event], i: usize, before: Option<usize>, over: Time) -> bool {
     let sounds = |e: &Event| -> Vec<(Pitch, bool)> {
         match &e.kind {
             EventKind::Note {
@@ -579,10 +580,17 @@ pub fn is_struck_after(events: &[Event], i: usize, before: Option<usize>) -> boo
             _ => Vec::new(),
         }
     };
-    let held = before.map_or(Vec::new(), |before| sounds(&events[before]));
+    let held = before.map_or(Vec::new(), |before| {
+        let before = &events[before];
+        // A note tied over a barline is one event.
+        let goes_on = before.at.time + before.kind.length() > over;
+        let all = sounds(before).into_iter();
+        let tied = all.filter(|(_, tie)| *tie || goes_on);
+        tied.map(|(pitch, _)| pitch).collect()
+    });
     sounds(&events[i])
         .iter()
-        .any(|(pitch, _)| !held.contains(&(*pitch, true)))
+        .any(|(pitch, _)| !held.contains(pitch))
 }
 
 /// How loud the music is at one place: on a dynamic, or on its way from one to another.
@@ -755,6 +763,66 @@ pub struct Bar {
     /// `:|` stands after it: the music goes back to the last `|:`, or to the beginning.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub repeat_end: bool,
+    /// The segno stands over its beginning, where a *D.S.* goes back to (contract 0.13, D4).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub segno: bool,
+    /// The coda starts with it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub coda: bool,
+    /// What the words at its end tell the player.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub jump: Option<Jump>,
+}
+
+/// The words at the end of a bar (contract 0.13, D4). `Fine` and `ToCoda` do nothing until the music has gone
+/// back; the others go back, to the beginning (`Dc…`) or to the segno (`Ds…`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Jump {
+    Fine,
+    ToCoda,
+    Dc,
+    Ds,
+    DcAlFine,
+    DcAlCoda,
+    DsAlFine,
+    DsAlCoda,
+}
+
+impl Jump {
+    pub const ALL: [Jump; 8] = [
+        Jump::Fine,
+        Jump::ToCoda,
+        Jump::Dc,
+        Jump::Ds,
+        Jump::DcAlFine,
+        Jump::DcAlCoda,
+        Jump::DsAlFine,
+        Jump::DsAlCoda,
+    ];
+
+    /// How zhiyin spells it.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Jump::Fine => "fine",
+            Jump::ToCoda => "to-coda",
+            Jump::Dc => "dc",
+            Jump::Ds => "ds",
+            Jump::DcAlFine => "dc-al-fine",
+            Jump::DcAlCoda => "dc-al-coda",
+            Jump::DsAlFine => "ds-al-fine",
+            Jump::DsAlCoda => "ds-al-coda",
+        }
+    }
+
+    pub fn goes_back(self) -> bool {
+        !matches!(self, Jump::Fine | Jump::ToCoda)
+    }
+
+    /// Whether it goes back to the segno, not to the beginning.
+    pub fn to_segno(self) -> bool {
+        matches!(self, Jump::Ds | Jump::DsAlFine | Jump::DsAlCoda)
+    }
 }
 
 fn zero() -> Time {
@@ -1678,6 +1746,7 @@ impl Piece {
         self.validate_tempo()?;
         self.validate_free_bars()?;
         self.validate_repeats()?;
+        self.validate_jumps()?;
         self.validate_joins()?;
         let mut ids = std::collections::HashSet::new();
         for (p, part) in self.parts.iter().enumerate() {
@@ -2671,6 +2740,88 @@ mod tests {
         assert!(!written_out.play_order().iter().any(|p| p.pass > 1));
     }
 
+    /// Whole notes with a word at the end of some bars, and what starts at others, by their places from 1.
+    fn with_jumps(
+        signs: &[(bool, bool)],
+        jumps: &[(usize, Jump)],
+        places: &[(usize, char)],
+    ) -> Piece {
+        let mut piece = whole_notes(signs);
+        let bars = &mut piece.parts[0].staves[0].bars;
+        for (n, jump) in jumps {
+            bars[n - 1].jump = Some(*jump);
+        }
+        for (n, what) in places {
+            match what {
+                's' => bars[n - 1].segno = true,
+                _ => bars[n - 1].coda = true,
+            }
+        }
+        piece
+    }
+
+    #[test]
+    fn jumps_are_played_after_the_repeats() {
+        let order = |piece: Piece| -> Vec<(usize, u32)> {
+            assert_eq!(piece.validate(), Ok(()));
+            let written_out = piece.unfold().into_owned();
+            assert_eq!(written_out.validate(), Ok(()));
+            let played = piece.play_order();
+            let bars = &written_out.parts[0].staves[0].bars;
+            assert_eq!(bars.len(), played.len());
+            assert!(bars.iter().all(|b| b.jump.is_none() && !b.segno && !b.coda));
+            played.iter().map(|p| (p.bar + 1, p.pass)).collect()
+        };
+        let (none, both) = ((false, false), (true, true));
+        let fine = with_jumps(&[none; 3], &[(1, Jump::Fine), (3, Jump::DcAlFine)], &[]);
+        assert_eq!(order(fine), [(1, 1), (2, 1), (3, 1), (1, 2)]);
+        let segno = with_jumps(&[none; 3], &[(3, Jump::Ds)], &[(2, 's')]);
+        assert_eq!(order(segno), [(1, 1), (2, 1), (3, 1), (2, 2), (3, 2)]);
+        let coda = [(1, Jump::ToCoda), (2, Jump::DcAlCoda)];
+        let coda = with_jumps(&[none, none, both], &coda, &[(3, 'c')]);
+        // The coda was not played before, so its repeat is taken.
+        assert_eq!(order(coda), [(1, 1), (2, 1), (1, 2), (3, 1), (3, 2)]);
+        // The jump waits for the second time; then no repeat is taken.
+        let all = with_jumps(&[both; 2], &[(1, Jump::Fine), (2, Jump::DcAlFine)], &[]);
+        assert_eq!(order(all), [(1, 1), (1, 2), (2, 1), (2, 2), (1, 3)]);
+        // A plain *D.C.* goes on behind itself.
+        let plain = with_jumps(&[none; 2], &[(1, Jump::Dc)], &[]);
+        assert_eq!(order(plain), [(1, 1), (1, 2), (2, 1)]);
+    }
+
+    /// Invariant 30.
+    #[test]
+    fn jumps_that_do_not_fit_are_refused() {
+        use Jump::*;
+        let (none, start, end) = ((false, false), (true, false), (false, true));
+        let why = |signs: &[(bool, bool)], jumps: &[(usize, Jump)], places: &[(usize, char)]| {
+            with_jumps(signs, jumps, places).validate().unwrap_err().0
+        };
+        let three = [none; 3];
+        assert_eq!(
+            why(&three, &[(1, Dc), (2, Dc)], &[]),
+            "a jump is there twice"
+        );
+        let nothing = "nothing goes back to a segno, a coda or a Fine";
+        assert_eq!(why(&three, &[(1, Fine)], &[]), nothing);
+        let missing = "a jump does not have what it goes to";
+        assert_eq!(why(&three, &[(3, DcAlFine)], &[]), missing);
+        assert_eq!(why(&three, &[(3, Ds)], &[]), missing);
+        assert_eq!(why(&three, &[(2, Ds)], &[(3, 's')]), missing);
+        assert_eq!(why(&three, &[(2, DcAlCoda)], &[(3, 'c')]), missing);
+        let inside = "a jump goes back from inside a section";
+        assert_eq!(why(&[start, none, end], &[(2, Dc)], &[]), inside);
+        let lost = "the music does not come to its Fine or To Coda";
+        assert_eq!(why(&three, &[(1, Fine), (3, DsAlFine)], &[(2, 's')]), lost);
+        let behind = "the coda is not right behind the jump";
+        let coda = [(1, ToCoda), (2, DcAlCoda)];
+        assert_eq!(why(&[none; 4], &coda, &[(4, 'c')]), behind);
+        assert_eq!(
+            why(&three, &[(1, Fine), (2, DcAlFine)], &[]),
+            "a bar is never played"
+        );
+    }
+
     /// Invariant 27.
     #[test]
     fn repeats_that_do_not_fit_are_refused() {
@@ -2821,6 +2972,9 @@ mod tests {
                         repeat_start: false,
                         ending: None,
                         repeat_end: false,
+                        segno: false,
+                        coda: false,
+                        jump: None,
                     }],
                     keys: Vec::new(),
                     dynamics: Vec::new(),

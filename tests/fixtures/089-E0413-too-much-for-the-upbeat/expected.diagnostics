@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0413",
+    "severity": "error",
+    "line": 7,
+    "column": 36,
+    "message": "on the D.C., bar 3 and the upbeat make one bar, and it is a quarter note too long",
+    "help": "shorten bar 3 by a quarter note"
+  }
+]

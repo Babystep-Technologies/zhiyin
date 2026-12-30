@@ -1,8 +1,8 @@
 //! Repeats (contract 0.13): the order in which the bars are played, and the piece written out in it.
 
 use crate::{
-    Bar, Dynamic, Event, EventKind, Hairpin, Invalid, KeySpan, Level, Part, Pedal, Piece, Pitch,
-    Position, Slur, Staff, TempoChange, TempoKind, Time, TrillEnd, Voice, fmt_time,
+    Bar, Dynamic, Event, EventKind, Hairpin, Invalid, Jump, KeySpan, Level, Part, Pedal, Piece,
+    Pitch, Position, Slur, Staff, TempoChange, TempoKind, Time, TrillEnd, Voice, fmt_time,
 };
 use std::borrow::Cow;
 
@@ -15,23 +15,70 @@ pub struct Played {
 
 /// The bars in the order they sound (contract 0.13, D5). A `:|` goes back to the last `|:`, or to the
 /// beginning, once; one that closes an ending goes back as well, and then on to the next ending (D2).
+///
+/// A *D.C.* or *D.S.* waits for the last pass of a section that ends there. From where it goes back to, no
+/// repeat is taken again and only the last ending is played, up to the *Fine*, or to the *To Coda* and on from
+/// the coda. What was not played before is played with its repeats.
 pub fn play_order(bars: &[Bar]) -> Vec<Played> {
-    let mut out = Vec::new();
-    let mut start = 0;
-    for (n, bar) in bars.iter().enumerate() {
+    let mut order = Vec::new();
+    let Some((jump, start)) = jump_back(bars) else {
+        play_with_repeats(bars, 0..bars.len(), &mut order);
+        return passes(order);
+    };
+    play_with_repeats(bars, 0..jump + 1, &mut order);
+    let is_last_ending = |n: usize| {
+        let mut later = bars[n..].iter();
+        let next = later.find(|b| b.ending != bars[n].ending);
+        bars[n].ending.is_none() || next.is_none_or(|b| b.ending.is_none())
+    };
+    for n in (start..=jump).filter(|&n| is_last_ending(n)) {
+        order.push(n);
+        match bars[n].jump {
+            Some(Jump::Fine) => return passes(order),
+            Some(Jump::ToCoda) => break,
+            _ => {}
+        }
+    }
+    play_with_repeats(bars, jump + 1..bars.len(), &mut order);
+    passes(order)
+}
+
+/// The bar whose end goes back, and the one it goes back to.
+pub(crate) fn jump_back(bars: &[Bar]) -> Option<(usize, usize)> {
+    let is_back = |b: &Bar| b.jump.filter(|j| j.goes_back());
+    let at = bars.iter().position(|b| is_back(b).is_some())?;
+    let to_segno = is_back(&bars[at])?.to_segno();
+    let segno = bars.iter().position(|b| b.segno);
+    Some((at, segno.filter(|_| to_segno).unwrap_or(0)))
+}
+
+fn play_with_repeats(bars: &[Bar], part: std::ops::Range<usize>, order: &mut Vec<usize>) {
+    let mut start = part.start;
+    for n in part {
+        let bar = &bars[n];
         if bar.repeat_start {
             start = n;
         }
-        out.push(Played { bar: n, pass: 1 });
+        order.push(n);
         if bar.repeat_end {
             // Up to its first ending, if it has any.
             let endings = bars[start..=n].iter().position(|b| b.ending.is_some());
-            let end = endings.map_or(n + 1, |body| start + body);
-            let pass = bar.ending.unwrap_or(1) + 1;
-            out.extend((start..end).map(|bar| Played { bar, pass }));
+            order.extend(start..endings.map_or(n + 1, |body| start + body));
         }
     }
-    out
+}
+
+/// Which time each bar is played.
+fn passes(order: Vec<usize>) -> Vec<Played> {
+    let mut times: Vec<u32> = vec![0; order.iter().max().map_or(0, |last| last + 1)];
+    let played = order.into_iter().map(|bar| {
+        times[bar] += 1;
+        Played {
+            bar,
+            pass: times[bar],
+        }
+    });
+    played.collect()
 }
 
 /// Where two bars meet in the order played (contract 0.13, D3), and whether they fit: one that ends short of its
@@ -99,12 +146,17 @@ fn runs(bars: &[Bar]) -> Vec<Run> {
     out
 }
 
-/// Every ending but the first of a section starts behind another bar in the order played than in the
-/// text: where it starts, and where the bar before its section's first ending ends.
+/// Every ending but the first of a section, and the coda, start behind another bar in the order played than in
+/// the text: where each starts, and where that other bar ends, the one before its section's first ending or the
+/// one with *To Coda*.
 pub fn later_endings(bars: &[Bar]) -> Vec<(Time, Time)> {
     let mut out = Vec::new();
     let mut body = Time::from_integer(0);
+    let leaves = bars.iter().find(|b| b.jump == Some(Jump::ToCoda));
     for (n, bar) in bars.iter().enumerate() {
+        if let Some(leaves) = leaves.filter(|_| bar.coda) {
+            out.push((bar.start, leaves.end()));
+        }
         if bar.ending.is_none() {
             body = bar.end();
         } else if n > 0 && bars[n - 1].ending.is_some() && bars[n - 1].ending != bar.ending {
@@ -114,12 +166,20 @@ pub fn later_endings(bars: &[Bar]) -> Vec<(Time, Time)> {
     out
 }
 
-/// Where the music goes back, or into an ending, from the bar that ends there: a dynamic that a hairpin
-/// arrives at there is said once, and holds behind each of them.
+/// Where the music goes back, or into an ending or the coda, from the bar that ends there, or stops at the *Fine*:
+/// a dynamic that a hairpin arrives at there is said once, and holds behind each of them.
 pub fn is_a_join(bars: &[Bar], at: Time) -> bool {
     let next = |n: usize| bars.get(n + 1).and_then(|b| b.ending);
     let mut bars = bars.iter().enumerate();
-    bars.any(|(n, b)| b.end() == at && (b.repeat_end || b.ending.is_none() && next(n).is_some()))
+    bars.any(|(n, b)| {
+        b.end() == at
+            && (b.repeat_end || b.jump.is_some() || b.ending.is_none() && next(n).is_some())
+    })
+}
+
+/// Whether the bars are played once each, as they are written.
+fn is_as_written(bars: &[Bar]) -> bool {
+    !bars.iter().any(|b| b.repeat_end) && jump_back(bars).is_none()
 }
 
 impl Voice {
@@ -186,7 +246,7 @@ impl Piece {
     /// note that is tied into over a `:|` is one sound with the note before it.
     pub fn unfold(&self) -> Cow<'_, Piece> {
         let bars = self.bars();
-        if !bars.iter().any(|b| b.repeat_end) {
+        if is_as_written(bars) {
             return Cow::Borrowed(self);
         }
         let runs = runs(bars);
@@ -215,7 +275,7 @@ impl Piece {
     /// Where the unfolded piece has for the first time what is written at `at`.
     pub fn first_heard(&self, at: Time) -> Time {
         let bars = self.bars();
-        if !bars.iter().any(|b| b.repeat_end) {
+        if is_as_written(bars) {
             return at;
         }
         let runs = runs(bars);
@@ -296,6 +356,85 @@ impl Piece {
             }));
         }
         so_far.tempo_changes
+    }
+
+    /// Invariant 30 (contract 0.13, D4): every staff has its jumps at the same bars. A piece has at most one
+    /// that goes back, one segno, one coda, one *Fine* and one *To Coda*, and none of the others without the first.
+    /// It goes back behind the last pass of a section or outside of one, to the beginning or to a segno
+    /// before it, which stands in no ending. *Fine* or *To Coda* is on the way from there; the coda starts right
+    /// behind the jump, and no bar is never played. No tie goes over the *Fine*.
+    pub(crate) fn validate_jumps(&self) -> Result<(), Invalid> {
+        let bars = self.bars();
+        let err = |msg: &str| Err(Invalid(msg.into()));
+        let of = |s: &Staff| -> Vec<(bool, bool, Option<Jump>)> {
+            s.bars.iter().map(|b| (b.segno, b.coda, b.jump)).collect()
+        };
+        let mut staves = self.parts.iter().flat_map(|p| &p.staves);
+        let first = staves.clone().next().map(of);
+        if staves.any(|s| Some(of(s)) != first) {
+            return err("the staves have different jumps");
+        }
+        let all = |is: &dyn Fn(&Bar) -> bool| -> Vec<usize> {
+            (0..bars.len()).filter(|&n| is(&bars[n])).collect()
+        };
+        let back = all(&|b| b.jump.is_some_and(Jump::goes_back));
+        let (segno, coda) = (all(&|b| b.segno), all(&|b| b.coda));
+        let fine = all(&|b| b.jump == Some(Jump::Fine));
+        let leaves = all(&|b| b.jump == Some(Jump::ToCoda));
+        if [&back, &segno, &coda, &fine, &leaves]
+            .iter()
+            .any(|n| n.len() > 1)
+        {
+            return err("a jump is there twice");
+        }
+        let Some((at, to)) = jump_back(bars) else {
+            return match [segno, coda, fine, leaves].iter().all(Vec::is_empty) {
+                true => Ok(()),
+                false => err("nothing goes back to a segno, a coda or a Fine"),
+            };
+        };
+        let jump = bars[at].jump.expect("it goes back");
+        let has = (!fine.is_empty(), !leaves.is_empty(), !coda.is_empty());
+        let fits = match jump {
+            Jump::DcAlFine | Jump::DsAlFine => has == (true, false, false),
+            Jump::DcAlCoda | Jump::DsAlCoda => has == (false, true, true),
+            _ => has.1 == has.2 && !(has.0 && has.1),
+        };
+        let in_ending = segno.iter().any(|&n| bars[n].ending.is_some());
+        if !fits || jump.to_segno() == segno.is_empty() || to > at || in_ending {
+            return err("a jump does not have what it goes to");
+        }
+        // A section is still open where a `:|` comes before the next `|:`, and in an ending where another bar
+        // of that or of a later one comes next.
+        let goes_on = bars.get(at + 1).is_some_and(|b| b.ending.is_some());
+        let mut later = bars[at + 1..].iter();
+        let sign = later.find(|b| b.repeat_start || b.repeat_end);
+        let is_inside = sign.is_some_and(|b| !b.repeat_start) && !bars[at].repeat_end;
+        if goes_on || is_inside {
+            return err("a jump goes back from inside a section");
+        }
+        let order = play_order(bars);
+        let once_more = |n: usize| order.iter().filter(|p| p.bar == n).count() > 1;
+        let on_the_way = |n: usize| to <= n && n < at && once_more(n);
+        if !fine.iter().chain(&leaves).all(|&n| on_the_way(n)) {
+            return err("the music does not come to its Fine or To Coda");
+        }
+        if coda.iter().any(|&n| n != at + 1) {
+            return err("the coda is not right behind the jump");
+        }
+        if (0..bars.len()).any(|n| order.iter().all(|p| p.bar != n)) {
+            return err("a bar is never played");
+        }
+        let mut voices = self
+            .parts
+            .iter()
+            .flat_map(|p| &p.staves)
+            .flat_map(|s| &s.voices);
+        let ends: Vec<Time> = fine.iter().map(|&n| bars[n].end()).collect();
+        if voices.any(|v| ends.iter().any(|&end| !v.tied_over(end).is_empty())) {
+            return err("a note is tied over the Fine");
+        }
+        Ok(())
     }
 
     /// Invariant 29 (contract 0.13, D3): wherever two bars meet in the order played, they fit.
@@ -387,9 +526,12 @@ impl Piece {
         if open.is_some() {
             return err("the last repeat has no end".into());
         }
+        goes_back.extend(jump_back(bars).map(|(at, to)| (bars[at].end(), bars[to].start)));
         let later = later_endings(bars);
+        let changes = |n: usize| n > 0 && bars[n - 1].ending != bars[n].ending;
+        let jumps = |n: usize| n > 0 && bars[n - 1].jump.is_some();
         let starts = (bars.iter().enumerate())
-            .filter(|(n, b)| b.repeat_start || *n > 0 && bars[n - 1].ending != b.ending)
+            .filter(|(n, b)| b.repeat_start || b.segno || changes(*n) || jumps(*n))
             .map(|(_, b)| b.start);
         let places: Vec<Time> = starts.chain(goes_back.iter().map(|g| g.0)).collect();
         let into: Vec<Time> = later.iter().map(|(_, body)| *body).collect();
@@ -492,7 +634,8 @@ fn unfold_dynamics(part: &Part, runs: &[Run]) -> Vec<(Vec<Dynamic>, Vec<Hairpin>
         staves: part.staves.iter().map(empty).collect(),
     };
     for (n, run) in runs.iter().enumerate() {
-        let is_last = n + 1 == runs.len();
+        // What stands at the end of the text; at the *Fine*, that is for the next bar.
+        let is_last = n + 1 == runs.len() && run.last + 1 == bars.len();
         let now = run.from + run.later;
         let says = |i: usize| part.staves[i].dynamics.iter().any(|d| d.at == run.from);
         let again = |i: usize| -> Option<Dynamic> {
@@ -522,6 +665,20 @@ fn unfold_dynamics(part: &Part, runs: &[Run]) -> Vec<(Vec<Dynamic>, Vec<Hairpin>
                 to: h.to + run.later,
                 ..*h
             }));
+        }
+    }
+    // Where the music stops at the *Fine*, what a hairpin arrives at is the last dynamic of the piece.
+    if let Some(run) = runs.last().filter(|run| run.last + 1 < bars.len()) {
+        let end = run.to + run.later;
+        for staff in &mut so_far.staves {
+            let mut last = staff.hairpins.iter_mut().filter(|h| h.to == end);
+            if let Some(level) = last.find_map(|h| h.arrives.take()) {
+                staff.dynamics.push(Dynamic {
+                    at: end,
+                    level,
+                    one_hand: part.staves.len() > 1,
+                });
+            }
         }
     }
     // `cresc { … } ff :|`, where the very same dynamic comes next: that one stands there by itself.
@@ -590,6 +747,9 @@ fn unfold_staff(
                 repeat_start: false,
                 repeat_end: false,
                 ending: None,
+                segno: false,
+                coda: false,
+                jump: None,
                 ..bar.clone()
             });
         }

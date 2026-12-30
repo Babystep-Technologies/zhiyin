@@ -1300,6 +1300,19 @@ E0413: Error 7:24 on the repeat, bar 2 and the upbeat make one bar, and it is a 
 help: shorten bar 2 by a quarter note
 ```
 
+### E0414
+
+A word that says where the music goes, such as `segno`, `fine` or `dc-al-fine`, is misspelled, stands at the wrong place, or does not fit the others. `segno` and `coda` go before the first note of a bar, the others before its barline. A piece goes back once, and what it needs for that is there: a `fine` for *al Fine*, a `to-coda` and a `coda` for *al Coda*, a `segno` for *D.S.*
+
+```zy
+melody: C5/1 | D | E dc-al-fine
+```
+
+```text
+E0414: Error 1:22 there is no `fine` for this `dc-al-fine`
+help: write `fine` at the end of the bar where the piece ends
+```
+
 ## Pitches
 
 ### E0501

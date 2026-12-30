@@ -1,0 +1,251 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: ir.to_json()
+---
+{
+  "title": null,
+  "tempo": 120,
+  "tempo_changes": [
+    {
+      "at": "1",
+      "kind": {
+        "rit": {
+          "to": "2"
+        }
+      }
+    },
+    {
+      "at": "2",
+      "kind": "a-tempo"
+    },
+    {
+      "at": "3",
+      "kind": {
+        "rit": {
+          "to": "4"
+        }
+      }
+    }
+  ],
+  "parts": [
+    {
+      "id": "melody",
+      "instrument": {
+        "name": "Melody",
+        "midi_program": 1
+      },
+      "staves": [
+        {
+          "id": "melody",
+          "clef": "treble",
+          "bars": [
+            {
+              "number": 1,
+              "start": "0",
+              "length": "1",
+              "time": {
+                "beats": 4,
+                "unit": 4
+              },
+              "repeat_start": true
+            },
+            {
+              "number": 2,
+              "start": "1",
+              "length": "1",
+              "time": {
+                "beats": 4,
+                "unit": 4
+              },
+              "repeat_end": true,
+              "jump": "fine"
+            },
+            {
+              "number": 3,
+              "start": "2",
+              "length": "1",
+              "time": {
+                "beats": 4,
+                "unit": 4
+              },
+              "repeat_start": true
+            },
+            {
+              "number": 4,
+              "start": "3",
+              "length": "1",
+              "time": {
+                "beats": 4,
+                "unit": 4
+              },
+              "repeat_end": true,
+              "jump": "dc-al-fine"
+            }
+          ],
+          "keys": [
+            {
+              "from_bar": 1,
+              "key": {
+                "tonic": "E",
+                "tonic_alter": 0,
+                "mode": "major"
+              }
+            },
+            {
+              "from_bar": 3,
+              "key": {
+                "tonic": "E",
+                "tonic_alter": 0,
+                "mode": "minor"
+              }
+            }
+          ],
+          "voices": [
+            {
+              "events": [
+                {
+                  "id": 1,
+                  "at": {
+                    "time": "0",
+                    "order": 0
+                  },
+                  "kind": {
+                    "type": "note",
+                    "pitch": {
+                      "letter": "E",
+                      "alter": 0,
+                      "octave": 4
+                    },
+                    "written": {
+                      "base": 1,
+                      "dots": 0
+                    }
+                  },
+                  "src": {
+                    "start": 55,
+                    "end": 59
+                  }
+                },
+                {
+                  "id": 2,
+                  "at": {
+                    "time": "1",
+                    "order": 0
+                  },
+                  "kind": {
+                    "type": "note",
+                    "pitch": {
+                      "letter": "F",
+                      "alter": 1,
+                      "octave": 4
+                    },
+                    "written": {
+                      "base": 2,
+                      "dots": 0
+                    }
+                  },
+                  "src": {
+                    "start": 68,
+                    "end": 71
+                  }
+                },
+                {
+                  "id": 3,
+                  "at": {
+                    "time": "3/2",
+                    "order": 0
+                  },
+                  "kind": {
+                    "type": "note",
+                    "pitch": {
+                      "letter": "E",
+                      "alter": 0,
+                      "octave": 4
+                    },
+                    "written": {
+                      "base": 2,
+                      "dots": 0
+                    }
+                  },
+                  "src": {
+                    "start": 72,
+                    "end": 73
+                  }
+                },
+                {
+                  "id": 4,
+                  "at": {
+                    "time": "2",
+                    "order": 0
+                  },
+                  "kind": {
+                    "type": "note",
+                    "pitch": {
+                      "letter": "G",
+                      "alter": 0,
+                      "octave": 4
+                    },
+                    "written": {
+                      "base": 1,
+                      "dots": 0
+                    }
+                  },
+                  "src": {
+                    "start": 142,
+                    "end": 146
+                  }
+                },
+                {
+                  "id": 5,
+                  "at": {
+                    "time": "3",
+                    "order": 0
+                  },
+                  "kind": {
+                    "type": "note",
+                    "pitch": {
+                      "letter": "F",
+                      "alter": 1,
+                      "octave": 4
+                    },
+                    "written": {
+                      "base": 2,
+                      "dots": 0
+                    }
+                  },
+                  "src": {
+                    "start": 155,
+                    "end": 158
+                  }
+                },
+                {
+                  "id": 6,
+                  "at": {
+                    "time": "7/2",
+                    "order": 0
+                  },
+                  "kind": {
+                    "type": "note",
+                    "pitch": {
+                      "letter": "E",
+                      "alter": 0,
+                      "octave": 4
+                    },
+                    "written": {
+                      "base": 2,
+                      "dots": 0
+                    }
+                  },
+                  "src": {
+                    "start": 159,
+                    "end": 160
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

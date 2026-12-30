@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0414",
+    "severity": "error",
+    "line": 1,
+    "column": 18,
+    "message": "the music never ends at this `fine`",
+    "help": "write `dc-al-fine` at the end of the bar where the music goes back"
+  }
+]

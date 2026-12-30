@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0410",
+    "severity": "error",
+    "line": 1,
+    "column": 26,
+    "message": "this `cresc` goes over the `dc-al-coda`",
+    "help": "end it at that barline, and start another behind it"
+  }
+]

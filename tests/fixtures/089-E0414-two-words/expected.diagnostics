@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0414",
+    "severity": "error",
+    "line": 1,
+    "column": 14,
+    "message": "`to coda` is written `to-coda`",
+    "help": "such as `D/1 to-coda |`"
+  }
+]

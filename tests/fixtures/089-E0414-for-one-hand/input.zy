@@ -1,0 +1,5 @@
+part pno piano
+
+pno.rh: C5/1 fine:rh | D dc-al-fine
+pno.lh: C3/1 | D
+

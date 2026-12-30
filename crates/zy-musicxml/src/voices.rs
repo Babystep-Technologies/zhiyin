@@ -3,7 +3,7 @@
 
 use crate::{Placed, Slot, Stem, accidental_name};
 use std::collections::{HashMap, HashSet};
-use zy_ir::{Letter, Octave, Pitch, Staff, Time};
+use zy_ir::{Jump, Letter, Octave, Pitch, Staff, Time};
 
 /// A line or space of the staff.
 type Line = (Letter, i8);
@@ -103,6 +103,8 @@ pub(crate) fn print_signs(staff: &Staff, voices: &mut [Vec<Placed>]) {
     // The same of the bar before the endings, which each of them goes on from.
     let mut body: HashSet<Line> = HashSet::new();
     let mut ending = None;
+    // And of the bar with *To Coda*, which the coda goes on from.
+    let mut leaves: HashSet<Line> = HashSet::new();
     for (n, bar) in staff.bars.iter().enumerate() {
         if bar.ending != ending {
             match (ending, bar.ending) {
@@ -111,6 +113,12 @@ pub(crate) fn print_signs(staff: &Staff, voices: &mut [Vec<Placed>]) {
                 _ => {}
             }
             ending = bar.ending;
+        }
+        if n > 0 && staff.bars[n - 1].jump == Some(Jump::ToCoda) {
+            leaves = ended.clone();
+        }
+        if bar.coda {
+            ended = leaves.clone();
         }
         let mut spans = staff.keys.iter();
         let key = spans

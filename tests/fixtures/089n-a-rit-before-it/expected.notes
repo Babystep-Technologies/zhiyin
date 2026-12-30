@@ -1,0 +1,17 @@
+# Contract 0.13, D4: as in *Lágrima*: a *rit.* ends at each sign, and the two sections have their own keys. Every note as it sounds; the bars are counted as they are played.
+# staff bar start length pitch
+melody 1 0 1 E4
+melody 2 1 1/2 F#4
+melody 2 3/2 1/2 E4
+melody 3 2 1 E4
+melody 4 3 1/2 F#4
+melody 4 7/2 1/2 E4
+melody 5 4 1 G4
+melody 6 5 1/2 F#4
+melody 6 11/2 1/2 E4
+melody 7 6 1 G4
+melody 8 7 1/2 F#4
+melody 8 15/2 1/2 E4
+melody 9 8 1 E4
+melody 10 9 1/2 F#4
+melody 10 19/2 1/2 E4

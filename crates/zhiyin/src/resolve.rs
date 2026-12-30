@@ -11,19 +11,20 @@
 
 use crate::syntax::NewTempoSyntax;
 use crate::syntax::{
-    BarItem, BarRange, Bend, ChordSyntax, DynamicSyntax, File, GraceSyntax, Hand, MarkSyntax,
-    NamedOrnament, NeighbourSyntax, NoteSyntax, OrnamentSyntax, RepeatSyntax, RestSyntax,
-    ScopeInfo, Sharing, StaffLine, TempoSpeed, TempoSyntax, TrillEndSyntax, TupletSyntax,
+    BarItem, BarRange, Bend, ChordSyntax, DynamicSyntax, File, GraceSyntax, Hand, JumpWord,
+    MarkSyntax, NamedOrnament, NeighbourSyntax, NoteSyntax, OrnamentSyntax, RepeatSyntax,
+    RestSyntax, ScopeInfo, Sharing, StaffLine, TempoSpeed, TempoSyntax, TrillEndSyntax,
+    TupletSyntax,
 };
 use crate::{Diagnostic, Severity, diagnostic, error, repeats};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::ops::Range;
 use zy_ir::{
     Bar, ChordNote, Clef, ClefChange, Duration, Dynamic, EndNote, Event, EventKind, Hairpin,
-    HairpinKind, Instrument, Key, KeySpan, Letter, Level, Mark, Metronome, OctaveLine, Ornament,
-    Part, Passage, Pedal, Piece, Pitch, Position, RestStyle, Sign, Slur, Span, Staff, TempoChange,
-    TempoKind, TempoMark, Time, TimeSig, TrillEnd, Tuplet, TupletRatio, Voice, fmt_time, is_a_join,
-    is_struck, is_struck_after, later_endings,
+    HairpinKind, Instrument, Jump, Key, KeySpan, Letter, Level, Mark, Metronome, OctaveLine,
+    Ornament, Part, Passage, Pedal, Piece, Pitch, Position, RestStyle, Sign, Slur, Span, Staff,
+    TempoChange, TempoKind, TempoMark, Time, TimeSig, TrillEnd, Tuplet, TupletRatio, Voice,
+    fmt_time, is_a_join, is_struck, is_struck_after, later_endings,
 };
 
 const DEFAULT_TIME: TimeSig = TimeSig { beats: 4, unit: 4 };
@@ -136,6 +137,12 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
     // The repeat signs of the piece, what may not go over them, and what is tied over a barline.
     let mut signs: Vec<repeats::Sign> = Vec::new();
     let mut endings: Vec<repeats::Ending> = Vec::new();
+    let mut jumps: Vec<repeats::Mark> = Vec::new();
+    // Behind a jump that goes back, a coda is not what comes next in the music.
+    let written = blocks.iter().flat_map(|b| b.lines);
+    let has_coda = (written.flat_map(|l| &l.jumps)).any(|j| j.word == JumpWord::Coda);
+    // What is tied, and which trill still sounds, at the *To Coda* of each voice: the coda goes on from there.
+    let mut into_coda: Vec<(Vec<Tied>, Option<TiedTrill>)> = vec![(Vec::new(), None); 2 * second];
     let mut passages: Vec<repeats::Passage> = Vec::new();
     let mut tied_out: Vec<repeats::TiedOut> = Vec::new();
     let mut next_id = 1;
@@ -264,7 +271,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
             None => "the music".to_string(),
         };
 
-        let (block_signs, block_endings, wrong) =
+        let (block_signs, block_endings, block_jumps, wrong) =
             repeats::of_block(source, block.lines, start, &|bar| layout.named(bar));
         diags.extend(wrong);
         // No note is split over a repeat sign or an end of an ending for the writer: they say where a
@@ -274,11 +281,14 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                 || block_endings
                     .iter()
                     .any(|e| [e.first - 1, e.last].contains(&bar))
+                || block_jumps.iter().any(|j| j.after() == bar)
         };
-        // An ending that goes back: what comes next in the text is not what comes next in the music.
+        // An ending that goes back, or a jump before the coda: what comes next in the text is not what comes
+        // next in the music.
         let goes_back = |bar: u64| {
             let closed = block_signs.iter().any(|s| !s.starts && s.after == bar);
-            closed && block_endings.iter().any(|e| e.last == bar)
+            let jump = block_jumps.iter().any(|j| j.bar == bar && j.goes_back());
+            closed && block_endings.iter().any(|e| e.last == bar) || jump && has_coda
         };
         if block.free {
             let mut longest: Vec<Time> = Vec::new();
@@ -480,14 +490,25 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                 // Fits u32: a block's bar count matches its lines, or it was reported above.
                 let number = start + j as u64;
                 let ending = block_endings.iter().find(|e| e.first == number);
+                let word = |word: JumpWord| {
+                    let mut here = block_jumps.iter().filter(|j| j.bar == number);
+                    here.any(|j| j.word == word)
+                };
                 match ending.map(|e| e.number) {
                     Some(1) => into_endings = (pending.clone(), trill),
                     Some(_) => (pending, trill) = into_endings.clone(),
+                    None if word(JumpWord::Coda) => {
+                        (pending, trill) = std::mem::take(&mut into_coda[v]);
+                    }
                     None => {}
                 }
-                // The first note of a later ending goes on with a tie, but as a note of its own.
-                let enters =
-                    |now: Time| ending.is_some_and(|e| e.number > 1) && now == layout.start(number);
+                // The first note of a later ending or of the coda goes on with a tie, but as a note of its own.
+                let into = match ending.map(|e| e.number) {
+                    Some(number) if number > 1 => Some(format!("`ending {number}`")),
+                    None if word(JumpWord::Coda) => Some("the coda".into()),
+                    _ => None,
+                };
+                let enters = |now: Time| into.is_some() && now == layout.start(number);
                 if written.is_empty() {
                     // At the `|` that closes the bar, or the staff name if there is none.
                     let at = line.pipes.get(j).copied().unwrap_or(line.staff_span);
@@ -709,11 +730,11 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                             continue;
                         }
                         Item::BarRest(span, marks) => {
-                            let ending = ending.filter(|_| enters(now)).map(|e| e.number);
+                            let into = into.as_deref().filter(|_| enters(now));
                             diags.extend(no_note_to_join(
                                 source,
                                 std::mem::take(&mut pending),
-                                ending,
+                                into,
                             ));
                             events[v].push(Event {
                                 id: next_id,
@@ -735,11 +756,11 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                         }
                         Item::Rest(r, dur) => {
                             let dur = *dur;
-                            let ending = ending.filter(|_| enters(now)).map(|e| e.number);
+                            let into = into.as_deref().filter(|_| enters(now));
                             diags.extend(no_note_to_join(
                                 source,
                                 std::mem::take(&mut pending),
-                                ending,
+                                into,
                             ));
                             events[v].push(Event {
                                 id: next_id,
@@ -1168,6 +1189,9 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                         bar: number,
                         pitches: pitches.collect(),
                     });
+                    if word(JumpWord::End(Jump::ToCoda)) {
+                        into_coda[v] = (pending.clone(), trill);
+                    }
                     if goes_back(number) {
                         let same: Vec<_> =
                             pending.iter().map(|t| (t.pitch, t.name.clone())).collect();
@@ -1372,16 +1396,24 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                 .iter()
                 .any(|d| matches!(d.code.as_str(), "E0313" | "E0503"));
             // A later ending goes on from the bar before the first one, not from the ending before it.
+            // And the coda from the *To Coda*, not from the jump before it.
+            let of = |word| (jumps.iter().chain(&block_jumps)).find(|j| j.word == word);
+            let coda = of(JumpWord::Coda).map(|j| layout.start(j.bar));
+            let leaves = of(JumpWord::End(Jump::ToCoda)).map(|j| layout.start(j.bar + 1));
             let struck = |events: &[Event], i: usize| {
                 let now = events[i].at.time;
+                let after = |over: Time| {
+                    let before = events.iter().rposition(|e| e.at.time < over);
+                    is_struck_after(events, i, before, over)
+                };
+                if let Some(over) = leaves.filter(|_| coda == Some(now)) {
+                    return after(over);
+                }
                 let mut body = None;
                 for e in &block_endings {
                     match layout.start(e.first) {
                         at if e.number == 1 => body = Some(at),
-                        at if at == now => {
-                            let before = events.iter().rposition(|e| Some(e.at.time) < body);
-                            return is_struck_after(events, i, before);
-                        }
+                        at if at == now => return after(body.unwrap_or(at)),
                         _ => {}
                     }
                 }
@@ -1549,6 +1581,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
             }
         }
         signs.extend(block_signs);
+        jumps.extend(block_jumps);
         endings.extend(block_endings);
         next_bar = start + count;
     }
@@ -1581,7 +1614,9 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
         return Err(diags);
     }
     let sections = repeats::sections(source, &mut signs, &endings)?;
-    diags = repeats::crossed(source, &passages, &sections, |bar| {
+    let count = next_bar - 1;
+    repeats::jumps(source, &jumps, &sections, count, &|bar| layout.named(bar))?;
+    diags = repeats::crossed(source, &passages, (&sections, &jumps), |bar| {
         (layout.start(bar), layout.named(bar - 1))
     });
     if !diags.is_empty() {
@@ -1663,13 +1698,28 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
             }
         }
     }
-    diags = repeats::fits(source, &bars, &signs, &short_lines);
+    for jump in &jumps {
+        let bar = &mut bars[jump.bar as usize - 1];
+        match jump.word {
+            JumpWord::Segno => bar.segno = true,
+            JumpWord::Coda => bar.coda = true,
+            JumpWord::End(word) => bar.jump = Some(word),
+        }
+    }
+    diags = repeats::fits(source, &bars, (&signs, &jumps), &short_lines);
     if !diags.is_empty() {
         return Err(diags);
     }
-    let goes_back: Vec<Time> = (bars.iter().filter(|b| b.repeat_end).map(Bar::end)).collect();
+    let back = |b: &Bar| {
+        let jump = b.jump.filter(|j| j.goes_back()).map(Jump::as_str);
+        let word = jump.or(b.repeat_end.then_some(":|"))?;
+        Some((b.end(), word))
+    };
+    let goes_back: Vec<(Time, &str)> = bars.iter().filter_map(back).collect();
+    let leaves = bars.iter().find(|b| b.jump == Some(Jump::ToCoda));
+    let leaves = leaves.map(Bar::end);
     let into: Vec<Time> = later_endings(&bars).iter().map(|(_, body)| *body).collect();
-    let pedals = pedals(source, presses, (&goes_back, &into))?;
+    let pedals = pedals(source, presses, (&goes_back, &into, leaves))?;
     let mut piece = Piece {
         title: file.title.clone(),
         tempo,
@@ -1690,7 +1740,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                     trill_ends,
                 })
                 .collect();
-            let wrong = repeats::ties(source, &tied_out, &sections, &voices, &bars);
+            let wrong = repeats::ties(source, &tied_out, (&sections, &jumps), &voices, &bars);
             if !wrong.is_empty() {
                 return Err(wrong);
             }
@@ -1776,12 +1826,13 @@ struct Press<'a> {
 }
 
 /// Each time a pedal is down, by part. At one moment it comes up before it goes down, so a `ped` while
-/// it is down is a change, and it comes up where the music `goes_back` (contract 0.13, D1). E0331: a `*` with
+/// it is down is a change, and it comes up where the music `goes_back` (contract 0.13, D1, D4): at the sign or
+/// the word given with it. `into` has where the music goes into an ending or, where it `leaves`, the coda. E0331: a `*` with
 /// no pedal to lift, and one the other line has already.
 fn pedals(
     source: &str,
     mut presses: Vec<Press>,
-    (goes_back, into_endings): (&[Time], &[Time]),
+    (goes_back, into, leaves): (&[(Time, &str)], &[Time], Option<Time>),
 ) -> Result<HashMap<String, Vec<Pedal>>, Vec<Diagnostic>> {
     let mut out: HashMap<String, Vec<Pedal>> = HashMap::new();
     let mut diags = Vec::new();
@@ -1804,10 +1855,14 @@ fn pedals(
         }
         match is_down {
             Some(pedal) => pedal.up = Some(p.at),
-            None if !p.down && sign => {
+            None if !p.down && sign.is_some() => {
+                let sign = sign.expect("just looked");
+                let help = format!(
+                    "it comes up at the `{sign}` by itself; `ped` behind that presses it again"
+                );
                 diags.push(wrong(
                     "the pedal is up here, so `*` has nothing to lift".into(),
-                    "it comes up at the `:|` by itself; `ped` behind that presses it again",
+                    &help,
                 ));
             }
             None if !p.down => {
@@ -1827,7 +1882,7 @@ fn pedals(
     }
     for pedals in out.values_mut() {
         if let Some(end) = goes_back.last() {
-            lift_at_repeats(pedals, goes_back, end + 1);
+            lift_at_repeats(pedals, goes_back, end.0 + 1);
         }
     }
     // Each ending would need its own `*`, and only the first could have one.
@@ -1837,11 +1892,26 @@ fn pedals(
             continue;
         };
         let over = |at: &Time| pedal.down < *at && pedal.up.is_none_or(|up| *at < up);
-        if diags.is_empty() && into_endings.iter().any(over) {
-            let message = "the pedal is still down where the endings start".into();
-            let help = "write `*` before `ending 1`, and `ped` again in each ending".into();
-            diags.push(error(source, "E0410", p.span, message, Some(help)));
-        }
+        let Some(place) = into.iter().find(|at| over(at)).filter(|_| diags.is_empty()) else {
+            continue;
+        };
+        let (message, help) = match leaves == Some(*place) {
+            true => (
+                "the pedal is still down at the `to-coda`",
+                "write `*` before it, and `ped` again in the next bar and in the coda",
+            ),
+            false => (
+                "the pedal is still down where the endings start",
+                "write `*` before `ending 1`, and `ped` again in each ending",
+            ),
+        };
+        diags.push(error(
+            source,
+            "E0410",
+            p.span,
+            message.into(),
+            Some(help.into()),
+        ));
     }
     if diags.is_empty() {
         Ok(out)
@@ -1850,17 +1920,20 @@ fn pedals(
     }
 }
 
-/// Lifts a pedal that is still down at a `:|` before `now`, and says whether that was the last thing to
-/// happen to it.
-fn lift_at_repeats(pedals: &mut [Pedal], goes_back: &[Time], now: Time) -> bool {
-    let Some(pedal) = pedals.last_mut() else {
-        return false;
-    };
+/// Lifts a pedal that is still down where the music goes back before `now`, and gives the sign or word there if
+/// that was the last thing to happen to it.
+fn lift_at_repeats<'a>(
+    pedals: &mut [Pedal],
+    goes_back: &[(Time, &'a str)],
+    now: Time,
+) -> Option<&'a str> {
+    let pedal = pedals.last_mut()?;
     if pedal.up.is_none() {
-        let mut signs = goes_back.iter().copied();
+        let mut signs = goes_back.iter().map(|(at, _)| *at);
         pedal.up = signs.find(|at| pedal.down < *at && *at < now);
     }
-    pedal.up.is_some_and(|up| goes_back.contains(&up))
+    let sign = goes_back.iter().find(|(at, _)| pedal.up == Some(*at));
+    sign.map(|(_, sign)| *sign)
 }
 
 /// The staff a line is for, and which of its voices: 0 for `pno.lh.1`, 1 for `pno.lh.2`, a number past
@@ -2026,14 +2099,24 @@ fn short_bars(
     signs.extend(ended.then_some(0));
     signs.extend(goes_on.then_some(count));
     let upbeat = layout.odd.get(&1).map_or(zero, |odd| odd.offset);
-    let beside = |n: usize| block.upbeat || signs.contains(&n) || signs.contains(&(n + 1));
+    let jumps = || block.lines.iter().flat_map(|l| &l.jumps);
+    // Where the music goes back is like a repeat sign, but no bar is cut there.
+    let jumps_back = |n: usize| jumps().any(|j| j.bar == n && j.word.goes_back());
+    let beside =
+        |n: usize| block.upbeat || signs.contains(&n) || signs.contains(&(n + 1)) || jumps_back(n);
     let ends = |n: usize| is_last && n + 1 == count && upbeat > zero;
     if !(0..count).any(|n| beside(n) || ends(n)) {
         return Vec::new();
     }
+    // Where no note is split over the barline for the writer.
+    let mut whole = signs.clone();
+    whole.extend(jumps().map(|j| match j.word {
+        JumpWord::Segno | JumpWord::Coda => j.bar,
+        JumpWord::End(_) => j.bar + 1,
+    }));
     // A line with fewer bars than the others has not cut one that they have cut.
     let read = |line: &StaffLine| match line.bars.len() == count {
-        true => written_lengths(source, line, names, block, time, &signs),
+        true => written_lengths(source, line, names, block, time, &whole),
         false => Vec::new(),
     };
     let lines: Vec<Vec<Option<Time>>> = block.lines.iter().map(read).collect();
@@ -2220,6 +2303,9 @@ impl Layout {
                 repeat_start: false,
                 ending: None,
                 repeat_end: false,
+                segno: false,
+                coda: false,
+                jump: None,
             }
         };
         (1..=count).map(bar).collect()
@@ -2636,11 +2722,16 @@ fn turned_back(
         .filter_map(|t| Some((t, early(t)?)))
         .map(|(t, span)| {
             let written = &source[span.start as usize..span.end as usize];
+            let mut endings = line.endings.iter();
+            let place = match endings.any(|e| e.bars.0 < t.bar && t.bar <= e.bars.1) {
+                true => "in this ending",
+                false => "before the music goes back",
+            };
             error(
                 source,
                 if t.tempo.is_some() { "E0221" } else { "E0219" },
                 span,
-                format!("`{written}` has no note after it in this ending"),
+                format!("`{written}` has no note after it {place}"),
                 Some("leave it out: the music goes back here, to the tempo it had there".into()),
             )
         })
@@ -3986,8 +4077,8 @@ struct Tied {
 
 /// E0313: the ties of a note or chord have nothing to join. A tie on a whole chord is one
 /// mistake, so it gives one message.
-fn no_note_to_join(source: &str, ties: Vec<Tied>, ending: Option<u32>) -> Vec<Diagnostic> {
-    let place = ending.map_or(String::new(), |n| format!(" in `ending {n}`"));
+fn no_note_to_join(source: &str, ties: Vec<Tied>, into: Option<&str>) -> Vec<Diagnostic> {
+    let place = into.map_or(String::new(), |place| format!(" in {place}"));
     let mut seen: Vec<Span> = Vec::new();
     let mut out = Vec::new();
     for t in ties {

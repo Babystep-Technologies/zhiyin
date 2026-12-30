@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0414",
+    "severity": "error",
+    "line": 1,
+    "column": 23,
+    "message": "`fine` and `dc-al-fine` stand at one barline",
+    "help": "a repeated section, `|: … :|`, says the same"
+  }
+]

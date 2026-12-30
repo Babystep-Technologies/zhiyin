@@ -1,0 +1,17 @@
+# Contract 0.13, D4: a minuet: each section and the *D.C.* begin with an upbeat, and the *Fine* is short by it. Every note as it sounds; the bars are counted as they are played.
+# staff bar start length pitch
+melody 0 0 1/4 G4
+melody 1 1/4 3/4 C5
+melody 2 1 1/2 E5
+melody 2 3/2 1/4 G4
+melody 3 7/4 3/4 C5
+melody 4 5/2 1/2 E5
+melody 4 3 1/4 G5
+melody 5 13/4 3/4 A5
+melody 6 4 1/2 B5
+melody 6 9/2 1/4 G5
+melody 7 19/4 3/4 A5
+melody 8 11/2 1/2 B5
+melody 8 6 1/4 G4
+melody 9 25/4 3/4 C5
+melody 10 7 1/2 E5

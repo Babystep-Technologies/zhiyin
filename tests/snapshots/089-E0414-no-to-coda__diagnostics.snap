@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0414",
+    "severity": "error",
+    "line": 1,
+    "column": 22,
+    "message": "there is no `to-coda` for this `dc-al-coda`",
+    "help": "write `to-coda` at the end of the bar after which the coda comes"
+  }
+]

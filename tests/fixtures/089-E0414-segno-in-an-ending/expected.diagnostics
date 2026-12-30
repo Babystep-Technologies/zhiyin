@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0414",
+    "severity": "error",
+    "line": 1,
+    "column": 30,
+    "message": "the `segno` stands inside `ending 1`",
+    "help": "it goes before a bar that is played every time"
+  }
+]

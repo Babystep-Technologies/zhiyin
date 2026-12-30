@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0414",
+    "severity": "error",
+    "line": 1,
+    "column": 23,
+    "message": "bar 3 is never played: the piece ends at the `fine`",
+    "help": "write `dc-al-fine` at the end of the last bar"
+  }
+]

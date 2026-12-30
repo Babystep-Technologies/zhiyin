@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0414",
+    "severity": "error",
+    "line": 1,
+    "column": 16,
+    "message": "`dc-al-fine` goes back to the beginning, not to this `segno`",
+    "help": "write `ds-al-fine` to go back here, or leave out the `segno`"
+  }
+]

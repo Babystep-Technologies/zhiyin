@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0414",
+    "severity": "error",
+    "line": 1,
+    "column": 39,
+    "message": "this `dc-al-fine` stands inside a repeated section",
+    "help": "write it at the end of the last ending, or behind that"
+  }
+]

@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0414",
+    "severity": "error",
+    "line": 1,
+    "column": 20,
+    "message": "the music never jumps to this `coda`",
+    "help": "write `dc-al-coda` at the end of the bar where the music goes back"
+  }
+]

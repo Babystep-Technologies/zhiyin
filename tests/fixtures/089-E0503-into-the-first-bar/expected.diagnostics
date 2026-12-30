@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0503",
+    "severity": "error",
+    "line": 1,
+    "column": 27,
+    "message": "`D5` is tied, but the D.C. goes back to bar 1, which does not start with `D5`",
+    "help": "start bar 1 with `D5` too, or remove the `~`"
+  }
+]

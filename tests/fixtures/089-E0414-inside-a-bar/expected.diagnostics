@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0414",
+    "severity": "error",
+    "line": 1,
+    "column": 14,
+    "message": "`fine` stands in the middle of a bar",
+    "help": "it goes at the end of one, before the barline, such as `D/1 fine |`"
+  }
+]

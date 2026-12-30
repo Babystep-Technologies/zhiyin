@@ -1,0 +1,9 @@
+# Contract 0.13, D4: the tie at the *D.C.* goes to bar 1, so the coda begins with a new note. Every note as it sounds; the bars are counted as they are played.
+# staff bar start length pitch
+melody 1 0 1/2 D5
+melody 1 1/2 1/2 E5
+melody 2 1 1/2 F5
+melody 2 3/2 1 D5
+melody 3 5/2 1/2 E5
+melody 4 3 1/2 D5
+melody 4 7/2 7/16 E5

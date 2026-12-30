@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0414",
+    "severity": "error",
+    "line": 1,
+    "column": 42,
+    "message": "the music goes back already, at the `dc-al-fine` in bar 3",
+    "help": "a piece has one D.C. or D.S.: write out what a second one would play"
+  }
+]

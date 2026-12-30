@@ -1,0 +1,7 @@
+# The hairpin goes from 52 to 96 both times.
+# staff bar start pitch loudness
+melody 1 0 C5 52
+melody 1 1/2 D5 74
+melody 2 1 E5 52
+melody 3 2 C5 52
+melody 3 5/2 D5 74

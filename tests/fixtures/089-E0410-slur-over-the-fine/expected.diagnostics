@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0410",
+    "severity": "error",
+    "line": 1,
+    "column": 9,
+    "message": "this slur goes over the `fine`",
+    "help": "end it at that barline, and start another behind it"
+  }
+]

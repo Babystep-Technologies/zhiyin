@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0414",
+    "severity": "error",
+    "line": 1,
+    "column": 24,
+    "message": "the coda starts before the `dc-al-coda`",
+    "help": "it comes at the end: start it in the bar after the `dc-al-coda`"
+  }
+]

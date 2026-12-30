@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0414",
+    "severity": "error",
+    "line": 1,
+    "column": 14,
+    "message": "after the D.C. the piece ends at the `fine`, so this `to-coda` does nothing",
+    "help": "leave it out"
+  }
+]

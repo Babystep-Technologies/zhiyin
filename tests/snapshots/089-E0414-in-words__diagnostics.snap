@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0414",
+    "severity": "error",
+    "line": 1,
+    "column": 23,
+    "message": "`da capo al fine` is written `dc-al-fine`",
+    "help": "such as `D/1 dc-al-fine |`"
+  }
+]

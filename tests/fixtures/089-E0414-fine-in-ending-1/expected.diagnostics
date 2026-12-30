@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0414",
+    "severity": "error",
+    "line": 1,
+    "column": 34,
+    "message": "after the D.C. the music never comes to this `fine`",
+    "help": "only the last ending is played then, so write it there"
+  }
+]

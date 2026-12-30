@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0414",
+    "severity": "error",
+    "line": 1,
+    "column": 14,
+    "message": "after the D.S. the music never comes to this `fine`",
+    "help": "write it after the `segno`, in bar 2 or later"
+  }
+]

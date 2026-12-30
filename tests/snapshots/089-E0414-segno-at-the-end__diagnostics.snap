@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0414",
+    "severity": "error",
+    "line": 1,
+    "column": 18,
+    "message": "`segno` has no note after it in this bar",
+    "help": "it goes before the first note of a bar, such as `| segno D/1 |`"
+  }
+]

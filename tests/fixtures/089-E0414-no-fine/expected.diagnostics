@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0414",
+    "severity": "error",
+    "line": 1,
+    "column": 22,
+    "message": "there is no `fine` for this `dc-al-fine`",
+    "help": "write `fine` at the end of the bar where the piece ends"
+  }
+]

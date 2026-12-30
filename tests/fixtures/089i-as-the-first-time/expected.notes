@@ -1,0 +1,8 @@
+# Contract 0.13, D4: the dynamic and the tempo are those of the first time (D6). Every note as it sounds; the bars are counted as they are played.
+# staff bar start length pitch
+melody 1 0 1 C5
+melody 2 1 1 D5
+melody 3 2 1 E5
+melody 4 3 1 F5
+melody 5 4 1 C5
+melody 6 5 1 D5

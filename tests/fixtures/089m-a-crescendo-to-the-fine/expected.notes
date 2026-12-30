@@ -1,0 +1,7 @@
+# Contract 0.13, D4: what a hairpin arrives at stands before the *Fine*. Every note as it sounds; the bars are counted as they are played.
+# staff bar start length pitch
+melody 1 0 1/2 C5
+melody 1 1/2 1/2 D5
+melody 2 1 1 E5
+melody 3 2 1/2 C5
+melody 3 5/2 1/2 D5

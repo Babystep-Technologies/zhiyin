@@ -1,0 +1,12 @@
+tempo 120
+
+key E major {
+  block 1..2 {
+    melody: |: E4/1 | rit { F/2 E } fine :|
+  }
+}
+key E minor {
+  block 3..4 {
+    melody: |: a-tempo G4/1 | rit { F/2 E } dc-al-fine :|
+  }
+}

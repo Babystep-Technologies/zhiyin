@@ -17,8 +17,9 @@ use std::fmt::Write;
 use voices::{print_signs, share_staff};
 use zy_ir::{
     Bar, ChordName, Clef, ClefChange, Duration, Dynamic, Event, EventKind, Finger, Hairpin,
-    HairpinKind, Mark, Mode, Octave, Ornament, Part, Piece, Pitch, PitchClass, Place, RestStyle,
-    Sign, Slur, Staff, TempoKind, TempoMark, Time, Voice, is_a_join, later_endings, midi_channel,
+    HairpinKind, Jump, Mark, Mode, Octave, Ornament, Part, Piece, Pitch, PitchClass, Place,
+    RestStyle, Sign, Slur, Staff, TempoKind, TempoMark, Time, Voice, is_a_join, later_endings,
+    midi_channel,
 };
 
 /// Lowers a piece to a MusicXML 4.0 document.
@@ -189,6 +190,14 @@ pub fn write(piece: &Piece) -> String {
             }
             if n == 0 {
                 let _ = writeln!(out, "      <sound tempo=\"{}\"/>", decimal(piece.tempo));
+            }
+            // Where the music goes is said once, above the first staff (contract 0.13, D4).
+            let is_first = std::ptr::eq(part, &piece.parts[0]);
+            if is_first && bar.segno {
+                out.push_str(&jump_xml("<segno/>", "segno=\"segno\"", multi));
+            }
+            if is_first && bar.coda {
+                out.push_str(&jump_xml("<coda/>", "coda=\"coda\"", multi));
             }
             // What each voice has in this bar. One that is hidden all bar is not written, unless it
             // carries the staff's dynamics or nothing else is there.
@@ -467,6 +476,14 @@ pub fn write(piece: &Piece) -> String {
                     out.push_str(&direction);
                 }
             }
+            if let Some(jump) = bar.jump.filter(|_| is_first) {
+                let (words, sound) = jump_words(jump);
+                // They end at the barline: past it, they would seem to belong to the next bar.
+                let words = format!(
+                    "<words font-style=\"italic\" justify=\"right\" halign=\"right\">{words}</words>"
+                );
+                out.push_str(&jump_xml(&words, sound, multi));
+            }
             // The piece ends with a thin and a thick line, on every part (contract 0.11, D2).
             let back = if bar.repeat_end {
                 "<repeat direction=\"backward\"/>"
@@ -494,6 +511,32 @@ pub fn write(piece: &Piece) -> String {
     }
     out.push_str("</score-partwise>\n");
     out
+}
+
+/// A sign or words above the first staff that say where the music goes, and the same for a player.
+fn jump_xml(what: &str, sound: &str, multi: bool) -> String {
+    let staff = if multi { "<staff>1</staff>" } else { "" };
+    format!(
+        "      <direction placement=\"above\"><direction-type>{what}</direction-type>{staff}<sound {sound}/></direction>\n"
+    )
+}
+
+/// How a jump is printed, and what it tells a player.
+fn jump_words(jump: Jump) -> (&'static str, &'static str) {
+    let back = match jump.to_segno() {
+        true => "dalsegno=\"segno\"",
+        false => "dacapo=\"yes\"",
+    };
+    match jump {
+        Jump::Fine => ("Fine", "fine=\"yes\""),
+        Jump::ToCoda => ("To Coda", "tocoda=\"coda\""),
+        Jump::Dc => ("D.C.", back),
+        Jump::Ds => ("D.S.", back),
+        Jump::DcAlFine => ("D.C. al Fine", back),
+        Jump::DcAlCoda => ("D.C. al Coda", back),
+        Jump::DsAlFine => ("D.S. al Fine", back),
+        Jump::DsAlCoda => ("D.S. al Coda", back),
+    }
 }
 
 /// A `<clef>`, with the number of its staff where the part has two. At a barline, engravers draw it before

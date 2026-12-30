@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0414",
+    "severity": "error",
+    "line": 1,
+    "column": 16,
+    "message": "the music never goes back to this `segno`",
+    "help": "write `ds-al-fine` at the end of the bar where the music goes back"
+  }
+]
