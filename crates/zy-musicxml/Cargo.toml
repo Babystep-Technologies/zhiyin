@@ -10,4 +10,3 @@ rust-version.workspace = true
 [dependencies]
 zy-ir = { path = "../zy-ir" }
 num-integer.workspace = true
-num-rational.workspace = true

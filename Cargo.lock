@@ -312,7 +312,6 @@ checksum = "29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b"
 name = "zy-ir"
 version = "0.12.1"
 dependencies = [
- "num-integer",
  "num-rational",
  "serde",
  "serde_json",
@@ -330,7 +329,6 @@ name = "zy-musicxml"
 version = "0.12.1"
 dependencies = [
  "num-integer",
- "num-rational",
  "zy-ir",
 ]
 
