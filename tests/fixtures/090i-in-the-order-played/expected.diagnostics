@@ -1,0 +1,18 @@
+[
+  {
+    "code": "H0203",
+    "severity": "hint",
+    "line": 2,
+    "column": 65,
+    "message": "`Più mosso` has no number, so it plays at 120 quarter notes a minute, a fifth faster",
+    "help": "`tempo 4=120 \"Più mosso\"`"
+  },
+  {
+    "code": "H0203",
+    "severity": "hint",
+    "line": 2,
+    "column": 92,
+    "message": "`Meno mosso` has no number, so it plays at 96 quarter notes a minute, a fifth slower",
+    "help": "`tempo 4=96 \"Meno mosso\"`"
+  }
+]

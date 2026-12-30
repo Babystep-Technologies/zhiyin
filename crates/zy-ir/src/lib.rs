@@ -175,11 +175,15 @@ pub enum TempoKind {
     Rit {
         #[serde(with = "time_serde")]
         to: Time,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        words: Option<BendWords>,
     },
     /// `accel { }`: faster and faster until `to`.
     Accel {
         #[serde(with = "time_serde")]
         to: Time,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        words: Option<BendWords>,
     },
     /// `a-tempo`: back to the last tempo written with `tempo`.
     ATempo,
@@ -187,6 +191,35 @@ pub enum TempoKind {
     /// this tempo, and an `a-tempo` after it goes to `main` (contract 0.13, D6).
     #[serde(skip)]
     Again { tempo: Time, main: Time },
+}
+
+/// `rit "poco rit." { }`: what the score prints in place of *rit.* or *accel.*, and how much slower or
+/// faster it gets (contract 0.13, D8).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BendWords {
+    pub text: String,
+    pub amount: Amount,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Amount {
+    /// *poco*: half as much as usual.
+    Poco,
+    Usual,
+    /// *molto*: half as much again.
+    Molto,
+}
+
+impl Amount {
+    /// How much of its tempo a *rit.* loses or an *accel.* gains: a third, without a word that says more.
+    fn change(self) -> Time {
+        match self {
+            Amount::Poco => Time::new(1, 6),
+            Amount::Usual => Time::new(1, 3),
+            Amount::Molto => Time::new(1, 2),
+        }
+    }
 }
 
 /// How fast the music goes from one place on, worked out from what is written.
@@ -201,8 +234,8 @@ pub struct Stretch {
 
 /// The slowest and fastest a piece can go, in quarter notes a minute. MIDI stores 60,000,000 / tempo
 /// in 24 bits, so 4 is the slowest it can hold.
-const SLOWEST: i64 = 4;
-const FASTEST: i64 = 999;
+pub const SLOWEST: i64 = 4;
+pub const FASTEST: i64 = 999;
 
 /// To a hundredth of a quarter note a minute, as the score writes a tempo.
 fn hundredths(tempo: Time) -> Time {
@@ -347,6 +380,9 @@ pub struct Staff {
     /// The hairpins written on this staff, in order (contract 0.9, D13).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub hairpins: Vec<Hairpin>,
+    /// The words written on this staff, such as *dolce*, in order (contract 0.13, D7). They only print.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub words: Vec<Words>,
     /// The slurs written on this staff, in order (contract 0.9, D13).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub slurs: Vec<Slur>,
@@ -358,6 +394,14 @@ pub struct Staff {
     pub octaves: Vec<OctaveLine>,
     /// One voice, or two: the upper one first (contract 0.12, D3).
     pub voices: Vec<Voice>,
+}
+
+/// `"dolce"`: words for the player, printed at the note, chord or rest that starts at `at`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Words {
+    #[serde(with = "time_serde")]
+    pub at: Time,
+    pub text: String,
 }
 
 /// A clef from one place on.
@@ -1610,7 +1654,8 @@ impl Piece {
     /// rit { … }`: the later one counts.
     ///
     /// A `rit` slows to two thirds of the tempo it starts at and an `accel` rises to four thirds,
-    /// unless a `tempo` stands where it ends and lies that way: then it arrives there.
+    /// or as much as its words say, unless a `tempo` stands where it ends and lies that way: then it
+    /// arrives there.
     pub fn stretches(&self) -> Vec<Stretch> {
         let steady = |from, tempo| Stretch {
             from,
@@ -1620,14 +1665,14 @@ impl Piece {
         let mut out = vec![steady(Time::from_integer(0), self.tempo)];
         let (mut main, mut now) = (self.tempo, self.tempo);
         for (i, change) in self.tempo_changes.iter().enumerate() {
-            let (to, slower) = match change.kind {
+            let (to, words, slower) = match &change.kind {
                 TempoKind::Tempo { tempo, .. } => {
-                    (main, now) = (tempo, tempo);
+                    (main, now) = (*tempo, *tempo);
                     out.push(steady(change.at, now));
                     continue;
                 }
                 TempoKind::Again { tempo, main: back } => {
-                    (main, now) = (back, tempo);
+                    (main, now) = (*back, *tempo);
                     out.push(steady(change.at, now));
                     continue;
                 }
@@ -1636,8 +1681,8 @@ impl Piece {
                     out.push(steady(change.at, now));
                     continue;
                 }
-                TempoKind::Rit { to } => (to, true),
-                TempoKind::Accel { to } => (to, false),
+                TempoKind::Rit { to, words } => (*to, words, true),
+                TempoKind::Accel { to, words } => (*to, words, false),
             };
             let mut next = self.tempo_changes[i + 1..].iter().filter(|c| c.at == to);
             let written = match (next.next().map(|c| &c.kind), next.next().map(|c| &c.kind)) {
@@ -1648,7 +1693,9 @@ impl Piece {
                 }
                 _ => None,
             };
-            let usual = now * Time::new(if slower { 2 } else { 4 }, 3);
+            let by = (words.as_ref().map_or(Amount::Usual, |w| w.amount)).change();
+            let one = Time::from_integer(1);
+            let usual = now * if slower { one - by } else { one + by };
             let arrives = written
                 .filter(|t| if slower { *t < now } else { *t > now })
                 .unwrap_or(hundredths(usual).clamp(SLOWEST.into(), FASTEST.into()));
@@ -1689,7 +1736,7 @@ impl Piece {
         let (mut before, mut taken) = (zero, true);
         for change in &self.tempo_changes {
             let (to, bends) = match change.kind {
-                TempoKind::Rit { to } | TempoKind::Accel { to } => (to, true),
+                TempoKind::Rit { to, .. } | TempoKind::Accel { to, .. } => (to, true),
                 TempoKind::Tempo { .. } | TempoKind::ATempo | TempoKind::Again { .. } => {
                     (change.at, false)
                 }
@@ -2239,6 +2286,7 @@ fn validate_staff(staff: &Staff, ids: &mut std::collections::HashSet<u32>) -> Re
         validate_small(voice).map_err(|msg| Invalid(format!("staff {}: {msg}", staff.id)))?;
         if n == 0 {
             validate_clefs(staff, voice)?;
+            validate_words(staff, voice)?;
         }
         validate_octaves(staff, voice, n == 0)?;
         // Invariant 3: the bars are filled exactly, by each voice.
@@ -2330,6 +2378,25 @@ fn validate_clefs(staff: &Staff, voice: &Voice) -> Result<(), Invalid> {
             )));
         }
         last = Some(c.at);
+    }
+    Ok(())
+}
+
+/// Invariant 31 (contract 0.13, D7): words for the player are in order, one text at a place, each where a
+/// written note or rest of the staff's first voice starts, and say something.
+fn validate_words(staff: &Staff, voice: &Voice) -> Result<(), Invalid> {
+    let edges = voice.written_edges();
+    let mut last = None;
+    for w in &staff.words {
+        let stands = edges.iter().any(|e| e.0 == w.at);
+        if last >= Some(w.at) || !stands || w.text.trim().is_empty() {
+            return Err(Invalid(format!(
+                "staff {}: the words at {} are out of order, empty or not at a note",
+                staff.id,
+                fmt_time(w.at)
+            )));
+        }
+        last = Some(w.at);
     }
     Ok(())
 }
@@ -2979,6 +3046,7 @@ mod tests {
                     keys: Vec::new(),
                     dynamics: Vec::new(),
                     hairpins: Vec::new(),
+                    words: Vec::new(),
                     slurs: Vec::new(),
                     clefs: Vec::new(),
                     octaves: Vec::new(),
@@ -3606,6 +3674,23 @@ mod tests {
     }
 
     #[test]
+    fn invariant_31_words_are_in_order_at_notes() {
+        let words = |places: &[(i64, &str)]| {
+            let mut piece = one_bar(vec![full_bar(Ratio::from_integer(1))]);
+            let words = places.iter().map(|&(n, text)| Words {
+                at: Ratio::new(n, 4),
+                text: text.into(),
+            });
+            piece.parts[0].staves[0].words = words.collect();
+            piece.validate().is_ok()
+        };
+        assert!(words(&[(0, "dolce")]));
+        assert!(!words(&[(0, " ")]));
+        assert!(!words(&[(1, "dolce")]));
+        assert!(!words(&[(0, "dolce"), (0, "espress.")]));
+    }
+
+    #[test]
     fn invariant_16_dynamics_are_in_order_where_events_start() {
         let c4 = EventKind::Rest {
             length: Ratio::new(1, 2),
@@ -3774,7 +3859,15 @@ mod tests {
     fn invariant_19_a_bend_is_not_empty_and_overlaps_nothing() {
         let t = |n| Ratio::new(n, 8);
         let at = |n, kind| TempoChange { at: t(n), kind };
-        let rit = |from, to| at(from, TempoKind::Rit { to: t(to) });
+        let rit = |from, to| {
+            at(
+                from,
+                TempoKind::Rit {
+                    to: t(to),
+                    words: None,
+                },
+            )
+        };
         let tempo = |n, tempo| {
             let mark = TempoMark {
                 word: None,
@@ -3818,6 +3911,7 @@ mod tests {
             at: Ratio::new(n, 64),
             kind: TempoKind::Rit {
                 to: Ratio::new(n + 1, 64),
+                words: None,
             },
         });
         assert_eq!(end(many.collect(), 8), Ratio::from_integer(4));

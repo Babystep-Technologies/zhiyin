@@ -84,8 +84,8 @@
         "090d"
       ],
       "depends_on": [],
-      "passes": false,
-      "evidence": null
+      "passes": true,
+      "evidence": "verify PASS 21397/21397 and selftest 30/30 at the commit 'F113: words and tempo words'"
     },
     {
       "id": "F114",

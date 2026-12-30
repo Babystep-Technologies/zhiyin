@@ -41,6 +41,7 @@ import re
 import shutil
 import subprocess
 import sys
+import unicodedata
 import xml.etree.ElementTree as ET
 from collections import Counter
 from fractions import Fraction
@@ -242,6 +243,15 @@ JUMPS = {"Fine": "fine", "To Coda": "tocoda", "D.C.": "dacapo", "D.S.": "dalsegn
 JUMPS |= {f"D.{letter}. al {end}": JUMPS[f"D.{letter}."] for letter in "CS" for end in ("Fine", "Coda")}
 
 
+def is_italic(words) -> bool:
+    return words.get("font-style") == "italic"
+
+
+def jump_words(direction) -> list:
+    """The words of a `<direction>` that jump. Below a staff the same words are for the player to read (0.13, D7)."""
+    return [w for w in direction.findall("direction-type/words") if w.text in JUMPS and is_for_everyone(direction)]
+
+
 def jump_marks(measure) -> list[tuple]:
     """The segno, the coda and the words for a jump in a bar, each with its `<direction>` and its place in the
     bar. What is printed and what a player is told must agree."""
@@ -250,7 +260,7 @@ def jump_marks(measure) -> list[tuple]:
         sound = child.find("sound") if child.tag == "direction" else None
         told = [a for a in ("segno", "coda", "fine", "tocoda", "dacapo", "dalsegno") if sound is not None and sound.get(a)]
         printed = [m.tag for m in child.findall("direction-type/*") if m.tag in ("segno", "coda")]
-        printed += [w.text for w in child.findall("direction-type/words") if w.text in JUMPS]
+        printed += [w.text for w in jump_words(child)]
         assert told == [JUMPS.get(p, p) for p in printed], f"bar {measure.get('number')} prints {printed} and tells a player {told}"
         out += [(p, child, pos) for p in printed]
     return out
@@ -264,8 +274,7 @@ def jumps_of(part) -> list[str]:
             at = 0 if name in ("segno", "coda") else max(ends_of(measure), default=0)
             assert pos == at, f"{name} stands in the middle of bar {label}"
             assert child.get("placement") == "above" and child.findtext("staff") in (None, "1"), f"{name} is not above the first staff"
-            words = [w for w in child.findall("direction-type/words") if w.text in JUMPS]
-            assert all(w.get("halign") == "right" for w in words), f"{name} hangs over the barline after bar {label}"
+            assert all(w.get("halign") == "right" for w in jump_words(child)), f"{name} hangs over the barline after bar {label}"
             out.append(f"{label} {name}")
     return out
 
@@ -407,6 +416,9 @@ def played_out(out: Path) -> Path:
             measure = copy.deepcopy(pages[index][i])
             measure.set("number", str(number))
             measure.attrib.pop("implicit", None)
+            for sound in measure.iter("sound"):
+                if there < n:
+                    sound.set("again", "yes")  # only `tempos_of` reads it: this has sounded before
             for barline in measure.findall("barline"):
                 if barline.find("repeat") is not None or barline.find("ending") is not None:
                     measure.remove(barline)
@@ -1367,7 +1379,8 @@ def directions_from_musicxml(xml: Path, drawn: bool = False) -> list[tuple]:
 
     A hairpin with two dynamics after it ends at a barline, and the first of the two, `arrive:ff`
     here, is only where it goes. With `drawn`, both are where they are drawn, a little earlier
-    (contract 0.10, D3). At the end of the piece the place is always the barline (0.9, Q14)."""
+    (contract 0.10, D3), and the words for the player, such as *dolce*, are there too: they change nothing in
+    the sound (0.13, D7). At the end of the piece the place is always the barline (0.9, Q14)."""
     rows = []
     for part in page(xml).iter("part"):
         divisions, measure_start = 1, 0
@@ -1388,11 +1401,13 @@ def directions_from_musicxml(xml: Path, drawn: bool = False) -> list[tuple]:
                     place = Fraction(pos + (earlier if drawn else 0), 4 * divisions)
                     staff = staff_of(line_of(part, child))
                     for mark in child.findall("direction-type/*"):
-                        if mark.tag == "words" and mark.text in JUMPS:
+                        if mark.tag == "words" and mark in jump_words(child):
                             continue  # `check_played` reads those
                         if mark.tag == "words":
-                            italic = mark.get("font-style") == "italic"
-                            name = BENDS.get(mark.text, "?") if italic else "_".join(mark.text.split())
+                            if is_italic(mark) and not is_for_everyone(child) and not drawn:
+                                continue
+                            name = "_".join(mark.text.split())
+                            name = BENDS.get(mark.text, name) if is_italic(mark) and is_for_everyone(child) else name
                         elif mark.tag == "metronome":
                             name = f"{BEATS[mark.findtext('beat-unit')]}{'.' * len(mark.findall('beat-unit-dot'))}={mark.findtext('per-minute')}"
                         else:
@@ -1749,6 +1764,44 @@ BEATS = {"half": 2, "quarter": 4, "eighth": 8}
 BENDS = {"rit.": "rit", "accel.": "accel", "a tempo": "a-tempo"}
 
 
+# What an editor may print instead of *rit.* or *accel.* (contract 0.13, D8), by how the word begins.
+SLOWER = ("rit", "rall", "allarg", "calando", "morendo", "slent", "smorz")
+FASTER = ("accel", "affrett", "string", "strett")
+
+
+def is_for_everyone(direction) -> bool:
+    """Whether the words of a `<direction>` are about the tempo or a jump, which are everyone's: those stand above
+    the top staff. Words for the player are below a single staff, or between the two of a piano (0.13, D7)."""
+    return direction.get("placement") == "above" and direction.findtext("staff") in (None, "1")
+
+
+def bend_of(text: str, now: Fraction, then: Fraction | None) -> tuple[str, Fraction]:
+    """Whether words in italics slow down or speed up, and how much of the tempo that is: a third, with *poco*
+    half of it and with *molto* half as much again. *Poco a poco* is no *poco* (contract 0.13, D8). Words this
+    does not know go the way of the tempo they reach, `then`."""
+    words = re.findall(r"\w+", text.lower().replace("poco a poco", ""))
+    kinds = ["rit"] * any(w.startswith(SLOWER) for w in words) + ["accel"] * any(w.startswith(FASTER) for w in words)
+    if len(kinds) != 1:
+        if then is None or then == now:
+            raise ValueError(f"nothing says whether {text!r} is slower or faster")
+        kinds = ["rit" if then < now else "accel"]
+    much = next((w for w in words if w in ("poco", "molto")), "")
+    return kinds[0], {"poco": Fraction(1, 6), "molto": Fraction(1, 2)}.get(much, Fraction(1, 3))
+
+
+def from_before(word: str, main: Fraction, first: Fraction) -> Fraction | None:
+    """The tempo that *Più mosso*, *Meno mosso* or *Tempo I* means where `main` is the last tempo printed and the
+    piece starts at `first` (contract 0.13, D8); None for other words."""
+    word = " ".join(unicodedata.normalize("NFD", word).encode("ascii", "ignore").decode().lower().split())
+    if re.match(r"tempo (i|1|primo)\b", word):
+        return first
+    way = re.search(r"\b(piu|meno) mosso\b", word)
+    if way is None:
+        return None
+    exact = main * (Fraction(6, 5) if way[1] == "piu" else Fraction(4, 5))
+    return min(max(Fraction(int(exact + Fraction(1, 2))), Fraction(4)), Fraction(999))
+
+
 def sounding_offset(direction) -> int:
     """How many divisions after its place in the file a direction stands. One that does not say
     `sound` only moves the drawing."""
@@ -1770,8 +1823,9 @@ def tempos_of(xml: Path) -> Tempos:
     None for the others). Read from `<sound tempo>`, whichever part it stands in; 120 without one.
 
     A *rit.* lasts until the next `<sound tempo>`, or to the end of the piece. It arrives at two thirds
-    of its tempo, an *accel.* at four thirds, unless a metronome mark or a tempo word stands there and
-    lies that way. What the page says and what it sounds must agree, else this raises.
+    of its tempo, an *accel.* at four thirds, or where its words say (`bend_of`), unless a metronome mark or a
+    tempo word stands there and lies that way. *Più mosso* and *Tempo I* without a number are checked where they
+    sound the first time (`from_before`). What the page says and what it sounds must agree, else this raises.
 
     The holds are worked out from the printed fermatas (`holds_of`)."""
     found: dict[Fraction, Fraction] = {}
@@ -1779,6 +1833,7 @@ def tempos_of(xml: Path) -> Tempos:
     mains: dict[Fraction, Fraction] = {}
     bends: list[tuple[Fraction, str]] = []
     end = Fraction(0)
+    relative: dict[Fraction, str] = {}
     for part in ET.parse(xml).getroot().iter("part"):
         divisions, measure_start = 1, 0
         for measure in part.findall("measure"):
@@ -1792,13 +1847,17 @@ def tempos_of(xml: Path) -> Tempos:
                     pos += int(child.findtext("duration") or 0)
                 sound = child if child.tag == "sound" else child.find("sound")
                 at = Fraction(pos + sounding_offset(child), 4 * divisions)
-                words = [BENDS.get(w.text) for w in child.findall("direction-type/words") if w.get("font-style") == "italic"]
+                printed = child.findall("direction-type/words")
+                words = [w.text for w in printed if is_italic(w) and is_for_everyone(child) and w not in jump_words(child)]
+                is_again = sound is not None and sound.get("again")
+                if child.find("direction-type/metronome") is None and not is_again:
+                    relative |= {at: w.text for w in printed if not is_italic(w)}
                 if sound is not None and sound.get("tempo"):
                     found[at] = Fraction(sound.get("tempo"))
-                    kinds[at] = "back" if "a-tempo" in words else "new" if sound.get("main") else "lands" if sound.get("lands") else "unprinted" if child.tag == "sound" else "new"
+                    kinds[at] = "back" if "a tempo" in words else "new" if sound.get("main") else "lands" if sound.get("lands") else "unprinted" if child.tag == "sound" else "new"
                     if sound.get("main"):  # from `played_out`: the music goes back
                         mains[at] = Fraction(sound.get("main"))
-                bends += [(at, w) for w in words if w in ("rit", "accel")]
+                bends += [(at, w) for w in words if w != "a tempo"]
                 for mark in child.findall("direction-type/metronome"):
                     beat = Fraction(4, BEATS[mark.findtext("beat-unit")]) * (2 - Fraction(1, 2 ** len(mark.findall("beat-unit-dot"))))
                     if beat * int(mark.findtext("per-minute")) != found.get(at):
@@ -1815,6 +1874,9 @@ def tempos_of(xml: Path) -> Tempos:
         if at in found:
             if kinds[at] == "lands":
                 found[at] = arrives
+            means = from_before(relative[at], main, found[Fraction(0)]) if at > 0 and at in relative else None
+            if means is not None and means != found[at]:
+                raise ValueError(f"{relative[at]} at {at} sounds at {found[at]}, and means {means}")
             if kinds[at] == "new" or at in mains:
                 main = mains.get(at, found[at])
                 out.mains.append((at, main))
@@ -1823,10 +1885,11 @@ def tempos_of(xml: Path) -> Tempos:
                 raise ValueError(f"the tempo that sounds at {at} is {found[at]}, but the page says {should}")
             now = found[at]
             out.append((at, now, None, None))
-        for kind in [w for place, w in bends if place == at]:
+        for text in [w for place, w in bends if place == at]:
             until = min([t for t in found if t > at], default=end)
-            usual = now * Fraction(2 if kind == "rit" else 4, 3)
-            arrives = min(max(Fraction(round(usual * 100), 100), Fraction(4)), Fraction(999))
+            kind, much = bend_of(text, now, found.get(until) if kinds.get(until) != "lands" else None)
+            usual = now * (1 - much if kind == "rit" else 1 + much)
+            arrives = min(max(Fraction(int(usual * 100 + Fraction(1, 2)), 100), Fraction(4)), Fraction(999))
             if kinds.get(until) == "new" and (found[until] < now if kind == "rit" else found[until] > now):
                 arrives = found[until]
             out.append((at, now, until, arrives))

@@ -1,0 +1,13 @@
+# staff bar start pitch loudness: `p` for both hands
+pno.rh 1 0 C5 52
+pno.rh 1 1/4 D5 52
+pno.rh 1 1/2 E5 52
+pno.rh 1 3/4 F5 52
+pno.rh 2 1 G5 52
+pno.rh 2 3/2 F5 52
+pno.lh 1 0 C3 52
+pno.lh 1 1/4 D3 52
+pno.lh 1 1/2 E3 52
+pno.lh 1 3/4 F3 52
+pno.lh 2 1 G3 52
+pno.lh 2 3/2 F3 52

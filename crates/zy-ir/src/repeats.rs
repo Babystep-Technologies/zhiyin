@@ -308,12 +308,35 @@ impl Piece {
 
     /// The tempo just before `at`, and the one an `a-tempo` there goes back to.
     fn tempo_into(&self, at: Time) -> (Time, Time) {
-        let written = self.tempo_changes.iter().rev().filter(|c| c.at < at);
-        let main = written.clone().find_map(|c| match c.kind {
+        (self.tempo_before(at), self.main_tempo(|c| c < at))
+    }
+
+    /// The tempo that `tempo "Più mosso"`, change `k`, is measured from (contract 0.13, D8): the one an
+    /// `a-tempo` there would go back to, the first time it is played.
+    pub fn tempo_before_change(&self, k: usize) -> Time {
+        let at = self.tempo_changes[k].at;
+        let so_far = Piece {
+            tempo_changes: self.tempo_changes[..k].to_vec(),
+            parts: Vec::new(),
+            title: None,
+            tempo_mark: None,
+            ..*self
+        };
+        let sound = Piece {
+            tempo_changes: so_far.unfold_tempos(&runs(self.bars())),
+            ..so_far
+        };
+        sound.main_tempo(|c| c <= self.first_heard(at))
+    }
+
+    /// The last tempo written with `tempo` where `holds`.
+    fn main_tempo(&self, holds: impl Fn(Time) -> bool) -> Time {
+        let mut written = self.tempo_changes.iter().rev().filter(|c| holds(c.at));
+        let main = written.find_map(|c| match c.kind {
             TempoKind::Tempo { tempo, .. } | TempoKind::Again { main: tempo, .. } => Some(tempo),
             _ => None,
         });
-        (self.tempo_before(at), main.unwrap_or(self.tempo))
+        main.unwrap_or(self.tempo)
     }
 
     fn unfold_tempos(&self, runs: &[Run]) -> Vec<TempoChange> {
@@ -345,11 +368,13 @@ impl Piece {
             out.extend(here().map(|c| TempoChange {
                 at: c.at + run.later,
                 kind: match &c.kind {
-                    TempoKind::Rit { to } => TempoKind::Rit {
+                    TempoKind::Rit { to, words } => TempoKind::Rit {
                         to: *to + run.later,
+                        words: words.clone(),
                     },
-                    TempoKind::Accel { to } => TempoKind::Accel {
+                    TempoKind::Accel { to, words } => TempoKind::Accel {
                         to: *to + run.later,
+                        words: words.clone(),
                     },
                     kind => kind.clone(),
                 },
@@ -537,7 +562,7 @@ impl Piece {
         let into: Vec<Time> = later.iter().map(|(_, body)| *body).collect();
         let crossed = |from: Time, to: Time| places.iter().find(|p| from < **p && **p < to);
         let bends = self.tempo_changes.iter().filter_map(|c| match c.kind {
-            TempoKind::Rit { to } | TempoKind::Accel { to } => Some((c.at, to)),
+            TempoKind::Rit { to, .. } | TempoKind::Accel { to, .. } => Some((c.at, to)),
             _ => None,
         });
         let mut passages: Vec<(Time, Time)> = bends.collect();
@@ -713,6 +738,7 @@ fn unfold_staff(
     let mut keys: Vec<KeySpan> = Vec::new();
     let mut clefs = Vec::new();
     let mut octaves = Vec::new();
+    let mut words = Vec::new();
     let mut key_now = None;
     for run in runs {
         for (n, bar) in (run.first..).zip(&staff.bars[run.first..=run.last]) {
@@ -758,6 +784,11 @@ fn unfold_staff(
             at: c.at + run.later,
             ..*c
         }));
+        let here = staff.words.iter().filter(|w| run.has(w.at));
+        words.extend(here.map(|w| crate::Words {
+            at: w.at + run.later,
+            text: w.text.clone(),
+        }));
         let here = staff.octaves.iter().filter(|l| run.has(l.from));
         octaves.extend(here.map(|l| crate::OctaveLine {
             from: l.from + run.later,
@@ -786,6 +817,7 @@ fn unfold_staff(
         keys,
         dynamics,
         hairpins,
+        words,
         slurs,
         clefs,
         octaves,

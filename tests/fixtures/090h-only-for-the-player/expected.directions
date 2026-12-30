@@ -1,0 +1,8 @@
+# Contract 0.13, D7: on a held note, a rest and a whole bar of silence too; words that zhiyin has a sign for only print, and change nothing in the sound.
+# staff bar start mark place
+melody 1 0 Fine below
+melody 2 1 dolce_&_leggiero below
+melody 2 3/2 rit. below
+melody 3 2 D.C._al_Fine below
+melody 4 3 a_tempo below
+melody 4 7/2 senza_rigore below

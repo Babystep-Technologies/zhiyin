@@ -1,0 +1,8 @@
+# Contract 0.13, section 6, 090c-molto-rit.
+# staff bar start length pitch
+melody 1 0 1 C5
+melody 2 1 1/4 D5
+melody 2 5/4 1/4 E5
+melody 2 3/2 1/4 F5
+melody 2 7/4 1/4 G5
+melody 3 2 1 C5

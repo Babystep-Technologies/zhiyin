@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0220",
+    "severity": "error",
+    "line": 1,
+    "column": 14,
+    "message": "`cresc` takes no words",
+    "help": "write them before it, such as `\"molto\" cresc { C5/4 D E F }`"
+  }
+]

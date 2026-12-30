@@ -1,0 +1,81 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: zy_midi_dump(ir)
+---
+ticks-per-quarter 960
+tempo-us-per-quarter 666666
+tempo-us-per-quarter 1000000 from 3840
+tempo-us-per-quarter 502307 from 7680
+tempo-us-per-quarter 507037 from 7800
+tempo-us-per-quarter 511950 from 7920
+tempo-us-per-quarter 517059 from 8040
+tempo-us-per-quarter 522379 from 8160
+tempo-us-per-quarter 527925 from 8280
+tempo-us-per-quarter 533713 from 8400
+tempo-us-per-quarter 539765 from 8520
+tempo-us-per-quarter 546101 from 8640
+tempo-us-per-quarter 552745 from 8760
+tempo-us-per-quarter 559724 from 8880
+tempo-us-per-quarter 567071 from 9000
+tempo-us-per-quarter 574818 from 9120
+tempo-us-per-quarter 583008 from 9240
+tempo-us-per-quarter 591685 from 9360
+tempo-us-per-quarter 600903 from 9480
+tempo-us-per-quarter 610723 from 9600
+tempo-us-per-quarter 621219 from 9720
+tempo-us-per-quarter 632477 from 9840
+tempo-us-per-quarter 644597 from 9960
+tempo-us-per-quarter 657704 from 10080
+tempo-us-per-quarter 671946 from 10200
+tempo-us-per-quarter 687509 from 10320
+tempo-us-per-quarter 704623 from 10440
+tempo-us-per-quarter 723580 from 10560
+tempo-us-per-quarter 744758 from 10680
+tempo-us-per-quarter 768658 from 10800
+tempo-us-per-quarter 795958 from 10920
+tempo-us-per-quarter 827607 from 11040
+tempo-us-per-quarter 864987 from 11160
+tempo-us-per-quarter 910205 from 11280
+tempo-us-per-quarter 966691 from 11400
+tempo-us-per-quarter 1000000 from 11520
+tempo-us-per-quarter 501851 from 15360
+tempo-us-per-quarter 505627 from 15480
+tempo-us-per-quarter 509519 from 15600
+tempo-us-per-quarter 513534 from 15720
+tempo-us-per-quarter 517678 from 15840
+tempo-us-per-quarter 521960 from 15960
+tempo-us-per-quarter 526387 from 16080
+tempo-us-per-quarter 530968 from 16200
+tempo-us-per-quarter 535712 from 16320
+tempo-us-per-quarter 540631 from 16440
+tempo-us-per-quarter 545736 from 16560
+tempo-us-per-quarter 551040 from 16680
+tempo-us-per-quarter 556555 from 16800
+tempo-us-per-quarter 562299 from 16920
+tempo-us-per-quarter 568287 from 17040
+tempo-us-per-quarter 574538 from 17160
+tempo-us-per-quarter 581074 from 17280
+tempo-us-per-quarter 587918 from 17400
+tempo-us-per-quarter 595097 from 17520
+tempo-us-per-quarter 602639 from 17640
+tempo-us-per-quarter 610579 from 17760
+tempo-us-per-quarter 618955 from 17880
+tempo-us-per-quarter 627810 from 18000
+tempo-us-per-quarter 637195 from 18120
+tempo-us-per-quarter 647168 from 18240
+tempo-us-per-quarter 657795 from 18360
+tempo-us-per-quarter 669158 from 18480
+tempo-us-per-quarter 681348 from 18600
+tempo-us-per-quarter 694479 from 18720
+tempo-us-per-quarter 708685 from 18840
+tempo-us-per-quarter 724130 from 18960
+tempo-us-per-quarter 741016 from 19080
+tempo-us-per-quarter 750000 from 19200
+track melody channel 1 program 1
+note melody key 72 start 0 length 3840
+note melody key 74 start 3840 length 3840
+note melody key 77 start 7680 length 3840
+note melody key 74 start 11520 length 3840
+note melody key 77 start 15360 length 3840
+note melody key 74 start 19200 length 3840
+end 23040

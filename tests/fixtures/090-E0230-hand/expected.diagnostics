@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0230",
+    "severity": "error",
+    "line": 1,
+    "column": 9,
+    "message": "words for the player take no hand",
+    "help": "write them on the line of the hand they are for"
+  }
+]

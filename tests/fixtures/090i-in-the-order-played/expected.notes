@@ -1,0 +1,8 @@
+# Contract 0.13, D6, D8: *Più mosso* in the second ending follows bar 1 at 100, not the first ending at 50: 120. *Meno mosso* is 96, both times. The bars are counted as they are played.
+# staff bar start length pitch
+melody 1 0 1 C5
+melody 2 1 1 D5
+melody 3 2 1 C5
+melody 4 3 1 E5
+melody 5 4 1 F5
+melody 6 5 1 F5

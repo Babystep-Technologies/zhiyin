@@ -1,0 +1,5 @@
+# Contract 0.13, D7: on a held note, a rest and a whole bar of silence too; words that zhiyin has a sign for only print, and change nothing in the sound.
+# staff bar start length pitch
+melody 1 0 3/2 C5
+melody 4 3 1/2 C5
+melody 4 7/2 1/2 D5

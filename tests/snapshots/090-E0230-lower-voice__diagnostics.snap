@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0230",
+    "severity": "error",
+    "line": 2,
+    "column": 11,
+    "message": "words for the player go on `melody.1`, for both voices",
+    "help": "a hidden rest can carry them there, such as `\"dolce\" _/4`"
+  }
+]

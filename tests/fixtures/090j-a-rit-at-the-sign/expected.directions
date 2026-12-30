@@ -1,0 +1,5 @@
+# Contract 0.13, D5, D6: a *rit.* before a `:|` arrives at the tempo it goes back to, 60; the last time it arrives at two thirds, 80, and the next bar has that tempo, in the score file too.
+# staff bar start mark place
+melody 2 1 4=60 above
+melody 3 2 4=120 above
+melody 3 2 rit above

@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0230",
+    "severity": "error",
+    "line": 1,
+    "column": 29,
+    "message": "words for the player go before the grace notes",
+    "help": "`\"dolce\" acciaccatura { D5 }`"
+  }
+]

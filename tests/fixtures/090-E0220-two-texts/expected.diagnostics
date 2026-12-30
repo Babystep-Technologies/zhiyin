@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0220",
+    "severity": "error",
+    "line": 1,
+    "column": 14,
+    "message": "`rit` prints one text",
+    "help": "write the words together: `rit \"poco rit.\" {`"
+  }
+]

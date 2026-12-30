@@ -1,0 +1,10 @@
+[
+  {
+    "code": "H0203",
+    "severity": "hint",
+    "line": 2,
+    "column": 22,
+    "message": "`Più mosso` has no number, so it plays at 120 quarter notes a minute, a fifth faster",
+    "help": "`tempo 4=120 \"Più mosso\"`"
+  }
+]

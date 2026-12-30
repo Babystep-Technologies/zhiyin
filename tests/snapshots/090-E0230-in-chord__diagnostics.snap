@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0230",
+    "severity": "error",
+    "line": 1,
+    "column": 13,
+    "message": "words for the player go before the chord",
+    "help": "such as `\"dolce\" [C4 E4]/1`"
+  }
+]

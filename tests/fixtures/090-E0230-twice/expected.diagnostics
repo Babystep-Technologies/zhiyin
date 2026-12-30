@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0230",
+    "severity": "error",
+    "line": 1,
+    "column": 17,
+    "message": "there are words for this place already",
+    "help": "write them together: `\"dolce espress.\"`"
+  }
+]

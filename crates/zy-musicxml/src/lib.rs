@@ -18,8 +18,8 @@ use voices::{print_signs, share_staff};
 use zy_ir::{
     Bar, ChordName, Clef, ClefChange, Duration, Dynamic, Event, EventKind, Finger, Hairpin,
     HairpinKind, Jump, Mark, Mode, Octave, Ornament, Part, Piece, Pitch, PitchClass, Place,
-    RestStyle, Sign, Slur, Staff, TempoKind, TempoMark, Time, Voice, is_a_join, later_endings,
-    midi_channel,
+    RestStyle, Sign, Slur, Staff, TempoKind, TempoMark, Time, Voice, Words, is_a_join,
+    later_endings, midi_channel,
 };
 
 /// Lowers a piece to a MusicXML 4.0 document.
@@ -797,6 +797,8 @@ enum Order {
     Dynamic,
     /// A dynamic and the `sfz` of the same note, side by side.
     WithSfz,
+    /// Words for the player: right of a dynamic, *p dolce*.
+    Words,
     HairpinStart,
 }
 
@@ -874,7 +876,6 @@ fn printed_tempos(piece: &Piece) -> VecDeque<PrintedTempo> {
     // How fast it is at a place when it is played the first time.
     let sound = piece.unfold();
     let sound_at = |at: Time| sound.tempo_at(piece.first_heard(at));
-    let later = later_endings(piece.parts.first().map_or(&[][..], |p| &p.staves[0].bars));
     for (i, change) in changes.iter().enumerate() {
         let (to, what) = match &change.kind {
             TempoKind::Tempo { tempo, mark } => {
@@ -888,21 +889,19 @@ fn printed_tempos(piece: &Piece) -> VecDeque<PrintedTempo> {
                 out.push_back(word(change.at, "a tempo", Some(tempo)));
                 continue;
             }
-            TempoKind::Rit { to } => (*to, "rit."),
-            TempoKind::Accel { to } => (*to, "accel."),
+            TempoKind::Rit { to, words } => (*to, (words, "rit.")),
+            TempoKind::Accel { to, words } => (*to, (words, "accel.")),
         };
-        out.push_back(word(change.at, what, None));
+        let what = what.0.as_ref().map_or(what.1.into(), |w| escape(&w.text));
+        out.push_back(word(change.at, &what, None));
         // Where it ends, the score says how fast it goes on, which prints nothing; unless the
         // piece ends there too, or a new tempo that says it.
         let said = changes.get(i + 1).is_some_and(|next| {
             next.at == to && matches!(next.kind, TempoKind::Tempo { .. } | TempoKind::ATempo)
         });
         if !said && to < piece.length() {
-            // Behind an ending that goes back, another bar is played than the next one.
-            let tempo = decimal(match later.iter().any(|(start, _)| *start == to) {
-                true => sound_at(to),
-                false => sound.tempo_before(piece.first_heard(change.at) + (to - change.at)),
-            });
+            // Where the music goes back there, it is heard after another bar than this one, or a later pass.
+            let tempo = decimal(sound_at(to));
             out.push_back(PrintedTempo {
                 at: to,
                 xml: [
@@ -1093,6 +1092,34 @@ fn printed_directions(part: &Part, divisions: i64) -> (Vec<Vec<Direction>>, Vec<
                 printed.push((d.at, Order::Dynamic, xml));
             }
         }
+        // Between the staves of a piano, by the hand they are for (contract 0.13, D7).
+        for w in &staff.words {
+            if part.staves[..si].iter().any(|s| s.words.contains(w)) {
+                continue;
+            }
+            let (place, tag) = match (si, multi) {
+                (_, false) => ("below", String::new()),
+                (0, true) => ("below", "<staff>1</staff>".into()),
+                (si, true) => ("above", format!("<staff>{}</staff>", si + 1)),
+            };
+            let what = format!(
+                "<direction-type><words font-style=\"italic\" font-weight=\"normal\">{}</words></direction-type>",
+                escape(&w.text)
+            );
+            // Side by side with a dynamic on the same side of the staff, *p dolce*, as editions print them.
+            let head = format!("      <direction placement=\"{place}\">");
+            let beside = |d: &Direction| {
+                let shares = matches!(d.1, Order::Dynamic | Order::WithSfz);
+                shares && d.0 == w.at && d.2.starts_with(&head) && d.2.contains(&tag)
+            };
+            let mut dynamics = out.iter_mut().flatten().chain(&mut printed);
+            if let Some((_, _, xml)) = dynamics.find(|d| beside(d)).filter(|_| has_room(part, w)) {
+                *xml = xml.replacen("</direction-type>", &format!("</direction-type>{what}"), 1);
+            } else {
+                let xml = format!("{head}{what}{tag}</direction>\n");
+                printed.push((w.at, Order::Words, xml));
+            }
+        }
         for h in &staff.hairpins {
             let same = |o: &Hairpin| {
                 (o.from, o.to, o.kind, o.arrives) == (h.from, h.to, h.kind, h.arrives)
@@ -1126,6 +1153,22 @@ fn printed_directions(part: &Part, divisions: i64) -> (Vec<Vec<Direction>>, Vec<
         printed.sort_by_key(|(at, order, _)| std::cmp::Reverse((*at, *order)));
     }
     (out, joined)
+}
+
+/// Whether words have room next to the dynamic at their place before the next dynamic or hairpin, which would
+/// be drawn over them: a reader makes no room for words. Three letters to a note is the least a score gives.
+fn has_room(part: &Part, words: &Words) -> bool {
+    let staves = || part.staves.iter();
+    let dynamics = staves().flat_map(|s| s.dynamics.iter().map(|d| d.at));
+    let hairpins = staves().flat_map(|s| s.hairpins.iter().map(|h| h.from));
+    let next = dynamics.chain(hairpins).filter(|at| *at > words.at).min();
+    let Some(next) = next else { return true };
+    let events = (staves().flat_map(|s| &s.voices)).flat_map(|v| &v.events);
+    let between = events
+        .map(|e| e.at.time)
+        .filter(|at| (words.at..next).contains(at));
+    let notes = between.collect::<HashSet<Time>>().len();
+    words.text.chars().count() + 2 <= 3 * notes
 }
 
 /// One of the two signs of the pedal (contract 0.12, D5).

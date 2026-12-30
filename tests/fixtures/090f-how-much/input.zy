@@ -1,0 +1,2 @@
+tempo 60
+melody: accel "poco accel." { C5/1 } | tempo 60 D | accel "molto accel." { E } | tempo 60 F | rit "poco a poco rit." { E } | tempo 60 D | accel "string." { C } | D

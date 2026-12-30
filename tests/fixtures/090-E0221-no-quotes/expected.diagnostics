@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0221",
+    "severity": "error",
+    "line": 1,
+    "column": 14,
+    "message": "a tempo word goes in quotes",
+    "help": "such as `tempo \"Più mosso\"` or `tempo \"Tempo I\"`"
+  }
+]

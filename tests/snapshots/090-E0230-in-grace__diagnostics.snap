@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0230",
+    "severity": "error",
+    "line": 1,
+    "column": 24,
+    "message": "words for the player go before the grace notes",
+    "help": "such as `\"dolce\" acciaccatura { D5 } C5/4`"
+  }
+]

@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0221",
+    "severity": "error",
+    "line": 1,
+    "column": 14,
+    "message": "`Tempo I` is written `tempo \"Tempo I\"`",
+    "help": "such as `tempo \"Tempo I\" C5/1`"
+  }
+]

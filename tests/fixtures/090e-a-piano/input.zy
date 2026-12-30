@@ -1,0 +1,5 @@
+part pno piano
+block 1..2 {
+  pno.rh: p "dolce" C5/4 D E F | "legato" G/2 "espress." F
+  pno.lh: p "marcato" C3/4 D E F | "legato" G/2 F
+}

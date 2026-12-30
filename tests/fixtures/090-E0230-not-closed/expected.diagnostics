@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0230",
+    "severity": "error",
+    "line": 1,
+    "column": 14,
+    "message": "this `\"` is not closed on its line",
+    "help": "words for the player go in quotes, such as `\"dolce\" C5/1`"
+  }
+]

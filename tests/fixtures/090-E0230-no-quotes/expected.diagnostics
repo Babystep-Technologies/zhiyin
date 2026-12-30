@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0230",
+    "severity": "error",
+    "line": 1,
+    "column": 14,
+    "message": "words for the player go in quotes",
+    "help": "such as `\"con forza\" C5/1`"
+  }
+]

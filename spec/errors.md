@@ -662,6 +662,19 @@ E0229: Error 1:20 the note above C5 is a D, not `Eb`
 help: such as `!prall[D]`
 ```
 
+### E0230
+
+Words for the player, such as *dolce*, are written wrongly, or are in a place where they cannot be.
+
+```zy
+melody: C5/2 dolce D/2
+```
+
+```text
+E0230: Error 1:14 words for the player go in quotes
+help: such as `"dolce" C5/1`
+```
+
 ## Names and structure
 
 ### E0301

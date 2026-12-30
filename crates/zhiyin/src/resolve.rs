@@ -20,11 +20,12 @@ use crate::{Diagnostic, Severity, diagnostic, error, repeats};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::ops::Range;
 use zy_ir::{
-    Bar, ChordNote, Clef, ClefChange, Duration, Dynamic, EndNote, Event, EventKind, Hairpin,
-    HairpinKind, Instrument, Jump, Key, KeySpan, Letter, Level, Mark, Metronome, OctaveLine,
-    Ornament, Part, Passage, Pedal, Piece, Pitch, Position, RestStyle, Sign, Slur, Span, Staff,
-    TempoChange, TempoKind, TempoMark, Time, TimeSig, TrillEnd, Tuplet, TupletRatio, Voice,
-    fmt_time, is_a_join, is_struck, is_struck_after, later_endings,
+    Amount, Bar, BendWords, ChordNote, Clef, ClefChange, Duration, Dynamic, EndNote, Event,
+    EventKind, FASTEST, Hairpin, HairpinKind, Instrument, Jump, Key, KeySpan, Letter, Level, Mark,
+    Metronome, OctaveLine, Ornament, Part, Passage, Pedal, Piece, Pitch, Position, RestStyle,
+    SLOWEST, Sign, Slur, Span, Staff, TempoChange, TempoKind, TempoMark, Time, TimeSig, TrillEnd,
+    Tuplet, TupletRatio, Voice, Words, fmt_time, is_a_join, is_struck, is_struck_after,
+    later_endings,
 };
 
 const DEFAULT_TIME: TimeSig = TimeSig { beats: 4, unit: 4 };
@@ -112,6 +113,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
     let two = two_voices(&blocks, &parts);
     let mut events: Vec<Vec<Event>> = vec![Vec::new(); 2 * second];
     let mut dynamics: Vec<Vec<Dynamic>> = vec![Vec::new(); parts.len()];
+    let mut words: Vec<Vec<Words>> = vec![Vec::new(); parts.len()];
     let mut slurs: Vec<Vec<Slur>> = vec![Vec::new(); 2 * second];
     let mut tuplets: Vec<Vec<Tuplet>> = vec![Vec::new(); 2 * second];
     let mut small: Vec<Vec<Passage>> = vec![Vec::new(); 2 * second];
@@ -1301,6 +1303,11 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                 let clef = c.clef;
                 Some((ClefChange { at: place.1, clef }, c.span))
             }));
+            words[k].extend(line.words.iter().filter_map(|w| {
+                let place = spans.iter().find(|s| s.0 == (w.bar, w.item))?;
+                let text = w.text.clone();
+                Some(Words { at: place.1, text })
+            }));
             // A `~` on the line's last note or chord has nothing to join.
             diags.extend(no_note_to_join(source, std::mem::take(&mut pending), None));
             for t in &line.tempos {
@@ -1378,7 +1385,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                     at: first.1,
                     to: last.2,
                     staff: line.staff.clone(),
-                    what: PaceKind::Bends(b.kind),
+                    what: PaceKind::Bends(b.kind, b.words.clone()),
                 };
                 passages.push(repeats::Passage {
                     from: pace.at,
@@ -1646,15 +1653,21 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
         }
         (None, None) => (Time::from_integer(DEFAULT_TEMPO), None),
     };
-    let written = file
-        .tempo
-        .iter()
-        .chain(&first)
-        .chain(tempos.iter().filter_map(|t| match &t.what {
-            PaceKind::New(tempo) => Some(tempo),
-            _ => None,
-        }));
-    hints.extend(written.filter_map(|t| tempo_word_hint(source, t)));
+    let later = tempos.iter().filter_map(|t| match &t.what {
+        PaceKind::New(tempo) if mosso(tempo).is_none() => Some(tempo),
+        _ => None,
+    });
+    let written = file.tempo.iter().chain(&first).chain(later);
+    hints.extend(written.filter_map(|t| tempo_word_hint(source, t, speed(t), "")));
+    // *Più mosso* and *Tempo I*, whose number is known when the order played is.
+    let mut from_before: Vec<(usize, Mosso, TempoSyntax)> = Vec::new();
+    for (n, t) in tempos.iter().enumerate() {
+        if let PaceKind::New(tempo) = &t.what
+            && let Some(kind) = mosso(tempo)
+        {
+            from_before.push((n, kind, tempo.clone()));
+        }
+    }
     let tempo_changes = tempos
         .iter()
         .map(|t| TempoChange {
@@ -1665,8 +1678,13 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                     mark: printed_tempo(tempo),
                 },
                 PaceKind::Back => TempoKind::ATempo,
-                PaceKind::Bends(Bend::Rit) => TempoKind::Rit { to: t.to },
-                PaceKind::Bends(Bend::Accel) => TempoKind::Accel { to: t.to },
+                PaceKind::Bends(kind, words) => {
+                    let (to, words) = (t.to, words.as_deref().map(bend_words));
+                    match kind {
+                        Bend::Rit => TempoKind::Rit { to, words },
+                        Bend::Accel => TempoKind::Accel { to, words },
+                    }
+                }
             },
         })
         .collect();
@@ -1752,8 +1770,8 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
             let signs = clefs.into_iter().zip(octaves);
             for (
                 ((p, ((upper, lower), two)), ((dynamics, hairpins), (mut slurs, lower_slurs))),
-                (clefs, octaves),
-            ) in parts.into_iter().zip(voices).zip(marks).zip(signs)
+                ((clefs, octaves), words),
+            ) in (parts.into_iter().zip(voices).zip(marks)).zip(signs.zip(words))
             {
                 slurs.extend(lower_slurs);
                 let staff = Staff {
@@ -1763,6 +1781,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                     keys: keys.clone(),
                     dynamics,
                     hairpins,
+                    words,
                     slurs,
                     clefs: clefs.into_iter().map(|(c, _)| c).collect(),
                     octaves: octaves.into_iter().map(|(line, _)| line).collect(),
@@ -1781,6 +1800,20 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
             out
         },
     };
+    for (n, kind, written) in from_before {
+        let before = piece.tempo_before_change(n);
+        let (now, how) = match kind {
+            Mosso::First => (piece.tempo, None),
+            Mosso::Faster => (before * Time::new(6, 5), Some(", a fifth faster")),
+            Mosso::Slower => (before * Time::new(4, 5), Some(", a fifth slower")),
+        };
+        // A whole number, which the hint says and a person can write.
+        let now = how.map_or(now, |_| now.round().clamp(SLOWEST.into(), FASTEST.into()));
+        hints.extend(how.and_then(|how| tempo_word_hint(source, &written, now, how)));
+        if let TempoKind::Tempo { tempo, .. } = &mut piece.tempo_changes[n].kind {
+            *tempo = now;
+        }
+    }
     // Only now is it known how loud each hairpin starts, which the other hand may have said.
     for (k, n, level) in before_repeats {
         let id = &staves[k];
@@ -2427,6 +2460,15 @@ fn wrong_in_voice(
                 Some("a hidden rest can carry it there, such as `clef treble _/4`".into()),
             )
         }));
+        found.extend(line.words.first().map(|w| {
+            error(
+                source,
+                "E0230",
+                w.span,
+                format!("words for the player go on `{staff}.1`, for both voices"),
+                Some("a hidden rest can carry them there, such as `\"dolce\" _/4`".into()),
+            )
+        }));
         let dynamics = line.dynamics.iter().map(|d| d.span);
         let hairpins = line.hairpins.iter().map(|h| h.span);
         let first = dynamics.chain(hairpins).min_by_key(|at| at.start);
@@ -2523,7 +2565,8 @@ enum PaceKind {
     New(TempoSyntax),
     /// `a-tempo`.
     Back,
-    Bends(Bend),
+    /// With the words it prints, when they are written.
+    Bends(Bend, Option<String>),
 }
 
 /// E0327: another staff already changes the tempo where `new` does (contract 0.9, D10). What the
@@ -2563,6 +2606,55 @@ fn usual_tempo(words: &str) -> u32 {
     known.map_or(DEFAULT_TEMPO as u32, |(_, number)| *number)
 }
 
+/// What *Più mosso*, *Meno mosso* and *Tempo I* say about the tempos before them (contract 0.13, D8).
+#[derive(Clone, Copy)]
+enum Mosso {
+    Faster,
+    Slower,
+    First,
+}
+
+/// None for a tempo that has a number, or another word.
+fn mosso(t: &TempoSyntax) -> Option<Mosso> {
+    let (text, _) = t.word.as_ref().filter(|_| t.speed == TempoSpeed::Word)?;
+    let words = plain_words(text);
+    let is_there = |first| words.windows(2).any(|w| w[0] == first && w[1] == "mosso");
+    match (words.first()?.as_str(), words.get(1).map(String::as_str)) {
+        ("tempo", Some("i" | "1" | "primo")) => Some(Mosso::First),
+        _ if is_there("piu") => Some(Mosso::Faster),
+        _ if is_there("meno") => Some(Mosso::Slower),
+        _ => None,
+    }
+}
+
+/// The words of a text in small letters, with no accents, dots or commas.
+fn plain_words(text: &str) -> Vec<String> {
+    let plain = |c: char| match c {
+        'ù' | 'ú' => 'u',
+        c => c,
+    };
+    // An accent may also be a character of its own, after its letter.
+    let text = text.to_lowercase().replace(['\u{300}', '\u{301}'], "");
+    let words = text.split(|c: char| !c.is_alphanumeric() || c == 'º');
+    let words = words.filter(|w| !w.is_empty());
+    words.map(|w| w.chars().map(plain).collect()).collect()
+}
+
+/// What `rit "poco rit."` prints, and how much slower *poco* or *molto* makes it. *Poco a poco* is little by
+/// little, not a little.
+fn bend_words(text: &str) -> BendWords {
+    let words = plain_words(text).join(" ").replace("poco a poco", "");
+    let amount = words.split(' ').find_map(|word| match word {
+        "poco" => Some(Amount::Poco),
+        "molto" => Some(Amount::Molto),
+        _ => None,
+    });
+    BendWords {
+        text: text.into(),
+        amount: amount.unwrap_or(Amount::Usual),
+    }
+}
+
 /// Quarter notes a minute.
 fn speed(t: &TempoSyntax) -> Time {
     match t.speed {
@@ -2591,16 +2683,15 @@ fn printed_tempo(t: &TempoSyntax) -> TempoMark {
     }
 }
 
-/// H0203: which number a tempo word plays at.
-fn tempo_word_hint(source: &str, t: &TempoSyntax) -> Option<Diagnostic> {
+/// H0203: which number a tempo word plays at, and `how` it comes from the tempo before.
+fn tempo_word_hint(source: &str, t: &TempoSyntax, number: Time, how: &str) -> Option<Diagnostic> {
     let (word, at) = t.word.as_ref().filter(|_| t.speed == TempoSpeed::Word)?;
-    let number = usual_tempo(word);
     Some(diagnostic(
         source,
         Severity::Hint,
         "H0203",
         *at,
-        format!("`{word}` has no number, so it plays at {number} quarter notes a minute"),
+        format!("`{word}` has no number, so it plays at {number} quarter notes a minute{how}"),
         Some(format!("`tempo 4={number} \"{word}\"`")),
     ))
 }

@@ -1,0 +1,7 @@
+# Contract 0.13, D7: between the staves, the right hand's words below its staff and the left hand's above; once where both have the same.
+# staff bar start mark place
+pno.rh 1 0 p below
+pno.rh 1 0 dolce below
+pno.lh 1 0 marcato above
+pno.rh 2 1 legato below
+pno.rh 2 3/2 espress. below

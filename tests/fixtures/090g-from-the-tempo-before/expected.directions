@@ -1,0 +1,7 @@
+# Contract 0.13, D8: *Meno mosso* after a *rit.* is a fifth slower than the tempo before it, 80, and the *rit.* arrives there; *Più mosso* is 96, and *a tempo* goes back to it; *Tempo I* is 100.
+# staff bar start mark place
+melody 2 1 rit above
+melody 3 2 Meno_mosso above
+melody 4 3 Più_mosso above
+melody 5 4 a-tempo above
+melody 6 5 Tempo_I above

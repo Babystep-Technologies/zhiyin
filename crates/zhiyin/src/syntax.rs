@@ -320,10 +320,22 @@ pub struct NewTempoSyntax {
     pub span: Span,
 }
 
+/// Words for the player, `"dolce"`, and what they stand before, as in `DynamicSyntax` (contract 0.13, D7).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WordsSyntax {
+    pub text: String,
+    pub bar: usize,
+    pub item: usize,
+    /// With the quotes.
+    pub span: Span,
+}
+
 /// `rit { … }` or `accel { … }` as written (contract 0.9, D11).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BendSyntax {
     pub kind: Bend,
+    /// `"poco rit."` before the `{` (contract 0.13, D8).
+    pub words: Option<String>,
     /// As in `HairpinSyntax`.
     pub from: (usize, usize),
     pub to: (usize, usize),
@@ -527,6 +539,8 @@ pub struct StaffLine {
     pub dynamics: Vec<DynamicSyntax>,
     /// The hairpins, in order.
     pub hairpins: Vec<HairpinSyntax>,
+    /// The words for the player among the notes, in order.
+    pub words: Vec<WordsSyntax>,
     /// Every `(` and `)`, as written.
     pub slurs: Vec<ParenSyntax>,
     /// The new tempos among the notes, in order.
@@ -1803,6 +1817,12 @@ fn parse_chord(
                     Some(&help),
                 ));
             }
+            // E0230: `[C4 "dolce" E4]/1`.
+            Tok::Str(_) => {
+                let message = "words for the player go before the chord";
+                let help = format!("such as `{} [C4 E4]/1`", text_of(source, *sp));
+                diags.push(err(source, "E0230", *sp, message, Some(&help)));
+            }
             // E0224: `[C3 ped E3]/1`.
             Tok::Name(_) | Tok::Star if matches!(text_of(source, *sp), "ped" | "*") => {
                 let word = text_of(source, *sp);
@@ -2212,6 +2232,7 @@ fn staff_line(
         jumps: Vec::new(),
         dynamics: Vec::new(),
         hairpins: Vec::new(),
+        words: Vec::new(),
         slurs: Vec::new(),
         tempos: Vec::new(),
         bends: Vec::new(),
@@ -2284,6 +2305,7 @@ fn staff_line(
                     }),
                     Braced::Bend(kind) => line.bends.push(BendSyntax {
                         kind,
+                        words: b.words,
                         from,
                         to,
                         span,
@@ -2747,10 +2769,12 @@ fn staff_line(
             // A hairpin. `dim` and `cresc` may still name a chord, when no `{` follows.
             Tok::Name(_) | Tok::Other(_)
                 if hairpin_word(text).is_some()
-                    && (!known.contains(text) || opens_brace(toks, *i)) =>
+                    && (!known.contains(text) || opens_brace(toks, words_after(toks, *i))) =>
             {
                 let (kind, right) = hairpin_word(text).expect("just looked");
                 let hand = hand_after(source, toks, i, *span);
+                let own_words = (words_after(toks, *i) > *i).then(|| toks[*i + 1].1);
+                *i = words_after(toks, *i);
                 let braced = matches!(toks.get(*i + 1), Some((Tok::LBrace, _)));
                 let after_grace = matches!(line.bars[bar].last(), Some(BarItem::Grace(_)));
                 let whole = hand.as_ref().map_or(*span, |(_, at)| *at);
@@ -2765,6 +2789,15 @@ fn staff_line(
                     wrong(
                         &format!("`{text}` is written `{shown}`"),
                         Some(format!("such as `{shown} {{ C5/4 D E F }}`")),
+                    );
+                    unopened += usize::from(!braced);
+                } else if let Some(at) = own_words {
+                    let words = text_of(source, at);
+                    wrong(
+                        &format!("`{shown}` takes no words"),
+                        Some(format!(
+                            "write them before it, such as `{words} {shown} {{ C5/4 D E F }}`"
+                        )),
                     );
                     unopened += usize::from(!braced);
                 } else if inside && braced {
@@ -2787,6 +2820,7 @@ fn staff_line(
                     *i += 1;
                     let hand = hand.ok().and_then(|(hand, _)| hand);
                     open.push(OpenBraces {
+                        words: None,
                         what: if closing_brace(toks, *i).is_none() {
                             Braced::Unclosed
                         } else if inside {
@@ -2802,10 +2836,52 @@ fn staff_line(
                     });
                 }
             }
-            // `rit { … }` or `accel { … }`, read like a hairpin.
+            // `poco rit { … }`.
+            Tok::Name(word)
+                if matches!(word.as_str(), "poco" | "molto")
+                    && !known.contains(word)
+                    && toks
+                        .get(*i + 1)
+                        .is_some_and(|(_, at)| bend_word(text_of(source, *at)).is_some()) =>
+            {
+                let at = toks[*i + 1].1;
+                let kind = bend_word(text_of(source, at)).expect("just looked").0;
+                let shown = kind.word();
+                let message = format!("`{word}` goes in the words that `{shown}` prints");
+                let help = format!("such as `{shown} \"{word} {shown}.\" {{ C5/4 D E F }}`");
+                let whole = Span {
+                    start: span.start,
+                    end: at.end,
+                };
+                diags.push(err(source, "E0220", whole, &message, Some(&help)));
+                *i += 1;
+                if opens_brace(toks, *i) {
+                    while toks[*i].0 != Tok::LBrace {
+                        *i += 1;
+                    }
+                    open.push(OpenBraces {
+                        what: match closing_brace(toks, *i) {
+                            None => Braced::Unclosed,
+                            Some(_) => Braced::Wrong,
+                        },
+                        words: None,
+                        from: (bar, line.bars[bar].len()),
+                        span: whole,
+                        brace: toks[*i].1,
+                        errors: diags.len(),
+                        code: "E0220",
+                    });
+                } else {
+                    unopened += 1;
+                }
+            }
+            // `rit { … }` or `accel { … }`, read like a hairpin. A `"` that is not closed has its own error.
             Tok::Name(_) | Tok::Other(_)
                 if bend_word(text).is_some()
-                    && (!known.contains(text) || opens_brace(toks, *i)) =>
+                    && matches!(toks.get(*i + 1), Some((Tok::BadStr, _))) => {}
+            Tok::Name(_) | Tok::Other(_)
+                if bend_word(text).is_some()
+                    && (!known.contains(text) || opens_brace(toks, words_after(toks, *i))) =>
             {
                 let (kind, right) = bend_word(text).expect("just looked");
                 let shown = kind.word();
@@ -2817,6 +2893,13 @@ fn staff_line(
                         end: toks[*i].1.end,
                     },
                 };
+                let words: Vec<&(Tok, Span)> =
+                    toks[*i + 1..=words_after(toks, *i)].iter().collect();
+                *i += words.len();
+                let printed = words.iter().find_map(|(tok, _)| match tok {
+                    Tok::Str(text) => Some(text.trim().to_string()),
+                    _ => None,
+                });
                 let braced = matches!(toks.get(*i + 1), Some((Tok::LBrace, _)));
                 let after_grace = matches!(line.bars[bar].last(), Some(BarItem::Grace(_)));
                 let outer = open.iter().find_map(|b| match b.what {
@@ -2831,7 +2914,17 @@ fn staff_line(
                     Some((format!("`{text}` is written `{shown}`"), such_as()))
                 } else if !braced {
                     let message = format!("`{shown}` needs braces around its notes");
-                    Some((message, such_as()))
+                    let help = words.first().map(|(_, at)| {
+                        let words = text_of(source, *at);
+                        format!("such as `{shown} {words} {{ C5/4 D E F }}`")
+                    });
+                    Some((message, help.or_else(such_as)))
+                } else if printed.as_ref().is_some_and(String::is_empty) {
+                    Some(("these words are empty".into(), such_as()))
+                } else if words.len() > 1 {
+                    let one = format!("`{shown} \"{}\" {{`", joined(source, &words));
+                    let message = format!("`{shown}` prints one text");
+                    Some((message, Some(format!("write the words together: {one}"))))
                 } else if let Some(outer) = outer {
                     let message = format!("`{shown}` cannot start inside `{outer} {{ }}`");
                     let help = format!("close the `{outer}` before it");
@@ -2856,6 +2949,7 @@ fn staff_line(
                             Some(_) => Braced::Wrong,
                             None => Braced::Bend(kind),
                         },
+                        words: printed,
                         from: (bar, line.bars[bar].len()),
                         span: whole,
                         brace: toks[*i].1,
@@ -2913,6 +3007,7 @@ fn staff_line(
                     *i += 1;
                     let bar = line.bars.len() - 1;
                     open.push(OpenBraces {
+                        words: None,
                         what: match number {
                             _ if closing_brace(toks, *i).is_none() => Braced::Unclosed,
                             Some(number) if !is_wrong => Braced::Ending(number),
@@ -2986,6 +3081,7 @@ fn staff_line(
                 if braced {
                     *i += 1;
                     open.push(OpenBraces {
+                        words: None,
                         what: match outer {
                             _ if closing_brace(toks, *i).is_none() => Braced::Unclosed,
                             Some(_) => Braced::Wrong,
@@ -3041,6 +3137,7 @@ fn staff_line(
                 if braced {
                     *i += 1;
                     open.push(OpenBraces {
+                        words: None,
                         what: match ratio {
                             _ if closing_brace(toks, *i).is_none() => Braced::Unclosed,
                             Some(ratio) => Braced::Tuplet(ratio, word.meant),
@@ -3122,6 +3219,7 @@ fn staff_line(
                 if braced {
                     *i += 1;
                     open.push(OpenBraces {
+                        words: None,
                         what: match length {
                             _ if closing_brace(toks, *i).is_none() => Braced::Unclosed,
                             Some((a, b)) if wrong.is_none() => {
@@ -3138,6 +3236,69 @@ fn staff_line(
                 } else {
                     unopened += 1;
                 }
+            }
+            Tok::Str(words) => {
+                let hand = matches!(toks.get(*i + 1), Some((Tok::Colon, _)));
+                let _ = hand_after(source, toks, i, *span);
+                let such_as = "such as `\"dolce\" C5/1`";
+                if words.trim().is_empty() {
+                    let message = "there are no words between the quotes";
+                    diags.push(err(source, "E0230", *span, message, Some(such_as)));
+                } else if hand {
+                    let message = "words for the player take no hand";
+                    let help = "write them on the line of the hand they are for";
+                    diags.push(err(source, "E0230", *span, message, Some(help)));
+                } else {
+                    line.words.push(WordsSyntax {
+                        text: words.trim().to_string(),
+                        bar,
+                        item: line.bars[bar].len(),
+                        span: *span,
+                    });
+                }
+            }
+            Tok::BadStr => {
+                let quote = Span {
+                    start: span.start,
+                    end: span.start + 1,
+                };
+                let message = "this `\"` is not closed on its line";
+                diags.push(err(
+                    source,
+                    "E0230",
+                    quote,
+                    message,
+                    Some("words for the player go in quotes, such as `\"dolce\" C5/1`"),
+                ));
+                skipped = true;
+            }
+            // `Più mosso D`, `Tempo I C5/1`: as they print.
+            Tok::Name(_) | Tok::Other(_)
+                if !known.contains(text) && mosso_words(source, &toks[*i..]).is_some() =>
+            {
+                *i += mosso_words(source, &toks[*i..]).expect("just looked") - 1;
+                let whole = Span {
+                    start: span.start,
+                    end: toks[*i].1.end,
+                };
+                let shown = text_of(source, whole);
+                let message = format!("`{shown}` is written `tempo \"{shown}\"`");
+                let help = format!("such as `tempo \"{shown}\" C5/1`");
+                diags.push(err(source, "E0221", whole, &message, Some(&help)));
+            }
+            // `dolce C5/4`, `con forza C5/4`.
+            Tok::Name(_) | Tok::Other(_)
+                if !known.contains(text) && player_words(source, &toks[*i..]) > 0 =>
+            {
+                *i += player_words(source, &toks[*i..]) - 1;
+                let whole = Span {
+                    start: span.start,
+                    end: toks[*i].1.end,
+                };
+                let shown = text_of(source, whole);
+                let message = "words for the player go in quotes";
+                let help = format!("such as `\"{shown}\" C5/1`");
+                diags.push(err(source, "E0230", whole, message, Some(&help)));
             }
             // `a-tempo`, and what is almost that.
             Tok::Name(word) if word == "a-tempo" => {
@@ -3546,6 +3707,7 @@ fn staff_line(
         }
     }
     dynamic_places(source, &line, &unread, diags);
+    words_places(source, &line, &unread, diags);
     tempo_places(source, &line, &unread, diags);
     // `C3/1 | *`: a `*` after the last barline is at that barline.
     let last_bar = line.bars.len() - 1;
@@ -3607,6 +3769,9 @@ fn beside_a_sign(
 /// What belongs to a `tempo` in a bar: every token after it that can be part of a number, a beat or
 /// a word, right or wrong, so that a mistake there is one error.
 fn tempo_args<'a>(source: &str, after: &'a [(Tok, Span)]) -> &'a [(Tok, Span)] {
+    if let Some(count) = mosso_words(source, after) {
+        return &after[..count];
+    }
     let belongs = |first: bool, (tok, at): &(Tok, Span)| match tok {
         Tok::Str(_) | Tok::BadStr | Tok::Int(_) | Tok::Fraction(..) | Tok::Range(..) => true,
         Tok::Equals => true,
@@ -3635,6 +3800,86 @@ fn is_tempo_word(text: &str) -> bool {
     words.any(|(word, _)| text.eq_ignore_ascii_case(word))
 }
 
+/// How many tokens at the start of `toks` are `Più mosso`, `Meno mosso` or `Tempo I` without their quotes.
+fn mosso_words(source: &str, toks: &[(Tok, Span)]) -> Option<usize> {
+    let word = |n: usize| {
+        let (tok, at) = toks.get(n)?;
+        let is_word = matches!(tok, Tok::Name(_) | Tok::Other(_));
+        is_word.then(|| text_of(source, *at).to_lowercase())
+    };
+    let (first, second) = (word(0)?, word(1)?);
+    let is_one = match first.as_str() {
+        "più" | "piu" | "meno" => second == "mosso",
+        "tempo" => matches!(second.as_str(), "i" | "primo"),
+        _ => false,
+    };
+    is_one.then_some(2)
+}
+
+/// The words for the player that a person is likely to write without quotes (contract 0.13, D7).
+const PLAYER_WORDS: [&str; 24] = [
+    "agitato",
+    "calando",
+    "cantabile",
+    "dolce",
+    "dolcissimo",
+    "espr",
+    "espress",
+    "espressivo",
+    "grazioso",
+    "legatissimo",
+    "legato",
+    "leggiero",
+    "maestoso",
+    "morendo",
+    "perdendosi",
+    "scherzando",
+    "sempre",
+    "semplice",
+    "simile",
+    "smorz",
+    "smorzando",
+    "sostenuto",
+    "stretto",
+    "tranquillo",
+];
+
+/// How many tokens at the start of `toks` are such words: `sempre legato`, `con forza`.
+fn player_words(source: &str, toks: &[(Tok, Span)]) -> usize {
+    let word = |n: usize| {
+        let (tok, at) = toks.get(n)?;
+        let is_word = matches!(tok, Tok::Name(_) | Tok::Other(_));
+        is_word.then(|| text_of(source, *at).trim_end_matches('.').to_lowercase())
+    };
+    let mut count = 0;
+    while let Some(here) = word(count) {
+        count += match here.as_str() {
+            "con" if matches!(toks.get(count + 1), Some((Tok::Name(next), _)) if !is_dynamic(next)) => {
+                2
+            }
+            here if PLAYER_WORDS.contains(&here) => 1,
+            _ => break,
+        };
+    }
+    count
+}
+
+/// The index of the last of the texts in quotes right after `toks[i]`, or `i` where there is none.
+fn words_after(toks: &[(Tok, Span)], i: usize) -> usize {
+    let texts = toks[i + 1..]
+        .iter()
+        .take_while(|(t, _)| matches!(t, Tok::Str(_)));
+    i + texts.count()
+}
+
+/// Some texts in quotes as one, without them.
+fn joined(source: &str, texts: &[&(Tok, Span)]) -> String {
+    let texts = texts
+        .iter()
+        .map(|(_, at)| text_of(source, *at).trim_matches('"').trim());
+    texts.collect::<Vec<_>>().join(" ")
+}
+
 fn text_of(source: &str, at: Span) -> &str {
     &source[at.start as usize..at.end as usize]
 }
@@ -3654,6 +3899,12 @@ fn read_tempo(source: &str, word: Span, args: &[(Tok, Span)]) -> Result<TempoSyn
         start: word.start,
         end: args.last().map_or(word.end, |(_, at)| at.end),
     };
+    if mosso_words(source, args).is_some() {
+        return Err(TempoError::Shape(
+            "a tempo word goes in quotes".into(),
+            Some("such as `tempo \"Più mosso\"` or `tempo \"Tempo I\"`"),
+        ));
+    }
     let (number, text) = match args {
         [(Tok::Colon, _)]
         | [
@@ -3800,6 +4051,46 @@ fn tempo_places(
             continue;
         };
         diags.push(err(source, code, t.span, &message, Some(&help)));
+    }
+}
+
+/// Checks that each text for the player has a note, chord or rest to stand on, and that there is one at a
+/// place (E0230, contract 0.13, D7). `unread` is as in `grace_places`.
+fn words_places(
+    source: &str,
+    line: &StaffLine,
+    unread: &HashSet<(usize, usize)>,
+    diags: &mut Vec<Diagnostic>,
+) {
+    for (k, w) in line.words.iter().enumerate() {
+        let written = text_of(source, w.span);
+        let bar = line.bars.get(w.bar).map_or(&[][..], Vec::as_slice);
+        let before = w.item.checked_sub(1).and_then(|j| bar.get(j));
+        let mut earlier = line.words[..k].iter();
+        let (message, help) = if unread.contains(&(w.bar, w.item)) {
+            continue;
+        } else if let Some(e) = earlier.rfind(|e| (e.bar, e.item) == (w.bar, w.item)) {
+            (
+                "there are words for this place already".to_string(),
+                format!("write them together: `\"{} {}\"`", e.text, w.text),
+            )
+        } else if let Some(BarItem::Grace(g)) = before {
+            let graces = &source[g.span.start as usize..w.span.start as usize];
+            let help = format!("`{written} {}`", graces.trim_end());
+            (
+                "words for the player go before the grace notes".into(),
+                help,
+            )
+        } else if w.item >= bar.len() {
+            let on = before.map_or("C4/1", |b| text_of(source, b.span()));
+            (
+                format!("`{written}` has no note after it in this bar"),
+                format!("words for the player go before the note they start on: `{written} {on}`"),
+            )
+        } else {
+            continue;
+        };
+        diags.push(err(source, "E0230", w.span, &message, Some(&help)));
     }
 }
 
@@ -4186,6 +4477,8 @@ fn tuplet_numbers(source: &str, toks: &[(Tok, Span)], i: &mut usize) -> TupletNu
 /// What is before a `{` in a bar, being read up to its `}`: a hairpin, `rit`, a tuplet, `small`.
 struct OpenBraces {
     what: Braced,
+    /// What a `rit` or `accel` prints, when that is written.
+    words: Option<String>,
     /// The bar and the item it starts before.
     from: (usize, usize),
     /// The word, with its hand.
@@ -4561,6 +4854,7 @@ fn may_be_note(text: &str) -> bool {
         .is_some_and(|after| !after.starts_with(char::is_alphabetic));
     !(text.starts_with(['!', '~'])
         || text == "*"
+        || text.len() > 1 && text.starts_with('"') && text.ends_with('"')
         || playing_word(text).is_some()
         || is_jump(text)
         || rest)
@@ -4646,6 +4940,11 @@ fn grace(source: &str, toks: &[(Tok, Span)], i: &mut usize, long: bool) -> Grace
                 let message = "`run` goes around the grace notes and their note";
                 let help = "such as `run 3/8 { acciaccatura { D5 } C5 D E F G }`";
                 return Grace::Inside(err(source, "E0223", *span, message, Some(help)));
+            }
+            if matches!(tok, Tok::Str(_)) {
+                let message = "words for the player go before the grace notes";
+                let help = format!("such as `{text} acciaccatura {{ D5 }} C5/4`");
+                return Grace::Inside(err(source, "E0230", *span, message, Some(&help)));
             }
             if text == "clef" {
                 let message = "a clef goes before the grace notes";

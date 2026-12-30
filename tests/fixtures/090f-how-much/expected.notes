@@ -1,0 +1,10 @@
+# Contract 0.13, D8: from 60 to 70, 90, 40 (little by little is not a little) and 80, then 60 again at once; the last bar is at 80.
+# staff bar start length pitch
+melody 1 0 1 C5
+melody 2 1 1 D5
+melody 3 2 1 E5
+melody 4 3 1 F5
+melody 5 4 1 E5
+melody 6 5 1 D5
+melody 7 6 1 C5
+melody 8 7 1 D5
