@@ -7,12 +7,16 @@
 //   out.midi         Uint8Array | null  (a Standard MIDI File of exactly what is written)
 //   out.performance  Uint8Array | null  (the same as a player gives it: what to play)
 //   out.diagnostics  [{ code, severity, line, column, message, help? }]
-//   out.timeline     { quarter, tempos, struck, notes: [{ start, end, from, to, staff, grace }] } | null
+//   out.timeline     { quarter, tempos, bars, struck, notes: [{ start, end, from, to, staff, voice, grace, bar }] } | null
 //                    which source text sounds when: `from` and `to` are positions in the source
 //                    string, `start` and `end` are in quarter notes, `quarter` is in seconds;
 //                    `tempos` is [{ start, seconds, quarter }]: from `start` on, which is `seconds`
 //                    into the piece, a quarter note lasts `quarter` seconds;
 //                    while a grace note sounds, it is the only one its staff sounds;
+//                    `bars` is [{ start, end, printed, number, pass }]: the bars in the order played,
+//                    `printed` counts them on the page from 0, `number` is 0 for the upbeat, and `pass`
+//                    says which time it is; `bar` of a note is an index into it. What is played again
+//                    is in both lists again;
 //                    `struck` is [{ tick, end, channel, key, words }]: each note of the performance, and
 //                    which of `notes` it sounds, by index
 //

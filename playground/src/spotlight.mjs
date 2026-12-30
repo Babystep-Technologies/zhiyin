@@ -1,6 +1,7 @@
 // Spotlight: while the piece plays, the notes sounding now are marked in the source and in the
 // score together. The two sides never need matching to each other: the compiler says which text
 // sounds when, Verovio says which printed notes sound when, and both follow the audio clock.
+import { playedMap } from "./order.mjs";
 import { quartersAt } from "./transport.mjs";
 
 const SVG = "http://www.w3.org/2000/svg";
@@ -16,19 +17,24 @@ function soundingAt(notes, now) {
   return active.filter((n) => n.grace || !graces.some((g) => sameVoice(g, n)));
 }
 
-/** The printed notes in time order: { id, start, end, staff, voice, grace }, in quarter notes. */
+/** The printed notes in the order played, { id, start, end, staff, voice, grace, bar }, in quarter notes.
+ * A note in a repeated bar is there each time that is played; `bar` is an index into the timeline's bars. */
 export function printedNotes(toolkit, timeline) {
-  const notes = new Map();
-  for (const { qstamp, on = [], off = [] } of toolkit.renderToTimemap()) {
-    for (const id of off) if (notes.has(id)) notes.get(id).end = qstamp;
-    for (const id of on) {
-      const staff = document.getElementById(id)?.closest("g.staff");
-      if (!staff) continue;
+  const known = new Map(); // what a note is on every pass
+  const about = (id) => {
+    if (!known.has(id)) {
+      const staff = document.getElementById(id).closest("g.staff");
       const staves = [...staff.parentNode.children].filter((g) => g.classList.contains("staff"));
       const grace = Boolean(toolkit.getElementAttr(id).grace);
       const layer = document.getElementById(id).closest("g.layer");
-      notes.set(id, { id, start: qstamp, end: Infinity, staff: staves.indexOf(staff), layer, grace });
+      known.set(id, { id, staff: staves.indexOf(staff), layer, grace });
     }
+    return known.get(id);
+  };
+  const notes = new Map(); // by the bar played and the id
+  for (const { bar, at, on, off } of playedMap(toolkit, timeline)) {
+    for (const id of off) if (notes.has(`${bar} ${id}`)) notes.get(`${bar} ${id}`).end = at;
+    for (const id of on) notes.set(`${bar} ${id}`, { ...about(id), start: at, end: Infinity, bar });
   }
   const voices = new Map();
   for (const note of notes.values()) {

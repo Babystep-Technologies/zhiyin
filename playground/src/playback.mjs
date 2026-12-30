@@ -10,7 +10,7 @@ const LEAD_IN = 0.05; // seconds between pressing Play and the first sound
 
 export class Player {
   #context = null;
-  #source = null;
+  #sources = []; // one for each stretch that plays
   #timer = 0;
   #onChange = null;
   #token = 0;
@@ -19,6 +19,7 @@ export class Player {
   #busy = false;
   #startedAt = 0; // the audio clock when the sound begins
   #from = 0; // the second of the piece it begins at
+  #skips = []; // what is passed over on the way: { at, to }, in seconds of the piece
   #sounds = []; // the last two files made into sound, newest first: { midi, sound }
 
   /** True while the sounds download (the first Play only). */
@@ -33,16 +34,17 @@ export class Player {
 
   /** True while the sound is playing. */
   get playing() {
-    return this.#source !== null;
+    return this.#sources.length > 0;
   }
 
   /** Seconds of the piece heard so far, by the audio clock (below 0 just before it begins). */
   get position() {
-    if (!this.#source) return 0;
+    if (!this.playing) return 0;
     const heard = this.#context.currentTime - (this.#context.outputLatency || 0) - this.#startedAt;
     // Bluetooth headphones sound about 0.2 s late. Until then a piece resumed in the middle waits
     // where it was, instead of going back a little.
-    return this.#from > 0 ? this.#from + Math.max(0, heard) : heard;
+    const place = this.#from > 0 ? this.#from + Math.max(0, heard) : heard;
+    return this.#skips.reduce((p, { at, to }) => (p >= at ? p + to - at : p), place);
   }
 
   /** What the Play button says while it waits. */
@@ -54,9 +56,10 @@ export class Player {
    * Plays a MIDI file, or a stretch of it, replacing anything already playing.
    * @param {Uint8Array} midi
    * @param {() => void} onChange called when loading starts, when playing starts, and when it ends
-   * @param {{ from?: number, to?: number | null }} stretch in seconds of the piece
+   * @param {{ from?: number, to?: number | null, skips?: { at: number, to: number }[] }} stretch in
+   *   seconds of the piece; at each `at` of the skips the sound goes on at its `to`
    */
-  async play(midi, onChange, { from = 0, to = null } = {}) {
+  async play(midi, onChange, { from = 0, to = null, skips = [] } = {}) {
     this.stop();
     this.#onChange = onChange;
     const token = ++this.#token;
@@ -85,36 +88,49 @@ export class Player {
     const buffer = ctx.createBuffer(2, sound.left.length, sound.rate);
     buffer.copyToChannel(sound.left, 0);
     buffer.copyToChannel(sound.right, 1);
-    const source = ctx.createBufferSource();
-    source.buffer = buffer;
-    this.#startedAt = ctx.currentTime + LEAD_IN;
+    const startedAt = ctx.currentTime + LEAD_IN;
+    let when = startedAt;
+    const starts = [from, ...skips.map((s) => s.to)];
+    const ends = [...skips.map((s) => s.at), to];
+    this.#sources = starts.map((start, i) => {
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+      this.#connect(source, when, start === 0, ends[i] === null ? null : when + ends[i] - start);
+      if (start === 0) source.start(when);
+      else source.start(when, start);
+      if (ends[i] !== null) when += ends[i] - start;
+      return source;
+    });
+    this.#startedAt = startedAt;
     this.#from = from;
-    if (from === 0 && to === null) {
-      source.connect(ctx.destination);
-    } else {
-      // It may begin or end in the middle of a note: a short fade, so that nothing clicks.
-      const fade = new GainNode(ctx);
-      source.connect(fade).connect(ctx.destination);
-      const { gain } = fade;
-      const { currentTime } = ctx;
-      gain.setValueAtTime(from === 0 ? 1 : 0, currentTime);
-      gain.setValueAtTime(from === 0 ? 1 : 0, this.#startedAt);
-      gain.linearRampToValueAtTime(1, this.#startedAt + FADE);
-      if (to !== null) {
-        const ends = this.#startedAt + Math.max(to - from, FADE);
-        gain.setValueAtTime(1, ends);
-        gain.linearRampToValueAtTime(0, ends + RING);
-      }
-    }
-    if (from === 0) source.start(this.#startedAt);
-    else source.start(this.#startedAt, from);
-    this.#source = source;
+    this.#skips = skips;
     // Stay on until the file ends, not just until the last note: a rest at the end is heard.
     // The browser cuts the release tail that the WAV file of `zy play` keeps.
     const notes = readMidi(midi);
     const last = to ?? notes.reduce((m, n) => Math.max(m, n.end), notes.end ?? 0);
-    this.#timer = setTimeout(() => this.stop(), (LEAD_IN + last - from + (to === null ? 0 : RING)) * 1000 + 50);
+    const skipped = skips.reduce((sum, { at, to }) => sum + to - at, 0);
+    this.#timer = setTimeout(() => this.stop(), (LEAD_IN + last - from - skipped + (to === null ? 0 : RING)) * 1000 + 50);
     onChange?.();
+  }
+
+  /** It may begin or end in the middle of a note: a short fade, so that nothing clicks. */
+  #connect(source, begins, atStart, ends) {
+    const ctx = this.#context;
+    if (atStart && ends === null) {
+      source.connect(ctx.destination);
+      return;
+    }
+    const fade = new GainNode(ctx);
+    source.connect(fade).connect(ctx.destination);
+    const { gain } = fade;
+    gain.setValueAtTime(atStart ? 1 : 0, ctx.currentTime);
+    gain.setValueAtTime(atStart ? 1 : 0, begins);
+    gain.linearRampToValueAtTime(1, begins + FADE);
+    if (ends !== null) {
+      ends = Math.max(ends, begins + FADE);
+      gain.setValueAtTime(1, ends);
+      gain.linearRampToValueAtTime(0, ends + RING);
+    }
   }
 
   /** Makes the sound of a MIDI file without playing it. */
@@ -139,9 +155,9 @@ export class Player {
   stop() {
     clearTimeout(this.#timer);
     this.#token++;
-    const source = this.#source;
-    this.#source = null;
-    if (source) {
+    const sources = this.#sources;
+    this.#sources = [];
+    for (const source of sources) {
       try {
         source.stop();
       } catch {
@@ -149,7 +165,7 @@ export class Player {
       }
       source.disconnect();
     }
-    const had = source !== null || this.#loading;
+    const had = sources.length > 0 || this.#loading;
     this.#loading = false;
     this.#busy = false;
     if (had) this.#onChange?.();

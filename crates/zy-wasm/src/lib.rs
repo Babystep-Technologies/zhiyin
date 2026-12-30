@@ -42,6 +42,21 @@ struct Sounding {
     /// A grace note has its true time; the notes around it have the times they are written with.
     /// While a grace note sounds, it is the only one its voice sounds.
     grace: bool,
+    /// Which of `Timeline::bars` it is in.
+    bar: usize,
+}
+
+/// A bar each time it is played (contract 0.13, D5), from `start` until `end`, in quarter notes.
+#[derive(serde::Serialize)]
+struct PlayedBar {
+    start: f64,
+    end: f64,
+    /// Which bar of the score it is, from 0: each part of a bar that a repeat sign cuts is one.
+    printed: usize,
+    /// Its number, or 0 for the upbeat.
+    number: u32,
+    /// Which time it is played, from 1.
+    pass: u32,
 }
 
 /// From `start`, in quarter notes, which is at `seconds`, a quarter note lasts `quarter` seconds.
@@ -87,6 +102,9 @@ struct Timeline {
     quarter: f64,
     /// Every tempo of the piece, the first one included, in order (contract 0.9, D16).
     tempos: Vec<TempoPoint>,
+    /// In the order they sound.
+    bars: Vec<PlayedBar>,
+    /// A word that is played again is there again.
     notes: Vec<Sounding>,
     struck: Vec<Struck>,
 }
@@ -232,17 +250,73 @@ fn grace_times(piece: &zy_ir::Piece) -> Vec<(i64, i64)> {
     graces
 }
 
+/// The words of one voice in the order played: when each starts, how long it lasts, where it is in the text.
+///
+/// They are read from the piece as written, where the words of a tie follow each other, and then placed:
+/// what comes next in the sound, such as a second ending, need not be next in the text.
+fn placed_words(
+    source: &str,
+    voice: &zy_ir::Voice,
+    bars: &[(Time, Time, Time)],
+) -> Vec<(Time, Time, Span)> {
+    let mut words = Vec::new();
+    for e in voice.events.iter().filter(|e| e.kind.as_grace().is_none()) {
+        let (Some(src), None) = (e.src, e.kind.as_rest()) else {
+            continue;
+        };
+        let pieces = e.kind.as_note_pieces();
+        let tied = pieces.and_then(|(_, pieces)| tied_words(source, src, &pieces));
+        let mut at = e.at.time;
+        for (length, src) in tied.unwrap_or_else(|| vec![(e.kind.length(), src)]) {
+            words.push((at, length, src));
+            at += length;
+        }
+    }
+    let here = |&(from, to, now): &(Time, Time, Time)| {
+        let first = words.partition_point(|w| w.0 < from);
+        let last = words.partition_point(|w| w.0 < to);
+        let words = words[first..last].iter();
+        words.map(move |&(at, length, src)| (at - from + now, length, src))
+    };
+    bars.iter().flat_map(here).collect()
+}
+
 fn timeline(source: &str, piece: &zy_ir::Piece) -> Timeline {
+    let quarters = |t: Time| *t.numer() as f64 * 4.0 / *t.denom() as f64;
+    let printed = piece;
+    let staff = printed.parts.iter().flat_map(|p| &p.staves).next();
+    let score = staff.map_or(&[][..], |s| &s.bars);
+    // Each bar played: from where to where it is written, and when it starts.
+    let mut places: Vec<(Time, Time, Time)> = Vec::new();
+    let mut bars = Vec::new();
+    let mut now = Time::from_integer(0);
+    for played in printed.play_order() {
+        let bar = &score[played.bar];
+        places.push((bar.start, bar.end(), now));
+        bars.push(PlayedBar {
+            start: quarters(now),
+            end: quarters(now + bar.length),
+            printed: played.bar,
+            number: bar.number,
+            pass: played.pass,
+        });
+        now += bar.length;
+    }
+    let bar_of = |at: Time| places.partition_point(|p| p.2 <= at).max(1) - 1;
     // Its times are those of the sound, in which a repeated bar comes twice (contract 0.13, D5).
     let piece = &*piece.unfold();
-    let quarters = |t: Time| *t.numer() as f64 * 4.0 / *t.denom() as f64;
     let in_quarters = |ticks: i64| ticks as f64 / zy_midi::TICKS_PER_QUARTER as f64;
     let mut graces = grace_times(piece).into_iter();
     let written = zy_midi::notes_of(piece, zy_midi::Reading::Written);
     let mut notes = Vec::new();
     // The words of each event, by its id.
     let mut words_of: HashMap<u32, Vec<usize>> = HashMap::new();
-    for (staff, s) in piece.parts.iter().flat_map(|p| &p.staves).enumerate() {
+    let on_page = printed.parts.iter().flat_map(|p| &p.staves);
+    let staves = piece.parts.iter().flat_map(|p| &p.staves).zip(on_page);
+    for (staff, (s, on_page)) in staves.enumerate() {
+        let placed: Vec<_> = (on_page.voices.iter())
+            .map(|v| placed_words(source, v, &places))
+            .collect();
         let voices = s.voices.iter().enumerate();
         let events = voices.flat_map(|(n, v)| (0..v.events.len()).map(move |i| (n, v, i)));
         for (voice, v, i) in events {
@@ -262,16 +336,21 @@ fn timeline(source: &str, piece: &zy_ir::Piece) -> Timeline {
                     staff,
                     voice,
                     grace: true,
+                    bar: bar_of(e.at.time),
                 });
                 continue;
             }
             let length = e.kind.length();
-            let words = match e.kind.as_note_pieces() {
-                Some((_, pieces)) => tied_words(source, src, &pieces),
-                None => None,
-            };
+            let ends_at = e.at.time + length;
+            let words = &placed[voice];
+            let first_word = words.partition_point(|w| w.0 < e.at.time);
+            let last_word = words.partition_point(|w| w.0 < ends_at);
+            let words = words[first_word..last_word].iter();
+            let mut words: Vec<(Time, Span)> = words.map(|w| (w.1, w.2)).collect();
+            if words.is_empty() {
+                words.push((length, src));
+            }
             let mut at = e.at.time;
-            let mut words = words.unwrap_or_else(|| vec![(length, src)]);
             // In a free bar the last word may sound for longer than is written.
             if let Some((last, _)) = words.last_mut() {
                 *last += s.sounds_until(v, i) - at - length;
@@ -285,6 +364,7 @@ fn timeline(source: &str, piece: &zy_ir::Piece) -> Timeline {
                     staff,
                     voice,
                     grace: false,
+                    bar: bar_of(at),
                 });
                 at += length;
             }
@@ -321,6 +401,7 @@ fn timeline(source: &str, piece: &zy_ir::Piece) -> Timeline {
                     staff,
                     voice,
                     grace: true,
+                    bar: places.partition_point(|p| p.2 < ends_at) - 1,
                 });
             }
         }
@@ -342,6 +423,7 @@ fn timeline(source: &str, piece: &zy_ir::Piece) -> Timeline {
     Timeline {
         quarter: tempos[0].quarter,
         tempos,
+        bars,
         notes,
         struck,
     }
@@ -699,6 +781,52 @@ mod tests {
                 (3.0, 4.0, "F/4"),
             ]
         );
+    }
+
+    #[test]
+    fn a_repeated_bar_is_there_each_time_it_is_played() {
+        let source = "melody: |: D5/2 E~ | ending 1 { E/2 F :| } ending 2 { E/4 G D/2 }\n";
+        let v: serde_json::Value = serde_json::from_slice(&compile_to_parts(source).json).unwrap();
+        let number = |t: &serde_json::Value, k: &str| t[k].as_u64().unwrap();
+        let bars = v["timeline"]["bars"].as_array().unwrap().iter();
+        let bars: Vec<_> = bars
+            .map(|b| {
+                (
+                    b["start"].as_f64().unwrap(),
+                    number(b, "number"),
+                    number(b, "pass"),
+                )
+            })
+            .collect();
+        assert_eq!(bars, [(0.0, 1, 1), (4.0, 2, 1), (8.0, 1, 2), (12.0, 3, 1)]);
+        // The tie goes on to the first word of the second ending, which is not the next in the text.
+        let notes = v["timeline"]["notes"].as_array().unwrap().iter();
+        let words: Vec<_> = notes
+            .map(|n| {
+                let word = &source[number(n, "from") as usize..number(n, "to") as usize];
+                (n["start"].as_f64().unwrap(), word, number(n, "bar"))
+            })
+            .collect();
+        assert_eq!(
+            words,
+            [
+                (0.0, "D5/2", 0),
+                (2.0, "E~", 0),
+                (4.0, "E/2", 1),
+                (6.0, "F", 1),
+                (8.0, "D5/2", 2),
+                (10.0, "E~", 2),
+                (12.0, "E/4", 3),
+                (13.0, "G", 3),
+                (14.0, "D/2", 3),
+            ]
+        );
+        assert_eq!(struck(source)[4].1, ["E~", "E/4"]);
+        // An upbeat has the number 0.
+        let upbeat = "block upbeat {\n  melody: G4/4\n}\nblock {\n  melody: C5/1 | D/2.\n}\n";
+        let v: serde_json::Value = serde_json::from_slice(&compile_to_parts(upbeat).json).unwrap();
+        assert_eq!(v["timeline"]["bars"][0]["number"], 0);
+        assert_eq!(v["timeline"]["bars"][1]["number"], 1);
     }
 
     #[test]

@@ -167,9 +167,11 @@ export class Link {
     this.#lit.push({ note, ring });
   }
 
-  /** The printed notes with the words that made them. */
+  /** The printed notes with the words that made them, as they are the first time they are played. */
   #notes() {
-    this.#printed ??= printedNotes(this.#toolkit, this.#timeline).map(({ id, start, staff, voice, grace }) => ({
+    const { bars } = this.#timeline;
+    const first = () => printedNotes(this.#toolkit, this.#timeline).filter((n) => bars[n.bar].pass === 1);
+    this.#printed ??= first().map(({ id, start, staff, voice, grace }) => ({
       id,
       word: this.#timeline.notes.findIndex(
         (n) => sameVoice(n, { staff, voice }) && n.grace === grace && n.start - EPS <= start && start < n.end - EPS,

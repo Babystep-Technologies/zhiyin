@@ -71,8 +71,8 @@
         "F110",
         "F111"
       ],
-      "passes": false,
-      "evidence": null
+      "passes": true,
+      "evidence": "verify PASS 20791/20791 and selftest 30/30 at the commit 'F112: the playground follows the order played'"
     },
     {
       "id": "F113",

@@ -413,6 +413,7 @@ textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
 #to-start:focus-visible, #play-clear:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 #player #play { min-width: 7rem; }
 #play-where { min-width: 6.6rem; font: 500 0.85rem var(--sans); font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
+#play-where.passes { min-width: 10.4rem; }
 .track { position: relative; flex: 1 1 auto; min-width: 0; height: 2.4rem; --thumb: 16px; }
 /* A slider's thumb stays inside it, so its middle goes from half a thumb to half a thumb. */
 .track .inset { position: absolute; inset: auto calc(var(--thumb) / 2) 0.25rem; height: 0.9rem; pointer-events: none; }
@@ -435,7 +436,7 @@ textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
   #player { flex-wrap: wrap; gap: 0.3rem 0.6rem; padding: 0.4rem 1rem; }
   #player .track { order: 5; flex-basis: 100%; }
   #player #follow { margin-left: auto; padding-right: 0; }
-  #play-where { min-width: 0; }
+  #play-where, #play-where.passes { min-width: 0; }
 }
 .notice { padding: 0 1.25rem 1rem; color: var(--muted); font-size: 0.8rem; }
 .notice a { color: inherit; }

@@ -1,9 +1,11 @@
 // The player along the bottom (contract 0.11, D9): Play and Pause, back to the start, the bar the
 // music is at and a slider over all bars; and the line that shows the same place in the score.
 //
-// Every place here is in quarter notes from the start, as written. The compiler's tempo list turns it
-// into seconds of the performance and back, so a rit. or a fermata moves the line as it is heard.
+// Every place here is in quarter notes from the start of the sound, in which a repeated bar comes twice
+// (contract 0.13, D12). The compiler's tempo list turns it into seconds of the performance and back, so
+// a rit. or a fermata moves the line as it is heard.
 import { onlyNotes } from "./midi.mjs";
+import { barAt, onceEach, playedMap } from "./order.mjs";
 import { printedNotes } from "./spotlight.mjs";
 
 const EPS = 1e-6; // quarter notes
@@ -20,6 +22,13 @@ export function secondsAt(tempos, quarters) {
 export function quartersAt(tempos, seconds) {
   const { start, seconds: from, quarter } = tempos.findLast((t) => t.seconds <= seconds) ?? tempos[0];
   return start + (seconds - from) / quarter;
+}
+
+/** "Bar 5 of 28", and from the second time on, which time it is. */
+function nameOf({ number, pass }, count) {
+  const nth = new Intl.PluralRules("en", { type: "ordinal" }).select(pass);
+  const time = pass === 1 ? "" : `, ${pass}${{ one: "st", two: "nd", few: "rd" }[nth] ?? "th"} time`;
+  return `${number === 0 ? "Upbeat" : `Bar ${number} of ${count}`}${time}`;
 }
 
 export class Transport {
@@ -42,12 +51,12 @@ export class Transport {
   #text = null; // the text the score on screen was made from
   #timeline = null;
   #midi = null; // its performance
-  #bars = []; // where each bar starts
+  #bars = []; // the bars in the order played, from the timeline
   #end = 0;
-  #points = null; // places in the score, in time order: { at, x, line }
+  #points = null; // places in the score, in time order: { at, x, line, bar, end }
 
   #place = 0; // where Play starts when nothing is selected
-  #part = null; // what is selected: { words, from, to, side }
+  #part = null; // what is selected: { words, from, to, stretches, side }
   #held = null; // where Pause stopped
   #moved = false; // another place or part was chosen while the music played
   #dragging = null; // where the slider is held
@@ -113,9 +122,10 @@ export class Transport {
     this.#midi = midi;
     this.#points = null;
     this.#seen = {};
-    const map = this.#toolkit.renderToTimemap({ includeMeasures: true });
-    this.#bars = map.filter((m) => m.measureOn).map((m) => m.qstamp);
-    this.#end = map.at(-1)?.qstamp ?? 0;
+    this.#bars = timeline.bars;
+    this.#end = this.#bars.at(-1)?.end ?? 0;
+    // Room for "2nd time", so that the slider does not move when it comes.
+    this.#ui.where.classList.toggle("passes", this.#bars.some((b) => b.pass > 1));
     this.#score.append(this.#flag, this.#cursor);
     this.#drawBars();
     this.show();
@@ -174,16 +184,19 @@ export class Transport {
     this.#newPlan();
   }
 
-  #choose(words, side) {
-    if (words.length === 0 && this.#part === null) return;
+  #choose(selected, side) {
+    if (selected.length === 0 && this.#part === null) return;
+    const { words, stretches } = selected.length > 0 ? onceEach(this.#timeline, selected) : { words: [] };
     if (words.join() === this.#part?.words.join()) return;
-    const notes = words.map((i) => this.#timeline.notes[i]);
-    this.#part = words.length === 0 ? null : {
-      words,
-      side,
-      from: Math.min(...notes.map((n) => n.start)),
-      to: this.#endOf(words),
-    };
+    this.#part = null;
+    if (words.length > 0) {
+      const { notes } = this.#timeline;
+      // From the first word to the end of the last, and in between by whole bars.
+      const last = stretches.at(-1);
+      stretches[0].from = Math.min(...words.map((i) => notes[i].start));
+      last.to = this.#endOf(words.filter((i) => this.#bars[notes[i].bar].start >= last.from - EPS || stretches.length === 1));
+      this.#part = { words, side, stretches, from: stretches[0].from, to: last.to };
+    }
     this.#newPlan();
   }
 
@@ -250,6 +263,8 @@ export class Transport {
     this.#moved = false;
     this.#seen = {};
     const words = part && new Set(part.words);
+    // What is played between two bars of the part that stand beside each other on the page.
+    const skips = part ? part.stretches.slice(1).map((s, i) => ({ at: part.stretches[i].to, to: s.from })) : [];
     const struck = this.#timeline.struck.filter((n) => !part || n.words.some((w) => words.has(w)));
     const notes = part ? this.#timeline.notes.filter((_, i) => words.has(i)) : this.#timeline.notes;
     this.#playing = { text: this.#text, tempos, notes, from, to: part?.to ?? null };
@@ -263,6 +278,7 @@ export class Transport {
     await this.#player.play(part ? this.#only(part.words, struck) : this.#midi, () => this.#played(), {
       from: early <= EPS ? 0 : secondsAt(tempos, early),
       to: part ? secondsAt(tempos, part.to) : null,
+      skips: skips.filter((s) => s.at > from).map(({ at, to }) => ({ at: secondsAt(tempos, at), to: secondsAt(tempos, to) })),
     });
   }
 
@@ -315,8 +331,8 @@ export class Transport {
     const { button, slider, where, part, clear } = this.#ui;
     const at = this.#shown();
     const moving = this.#player.playing || this.#held !== null || this.#dragging !== null;
-    const bar = Math.max(1, this.#bars.filter((b) => b <= at + 1e-4).length);
-    const text = this.#bars.length === 0 ? "" : `Bar ${bar} of ${this.#bars.length}`;
+    const bar = this.#bars[barAt(this.#bars, at)];
+    const text = bar ? nameOf(bar, Math.max(...this.#bars.map((b) => b.number))) : "";
     if (where.textContent !== text) where.textContent = text;
     slider.disabled = this.#bars.length === 0;
     if (this.#dragging === null) slider.value = at;
@@ -326,17 +342,30 @@ export class Transport {
     if (this.#part) {
       part.style.left = `${(this.#part.from / this.#end) * 100}%`;
       part.style.width = `${((this.#part.to - this.#part.from) / this.#end) * 100}%`;
+      part.style.maskImage = this.#gaps();
     }
     const loading = this.#player.loading;
     button.dataset.paused = String(this.#held !== null);
     if (!loading) {
       button.textContent = this.#player.playing ? "❚❚ Pause" : this.#held !== null ? "▶ Resume" : this.#part ? "▶ Play part" : "▶ Play";
-      const label = this.#held !== null ? "Go on playing" : this.#part ? "Play the selected part" : at > 0 ? `Play from bar ${bar}` : "Play the score";
+      const label = this.#held !== null ? "Go on playing" : this.#part ? "Play the selected part" : at > 0 && bar ? `Play from ${text[0].toLowerCase()}${text.slice(1).replace(/ of \d+/, "")}` : "Play the score";
       button.setAttribute("aria-label", this.#player.playing ? "Pause" : label);
     }
     const usable = this.#usable() && (!this.#player.playing || (this.#playing?.text ?? this.#text) === this.#text);
     this.#draw(this.#cursor, usable && moving ? at : null);
     this.#draw(this.#flag, usable && !moving && this.#part === null && this.#place > 0 ? this.#place : null);
+  }
+
+  /** The part on the slider has a gap where what is played there is passed over. */
+  #gaps() {
+    const { stretches, from, to } = this.#part;
+    if (stretches.length === 1) return "none";
+    const place = (at) => `${((at - from) / (to - from)) * 100}%`;
+    const stops = stretches.flatMap((s, i) => [
+      `#000 ${place(s.from)} ${place(s.to)}`,
+      ...(stretches[i + 1] ? [`transparent ${place(s.to)} ${place(stretches[i + 1].from)}`] : []),
+    ]);
+    return `linear-gradient(to right, ${stops.join(", ")})`;
   }
 
   #draw(line, at) {
@@ -354,8 +383,9 @@ export class Transport {
     const from = this.#points[i];
     if (!from) return null;
     const next = this.#points[i + 1];
-    const same = next?.line === from.line;
-    const [x, end] = same ? [next.x, next.at] : [from.line.right, next?.at ?? this.#end];
+    // Where the music goes on somewhere else on the page, the line goes to the end of this bar first.
+    const goesOn = next?.line === from.line && this.#bars[next.bar].printed - this.#bars[from.bar].printed === next.bar - from.bar;
+    const [x, end] = goesOn ? [next.x, next.at] : [from.end, next?.at ?? this.#end];
     const done = end > from.at ? Math.min(1, Math.max(0, (at - from.at) / (end - from.at))) : 0;
     return { x: from.x + (x - from.x) * done, line: from.line };
   }
@@ -375,29 +405,37 @@ export class Transport {
       }
       return lines.get(system);
     };
-    const times = []; // { at, ids, bar }: what starts at each time
-    const timeOf = (at) => {
-      let time = times.find((t) => Math.abs(t.at - at) < EPS);
-      if (!time) times.push((time = { at, ids: [], bar: null }));
-      return time;
-    };
-    for (const { qstamp, restsOn = [], measureOn } of this.#toolkit.renderToTimemap({ includeMeasures: true, includeRests: true })) {
-      if (restsOn.length > 0) timeOf(qstamp).ids.push(...restsOn);
-      if (measureOn) timeOf(qstamp).bar = measureOn;
-    }
     // Verovio's own time for a note after small notes is late, and a small note has no place in time.
-    for (const n of printedNotes(this.#toolkit, this.#timeline)) if (!n.grace) timeOf(n.start).ids.push(n.id);
+    const inBars = (all) => {
+      const bars = this.#bars.map(() => []);
+      for (const one of all) bars[one.bar].push(one);
+      return bars;
+    };
+    const notes = inBars(printedNotes(this.#toolkit, this.#timeline).filter((n) => !n.grace));
     const points = [];
-    for (const { at, ids, bar: measureOn } of times.sort((a, b) => a.at - b.at)) {
-      // A rest for the whole bar stands in its middle.
-      const drawn = ids.map((id) => document.getElementById(id)).filter((el) => el && !el.matches(".mRest"));
-      const boxes = drawn.map((el) => (el.querySelector(".notehead") ?? el).getBoundingClientRect());
-      const bar = measureOn && document.getElementById(measureOn);
-      const el = drawn[0] ?? bar;
-      const line = el && lineOf(el);
-      if (!line) continue;
-      const x = drawn.length > 0 ? Math.min(...boxes.map((b) => b.left + b.width / 2)) : bar.getBoundingClientRect().left + 8;
-      points.push({ at, x: x - left, line });
+    for (const [bar, map] of inBars(playedMap(this.#toolkit, this.#timeline)).entries()) {
+      if (map.length === 0) continue;
+      const measure = document.getElementById(map[0].id);
+      if (!measure) continue;
+      const box = measure.getBoundingClientRect();
+      const end = Math.max(...[...measure.querySelectorAll("g.staff")].map((s) => s.getBoundingClientRect().right)) - left - 3;
+      const times = [{ at: map[0].at, ids: [] }]; // what starts at each time, and the bar itself
+      const timeOf = (at) => {
+        let time = times.find((t) => Math.abs(t.at - at) < EPS);
+        if (!time) times.push((time = { at, ids: [] }));
+        return time;
+      };
+      for (const { at, rests } of map) if (rests.length > 0) timeOf(at).ids.push(...rests);
+      for (const n of notes[bar]) timeOf(n.start).ids.push(n.id);
+      for (const { at, ids } of times.sort((a, b) => a.at - b.at)) {
+        // A rest for the whole bar stands in its middle.
+        const drawn = ids.map((id) => document.getElementById(id)).filter((el) => el && !el.matches(".mRest"));
+        const boxes = drawn.map((el) => (el.querySelector(".notehead") ?? el).getBoundingClientRect());
+        const line = lineOf(measure);
+        if (!line) continue;
+        const x = drawn.length > 0 ? Math.min(...boxes.map((b) => b.left + b.width / 2)) : box.left + 8;
+        points.push({ at, x: x - left, line, bar, end });
+      }
     }
     return points;
   }
@@ -428,16 +466,21 @@ export class Transport {
   #drawBars() {
     const { slider, ticks } = this.#ui;
     slider.max = this.#end;
-    const count = this.#bars.length;
-    const every = [1, 2, 4, 5, 8, 10, 16, 20, 25, 50, 100, 200, 500].find((n) => count / n <= LABELS) ?? 1000;
+    const every = [1, 2, 4, 5, 8, 10, 16, 20, 25, 50, 100, 200, 500].find((n) => this.#bars.length / n <= LABELS) ?? 1000;
+    // Where the music starts and where it goes back, then every fifth or tenth bar by its own number.
+    const goesBack = (i) => i === 0 || this.#bars[i].printed <= this.#bars[i - 1].printed;
+    const starts = this.#bars.flatMap((_, i) => (goesBack(i) ? [i] : []));
+    const labelled = this.#bars.filter(({ number, printed }, i) => {
+      if (number === 0 || (i > 0 && this.#bars[i - 1].number === number && this.#bars[i - 1].printed < printed)) return false;
+      if (goesBack(i) || this.#bars[i - 1].number === 0) return true;
+      return number % every === 0 && !starts.some((s) => i < s ? s - i < every / 2 : i - s < every / 2);
+    });
     ticks.replaceChildren(
-      ...this.#bars.flatMap((at, i) => {
-        // 1, then every fifth or tenth bar by its own number.
-        if (i !== 0 && (every === 1 ? false : (i + 1) % every !== 0)) return [];
+      ...labelled.map(({ number, start }) => {
         const label = document.createElement("span");
-        label.textContent = i + 1;
-        label.style.left = `${(at / this.#end) * 100}%`;
-        return [label];
+        label.textContent = number;
+        label.style.left = `${(start / this.#end) * 100}%`;
+        return label;
       }),
     );
   }

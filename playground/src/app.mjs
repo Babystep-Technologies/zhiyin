@@ -132,6 +132,7 @@ function render(musicxml) {
     breaks: "auto",
     footer: "none",
     svgViewBox: true,
+    expandNever: true, // the times of the page as printed; the compiler says what is played when
   });
   const printNumbers = loadScore(toolkit, musicxml);
   signMordents(toolkit, musicxml);
