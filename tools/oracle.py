@@ -507,8 +507,9 @@ class Hidden:
             pos += int(child.findtext("duration") or 0) if child.tag in ("note", "forward") else 0
             if pos:
                 break
-            if child.tag == "sound" or first == 0 and child.find("sound") is not None:
-                self.measure.remove(child)  # the tempo of the piece is said once
+            is_mark = first == 0 and (child.find("sound") is not None or child.find("direction-type/metronome") is not None)
+            if child.tag == "sound" or is_mark:
+                self.measure.remove(child)  # the tempo of the piece is said once, with its metronome mark
         bends = tempos[-1][2] is not None
         printed = any(c.find("sound") is not None and c.find("direction-type/words[@font-style='italic']") is None for c in self.at_start())
         if first is None:

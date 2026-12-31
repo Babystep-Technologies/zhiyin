@@ -1,5 +1,6 @@
-# Contract 0.12, section 6, 080a.
+# Contract 0.13, section 6, 080a. The bars as they are printed, 0 for the upbeat.
 # staff bar, and the stem of each note or chord, - where the engraver chooses
+pno.lh.1 1 - - - - - - - - - - - -
 pno.lh.1 2 - - - - - - - - - - - -
 pno.lh.1 3 - - - - - - - - - - - -
 pno.lh.1 4 - - - - - - - - - - - -
@@ -29,10 +30,9 @@ pno.lh.1 27 - - - - - - - - - - - -
 pno.lh.1 28 - - - - - - - - - - - -
 pno.lh.1 29 - - - - - - - - - - - -
 pno.lh.1 30 - - - - - - - - - - - -
-pno.lh.1 31 - - - - - - - - - - - -
-pno.lh.1 32 - - - - - - - - - up up up
-pno.lh.2 32 down
-pno.lh.1 33 - - - - - - - - -
-pno.lh.1 34 up up up up
-pno.lh.2 34 down down down down down down down down down down down down
-pno.lh.1 35 - - -
+pno.lh.1 31 - - - - - - - - - up up up
+pno.lh.2 31 down
+pno.lh.1 32 - - - - - - - - -
+pno.lh.1 33 up up up up
+pno.lh.2 33 down down down down down down down down down down down down
+pno.lh.1 34 - - -

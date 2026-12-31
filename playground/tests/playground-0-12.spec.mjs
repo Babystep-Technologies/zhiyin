@@ -1,6 +1,6 @@
 // Contract 0.12, D13: P73 to P80 (F105). The heading, the 0.12 section of All syntax, the four pieces, and
 // Highlight, Spotlight, the line and Follow with every new sign.
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { TUNES } from "../src/tunes.mjs";
 
@@ -26,7 +26,20 @@ const PIECES = [
   ["Nocturne in E flat, Op. 9 No. 2", "080a-nocturne"],
   ["Prelude, Cello Suite No. 1", "081a-cello-prelude"],
   ["La Cucaracha", "082a-la-cucaracha"],
-].map(([name, fixture]) => ({ name, text: readFileSync(new URL(`../../tests/fixtures/${fixture}/input.zy`, import.meta.url), "utf8") }));
+].map(([name, fixture]) => {
+  const file = (which) => new URL(`../../tests/fixtures/${fixture}/${which}`, import.meta.url);
+  // The bars in the order they sound, for a piece that says so (0.13): `u` is the upbeat.
+  const played = existsSync(file("expected.played")) ? readFileSync(file("expected.played"), "utf8").split("\n")[1].split(" ") : null;
+  return { name, text: readFileSync(file("input.zy"), "utf8"), played };
+});
+/** What the player says in each of these bars: "Bar 4 of 9", and from the second time on, "Bar 4 of 9, 2nd time". */
+const places = (played, count) => {
+  const times = {};
+  return played.map((bar) => {
+    const time = (times[bar] = (times[bar] ?? 0) + 1);
+    return `${bar === "u" ? "Upbeat" : `Bar ${bar} of ${count}`}${time > 1 ? `, ${time}${["nd", "rd"][time - 2] ?? "th"} time` : ""}`;
+  });
+};
 
 const open = async (page) => {
   await page.goto("/");
@@ -197,24 +210,27 @@ test("P79: through each of the four pieces the line and Follow keep up with the 
   await page.emulateMedia({ reducedMotion: "reduce" });
   await open(page);
   await silence(page);
-  for (const { name, text } of PIECES) {
+  for (const { name, text, played } of PIECES) {
     await write(page, text);
     await page.locator("#play").click();
     const seconds = Number(await page.locator("#play-slider").getAttribute("max"));
     expect(seconds, name).toBeGreaterThan(30);
-    let bar = 0;
+    const count = Math.max(...[...text.matchAll(/^\s*block (?:\d+\.\.)?(\d+)/gm)].map((block) => Number(block[1])));
+    const order = places(played ?? Array.from({ length: count }, (_, i) => `${i + 1}`), count);
+    let bar = 0; // where we are in that order: it only goes on
     for (let i = 0; i < 40; i++) {
       await at(page, (seconds * i) / 40);
-      const now = Number((await page.locator("#play-where").textContent()).match(/Bar (\d+) of/)[1]);
-      expect(now, name).toBeGreaterThanOrEqual(bar);
+      const said = await page.locator("#play-where").textContent();
+      const now = order.indexOf(said);
+      expect(now, `${name}: ${said}`).toBeGreaterThanOrEqual(bar);
       bar = now;
       const seen = await page.evaluate(() => {
         const l = document.querySelector("#score .play-line:not(.start)").getBoundingClientRect();
         return l.height > 0 && l.top >= document.querySelector(".alpha").offsetHeight && l.bottom <= document.getElementById("player").getBoundingClientRect().top;
       });
-      expect(seen, `${name}, bar ${bar}`).toBe(true);
+      expect(seen, `${name}, ${said}`).toBe(true);
     }
-    expect(bar, name).toBeGreaterThan(text.match(/^\s*block \d+/gm).length);
+    expect(bar, name).toBeGreaterThan(0.8 * order.length);
     await page.locator("#play").click();
   }
 });

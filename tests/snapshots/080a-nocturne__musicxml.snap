@@ -14,7 +14,7 @@ expression: xml
     </score-part>
   </part-list>
   <part id="pno">
-    <measure number="1">
+    <measure number="0" implicit="yes">
       <attributes>
         <divisions>48</divisions>
         <key><fifths>-3</fifths><mode>major</mode></key>
@@ -25,29 +25,7 @@ expression: xml
       </attributes>
       <sound tempo="66"/>
       <direction placement="above"><direction-type><words font-weight="bold">Andante </words></direction-type><direction-type><metronome><beat-unit>eighth</beat-unit><per-minute>132</per-minute></metronome></direction-type><staff>1</staff></direction>
-      <note>
-        <rest/>
-        <duration>144</duration>
-        <voice>1</voice>
-        <type>half</type>
-        <dot/>
-        <staff>1</staff>
-      </note>
-      <note>
-        <rest/>
-        <duration>72</duration>
-        <voice>1</voice>
-        <type>quarter</type>
-        <dot/>
-        <staff>1</staff>
-      </note>
-      <note>
-        <rest/>
-        <duration>48</duration>
-        <voice>1</voice>
-        <type>quarter</type>
-        <staff>1</staff>
-      </note>
+      <direction placement="below"><direction-type><words font-style="italic" font-weight="normal">espress. dolce</words></direction-type><staff>1</staff></direction>
       <note>
         <pitch><step>B</step><alter>-1</alter><octave>4</octave></pitch>
         <duration>24</duration>
@@ -55,15 +33,16 @@ expression: xml
         <type>eighth</type>
         <staff>1</staff>
       </note>
-      <backup><duration>288</duration></backup>
+      <backup><duration>24</duration></backup>
       <note>
-        <rest measure="yes"/>
-        <duration>288</duration>
+        <rest/>
+        <duration>24</duration>
         <voice>2</voice>
+        <type>eighth</type>
         <staff>2</staff>
       </note>
     </measure>
-    <measure number="2">
+    <measure number="1">
       <note>
         <pitch><step>G</step><octave>5</octave></pitch>
         <duration>72</duration>
@@ -340,7 +319,7 @@ expression: xml
         <staff>2</staff>
       </note>
     </measure>
-    <measure number="3">
+    <measure number="2">
       <note>
         <pitch><step>G</step><octave>5</octave></pitch>
         <duration>48</duration>
@@ -612,7 +591,7 @@ expression: xml
         <staff>2</staff>
       </note>
     </measure>
-    <measure number="4">
+    <measure number="3">
       <note>
         <pitch><step>F</step><octave>5</octave></pitch>
         <duration>72</duration>
@@ -873,7 +852,7 @@ expression: xml
         <staff>2</staff>
       </note>
     </measure>
-    <measure number="5">
+    <measure number="4">
       <direction placement="below"><direction-type><dynamics><f/></dynamics></direction-type><staff>1</staff></direction>
       <note>
         <pitch><step>B</step><alter>-1</alter><octave>4</octave></pitch>
@@ -1188,7 +1167,7 @@ expression: xml
         <staff>2</staff>
       </note>
     </measure>
-    <measure number="6">
+    <measure number="5">
       <direction placement="below"><direction-type><dynamics><p/></dynamics></direction-type><staff>1</staff></direction>
       <note>
         <pitch><step>G</step><octave>5</octave></pitch>
@@ -1545,7 +1524,7 @@ expression: xml
         <staff>2</staff>
       </note>
     </measure>
-    <measure number="7">
+    <measure number="6">
       <direction placement="above"><direction-type><wedge type="crescendo" number="1"/></direction-type><staff>1</staff></direction>
       <note>
         <pitch><step>G</step><octave>5</octave></pitch>
@@ -1913,7 +1892,7 @@ expression: xml
         <staff>2</staff>
       </note>
     </measure>
-    <measure number="8">
+    <measure number="7">
       <note>
         <pitch><step>F</step><octave>5</octave></pitch>
         <duration>72</duration>
@@ -2209,7 +2188,7 @@ expression: xml
         <staff>2</staff>
       </note>
     </measure>
-    <measure number="9">
+    <measure number="8">
       <direction placement="below"><direction-type><dynamics><f/></dynamics></direction-type><staff>1</staff></direction>
       <note>
         <pitch><step>B</step><alter>-1</alter><octave>4</octave></pitch>
@@ -2549,7 +2528,7 @@ expression: xml
         <staff>2</staff>
       </note>
     </measure>
-    <measure number="10">
+    <measure number="9">
       <direction placement="below"><direction-type><dynamics><p/></dynamics></direction-type><staff>1</staff></direction>
       <note>
         <pitch><step>F</step><octave>5</octave></pitch>
@@ -2791,8 +2770,8 @@ expression: xml
         <staff>2</staff>
       </note>
     </measure>
-    <measure number="11">
-      <direction placement="above"><direction-type><words font-style="italic" font-weight="normal">rit.</words></direction-type><staff>1</staff></direction>
+    <measure number="10">
+      <direction placement="above"><direction-type><words font-style="italic" font-weight="normal">poco ritard.</words></direction-type><staff>1</staff></direction>
       <note>
         <pitch><step>E</step><alter>-1</alter><octave>5</octave></pitch>
         <duration>24</duration>
@@ -3099,8 +3078,8 @@ expression: xml
         <staff>2</staff>
       </note>
     </measure>
-    <measure number="12">
-      <direction placement="above"><direction-type><words font-style="italic" font-weight="normal">a tempo</words></direction-type><staff>1</staff><sound tempo="66"/></direction>
+    <measure number="11">
+      <direction placement="above"><direction-type><words font-weight="bold">Tempo I</words></direction-type><staff>1</staff><sound tempo="66"/></direction>
       <direction placement="below"><direction-type><dynamics><f/></dynamics></direction-type><staff>1</staff></direction>
       <note>
         <pitch><step>B</step><alter>-1</alter><octave>5</octave></pitch>
@@ -3382,7 +3361,7 @@ expression: xml
         <staff>2</staff>
       </note>
     </measure>
-    <measure number="13">
+    <measure number="12">
       <note>
         <pitch><step>G</step><octave>4</octave></pitch>
         <duration>72</duration>
@@ -3453,7 +3432,7 @@ expression: xml
         <type>eighth</type>
         <staff>1</staff>
       </note>
-      <direction placement="above"><direction-type><words font-style="italic" font-weight="normal">rit.</words></direction-type><staff>1</staff></direction>
+      <direction placement="above"><direction-type><words font-style="italic" font-weight="normal">poco rallent.</words></direction-type><staff>1</staff></direction>
       <note>
         <pitch><step>F</step><octave>4</octave></pitch>
         <duration>24</duration>
@@ -3784,8 +3763,8 @@ expression: xml
         <staff>2</staff>
       </note>
     </measure>
-    <measure number="14">
-      <direction placement="above"><direction-type><words font-style="italic" font-weight="normal">a tempo</words></direction-type><staff>1</staff><sound tempo="66"/></direction>
+    <measure number="13">
+      <direction placement="above"><direction-type><words font-weight="bold">Tempo I</words></direction-type><staff>1</staff><sound tempo="66"/></direction>
       <direction placement="below"><direction-type><dynamics><p/></dynamics></direction-type><staff>1</staff></direction>
       <note>
         <grace/>
@@ -4177,7 +4156,7 @@ expression: xml
         <staff>2</staff>
       </note>
     </measure>
-    <measure number="15">
+    <measure number="14">
       <note>
         <pitch><step>G</step><octave>5</octave></pitch>
         <duration>12</duration>
@@ -4539,7 +4518,7 @@ expression: xml
         <staff>2</staff>
       </note>
     </measure>
-    <measure number="16">
+    <measure number="15">
       <direction placement="below"><direction-type><dynamics><p/></dynamics></direction-type><staff>1</staff></direction>
       <note>
         <pitch><step>F</step><octave>5</octave></pitch>
@@ -4834,7 +4813,7 @@ expression: xml
         <staff>2</staff>
       </note>
     </measure>
-    <measure number="17">
+    <measure number="16">
       <direction placement="below"><direction-type><dynamics><f/></dynamics></direction-type><staff>1</staff></direction>
       <note>
         <pitch><step>B</step><alter>-1</alter><octave>4</octave></pitch>
@@ -5248,7 +5227,7 @@ expression: xml
         <staff>2</staff>
       </note>
     </measure>
-    <measure number="18">
+    <measure number="17">
       <direction placement="below"><direction-type><dynamics><p/></dynamics></direction-type><staff>1</staff></direction>
       <note>
         <pitch><step>F</step><octave>5</octave></pitch>
@@ -5484,7 +5463,7 @@ expression: xml
         <staff>2</staff>
       </note>
     </measure>
-    <measure number="19">
+    <measure number="18">
       <direction placement="below"><direction-type><dynamics><pp/></dynamics></direction-type><staff>1</staff></direction>
       <note>
         <pitch><step>E</step><alter>-1</alter><octave>5</octave></pitch>
@@ -5804,7 +5783,7 @@ expression: xml
         <staff>2</staff>
       </note>
     </measure>
-    <measure number="20">
+    <measure number="19">
       <direction placement="below"><direction-type><dynamics><f/></dynamics></direction-type><staff>1</staff></direction>
       <note>
         <pitch><step>B</step><alter>-1</alter><octave>5</octave></pitch>
@@ -6089,7 +6068,7 @@ expression: xml
         <staff>2</staff>
       </note>
     </measure>
-    <measure number="21">
+    <measure number="20">
       <note>
         <pitch><step>G</step><octave>4</octave></pitch>
         <duration>72</duration>
@@ -6160,7 +6139,7 @@ expression: xml
         <type>eighth</type>
         <staff>1</staff>
       </note>
-      <direction placement="above"><direction-type><words font-style="italic" font-weight="normal">rit.</words></direction-type><staff>1</staff></direction>
+      <direction placement="above"><direction-type><words font-style="italic" font-weight="normal">poco rall.</words></direction-type><staff>1</staff></direction>
       <note>
         <pitch><step>F</step><octave>4</octave></pitch>
         <duration>24</duration>
@@ -6489,8 +6468,8 @@ expression: xml
         <staff>2</staff>
       </note>
     </measure>
-    <measure number="22">
-      <direction placement="above"><direction-type><words font-style="italic" font-weight="normal">a tempo</words></direction-type><staff>1</staff><sound tempo="66"/></direction>
+    <measure number="21">
+      <direction placement="above"><direction-type><words font-weight="bold">Tempo I</words></direction-type><staff>1</staff><sound tempo="66"/></direction>
       <direction placement="below"><direction-type><dynamics><p/></dynamics></direction-type><staff>1</staff></direction>
       <note>
         <grace/>
@@ -6896,7 +6875,7 @@ expression: xml
         <staff>2</staff>
       </note>
     </measure>
-    <measure number="23">
+    <measure number="22">
       <note>
         <pitch><step>G</step><octave>5</octave></pitch>
         <duration>12</duration>
@@ -7272,7 +7251,7 @@ expression: xml
         <staff>2</staff>
       </note>
     </measure>
-    <measure number="24">
+    <measure number="23">
       <note>
         <pitch><step>F</step><octave>5</octave></pitch>
         <duration>72</duration>
@@ -7560,7 +7539,7 @@ expression: xml
         <staff>2</staff>
       </note>
     </measure>
-    <measure number="25">
+    <measure number="24">
       <direction placement="below"><direction-type><dynamics><f/></dynamics></direction-type><staff>1</staff></direction>
       <note>
         <pitch><step>B</step><alter>-1</alter><octave>4</octave></pitch>
@@ -7649,7 +7628,7 @@ expression: xml
         <beam number="1">continue</beam>
         <beam number="2">continue</beam>
         <beam number="3">begin</beam>
-        <notations><articulations><staccato/></articulations></notations>
+        <notations><articulations><staccatissimo/></articulations></notations>
       </note>
       <note>
         <pitch><step>A</step><octave>4</octave></pitch>
@@ -7976,7 +7955,7 @@ expression: xml
         <staff>2</staff>
       </note>
     </measure>
-    <measure number="26">
+    <measure number="25">
       <direction placement="below"><direction-type><dynamics><p/></dynamics></direction-type><staff>1</staff></direction>
       <note>
         <pitch><step>E</step><alter>-1</alter><octave>5</octave></pitch>
@@ -8247,7 +8226,7 @@ expression: xml
         <staff>2</staff>
       </note>
     </measure>
-    <measure number="27">
+    <measure number="26">
       <direction placement="below"><direction-type><dynamics><pp/></dynamics></direction-type><staff>1</staff></direction>
       <note>
         <pitch><step>E</step><alter>-1</alter><octave>5</octave></pitch>
@@ -8315,6 +8294,7 @@ expression: xml
         <beam number="1">end</beam>
         <beam number="2">end</beam>
       </note>
+      <direction placement="below"><direction-type><words font-style="italic" font-weight="normal">poco rubato</words></direction-type><staff>1</staff></direction>
       <note>
         <pitch><step>G</step><octave>5</octave></pitch>
         <duration>48</duration>
@@ -8593,8 +8573,8 @@ expression: xml
         <staff>2</staff>
       </note>
     </measure>
-    <measure number="28">
-      <direction placement="below"><direction-type><dynamics><pp/></dynamics></direction-type><staff>1</staff></direction>
+    <measure number="27">
+      <direction placement="below"><direction-type><dynamics><pp/></dynamics></direction-type><direction-type><words font-style="italic" font-weight="normal">sempre</words></direction-type><staff>1</staff></direction>
       <note>
         <pitch><step>B</step><alter>-1</alter><octave>5</octave></pitch>
         <duration>48</duration>
@@ -8691,6 +8671,7 @@ expression: xml
         <type>eighth</type>
         <staff>1</staff>
       </note>
+      <direction placement="below"><direction-type><words font-style="italic" font-weight="normal">dolcissimo</words></direction-type><staff>1</staff></direction>
       <note>
         <pitch><step>G</step><octave>6</octave></pitch>
         <duration>24</duration>
@@ -8930,7 +8911,7 @@ expression: xml
         <staff>2</staff>
       </note>
     </measure>
-    <measure number="29">
+    <measure number="28">
       <note>
         <pitch><step>C</step><alter>-1</alter><octave>6</octave></pitch>
         <duration>24</duration>
@@ -9242,7 +9223,7 @@ expression: xml
         <staff>2</staff>
       </note>
     </measure>
-    <measure number="30">
+    <measure number="29">
       <direction placement="below"><direction-type><dynamics><p/></dynamics></direction-type><staff>1</staff></direction>
       <note>
         <pitch><step>E</step><alter>-1</alter><octave>5</octave></pitch>
@@ -9600,7 +9581,8 @@ expression: xml
         <staff>2</staff>
       </note>
     </measure>
-    <measure number="31">
+    <measure number="30">
+      <direction placement="below"><direction-type><words font-style="italic" font-weight="normal">con forza</words></direction-type><staff>1</staff></direction>
       <note>
         <pitch><step>E</step><alter>-1</alter><octave>5</octave></pitch>
         <duration>24</duration>
@@ -9608,7 +9590,7 @@ expression: xml
         <type>eighth</type>
         <staff>1</staff>
         <beam number="1">begin</beam>
-        <notations><articulations><staccato/></articulations></notations>
+        <notations><articulations><staccatissimo/></articulations></notations>
       </note>
       <note>
         <pitch><step>A</step><alter>-1</alter><octave>4</octave></pitch>
@@ -9744,6 +9726,7 @@ expression: xml
         <type>quarter</type>
         <staff>1</staff>
       </note>
+      <direction placement="below"><direction-type><words font-style="italic" font-weight="normal">stretto</words></direction-type><staff>1</staff></direction>
       <note>
         <pitch><step>D</step><octave>6</octave></pitch>
         <duration>24</duration>
@@ -10017,7 +10000,7 @@ expression: xml
         <staff>2</staff>
       </note>
     </measure>
-    <measure number="32">
+    <measure number="31">
       <note>
         <pitch><step>C</step><alter>-1</alter><octave>6</octave></pitch>
         <duration>24</duration>
@@ -10428,8 +10411,8 @@ expression: xml
         <staff>2</staff>
       </note>
     </measure>
-    <measure number="33">
-      <direction placement="below"><direction-type><dynamics><ff/></dynamics></direction-type><staff>1</staff></direction>
+    <measure number="32">
+      <direction placement="below"><direction-type><dynamics><ff/></dynamics></direction-type><direction-type><words font-style="italic" font-weight="normal">senza tempo</words></direction-type><staff>1</staff></direction>
       <note>
         <pitch><step>C</step><alter>-1</alter><octave>6</octave></pitch>
         <duration>144</duration>
@@ -10438,7 +10421,7 @@ expression: xml
         <dot/>
         <accidental>flat</accidental>
         <staff>1</staff>
-        <notations><articulations><accent/></articulations></notations>
+        <notations><articulations><strong-accent type="up"/></articulations></notations>
       </note>
       <note>
         <chord/>
@@ -10465,7 +10448,7 @@ expression: xml
         <dot/>
         <accidental parentheses="yes">flat</accidental>
         <staff>1</staff>
-        <notations><articulations><accent/></articulations><fermata/></notations>
+        <notations><articulations><strong-accent type="up"/></articulations><fermata/></notations>
       </note>
       <note>
         <chord/>
@@ -10974,7 +10957,7 @@ expression: xml
         <beam number="1">continue</beam>
         <beam number="2">continue</beam>
       </note>
-      <direction placement="above"><direction-type><words font-style="italic" font-weight="normal">rit.</words></direction-type><staff>1</staff></direction>
+      <direction placement="above"><direction-type><words font-style="italic" font-weight="normal">rallent.</words></direction-type><staff>1</staff></direction>
       <note>
         <pitch><step>B</step><alter>-1</alter><octave>6</octave></pitch>
         <duration>12</duration>
@@ -11021,6 +11004,7 @@ expression: xml
         <beam number="1">begin</beam>
         <beam number="2">begin</beam>
       </note>
+      <direction placement="below"><direction-type><words font-style="italic" font-weight="normal">smorz.</words></direction-type><staff>1</staff></direction>
       <note>
         <pitch><step>D</step><octave>6</octave></pitch>
         <duration>12</duration>
@@ -11169,11 +11153,11 @@ expression: xml
       <forward><duration>816</duration><voice>2</voice><staff>2</staff></forward>
       <direction placement="below"><direction-type><pedal type="stop" line="no" sign="yes"/></direction-type><offset>-24</offset><staff>2</staff></direction>
     </measure>
-    <measure number="34">
+    <measure number="33">
       <attributes>
         <clef number="2"><sign>F</sign><line>4</line></clef>
       </attributes>
-      <direction placement="above"><direction-type><words font-style="italic" font-weight="normal">a tempo</words></direction-type><staff>1</staff><sound tempo="66"/></direction>
+      <direction placement="above"><direction-type><words font-weight="bold">Tempo I</words></direction-type><staff>1</staff><sound tempo="66"/></direction>
       <direction placement="below"><direction-type><dynamics><pp/></dynamics></direction-type><staff>1</staff></direction>
       <note>
         <pitch><step>G</step><octave>4</octave></pitch>
@@ -11482,7 +11466,7 @@ expression: xml
         <notations><slur type="stop" number="4"/></notations>
       </note>
     </measure>
-    <measure number="35">
+    <measure number="34">
       <direction placement="below"><direction-type><dynamics><ppp/></dynamics></direction-type><staff>1</staff></direction>
       <note>
         <pitch><step>G</step><octave>4</octave></pitch>

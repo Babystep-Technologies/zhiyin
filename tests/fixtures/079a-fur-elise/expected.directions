@@ -1,6 +1,6 @@
-# Contract 0.12, section 6, 079a.
+# Contract 0.13, section 6, 079a. The bars as they are printed, 0 for the upbeat.
 # staff bar start mark place: both hands write each pp, so it prints once, between them
-pno.rh 1 0 Poco_moto above
-pno.rh 1 0 4=72 above
-pno.rh 1 0 pp below
-pno.rh 78 231/8 pp below
+pno.rh 0 0 Poco_moto above
+pno.rh 0 0 4=72 above
+pno.rh 0 0 pp below
+pno.rh 79 117/4 pp below

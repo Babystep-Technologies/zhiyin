@@ -147,115 +147,123 @@ block 65..73 {
   pno.rh: E6/4 r/16 E C A5 F/4 r/16 F A F | D6/4 r/16 D B5 G E/4 r/16 C6 G5 E | D/2 cresc { C#/16 D/8. C/16 D/8. | A/2 G#/16 A/8. G/16 A/8. | G/8 A/16 B C6 D E D C B5 A G F E D C | D/1!tr trill-end { C5 D } } | f C/4 C/16 G4 C5 E G E C E F D B4 D5 | C/4 C4/16 G3 C4 E G E C E F D B3 D4 | C4/4 [E5 G C6] C5 r
   pno.lh: r/16 C4 E A C5/4 r/16 D4 F A D5/4 | r/16 B3 D4 G B/4 r/16 C4 E G C5/4 | r/8 [F4 A] [F A] [F A] cresc { [F A] [F A] [F A] [F A] | r [F#3 C4 Eb] [F3 C4 E] [F3 C4 E] [F3 C4 E] [F3 C4 E] [F3 C4 E] [F3 C4 E] | G3/16 E4 C E G3 E4 C E G3 E4 C E G3 E4 C E | G3 F4 B3 F4 G3 F4 B3 F4 G3 F4 B3 F4 G3 F4 B3 F4 } | f [C E]/4 r r [G3 D4 F] | [C E] r r [G2 D3 F] | [C3 E]/4 [C C4] [C2 C3] r
 }` },
-  { name: "Für Elise", by: "Beethoven, 1810", shows: "Piano: pedal, triplets, 8va, changes of clef", text: `title "Für Elise"
+  { name: "Für Elise", by: "Beethoven, 1810", shows: "Piano: repeats with two endings, an upbeat, pedal, triplets, 8va", text: `title "Für Elise"
 time 3/8
 tempo 4=72 "Poco moto"
 part pno piano
+block upbeat {
+  pno.rh: pp E5/16 D#
+  pno.lh: pp r/8
+}
 block 1..9 {
-  pno.rh: pp r/4 E5/16 D# | E D# E B4 D=5 C | A4/8 r/16 C4 E A | B/8 r/16 E G# B | C5/8 r/16 E4 E5 D# | E D# E B4 D=5 C | A4/8 r/16 C4 E A | B/8 r/16 E C5 B4 | A/8 r/16 B C5 D
-  pno.lh: pp r/4. | R | ped A2/16 E3 A r r/8 * | ped E2/16 E3 G# r r/8 * | ped A2/16 E3 A r r/8 * | R | ped A2/16 E3 A r r/8 * | ped E2/16 E3 G# r r/8 * | A2/16 E3 A r r/8
+  pno.rh: E5/16 D# E B4 D=5 C | A4/8 r/16 C4 E A | B/8 r/16 E G# B | C5/8 r/16 E4 E5 D# | E D# E B4 D=5 C | A4/8 r/16 C4 E A | B/8 r/16 E C5 B4 | ending 1 { A/4 :| } ending 2 { A/8 r/16 B C5 D }
+  pno.lh: R | ped A2/16 E3 A r r/8 * | ped E2/16 E3 G# r r/8 * | ped A2/16 E3 A r r/8 * | R | ped A2/16 E3 A r r/8 * | ped E2/16 E3 G# r r/8 * | A2/16 E3 A r | A2 E3 A r r/8
 }
 block 10..16 {
-  pno.rh: E5/8. G4/16 F5 E | D/8. F4/16 E5 D | C/8. E4/16 D5 C | B4/8 r/16 E E5 r | r E E6 r r D#5 | E/8 r/16 D# E D# | E D# E B4 D=5 C
+  pno.rh: |: E5/8. G4/16 F5 E | D/8. F4/16 E5 D | C/8. E4/16 D5 C | B4/8 r/16 E E5 r | r E E6 r r D#5 | E/8 r/16 D# E D# | E D# E B4 D=5 C
   pno.lh: ped C3/16 G C4 r r/8 * | ped G2/16 G3 B r r/8 * | ped A2/16 E3 A r r/8 | E2/16 E3 E4 r r clef treble (E | E5) r r D# E r * | r D# E r r/8 | R
 }
-block 17..23 {
-  pno.rh: A4/8 r/16 C4 E A | B/8 r/16 E G# B | C5/8 r/16 E4 E5 D# | E D# E B4 D=5 C | A4/8 r/16 C4 E A | B/8 r/16 E C5 B4 | A/8 r/16 [E4 C5] [F4 C5] [E4 G4 C5]
-  pno.lh: clef bass ped A2/16 E3 A r r/8 * | ped E2/16 E3 G# r r/8 * | ped A2/16 E3 A r r/8 * | R | ped A2/16 E3 A r r/8 * | E2/16 E3 G# r r/8 | A2/16 E3 A [Bb3 C4] [A3 C4] [G3 Bb3 C4]
+block 17..24 {
+  pno.rh: A4/8 r/16 C4 E A | B/8 r/16 E G# B | C5/8 r/16 E4 E5 D# | E D# E B4 D=5 C | A4/8 r/16 C4 E A | B/8 r/16 E C5 B4 | ending 1 { A/8 r/16 B C5 D :| } ending 2 { A4/8 r/16 [E4 C5] [F4 C5] [E4 G4 C5] }
+  pno.lh: clef bass ped A2/16 E3 A r r/8 * | ped E2/16 E3 G# r r/8 * | ped A2/16 E3 A r r/8 * | R | ped A2/16 E3 A r r/8 * | E2/16 E3 G# r r/8 | A2/16 E3 A r r/8 | A2/16 E3 A [Bb3 C4] [A3 C4] [G3 Bb3 C4]
 }
-block 24..30 {
+block 25..31 {
   pno.rh: acciaccatura { F4 A } C5/4 F/16. E/32 | (E/8 D) Bb5/16. A/32 | (A/16 G F E D C) | Bb4/8 A appoggiatura { Bb4 } A/32 G A Bb | C5/4 D/16 D# | E/8. E/16 F A4 | C5/4 D/16. B4/32
   pno.lh: F3/16 A C4 A3 C4 A3 | F Bb D4 Bb3 D4 Bb3 | F E4 [F3 G Bb] E4 [F3 G Bb] E4 | F3 A C4 A3 C4 A3 | F A C4 A3 C4 A3 | E A C4 A3 [D3 D4] F3 | G E4 G3 F4 G3 F4
 }
-block 31..36 {
+block 32..37 {
   pno.rh: C5/32 G G4 G5 A4 G5 B4 G5 C G D G | E G C6 B5 A G F E D G F D | C G G4 G5 A4 G5 B4 G5 C G D G | E G C6 B5 A G F E D G F D | E F E D# E B4 E5 D# E B4 E5 D# | E/8. B4/16 E5 D#
   pno.lh: clef treble [C4 E]/8 r/16 [F4 G] [E4 G] [D4 F G] | [C4 E G]/8 clef bass [F3 A] [G3 B] | clef treble C4/8 r/16 [F4 G] [E4 G] [D4 F G] | [C4 E]/8 clef bass [F3 A] [G3 B] | [G#3 B] r r | R
 }
-block 37..45 {
+block 38..46 {
   pno.rh: E5/8. (B4/16 E5) (D# | E) (D# E) (D E) (D | E) D# E B4 D=5 C | A4/8 r/16 C4 E A | B/8 r/16 E G# B | C5/8 r/16 E4 E5 D# | E D# E B4 D=5 C | A4/8 r/16 C4 E A | B/8 r/16 E C5 B4
   pno.lh: R | R | R | A2/16 E3 A r r/8 | ped E2/16 E3 G# r r/8 * | ped A2/16 E3 A r r/8 * | R | ped A2/16 E3 A r r/8 * | ped E2/16 E3 G# r r/8 *
 }
-block 46..53 {
+block 47..54 {
   pno.rh: A4/8 r/16 B C5 D | E/8. G4/16 F5 E | D/8. F4/16 E5 D | C/8. E4/16 D5 C | B4/8 r/16 (E E5) r | r (E E6) r r (D#5 | E) r r D# E D# | E D# E B4 D=5 C
   pno.lh: A2/16 E3 A r r/8 | ped C3/16 G C4 r r/8 * | G2/16 G3 B r r/8 | A2/16 E3 A r r/8 | ped E2/16 E3 E4 r r clef treble (E | E5) r r (D# E) r * | r (D# E) r r/8 | R
 }
-block 54..60 {
+block 55..61 {
   pno.rh: A4/8 r/16 C4 E A | B/8 r/16 E G# B | C5/8 r/16 E4 E5 D# | E D# E B4 D=5 C | A4/8 r/16 C4 E A | B/8 r/16 E C5 B4 | A/8 r r
   pno.lh: clef bass A2/16 E3 A r r/8 | E2/16 E3 G# r r/8 | A2/16 E3 A r r/8 | R | A2/16 E3 A r r/8 | E2/16 E3 G# r r/8 | A2/16 A A A A A
 }
-block 61..68 {
+block 62..69 {
   pno.rh: [E4 G Bb C#5]/4. | [F4 A D5]/4 [C#5 E]/16 [D5 F] | [G#4 D5 F]/4 [G#4 D5 F]/8 | [A4 C5 E]/4. | [F4 D5]/4 [E4 C5]/16 [D4 B4] | [C4 F# A]/4 [C4 A4]/8 | [C4 A4] [E4 C5] [D4 B4] | [C4 A4]/4.
   pno.lh: A2/16 A A A A A | A A A A A A | A A A A A A | A A A A A A | [D2 A] q q q q q | [D#2 A] q q q q q | [E2 A] q q q [E2 G#] q | [A1 A2] A2 A A A A
 }
-block 69..77 {
+block 70..78 {
   pno.rh: [E4 G Bb C#5]/4. | [F4 A D5]/4 [C#5 E]/16 [D5 F] | [D5 F]/4 [D5 F]/8 | [D5 F]/4. | [G4 Eb5]/4 [F4 D5]/16 [Eb4 C5] | [D4 F Bb]/4 [D4 F A]/8 | [D4 F G#]/4 [D4 F G#]/8 | [C4 E= A]/4 r/8 | [E4 B] r r
   pno.lh: A2/16 A A A A A | A A A A A A | A A A A A A | Bb Bb Bb Bb Bb Bb | Bb Bb Bb Bb Bb Bb | Bb Bb Bb Bb Bb Bb | B= B B B B B | C3/4 r/8 | [E3 G#] r r
 }
-block 78..82 {
+block 79..83 {
   pno.rh: pp triplet { A3/16 C4 E A C5 E D C B4 } | triplet { A C5 E A C6 E D C B5 } | 8va { triplet { A C6 E A C7 E D C B6 } } | 8va { triplet { Bb6 A G# } } triplet { 8va { G=6 } F# F= E D# D= } | triplet { C#6 C= B5 Bb A G# G= F# F= }
   pno.lh: pp ped A1/8 r [A3 C4 E] | [A3 C4 E] r [A3 C4 E] | [A3 C4 E] r [A3 C4 E] | [A3 C4 E] r r | R *
 }
-block 83..90 {
+block 84..91 {
   pno.rh: E5/16 D# E B4 D=5 C | A4/8 r/16 C4 E A | B/8 r/16 E G# B | C5/8 r/16 E4 E5 D# | E D# E B4 D=5 C | A4/8 r/16 C4 E A | B/8 r/16 E C5 B4 | A/8 r/16 B C5 D
   pno.lh: R | ped A2/16 E3 A r r/8 * | ped E2/16 E3 G# r r/8 * | ped A2/16 E3 A r r/8 * | R | ped A2/16 E3 A r r/8 * | ped E2/16 E3 G# r r/8 * | A2/16 E3 A r r/8
 }
-block 91..97 {
+block 92..98 {
   pno.rh: E5/8. G4/16 F5 E | D/8. F4/16 E5 D | C/8. E4/16 D5 C | B4/8 r/16 (E E5) r | r (E E6) r r (D#5 | E) r r D# E D# | E D# E B4 D=5 C
   pno.lh: ped C3/16 G C4 r r/8 * | ped G2/16 G3 B r r/8 * | ped A2/16 E3 A r r/8 * | ped E2/16 (E3 E4) r r clef treble (E | E5) r r (D# E) r * | r (D# E) r r/8 | R
 }
-block 98..104 {
-  pno.rh: A4/8 r/16 C4 E A | B/8 r/16 E G# B | C5/8 r/16 E4 E5 D# | E D# E B4 D=5 C | A4/8 r/16 C4 E A | B/8 r/16 E C5 B4 | A/8 r r
-  pno.lh: clef bass ped A2/16 E3 A r r/8 * | ped E2/16 E3 G# r r/8 * | A2/16 E3 A r r/8 | R | ped A2/16 E3 A r r/8 * | ped E2/16 E3 G# r r/8 * | [A1 A2]/8 r r
+block 99..105 {
+  pno.rh: A4/8 r/16 C4 E A | B/8 r/16 E G# B | C5/8 r/16 E4 E5 D# | E D# E B4 D=5 C | A4/8 r/16 C4 E A | B/8 r/16 E C5 B4 | A/8 r
+  pno.lh: clef bass ped A2/16 E3 A r r/8 * | ped E2/16 E3 G# r r/8 * | A2/16 E3 A r r/8 | R | ped A2/16 E3 A r r/8 * | ped E2/16 E3 G# r r/8 * | [A1 A2]/8 r
 }` },
-  { name: "Nocturne in E flat, Op. 9 No. 2", by: "Chopin, 1832", shows: "Piano: pedal, rit., ornaments, a cadenza in small notes", text: `title "Nocturne in E flat, Op. 9 No. 2"
+  { name: "Nocturne in E flat, Op. 9 No. 2", by: "Chopin, 1832", shows: "Piano: words such as poco rit., pedal, ornaments, a cadenza in small notes", text: `title "Nocturne in E flat, Op. 9 No. 2"
 style romantic
 time 12/8
 tempo 8=132 "Andante"
 part pno piano
 key Eb major {
-  block 1..5 {
-    pno.rh: r/2. r/4. r/4 Bb4/8 | G5/4.~ G/8 (F G F/4. Eb/4) (Bb4/8 | G5/4 cresc { C/8!turn[Db B=] C6/4 } G5/8 Bb/4. Ab/4 G/8) | F/4. (G/4 D/8) Eb/4. C | f (Bb4/8 D6) (C Bb5/16 Ab G Ab) (C5 D Eb/4.) r/4 (Bb4/8
-    pno.lh: R | ped Eb2/8' ([G3 Eb4] * [Bb3 Eb4 G4]) ped Eb3' ([Ab3 D4] * [Cb4 D4 Ab4]) ped Eb2' ([G3 Eb4] * [Bb3 Eb4 G4]) ped D2' ([G3 Eb4] * [Bb3 Eb4 G4]) | ped C2' ([G3 E=4] * [Bb3 E4 G4]) ped C3' ([G3 E4] * [C4 E4 Bb4]) ped F2' ([F3 Db4] * [Bb3 Db4 E4]) ped F2' ([F3 C4] * [Ab3 C4 F4]) | ped Bb2' ([F3 D4] * [Bb3 D4 Ab4]) ped B=2' ([G3 F4] * [D4 F4 G4]) ped C3' ([G3 Eb4] * [C4 Eb4 G4]) ped A=2' ([Gb3 Eb4] * [C4 Eb4 Gb4]) | f ped Bb2' ([F3 Eb4] * [Bb3 Eb4 Ab4]) ped Bb1' ([F3 D4] * [Bb3 Ab4]) ped Eb2' ([G3 Eb4] [Bb3 Eb4 G4]) Eb3' ([G3 Eb4] [Bb3 Eb4 G4])
+  block upbeat {
+    pno.rh: "espress. dolce" Bb4/8
+    pno.lh: r/8
   }
-  block 6..9 {
+  block 1..4 {
+    pno.rh: G5/4.~ G/8 (F G F/4. Eb/4) (Bb4/8 | G5/4 cresc { C/8!turn[Db B=] C6/4 } G5/8 Bb/4. Ab/4 G/8) | F/4. (G/4 D/8) Eb/4. C | f (Bb4/8 D6) (C Bb5/16 Ab G Ab) (C5 D Eb/4.) r/4 (Bb4/8
+    pno.lh: ped Eb2/8' ([G3 Eb4] * [Bb3 Eb4 G4]) ped Eb3' ([Ab3 D4] * [Cb4 D4 Ab4]) ped Eb2' ([G3 Eb4] * [Bb3 Eb4 G4]) ped D2' ([G3 Eb4] * [Bb3 Eb4 G4]) | ped C2' ([G3 E=4] * [Bb3 E4 G4]) ped C3' ([G3 E4] * [C4 E4 Bb4]) ped F2' ([F3 Db4] * [Bb3 Db4 E4]) ped F2' ([F3 C4] * [Ab3 C4 F4]) | ped Bb2' ([F3 D4] * [Bb3 D4 Ab4]) ped B=2' ([G3 F4] * [D4 F4 G4]) ped C3' ([G3 Eb4] * [C4 Eb4 G4]) ped A=2' ([Gb3 Eb4] * [C4 Eb4 Gb4]) | f ped Bb2' ([F3 Eb4] * [Bb3 Eb4 Ab4]) ped Bb1' ([F3 D4] * [Bb3 Ab4]) ped Eb2' ([G3 Eb4] [Bb3 Eb4 G4]) Eb3' ([G3 Eb4] [Bb3 Eb4 G4])
+  }
+  block 5..8 {
     pno.rh: p G5/4. F/16) (G F!prall E= F G F/8') (Eb/4!accent~ Eb/16 F Eb!prall D Eb F | cresc { G) (B=4 C5) (Db!accent C) (F!accent E=) (Ab!accent G) (Db6 C) G5 } dim { (Bb/4. } Ab/4 G/8) | F/4.!tr trill-end { E=5 F } G/8' (G D) (Eb/4. C) | f (Bb4/8 D6') cresc { (C' Bb5/16' Ab' G' Ab' acciaccatura { Ab5 } C5 D) } Eb/4.~ Eb/8 D Eb
     pno.lh: p Eb3/8' ([G3 Eb4] * [Bb3 Eb4 G4]) ped Eb3' ([Ab3 D4] * [Cb4 D4 Ab4]) ped Eb3' ([G3 Eb4] * [Bb3 Eb4 G4]) ped D3' ([G3 Eb4] * [Bb3 Eb4 G4]) | ped C3' ([G3 E=4] [Bb3 E4 G4]) C3' ([G3 E4] * [C4 E4 Bb4]) ped F2' ([F3 Db4] * [Bb3 Db4 E4]) ped F2' ([F3 C4] * [Ab3 C4 F4]) | ped Bb2' ([F3 D4] * [Bb3 D4 Ab4]) ped B=2' ([G3 F4] * [D4 F4 G4]) ped C3' ([G3 Eb4] * [C4 Eb4 G4]) ped A=2' ([Gb3 Eb4] * [C4 Eb4 Gb4]) | f ped Bb2' ([F3 Eb4] * [Bb3 Eb4 Ab4]) ped Bb1' ([F3 D4] * [Bb3 Ab4]) ped Eb2' ([G3 Eb4] [Bb3 Eb4 G4]) Eb3' ([G3 Eb4] * [Bb3 Eb4 G4])
   }
-  block 10..13 {
-    pno.rh: p F5/4. dim { (G/4 F/8) } pp (F/4. C) | rit { (Eb/8' Eb' Eb' Eb') (D/16 Eb F/16. Eb/32) (Eb/4. Bb4) } a-tempo | f (Bb5/4. A=/4 G/8) [A=4 F5]/4. [Bb4 D5] | ([G4 Eb5]/4. [A=4 D5]/8' [A4 C5]' [A4 D5]') rit { ([F4 Bb4]' [F#4 B=4]' [E=4 B4]' [E4 Bb4 C5]' [F=4 A4 C5]' [Ab4 D5]') }
+  block 9..12 {
+    pno.rh: p F5/4. dim { (G/4 F/8) } pp (F/4. C) | rit "poco ritard." { (Eb/8' Eb' Eb' Eb') (D/16 Eb F/16. Eb/32) (Eb/4. Bb4) } | tempo "Tempo I" f (Bb5/4. A=/4 G/8) [A=4 F5]/4. [Bb4 D5] | ([G4 Eb5]/4. [A=4 D5]/8' [A4 C5]' [A4 D5]') rit "poco rallent." { ([F4 Bb4]' [F#4 B=4]' [E=4 B4]' [E4 Bb4 C5]' [F=4 A4 C5]' [Ab4 D5]') }
     pno.lh: p ped Bb2/8' ([F3 D4] [Bb3 D4 F4]) Bb2' ([F3 D4] * [Bb3 D4 F4]) pp ped A=2' ([F3 C4] [C4 F4]) A2' ([F3 C4] * [C4 F4]) | ped Ab2' ([Eb3 C4] [Ab3 C4 Eb4]) Ab1' ([Eb3 Cb4] * [Ab3 Cb4 Eb4]) ped Eb2' ([G3 Eb4] [Bb3 Eb4 G4]) Eb3' ([G3 Eb4] * [Bb3 Eb4 G4]) | f ped E=2' ([E=3 Db4] * [Bb3 Db4 G4]) ped E2' ([E3 C4] * [Bb3 C4 G4]) ped F2' ([F3 Eb4] * [C4 Eb4 F4]) ped G2' ([G3 D=4] * [Bb3 D4 G4]) | ped C2' ([G3 Eb4] * [C4 Eb4 G4]) ped F2' ([F3 Eb4] * [C4 Eb4 F4]) ([Bb3 D4]' [A=3 D#4]' G#3' G=3' [F3 C4 Eb4]' [Bb3 F4]')
   }
-  block 14..17 {
-    pno.rh: a-tempo p acciaccatura { G4 Bb Eb5 } G/4!sfz (A=4/16 Bb Cb5- Bb4 C#5 D G/16. F/32) F/4 (Eb/8!accent~ Eb/16 F Eb!prall D Eb F | G') cresc { (B=4 C5) (Db C) (F E=) (Ab G) (Db6 C G5) } (Bb/4. dim { Ab/4 G/8) } | p F/4.!tr trill-end { E=5 F } G/8' (G!accent D) Eb/4. C | f (Bb4/8 cresc { D6) (C#' C=/32' B=5' Bb' A=' Ab' F' D' Cb!accent) Bb4 D5 triplet { G F Eb } } Eb/4.~ Eb/8 D Eb
+  block 13..16 {
+    pno.rh: tempo "Tempo I" p acciaccatura { G4 Bb Eb5 } G/4!sfz (A=4/16 Bb Cb5- Bb4 C#5 D G/16. F/32) F/4 (Eb/8!accent~ Eb/16 F Eb!prall D Eb F | G') cresc { (B=4 C5) (Db C) (F E=) (Ab G) (Db6 C G5) } (Bb/4. dim { Ab/4 G/8) } | p F/4.!tr trill-end { E=5 F } G/8' (G!accent D) Eb/4. C | f (Bb4/8 cresc { D6) (C#' C=/32' B=5' Bb' A=' Ab' F' D' Cb!accent) Bb4 D5 triplet { G F Eb } } Eb/4.~ Eb/8 D Eb
     pno.lh: p ped Eb2/8' ([G3 Eb4] * [Bb3 Eb4 G4]) Eb3' ([Ab3 D4] [Bb3 D4 Ab4]) Eb3' ([G3 Eb4] [Bb3 G4]) D3' ([G3 Eb4] [Bb3 Eb4 G4]) | C3' ([G3 E=4] [Bb3 E4 G4]) C3' ([G3 E4] [C4 E4 Bb4]) F2' ([F3 Db4] [Bb3 Db4 E4]) F2' ([F3 C4] [Ab3 C4 F4]) | p ped Bb2' ([F3 D4] * [Bb3 D4 Ab4]) ped B=2' ([G3 F4] * [D4 F4 G4]) ped C3' ([G3 Eb4] * [C4 Eb4 G4]) ped A=2' ([Gb3 Eb4] * [C4 Eb4 Gb4]) | f Bb2' ([F3 Eb4] [Bb3 Eb4 Ab4]) ped Bb1' * ([F3 D4] [Bb3 D4 Ab4]) ped Eb2' ([G3 Eb4] * [Bb3 G4]) Eb3' ([G3 Eb4] [Bb3 G4])
   }
-  block 18..21 {
-    pno.rh: p (F5/4. G/4 F/8) (F/4. C) | pp tuplet 4:3 { (Eb/8' Eb' Eb' Eb') } (Eb/8 D/16 Eb F/16. Eb/32) (Eb/4. cresc { Bb4) } | f (Bb5/4. A=/4 G/8) dim { ([A=4 F5]/4. } [Bb4 D5]) | ([G4 Eb5]/4. [A=4 D5]/8' [A4 C5]' [A4 D5]') rit { ([F4 Bb4]' [F#4 B=4]' [E=4 B4]' [E4 Bb4 C5]' [F=4 A4 C5]' [Ab4 D5]') }
+  block 17..20 {
+    pno.rh: p (F5/4. G/4 F/8) (F/4. C) | pp tuplet 4:3 { (Eb/8' Eb' Eb' Eb') } (Eb/8 D/16 Eb F/16. Eb/32) (Eb/4. cresc { Bb4) } | f (Bb5/4. A=/4 G/8) dim { ([A=4 F5]/4. } [Bb4 D5]) | ([G4 Eb5]/4. [A=4 D5]/8' [A4 C5]' [A4 D5]') rit "poco rall." { ([F4 Bb4]' [F#4 B=4]' [E=4 B4]' [E4 Bb4 C5]' [F=4 A4 C5]' [Ab4 D5]') }
     pno.lh: p Bb2/8' ([F3 D4] [Bb3 D4 F4]) Bb2' ([F3 D4] [Bb3 D4 F4]) A=2' ([F3 C4] [C4 F4]) A2' ([F3 C4] [C4 F4]) | pp Ab2' ([Eb3 C4] [Ab3 C4 Eb4]) ped Ab1' ([Eb3 Cb4] * [Ab3 Cb4 Eb4]) Eb2' ([G3 Eb4] [Bb3 Eb4 G4]) Eb3' ([G3 Eb4] [Bb3 Eb4 G4]) | f ped E=2' ([E=3 Db4] * [Bb3 Db4 G4]) E2' ([E3 C4] [Bb3 C4 G4]) ped F2' ([F3 Eb4] * [C4 Eb4 A=4]) ped G2' ([G3 D=4] * [Bb3 D4 Bb4]) | ped C2' ([G3 Eb4] * [C4 Eb4 G4]) F2' ([F3 Eb4] [C4 Eb4 F4]) ([Bb3 D4]' [A=3 D#4]' G#3' G=3' [F3 C4 Eb4]' [Bb3 F4]')
   }
-  block 22..25 {
-    pno.rh: a-tempo p acciaccatura { G4 Bb Eb5 } G/4!sfz (A=4/16 Bb Cb5!accent Bb4 C#5 D G/16.!accent F/32) dim { (F/4 Eb/8~ } Eb/16) (F Eb!tr D cresc { Eb F | G) } (B=4 C5) (Db!accent C) (F!accent cresc { E=) (Ab!accent G) (Db6 C G5) } acciaccatura { G5 } (Bb/4. Ab/4 G/8) | F/4.!tr trill-end { E=5 F } G/8' (G D) (Eb/4. C) | f (Bb4/16' D6/8' cresc { C#/16' C=/16.' B=5/32' Bb/16' A=') Ab/32' (A=4 Bb B= C5 C# D triplet { G/64 F Eb } } Eb/2.!accent)
+  block 21..24 {
+    pno.rh: tempo "Tempo I" p acciaccatura { G4 Bb Eb5 } G/4!sfz (A=4/16 Bb Cb5!accent Bb4 C#5 D G/16.!accent F/32) dim { (F/4 Eb/8~ } Eb/16) (F Eb!tr D cresc { Eb F | G) } (B=4 C5) (Db!accent C) (F!accent cresc { E=) (Ab!accent G) (Db6 C G5) } acciaccatura { G5 } (Bb/4. Ab/4 G/8) | F/4.!tr trill-end { E=5 F } G/8' (G D) (Eb/4. C) | f (Bb4/16' D6/8' cresc { C#/16' C=/16.' B=5/32' Bb/16' A=') Ab/32!staccatissimo (A=4 Bb B= C5 C# D triplet { G/64 F Eb } } Eb/2.!accent)
     pno.lh: p ped Eb2/8' ([G3 Eb4] * [Bb3 Eb4 G4]) Eb3' ([Ab3 D4] [Bb3 D4 Ab4]) Eb3' ([G3 Eb4] [Bb3 Eb4 G4]) D3' ([G3 Eb4] [Bb3 Eb4 G4]) | C3' ([G3 E=4] [Bb3 E4 G4]) C3' ([G3 E4] [C4 E4 Bb4]) F2' ([F3 Bb3 Db4] [Bb3 Db4 E4]) F2' ([F3 C4] [Ab3 C4 F4]) | Bb2' ([F3 D4] [Bb3 D4 Ab4]) B=2' ([G3 F4] [D4 F4 G4]) C3' ([G3 Eb4] [C4 Eb4 G4]) A=2' ([Gb3 Eb4] [C4 Eb4 Gb4]) | f Bb2' ([F3 Eb4] [Bb3 Eb4 Ab4]) ped Bb1' ([F3 D4] * [Bb3 D4 Ab4]) ped Eb2' ([G3 Eb4] * [Bb3 Eb4 G4]) Eb3' ([G3 Eb4] [Bb3 Eb4 G4])
   }
-  block 26..29 {
-    pno.rh: p (Eb5/4. F/8 Eb F G/2.) | pp (Eb/4.~ Eb/16 F Eb F Eb F G/4) (Eb/8!turn Eb6' D' C') | pp (Bb5/4 A=/8 Ab C5 D) (Eb F/16 Eb!prall D Eb) acciaccatura { Eb5 } G6/8' (F/16' Eb' D' C' | Cb/8- Bb5- Bbb-) (Bbb/16 Ab) (Ab G) (G/16. F/32 Eb/2.!accent)
+  block 25..28 {
+    pno.rh: p (Eb5/4. F/8 Eb F G/2.) | pp (Eb/4.~ Eb/16 F Eb F Eb F "poco rubato" G/4) (Eb/8!turn Eb6' D' C') | "sempre" pp (Bb5/4 A=/8 Ab C5 D) (Eb F/16 Eb!prall D Eb) "dolcissimo" acciaccatura { Eb5 } G6/8' (F/16' Eb' D' C' | Cb/8- Bb5- Bbb-) (Bbb/16 Ab) (Ab G) (G/16. F/32 Eb/2.!accent)
     pno.lh: p ped Eb2/8' ([Ab3 Cb4 Eb4] [Cb4 Eb4 Ab4]) Eb3' ([Ab3 Cb4 Eb4] * [Cb4 Eb4 Ab4]) ped Eb2' ([G3 Eb4] [Bb3 Eb4 G4]) Eb3' ([G3 Eb4] * [Bb3 Eb4 G4]) | pp ped Eb2' ([Ab3 Cb4 Eb4] [Cb4 Eb4 Ab4]) Eb3' ([Ab3 Cb4 Eb4] * [Cb4 Eb4 Ab4]) ped Eb2' ([G3 Bb3 Eb4] [Bb3 Eb4 G4]) Eb3' ([G3 Eb4] * [Bb3 Eb4 G4]) | pp ped Eb3' ([F3 D4] [Bb3 Ab4]) Eb3' ([F3 D4] * [Bb3 Ab4]) ped Eb3' ([G3 Eb4] * [Bb3 G4]) ped A=2' ([F3 Eb4] * [C4 Eb4 F4]) | ped Bb2' ([F3 Eb4] * [Bb3 Eb4 Ab4]) ped Bb1' ([F3 D4] * [Bb3 D4 Ab4]) ped Eb2' ([G3 Eb4] [Bb3 Eb4 G4]) Eb3' ([G3 Eb4] * [Bb3 Eb4 G4])
   }
-  block 30..31 {
-    pno.rh: p (Eb5/4.~ tuplet 8:6 { Eb/16 F Eb F Eb cresc { F Eb F } } G/4.) r/4 r/8 | Eb' (Ab4/16 Bb Ab!tr G Ab Cb5 Eb Ab Eb6) r/32 (F 8va { G/8 Eb) [Eb6 Eb7]/4!accent [D6 D7]/8 [C6 C7] }
+  block 29..30 {
+    pno.rh: p (Eb5/4.~ tuplet 8:6 { Eb/16 F Eb F Eb cresc { F Eb F } } G/4.) r/4 r/8 | "con forza" Eb!staccatissimo (Ab4/16 Bb Ab!tr G Ab Cb5 Eb Ab Eb6) r/32 (F 8va { G/8 Eb) [Eb6 Eb7]/4!accent "stretto" [D6 D7]/8 [C6 C7] }
     pno.lh: p ped Ab1/8' [Eb3 Ab3 Cb4] [Ab3 Cb4 Eb4] [Cb4 Eb4 Ab4] [Ab3 Cb4 Eb4] * [Eb3 Ab3 Cb4] ped Eb2' ([G3 Eb4] [Bb3 Eb4 G4]) Eb3' ([G3 Eb4] * [Bb3 Eb4 G4]) | Ab1' [Eb3 Ab3 Cb4] [Ab3 Cb4 Eb4] [Eb3 Ab3 Cb4] [Ab3 Cb4 Eb4] [Eb3 Ab3 Cb4] ped Eb2' ([G3 Eb4] * [Bb3 Eb4 G4]) ped A=2' ([F3 Eb4] * [C=4 Eb4 F4])
   }
-  block 32 {
+  block 31 {
     pno.rh: 8va { [Cb6 Cb7]/8 [Bb5 Bb6] [Bbb5 Bbb6] [Ab5 Ab6] [G5 G6] [D5 D6] [Eb5 Eb6] [Eb6 Eb7]/4.!accent [F5 F6]/8 [C=6 C=7] }
     pno.lh.1: ped Bb2/8' ([F3 Bb3 Eb4] * [Bb3 Eb4 Ab4]) ped B=2' ([G3 F4] * [D4 F4 G4]) ped C3' ([G3 Eb4] * [C4 G4]) ped A=2' [C4 Eb4] * [C4 Eb4 F4]
     pno.lh.2: _/1 _/4 F3
   }
-  block 33 free {
-    pno.rh: ff 8va { [Cb6 Cb7]/2.!accent _/4 [Bb5 Bb6]/2.!accent!fermata } small { cresc { 8va { Cb7/16 Bb6 C=7 A=6 Cb7 Bb6 C=7 A6 Cb7 Bb6 C=7 A6 Cb7 Bb6 C=7 A6 Cb7 Bb6 C=7 A6 Cb7 Bb6 C=7 A6 Cb7 Bb6 C=7 A6 Cb7 Bb6 C=7 A6 } } 8va { Cb7 Bb6 C=7 A6 Cb7 Bb6 C=7 A6 Cb7 Bb6 C=7 A6 } dim { 8va { Cb7 Bb6 C=7 A6 Cb7 Bb6 D7 C=7 } rit { 8va { Bb6 A6 Ab6 G6 F6 (D6 Eb6 Cb6 } Bb5/8 Ab5 C5 D5) } } } *
+  block 32 free {
+    pno.rh: ff "senza tempo" 8va { [Cb6 Cb7]/2.!marcato _/4 [Bb5 Bb6]/2.!marcato!fermata } small { cresc { 8va { Cb7/16 Bb6 C=7 A=6 Cb7 Bb6 C=7 A6 Cb7 Bb6 C=7 A6 Cb7 Bb6 C=7 A6 Cb7 Bb6 C=7 A6 Cb7 Bb6 C=7 A6 Cb7 Bb6 C=7 A6 Cb7 Bb6 C=7 A6 } } 8va { Cb7 Bb6 C=7 A6 Cb7 Bb6 C=7 A6 Cb7 Bb6 C=7 A6 } dim { 8va { Cb7 Bb6 C=7 A6 Cb7 Bb6 D7 C=7 } rit "rallent." { 8va { Bb6 A6 Ab6 G6 F6 "smorz." (D6 Eb6 Cb6 } Bb5/8 Ab5 C5 D5) } } } *
     pno.lh: ff ped (Bb1/8 Bb2 F3 Ab3 D4 Bb3 clef treble F4 Ab4) D5/2.!fermata
   }
-  block 34..35 {
-    pno.rh: a-tempo pp ([G4 Eb5]/8 Bb4 G5 [G4 Eb5] Bb4 G5 [G4 Eb5] Bb4 G5 [G4 Eb5] Bb4 G5 | ppp [G4 Eb5]/4.) [G5 Eb6] [G3 Eb4]/2.!fermata
+  block 33..34 {
+    pno.rh: tempo "Tempo I" pp ([G4 Eb5]/8 Bb4 G5 [G4 Eb5] Bb4 G5 [G4 Eb5] Bb4 G5 [G4 Eb5] Bb4 G5 | ppp [G4 Eb5]/4.) [G5 Eb6] [G3 Eb4]/2.!fermata
     pno.lh.1: clef bass pp _/8 Bb3/4 _/8 Bb/4 _/8 Bb/4 _/8 Bb/4~ | ppp [Eb3 Bb3]/4. clef treble [Eb4 Bb4] clef bass [Eb2 Bb2]/2.!fermata *
     pno.lh.2: ped (Eb2/8' Bb3 Bb2 Eb3 Bb3 Bb2) (Eb2' Bb3 Bb2 Eb3 Bb3 Bb2) | _/1.
   }
