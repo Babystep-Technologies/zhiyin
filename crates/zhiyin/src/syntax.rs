@@ -1,9 +1,10 @@
-//! Lexer and parser: source text to a small syntax tree.
+//! Lexer and parser: source text to a syntax tree.
 //!
-//! Version 0.2: the header items `title`, `time`, `tempo`, `part` and `key`, then
-//! either blocks or top-level staff lines such as `melody: C4/1`. A `key X mode { … }`
-//! scope holds blocks; each block remembers the key of the scope it is in. Syntax
-//! from later versions gets an "arrives in 0.x" error (E0208), never a guess.
+//! The lexer cuts the source into tokens, each with its span. The parser reads the header
+//! lines and `let`s, then either top-level staff lines such as `melody: C4/1` or blocks,
+//! which `key … { }` scopes may hold; each block remembers the key of its scope. A note
+//! keeps what was written: an octave or length it leaves out is filled in by `resolve`.
+//! [`parse`] returns the tree together with every error found.
 
 use crate::Diagnostic;
 use std::collections::HashSet;

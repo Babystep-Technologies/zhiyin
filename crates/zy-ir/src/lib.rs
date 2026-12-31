@@ -905,10 +905,6 @@ impl Bar {
         }
         self.offset + self.length
     }
-
-    pub fn is_whole(&self) -> bool {
-        is_zero(&self.offset) && self.filled() == self.time.bar_length()
-    }
 }
 
 /// A time signature is a pair, not a fraction: 3/4 and 6/8 are different meters.
