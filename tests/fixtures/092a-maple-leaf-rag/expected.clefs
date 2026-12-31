@@ -1,0 +1,8 @@
+# Contract 0.13, section 6, 092a. The bars as they are printed, 0 for the upbeat.
+# staff bar start clef
+pno.rh 0 0 treble
+pno.lh 0 0 bass
+pno.lh 9 33/8 treble
+pno.lh 13 49/8 bass
+pno.lh 43 169/8 treble
+pno.lh 47 185/8 bass

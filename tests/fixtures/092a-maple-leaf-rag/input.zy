@@ -1,0 +1,92 @@
+title "Maple Leaf Rag"
+time 2/4
+tempo 4=88 "Tempo di marcia"
+part pno piano
+key Ab major {
+  block upbeat {
+    pno.rh: r/8
+    pno.lh: [E2 E3]/8
+  }
+  block 1..6 {
+    pno.rh: |: f r/16 A4 [E4 E5] A4 C5 [E4 E5]/8 G4/16 | [E4 E5]/16 G4 B [E4 E5]~ [E4 E5]/4 | r/16 A4 [E4 E5] A4 C5 [E4 E5]/8 G4/16 | [E4 E5]/16 G4 B [E4 E5]~ [E4 E5]/8 r/16 [E4 E5] | r/16 A4 Cb5 [Fb4 Fb5] r [E4 E5] r [E4 E5] | r/16 A4 Cb5 [Fb4 Fb5] r [E4 E5] r/8
+    pno.lh: f [A2 A3]/8 [E3 A3 C4] [E3 A3 C4] [A=2 A=3] | [B2 B3]/8 [E3 G3 D4] [E3 G3 D4] [E2 E3] | [A2 A3]/8 [E3 A3 C4] [E3 A3 C4] [A=2 A=3] | [B2 B3]/8 [E3 G3 D4] [E3 G3 D4] [E2 E3] | [Fb2 Fb3]/4 [Eb2 Eb3]/8 [E2 E3] | [Fb2 Fb3]/4 [Eb2 Eb3]/8 r
+  }
+  block 7 {
+    pno.rh: R
+    pno.lh.1: p r/16 (A2 Cb3 A3) r (A Cb4 A4)
+    pno.lh.2: A1/8 r A2 r
+  }
+  block 8 {
+    pno.rh: p r/16 (A4 Cb5 A5) r (A5 Cb6 A6)
+    pno.lh: p A3/8 r A4 r
+  }
+  block 9..17 {
+    pno.rh: mf cresc { [A5 A6]/8 [A5 A6] [A5 A6] [A5 A6]/16 [A5 A6]~ } | [A5 A6]/16 E6 F C E [A5 F6]/8 [Fb5 A5]/16~ | [Fb5 A5]/16 B5 [Fb5 Cb6] A5 B [E5 C=6]/8 A5/16 | [E5 C6]/16 A5 [E5 B5]/8 [E5 A5] r/16 [A4 A5]~ | [A4 A5]/8 [A4 A5] [A4 A5] [A4 A5]/16 [A4 A5]~ | [A4 A5]/16 E5 [A4 F5] C5 E [A4 F5]/8 [Fb4 A4]/16~ | [Fb4 A4]/16 B4 [Fb4 Cb5] A4 B [E4 C=5]/8 A4/16 | ending 1 { [E4 C5]/16 A4 [E4 B4]/8 [E4 A4] r :| } ending 2 { [E4 C5]/16 A4 [E4 B4]/8 [E4 A4] r }
+    pno.lh: clef treble mf cresc { [D=4 F4 A4 B=4]/8 [D4 F4 A4 B4] [D4 F4 A4 B4] [D4 F4 A4 B4] } | [E4 A4 C5]/8 [E4 A4 C5] [E4 A4 C5] [E4 A4 C5] | [Fb4 A4 Cb5]/8 [Fb4 A4 Cb5] [E4 A4 C=5] [E4 A4 C5] | [E4 A4 C5]/8 [E4 G4 D5] [A4 C5] r | clef bass [D=3 F3 A3 B=3]/8 [D3 F3 A3 B3] [D3 F3 A3 B3] [D3 F3 A3 B3] | [E3 A3 C4]/8 [E3 A3 C4] [E3 A3 C4] [E3 A3 C4] | [Fb3 A3 Cb4]/8 [Fb3 A3 Cb4] [E3 A3 C=4] [E3 A3 C4] | [E3 A3 C4]/8 [E3 G3 D4] [A3 C4] [E2 E3] | [E3 A3 C4]/8 [E3 G3 D4] [A3 C4] [A=2 A=3]
+  }
+  block 18..21 {
+    pno.rh: |: f "stacc." r/16 G5 [E5 E6] G5 B [D=5 D=6]/8 G5/16 | [Db5 Db6]/16 G5 B [C5 C6]~ [C5 C6] E5 [B4 B5] E5 | r/16 C5 [A4 A5] C5 E [F4 F5]/8 C5/16 | [A4 A5]/16 C5 E [F4 F5]~ [F4 F5] C5 [F4 F5]/8
+    pno.lh: f [B2 B3]/8 [E3 G3 D4] [E2 E3] [E3 G3 D4] | [B2 B3]/8 [E3 G3 D4] [E2 E3] [G2 G3] | [A2 A3]/8 [E3 A3 C4] [E2 E3] [E3 A3 C4] | [A2 A3]/8 [E3 A3 C4] [A2 A3] [A=2 A=3]
+  }
+  block 22..25 {
+    pno.rh: r/16 E5 [G4 G5] B4 D5 [F4 F5]/8 E5/16 | [G4 G5]/16 B4 D5 [F4 F5]~ [F4 F5] D5 [F4 F5]/8 | r/16 C5 [A4 A5] C5 E [F4 F5]/8 C5/16 | [A4 A5]/16 C5 E [F4 F5]~ [F4 F5] C5 [F4 F5]/8
+    pno.lh: [B2 B3]/8 [E3 G3 D4] [E2 E3] [E3 G3 D4] | [B2 B3]/8 [E3 G3 D4] [B2 B3] [B=2 B=3] | [C3 C4]/8 [E3 A3 C4] [E2 E3] [E3 A3 C4] | [A2 A3]/8 [E3 A3 C4] [A2 A3] [A=2 A=3]
+  }
+  block 26..29 {
+    pno.rh: r/16 G5 [E5 E6] G5 B [D=5 D=6]/8 G5/16 | [Db5 Db6]/16 G5 B [C5 C6]~ [C5 C6] E5 [B4 B5] E5 | r/16 C5 [A4 A5] C5 E [F4 F5]/8 C5/16 | [A4 A5]/8 [A4 A5] [G4 G5] [Gb4 Gb5]
+    pno.lh: [B2 B3]/8 [E3 G3 D4] [E2 E3] [E3 G3 D4] | [B2 B3]/8 [E3 G3 D4] [E2 E3] [G2 G3] | [A2 A3]/8 [E3 A3 C4] [E2 E3] [E3 A3 C4] | [A2 A3]/8 [A2 A3] [G2 G3] [Gb2 Gb3]
+  }
+  block 30..34 {
+    pno.rh: r/16 F4 A= C5 F C A=4 F | r/16 F4 B D5 [F4 F5]/8 [F4 B4 D5] | [D=4 F4 A4 C5]/8 r/16 [D4 F4 A4 C5] r [Db4 B4]/8 E4/16 | ending 1 { [C4 A4]/8 [E4 E5] [E4 E5] [E4 E5] :| } ending 2 { r/16 A4 C5 E [A4 A5]/8 r }
+    pno.lh: [F2 F3]/8 [F2 F3] [A=2 A=3] [A2 A3] | [B2 B3]/8 [F3 B3 D4] [F3 B3 D4] [F3 B3 D4] | [B2 F3 B3]/8 [B2 F3 B3] [E2 E3] [G2 G3] | [A2 A3]/8 [E3 A3 C4] [E3 A3 C4] [A=2 A=3] | [A2 A3]/8 [A3 C4 E4] [A3 C4 E4] [E2 E3]
+  }
+  block 35..40 {
+    pno.rh: f r/16 A4 [E4 E5] A4 C5 [E4 E5]/8 G4/16 | [E4 E5]/16 G4 B [E4 E5]~ [E4 E5]/4 | r/16 A4 [E4 E5] A4 C5 [E4 E5]/8 G4/16 | [E4 E5]/16 G4 B [E4 E5]~ [E4 E5]/8 r/16 [E4 E5] | r/16 A4 Cb5 [Fb4 Fb5] r [E4 E5] r [E4 E5] | r/16 A4 Cb5 [Fb4 Fb5] r [E4 E5] r/8
+    pno.lh: f [A2 A3]/8 [E3 A3 C4] [E3 A3 C4] [A=2 A=3] | [B2 B3]/8 [E3 G3 D4] [E3 G3 D4] [E2 E3] | [A2 A3]/8 [E3 A3 C4] [E3 A3 C4] [A=2 A=3] | [B2 B3]/8 [E3 G3 D4] [E3 G3 D4] [E2 E3] | [Fb2 Fb3]/4 [Eb2 Eb3]/8 [E2 E3] | [Fb2 Fb3]/4 [Eb2 Eb3]/8 r
+  }
+  block 41 {
+    pno.rh: R
+    pno.lh.1: p r/16 (A2 Cb3 A3) r (A Cb4 A4)
+    pno.lh.2: A1/8 r A2 r
+  }
+  block 42 {
+    pno.rh: p r/16 (A4 Cb5 A5) r (A5 Cb6 A6)
+    pno.lh: p A3/8 r A4 r
+  }
+  block 43..50 {
+    pno.rh: mf cresc { [A5 A6]/8 [A5 A6] [A5 A6] [A5 A6]/16 [A5 A6]~ } | [A5 A6]/16 E6 [A5 F6] C6 E [A5 F6]/8 [Fb5 A5]/16~ | [Fb5 A5]/16 B5 [Fb5 Cb6] A5 B [E5 C=6]/8 A5/16 | [E5 C6]/16 A5 [E5 B5]/8 [E5 A5] r/16 [A4 A5]~ | [A4 A5]/8 [A4 A5] [A4 A5] [A4 A5]/16 [A4 A5]~ | [A4 A5]/16 E5 [A4 F5] C5 E [A4 F5]/8 [Fb4 A4]/16~ | [Fb4 A4]/16 B4 [Fb4 Cb5] A4 B [E4 C=5]/8 A4/16 | [E4 C5]/16 A4 [E4 B4]/8 [E4 A4] [A4 A5]
+    pno.lh: clef treble mf cresc { [D=4 F4 A4 B=4]/8 [D4 F4 A4 B4] [D4 F4 A4 B4] [D4 F4 A4 B4] } | [E4 A4 C5]/8 [E4 A4 C5] [E4 A4 C5] [E4 A4 C5] | [Fb4 A4 Cb5]/8 [Fb4 A4 Cb5] [E4 A4 C=5] [E4 A4 C5] | [E4 A4 C5]/8 [E4 G4 D5] [E4 A4 C5] r | clef bass [D=3 F3 A3 B=3]/8 [D3 F3 A3 B3] [D3 F3 A3 B3] [D3 F3 A3 B3] | [E3 A3 C4]/8 [E3 A3 C4] [E3 A3 C4] [E3 A3 C4] | [Fb3 A3 Cb4]/8 [Fb3 A3 Cb4] [E3 A3 C=4] [E3 A3 C4] | [E3 A3 C4]/8 [E3 G3 D4] [A3 C4] r
+  }
+}
+key Db major {
+  block 51..54 {
+    pno.rh: |: [A4 C5 E5 A5]/8. [B4 C5 E5 A5]/16~ [B4 C5 E5 A5] [C5 E5] B4/8 | [A4 C5 E5 A5]/8. [B4 C5 E5 A5]/16~ [B4 C5 E5 A5] [C5 E5] B4 [C5 E5] | A4/16 D5 B4 D5 F A4 D5 F | B4/16 D5 F A4~ A F5 B4 F5
+    pno.lh: [E2 E3]/8 [A3 C4 G4] [G2 G3] [A3 C4 G4] | [F2 F3]/8 [A3 C4 G4] [E2 E3] [C2 C3] | [D2 D3]/8 [A3 D4 F4] [A2 A3] [A3 D4 F4] | [F2 F3]/8 [A3 D4 F4] [D2 D3] [D=2 D=3]
+  }
+  block 55..58 {
+    pno.rh: [A4 C5 E5 A5]/8. [B4 C5 E5 A5]/16~ [B4 C5 E5 A5] [C5 E5] B4/8 | [A4 C5 E5 A5]/8. [B4 C5 E5 A5]/16~ [B4 C5 E5 A5] [C5 E5] B4 [C5 E5] | A4/16 D5 B4 D5 F A4 D5 F | B4/16 D5 F A4~ A F5 A=4 [E5 F5]
+    pno.lh: [E2 E3]/8 [A3 C4 G4] [G2 G3] [A3 C4 G4] | [F2 F3]/8 [A3 C4 G4] [E2 E3] [C2 C3] | [D2 D3]/8 [A3 D4 F4] [A2 A3] [A3 D4 F4] | [F2 F3]/8 [A3 D4 F4] [D2 D3] [C2 C3]
+  }
+  block 59..62 {
+    pno.rh: [B4 D=5 F5 B5]/8. [C5 D5 F5 B5]/16~ [C5 D5 F5 B5] [D5 F5] C5/8 | [B4 D=5 F5 B5]/8. [C5 D5 F5 B5]/16~ [C5 D5 F5 B5] [D5 F5] C5 [D5 F5] | r/16 E5 [B4 B5] E5 G [C5 C6]/8 E5/16 | [B4 B5]/16 E5 G [C5 C6]~ [C5 C6] E5 [B4 B5]/8
+    pno.lh: [B1 B2]/8 [B3 D=4 A4] [D=2 D=3] [B3 D4 A4] | [F2 F3]/8 [B3 D=4 A4] [B2 B3] [B3 D4 A4] | [E2 E3]/8 [B3 E4 G4] [G2 G3] [B3 E4 G4] | [E2 E3]/8 [B3 E4 G4] [G2 G3] [B3 E4 G4]
+  }
+  block 63..67 {
+    pno.rh: [D5 Fb5 D6]/8 [D5 Fb5 D6] [C5 Fb5 C6] [B4 Fb5 B5] | [A4 F=5]/16 D5 E [B4 G5]~ [B4 G5] B4 [A4 F5]/8 | [G=4 F5]/16 D5 E [Gb4 F5]~ [G4 F5] C5 [G4 E5] [F4 D5]~ | ending 1 { [F4 D5]/16 [A4 A5]/8 F5/16 [A4 A5] F5 [A4 A5] F5 :| } ending 2 { [F4 D5]/16 D5 F A [D5 D6]/8 r }
+    pno.lh: G=3/16 B/8 D4/16 Fb D4 B3 G | [A2 A3]/8 [A3 D4 F=4] B2 [A3 B3 D=4] | [E3 B3 Db4]/8 [E3 B3 D4] [A3 C4] [A3 C4] | [D3 D4]/8 [A3 D4 F4] [A3 D4 F4] [D=2 D=3] | [D3 D4]/8 [A2 A3] [D2 D3] [C3 C4]
+  }
+}
+key Ab major {
+  block 68..71 {
+    pno.rh: |: [A4 A5]/8 [A4 F5] [A4 A5] [A4 F5] | [F5 A5]/8 [F5 B5]/16 [F5 C6]~ [F5 C6] B5 A F | E5/16 F/8 [A4 C5]/16~ [A4 C5]/4 | r/16 E5 [A4 F5] C5 E [A4 F5]/8 C5/16
+    pno.lh: [D3 D4]/8 [A3 D4 F4] [A3 D4 F4] [C3 C4] | [D3 D4]/8 [A3 D4 F4] [B2 B3] [B=2 B=3] | [C3 C4]/8 [A3 C4 E4] [A3 C4 E4] [E2 E3] | [A2 A3]/8 [E3 A3 C4] [E2 E3] [A=2 A=3]
+  }
+  block 72..75 {
+    pno.rh: [G4 E5]/8 F5/16 [G4 B4]~ [G4 B4]/4 | r/16 D5 [G4 F5] B4 D5 [G4 F5]/8 [A4 C5]/16~ | [A4 C5]/16 E5 [A4 F5] C5 E [A4 F5]/8 [A4 C5]/16~ | [A4 C5]/16 E5 [A4 F5] C5 E [A4 F5]/8 E5/16
+    pno.lh: [B2 B3]/8 [E3 G3 D4] [E2 E3] [A=2 A=3] | [B2 B3]/8 [E3 G3 D4] [E2 E3] [G2 G3] | [A2 A3]/8 [E3 A3 C4] [E2 E3] [E3 A3 C4] | [A2 A3]/8 [E3 A3 C4] [B2 B3] [C3 C4]
+  }
+  block 76..84 {
+    pno.rh: [A4 A5]/8 [A4 F5] [A4 A5] [A4 F5] | [F5 A5]/8 [F5 B5]/16 [F5 C6]~ [F5 C6] B5 A F | A5/8 F E/16 A/8 [A4 C5]/16~ | [A4 C5]/16 E5 [A4 F5] C5 E [A4 F5]/8 [F4 A4]/16~ | [F4 A4]/16 B4 [F4 A4]/8 [Fb4 A4] [F4 B4]/16 [E4 A4]~ | [E4 A4]/16 B4 [E4 C5] A4 B [E4 C5]/8 [D=4 A4]/16~ | [D4 A4]/16 B4 [D=4 C5] A4 r [Db4 B4]/8 E4/16 | ending 1 { [C4 A4]/8 [E4 E5] [E4 E5] [E4 E5] :| } ending 2 { [C4 A4]/8 [G4 D5 E5] [A4 C5 E5 A5] }
+    pno.lh: [D3 D4]/8 [A3 D4 F4] [A3 D4 F4] [C3 C4] | [D3 D4]/8 [A3 D4 F4] [B2 B3] [B=2 B=3] | [C3 C4]/8 [A3 C4 E4] [A3 C4 E4] [E2 E3] | [A2 A3]/8 [E3 A3 C4] [E2 E3] [E3 A3 C4] | [D2 D3]/8 [D2 D3] [B1 B2] [D=2 D=3] | [E2 E3]/8 [E3 A3 C4] [E2 E3] [E=2 E=3] | [F2 F3]/8 [F2 F3] [G2 G3] [G2 G3] | [A2 A3]/8 [E3 A3 C4] [B2 B3] [C3 C4] | [A2 A3]/8 [E2 E3] [A1 A2]
+  }
+}

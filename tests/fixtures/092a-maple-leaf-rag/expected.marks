@@ -1,0 +1,18 @@
+# Contract 0.13, section 6, 092a. The bars as they are printed, 0 for the upbeat.
+# staff bar start pitch mark place
+pno.rh 8 59/16 Ab4 slur-start -
+pno.rh 8 61/16 Ab5 slur-end -
+pno.rh 8 63/16 Ab5 slur-start -
+pno.rh 8 65/16 Ab6 slur-end -
+pno.rh 42 331/16 Ab4 slur-start -
+pno.rh 42 333/16 Ab5 slur-end -
+pno.rh 42 335/16 Ab5 slur-start -
+pno.rh 42 337/16 Ab6 slur-end -
+pno.lh 7 51/16 Ab2 slur-start -
+pno.lh 7 53/16 Ab3 slur-end -
+pno.lh 7 55/16 Ab3 slur-start -
+pno.lh 7 57/16 Ab4 slur-end -
+pno.lh 41 323/16 Ab2 slur-start -
+pno.lh 41 325/16 Ab3 slur-end -
+pno.lh 41 327/16 Ab3 slur-start -
+pno.lh 41 329/16 Ab4 slur-end -

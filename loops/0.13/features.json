@@ -135,8 +135,8 @@
       "depends_on": [
         "F110"
       ],
-      "passes": false,
-      "evidence": null
+      "passes": true,
+      "evidence": "verify PASS 22790/22790 and selftest 30/30 at the commit 'F117: Maple Leaf Rag'"
     },
     {
       "id": "F118",
