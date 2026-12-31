@@ -108,6 +108,22 @@ block 25..32 {
   gt.1: C4/4 E/8. G3/16 G/8. G/16 | C4/4 E/2 | C/8 B3 C4 B3 C4 C# | D/4. G3/8 G G | B/4 D4/8. G3/16 G/8. G/16 | B/4 D4/2 | rit { G/8 A G F E D } | C/2.!fermata
   gt.2: C3/4 E3 G2 | C3 [E3 G3] q | C3 [E3 G3] A2 | G2 F3 r | G2 F3 r | B2 [F3 G3] q | G2 [F3 G3] q | [C3 E3 G3]/2.
 }` },
+  { name: "Lágrima", by: "Tárrega", shows: "Guitar: two voices, repeats, D.C. al Fine", text: `title "Lágrima"
+time 3/4
+tempo 4=76 "Andante"
+part gt guitar
+key E major {
+  block 1..8 {
+    gt.1: |: G4/4 A B | [D3 F4]/2. | G4/4 A B | [D3 F4]/2. | E5/4 D C | B4/4 rit { C4/8 E F A | G/4 C4/8 F B2 [A=3 D4] | [G3 E4]/2 r/4 } fine :|
+    gt.2: E3/8 B F B G B | _/8 B A B B2 B3 | E3/8 B F B G B | _/8 B A B B2 B3 | C4/8 E B3 E4 A3 F4 | B3/8 G4 C/2 | B3/8 E4 A#3/4 _ | E3/4 E2 r
+  }
+}
+key E minor {
+  block 9..16 {
+    gt.1: |: a-tempo G4/8 (C5 B4) E [A3 D#4 F4] G | [E2 E4]/2 _/4 | [G3 B3]/8 E5 A3 C5 F3 A4 | [B2 D#4 F4]/2 B3/8 F4 | G4/4 A B | (D5/8 C) B4 A G F | rit { E/4 F B3/8 A | [G3 E4]/2 r/4 } dc-al-fine :|
+    gt.2: [E2 B3]/2 B2/4 | _/8 [A3 C4] [G3 B3] [F3 A3] [E3 G3] [F3 A3] | E2/4 A3 F | _/8 (B3 C4) B3 _/4 | E3/8 B F B G B | A2/2. | E4/8 [G3 B3] F4 [A3 C4] B2 D#3 | E3/4 E2 _
+  }
+}` },
   { name: "Sonata in C, K. 545", by: "Mozart, 1788", shows: "Piano: a whole first movement, with its repeats", text: `title "Sonata in C, K. 545, first movement"
 tempo 132
 part pno piano

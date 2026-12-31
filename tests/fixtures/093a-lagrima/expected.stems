@@ -1,0 +1,34 @@
+# Contract 0.13, section 6, 093a. The bars as they are printed.
+# staff bar, and the stem of each note or chord, - where the engraver chooses (contract 0.12, D3)
+gt.1 1 up up up
+gt.2 1 down down down down down down
+gt.1 2 up
+gt.2 2 down down down down down
+gt.1 3 up up up
+gt.2 3 down down down down down down
+gt.1 4 up
+gt.2 4 down down down down down
+gt.1 5 up up up
+gt.2 5 down down down down down down
+gt.1 6 up up up up up
+gt.2 6 down down down
+gt.1 7 up up up up up
+gt.2 7 down down down
+gt.1 8 up
+gt.2 8 down down
+gt.1 9 up up up up up up
+gt.2 9 down down
+gt.1 10 up
+gt.2 10 down down down down down
+gt.1 11 up up up up up up
+gt.2 11 down down down
+gt.1 12 up - -
+gt.2 12 down down down
+gt.1 13 up up up
+gt.2 13 down down down down down down
+gt.1 14 up up up up up up
+gt.2 14 down
+gt.1 15 up up up up
+gt.2 15 down down down down down down
+gt.1 16 up
+gt.2 16 down down

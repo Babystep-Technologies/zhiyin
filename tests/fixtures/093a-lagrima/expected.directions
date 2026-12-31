@@ -1,0 +1,7 @@
+# Contract 0.13, section 6, 093a. The bars as they are printed.
+# staff bar start mark place
+gt 1 0 Andante above
+gt 1 0 4=76 above
+gt 6 4 rit above
+gt 9 6 a-tempo above
+gt 15 21/2 rit above

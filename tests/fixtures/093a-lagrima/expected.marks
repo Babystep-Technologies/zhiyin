@@ -1,0 +1,8 @@
+# Contract 0.13, section 6, 093a. The bars as they are printed.
+# staff bar start pitch mark place
+gt 9 49/8 C5 slur-start -
+gt 9 25/4 B4 slur-end -
+gt 14 39/4 D5 slur-start -
+gt 14 79/8 C5 slur-end -
+gt 12 67/8 B3 slur-start -
+gt 12 17/2 C4 slur-end -

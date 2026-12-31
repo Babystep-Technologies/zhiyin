@@ -1,0 +1,621 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: zy_midi_dump(ir)
+---
+ticks-per-quarter 960
+tempo-us-per-quarter 789473
+tempo-us-per-quarter 790927 from 15360
+tempo-us-per-quarter 793864 from 15480
+tempo-us-per-quarter 796844 from 15600
+tempo-us-per-quarter 799870 from 15720
+tempo-us-per-quarter 802942 from 15840
+tempo-us-per-quarter 806062 from 15960
+tempo-us-per-quarter 809231 from 16080
+tempo-us-per-quarter 812450 from 16200
+tempo-us-per-quarter 815722 from 16320
+tempo-us-per-quarter 819046 from 16440
+tempo-us-per-quarter 822426 from 16560
+tempo-us-per-quarter 825862 from 16680
+tempo-us-per-quarter 829356 from 16800
+tempo-us-per-quarter 832910 from 16920
+tempo-us-per-quarter 836526 from 17040
+tempo-us-per-quarter 840205 from 17160
+tempo-us-per-quarter 843950 from 17280
+tempo-us-per-quarter 847763 from 17400
+tempo-us-per-quarter 851645 from 17520
+tempo-us-per-quarter 855600 from 17640
+tempo-us-per-quarter 859629 from 17760
+tempo-us-per-quarter 863735 from 17880
+tempo-us-per-quarter 867920 from 18000
+tempo-us-per-quarter 872188 from 18120
+tempo-us-per-quarter 876542 from 18240
+tempo-us-per-quarter 880983 from 18360
+tempo-us-per-quarter 885516 from 18480
+tempo-us-per-quarter 890143 from 18600
+tempo-us-per-quarter 894869 from 18720
+tempo-us-per-quarter 899697 from 18840
+tempo-us-per-quarter 904631 from 18960
+tempo-us-per-quarter 909675 from 19080
+tempo-us-per-quarter 914833 from 19200
+tempo-us-per-quarter 920110 from 19320
+tempo-us-per-quarter 925511 from 19440
+tempo-us-per-quarter 931041 from 19560
+tempo-us-per-quarter 936706 from 19680
+tempo-us-per-quarter 942511 from 19800
+tempo-us-per-quarter 948463 from 19920
+tempo-us-per-quarter 954569 from 20040
+tempo-us-per-quarter 960834 from 20160
+tempo-us-per-quarter 967267 from 20280
+tempo-us-per-quarter 973876 from 20400
+tempo-us-per-quarter 980670 from 20520
+tempo-us-per-quarter 987657 from 20640
+tempo-us-per-quarter 994848 from 20760
+tempo-us-per-quarter 1002253 from 20880
+tempo-us-per-quarter 1009883 from 21000
+tempo-us-per-quarter 1017751 from 21120
+tempo-us-per-quarter 1025870 from 21240
+tempo-us-per-quarter 1034255 from 21360
+tempo-us-per-quarter 1042920 from 21480
+tempo-us-per-quarter 1051884 from 21600
+tempo-us-per-quarter 1061164 from 21720
+tempo-us-per-quarter 1070780 from 21840
+tempo-us-per-quarter 1080755 from 21960
+tempo-us-per-quarter 1091112 from 22080
+tempo-us-per-quarter 1101878 from 22200
+tempo-us-per-quarter 1113082 from 22320
+tempo-us-per-quarter 1124756 from 22440
+tempo-us-per-quarter 1136936 from 22560
+tempo-us-per-quarter 1149661 from 22680
+tempo-us-per-quarter 1162975 from 22800
+tempo-us-per-quarter 1176929 from 22920
+tempo-us-per-quarter 789473 from 23040
+tempo-us-per-quarter 790927 from 38400
+tempo-us-per-quarter 793864 from 38520
+tempo-us-per-quarter 796844 from 38640
+tempo-us-per-quarter 799870 from 38760
+tempo-us-per-quarter 802942 from 38880
+tempo-us-per-quarter 806062 from 39000
+tempo-us-per-quarter 809231 from 39120
+tempo-us-per-quarter 812450 from 39240
+tempo-us-per-quarter 815722 from 39360
+tempo-us-per-quarter 819046 from 39480
+tempo-us-per-quarter 822426 from 39600
+tempo-us-per-quarter 825862 from 39720
+tempo-us-per-quarter 829356 from 39840
+tempo-us-per-quarter 832910 from 39960
+tempo-us-per-quarter 836526 from 40080
+tempo-us-per-quarter 840205 from 40200
+tempo-us-per-quarter 843950 from 40320
+tempo-us-per-quarter 847763 from 40440
+tempo-us-per-quarter 851645 from 40560
+tempo-us-per-quarter 855600 from 40680
+tempo-us-per-quarter 859629 from 40800
+tempo-us-per-quarter 863735 from 40920
+tempo-us-per-quarter 867920 from 41040
+tempo-us-per-quarter 872188 from 41160
+tempo-us-per-quarter 876542 from 41280
+tempo-us-per-quarter 880983 from 41400
+tempo-us-per-quarter 885516 from 41520
+tempo-us-per-quarter 890143 from 41640
+tempo-us-per-quarter 894869 from 41760
+tempo-us-per-quarter 899697 from 41880
+tempo-us-per-quarter 904631 from 42000
+tempo-us-per-quarter 909675 from 42120
+tempo-us-per-quarter 914833 from 42240
+tempo-us-per-quarter 920110 from 42360
+tempo-us-per-quarter 925511 from 42480
+tempo-us-per-quarter 931041 from 42600
+tempo-us-per-quarter 936706 from 42720
+tempo-us-per-quarter 942511 from 42840
+tempo-us-per-quarter 948463 from 42960
+tempo-us-per-quarter 954569 from 43080
+tempo-us-per-quarter 960834 from 43200
+tempo-us-per-quarter 967267 from 43320
+tempo-us-per-quarter 973876 from 43440
+tempo-us-per-quarter 980670 from 43560
+tempo-us-per-quarter 987657 from 43680
+tempo-us-per-quarter 994848 from 43800
+tempo-us-per-quarter 1002253 from 43920
+tempo-us-per-quarter 1009883 from 44040
+tempo-us-per-quarter 1017751 from 44160
+tempo-us-per-quarter 1025870 from 44280
+tempo-us-per-quarter 1034255 from 44400
+tempo-us-per-quarter 1042920 from 44520
+tempo-us-per-quarter 1051884 from 44640
+tempo-us-per-quarter 1061164 from 44760
+tempo-us-per-quarter 1070780 from 44880
+tempo-us-per-quarter 1080755 from 45000
+tempo-us-per-quarter 1091112 from 45120
+tempo-us-per-quarter 1101878 from 45240
+tempo-us-per-quarter 1113082 from 45360
+tempo-us-per-quarter 1124756 from 45480
+tempo-us-per-quarter 1136936 from 45600
+tempo-us-per-quarter 1149661 from 45720
+tempo-us-per-quarter 1162975 from 45840
+tempo-us-per-quarter 1176929 from 45960
+tempo-us-per-quarter 789473 from 46080
+tempo-us-per-quarter 791415 from 63360
+tempo-us-per-quarter 795350 from 63480
+tempo-us-per-quarter 799364 from 63600
+tempo-us-per-quarter 803460 from 63720
+tempo-us-per-quarter 807642 from 63840
+tempo-us-per-quarter 811912 from 63960
+tempo-us-per-quarter 816274 from 64080
+tempo-us-per-quarter 820731 from 64200
+tempo-us-per-quarter 825287 from 64320
+tempo-us-per-quarter 829946 from 64440
+tempo-us-per-quarter 834712 from 64560
+tempo-us-per-quarter 839589 from 64680
+tempo-us-per-quarter 844583 from 64800
+tempo-us-per-quarter 849697 from 64920
+tempo-us-per-quarter 854938 from 65040
+tempo-us-per-quarter 860310 from 65160
+tempo-us-per-quarter 865820 from 65280
+tempo-us-per-quarter 871474 from 65400
+tempo-us-per-quarter 877278 from 65520
+tempo-us-per-quarter 883241 from 65640
+tempo-us-per-quarter 889369 from 65760
+tempo-us-per-quarter 895670 from 65880
+tempo-us-per-quarter 902154 from 66000
+tempo-us-per-quarter 908830 from 66120
+tempo-us-per-quarter 915708 from 66240
+tempo-us-per-quarter 922799 from 66360
+tempo-us-per-quarter 930115 from 66480
+tempo-us-per-quarter 937668 from 66600
+tempo-us-per-quarter 945474 from 66720
+tempo-us-per-quarter 953545 from 66840
+tempo-us-per-quarter 961900 from 66960
+tempo-us-per-quarter 970555 from 67080
+tempo-us-per-quarter 979531 from 67200
+tempo-us-per-quarter 988848 from 67320
+tempo-us-per-quarter 998530 from 67440
+tempo-us-per-quarter 1008603 from 67560
+tempo-us-per-quarter 1019094 from 67680
+tempo-us-per-quarter 1030037 from 67800
+tempo-us-per-quarter 1041465 from 67920
+tempo-us-per-quarter 1053419 from 68040
+tempo-us-per-quarter 1065940 from 68160
+tempo-us-per-quarter 1079079 from 68280
+tempo-us-per-quarter 1092891 from 68400
+tempo-us-per-quarter 1107438 from 68520
+tempo-us-per-quarter 1122792 from 68640
+tempo-us-per-quarter 1139035 from 68760
+tempo-us-per-quarter 1156261 from 68880
+tempo-us-per-quarter 1174579 from 69000
+tempo-us-per-quarter 789473 from 69120
+tempo-us-per-quarter 791415 from 86400
+tempo-us-per-quarter 795350 from 86520
+tempo-us-per-quarter 799364 from 86640
+tempo-us-per-quarter 803460 from 86760
+tempo-us-per-quarter 807642 from 86880
+tempo-us-per-quarter 811912 from 87000
+tempo-us-per-quarter 816274 from 87120
+tempo-us-per-quarter 820731 from 87240
+tempo-us-per-quarter 825287 from 87360
+tempo-us-per-quarter 829946 from 87480
+tempo-us-per-quarter 834712 from 87600
+tempo-us-per-quarter 839589 from 87720
+tempo-us-per-quarter 844583 from 87840
+tempo-us-per-quarter 849697 from 87960
+tempo-us-per-quarter 854938 from 88080
+tempo-us-per-quarter 860310 from 88200
+tempo-us-per-quarter 865820 from 88320
+tempo-us-per-quarter 871474 from 88440
+tempo-us-per-quarter 877278 from 88560
+tempo-us-per-quarter 883241 from 88680
+tempo-us-per-quarter 889369 from 88800
+tempo-us-per-quarter 895670 from 88920
+tempo-us-per-quarter 902154 from 89040
+tempo-us-per-quarter 908830 from 89160
+tempo-us-per-quarter 915708 from 89280
+tempo-us-per-quarter 922799 from 89400
+tempo-us-per-quarter 930115 from 89520
+tempo-us-per-quarter 937668 from 89640
+tempo-us-per-quarter 945474 from 89760
+tempo-us-per-quarter 953545 from 89880
+tempo-us-per-quarter 961900 from 90000
+tempo-us-per-quarter 970555 from 90120
+tempo-us-per-quarter 979531 from 90240
+tempo-us-per-quarter 988848 from 90360
+tempo-us-per-quarter 998530 from 90480
+tempo-us-per-quarter 1008603 from 90600
+tempo-us-per-quarter 1019094 from 90720
+tempo-us-per-quarter 1030037 from 90840
+tempo-us-per-quarter 1041465 from 90960
+tempo-us-per-quarter 1053419 from 91080
+tempo-us-per-quarter 1065940 from 91200
+tempo-us-per-quarter 1079079 from 91320
+tempo-us-per-quarter 1092891 from 91440
+tempo-us-per-quarter 1107438 from 91560
+tempo-us-per-quarter 1122792 from 91680
+tempo-us-per-quarter 1139035 from 91800
+tempo-us-per-quarter 1156261 from 91920
+tempo-us-per-quarter 1174579 from 92040
+tempo-us-per-quarter 789473 from 92160
+tempo-us-per-quarter 790927 from 107520
+tempo-us-per-quarter 793864 from 107640
+tempo-us-per-quarter 796844 from 107760
+tempo-us-per-quarter 799870 from 107880
+tempo-us-per-quarter 802942 from 108000
+tempo-us-per-quarter 806062 from 108120
+tempo-us-per-quarter 809231 from 108240
+tempo-us-per-quarter 812450 from 108360
+tempo-us-per-quarter 815722 from 108480
+tempo-us-per-quarter 819046 from 108600
+tempo-us-per-quarter 822426 from 108720
+tempo-us-per-quarter 825862 from 108840
+tempo-us-per-quarter 829356 from 108960
+tempo-us-per-quarter 832910 from 109080
+tempo-us-per-quarter 836526 from 109200
+tempo-us-per-quarter 840205 from 109320
+tempo-us-per-quarter 843950 from 109440
+tempo-us-per-quarter 847763 from 109560
+tempo-us-per-quarter 851645 from 109680
+tempo-us-per-quarter 855600 from 109800
+tempo-us-per-quarter 859629 from 109920
+tempo-us-per-quarter 863735 from 110040
+tempo-us-per-quarter 867920 from 110160
+tempo-us-per-quarter 872188 from 110280
+tempo-us-per-quarter 876542 from 110400
+tempo-us-per-quarter 880983 from 110520
+tempo-us-per-quarter 885516 from 110640
+tempo-us-per-quarter 890143 from 110760
+tempo-us-per-quarter 894869 from 110880
+tempo-us-per-quarter 899697 from 111000
+tempo-us-per-quarter 904631 from 111120
+tempo-us-per-quarter 909675 from 111240
+tempo-us-per-quarter 914833 from 111360
+tempo-us-per-quarter 920110 from 111480
+tempo-us-per-quarter 925511 from 111600
+tempo-us-per-quarter 931041 from 111720
+tempo-us-per-quarter 936706 from 111840
+tempo-us-per-quarter 942511 from 111960
+tempo-us-per-quarter 948463 from 112080
+tempo-us-per-quarter 954569 from 112200
+tempo-us-per-quarter 960834 from 112320
+tempo-us-per-quarter 967267 from 112440
+tempo-us-per-quarter 973876 from 112560
+tempo-us-per-quarter 980670 from 112680
+tempo-us-per-quarter 987657 from 112800
+tempo-us-per-quarter 994848 from 112920
+tempo-us-per-quarter 1002253 from 113040
+tempo-us-per-quarter 1009883 from 113160
+tempo-us-per-quarter 1017751 from 113280
+tempo-us-per-quarter 1025870 from 113400
+tempo-us-per-quarter 1034255 from 113520
+tempo-us-per-quarter 1042920 from 113640
+tempo-us-per-quarter 1051884 from 113760
+tempo-us-per-quarter 1061164 from 113880
+tempo-us-per-quarter 1070780 from 114000
+tempo-us-per-quarter 1080755 from 114120
+tempo-us-per-quarter 1091112 from 114240
+tempo-us-per-quarter 1101878 from 114360
+tempo-us-per-quarter 1113082 from 114480
+tempo-us-per-quarter 1124756 from 114600
+tempo-us-per-quarter 1136936 from 114720
+tempo-us-per-quarter 1149661 from 114840
+tempo-us-per-quarter 1162975 from 114960
+tempo-us-per-quarter 1176929 from 115080
+track gt channel 1 program 25
+note gt key 68 start 0 length 960
+note gt key 69 start 960 length 960
+note gt key 71 start 1920 length 960
+note gt key 51 start 2880 length 2880
+note gt key 66 start 2880 length 2880
+note gt key 68 start 5760 length 960
+note gt key 69 start 6720 length 960
+note gt key 71 start 7680 length 960
+note gt key 51 start 8640 length 2880
+note gt key 66 start 8640 length 2880
+note gt key 76 start 11520 length 960
+note gt key 75 start 12480 length 960
+note gt key 73 start 13440 length 960
+note gt key 71 start 14400 length 960
+note gt key 61 start 15360 length 1920
+note gt key 64 start 15840 length 480
+note gt key 66 start 16320 length 480
+note gt key 69 start 16800 length 480
+note gt key 68 start 17280 length 960
+note gt key 61 start 18240 length 480
+note gt key 66 start 18720 length 480
+note gt key 47 start 19200 length 480
+note gt key 57 start 19680 length 480
+note gt key 63 start 19680 length 480
+note gt key 56 start 20160 length 1920
+note gt key 64 start 20160 length 1920
+note gt key 68 start 23040 length 960
+note gt key 69 start 24000 length 960
+note gt key 71 start 24960 length 960
+note gt key 51 start 25920 length 2880
+note gt key 66 start 25920 length 2880
+note gt key 68 start 28800 length 960
+note gt key 69 start 29760 length 960
+note gt key 71 start 30720 length 960
+note gt key 51 start 31680 length 2880
+note gt key 66 start 31680 length 2880
+note gt key 76 start 34560 length 960
+note gt key 75 start 35520 length 960
+note gt key 73 start 36480 length 960
+note gt key 71 start 37440 length 960
+note gt key 61 start 38400 length 1920
+note gt key 64 start 38880 length 480
+note gt key 66 start 39360 length 480
+note gt key 69 start 39840 length 480
+note gt key 68 start 40320 length 960
+note gt key 61 start 41280 length 480
+note gt key 66 start 41760 length 480
+note gt key 47 start 42240 length 480
+note gt key 57 start 42720 length 480
+note gt key 63 start 42720 length 480
+note gt key 56 start 43200 length 1920
+note gt key 64 start 43200 length 1920
+note gt key 67 start 46080 length 480
+note gt key 72 start 46560 length 480
+note gt key 71 start 47040 length 360 velocity 72
+note gt key 64 start 47520 length 480
+note gt key 57 start 48000 length 480
+note gt key 63 start 48000 length 480
+note gt key 66 start 48000 length 480
+note gt key 67 start 48480 length 480
+note gt key 40 start 48960 length 1920
+note gt key 64 start 48960 length 1920
+note gt key 55 start 51840 length 480
+note gt key 59 start 51840 length 480
+note gt key 76 start 52320 length 480
+note gt key 57 start 52800 length 960
+note gt key 72 start 53280 length 480
+note gt key 54 start 53760 length 960
+note gt key 69 start 54240 length 480
+note gt key 47 start 54720 length 1920
+note gt key 63 start 54720 length 1920
+note gt key 66 start 54720 length 1920
+note gt key 59 start 56640 length 480
+note gt key 66 start 57120 length 480
+note gt key 67 start 57600 length 960
+note gt key 69 start 58560 length 960
+note gt key 71 start 59520 length 960
+note gt key 74 start 60480 length 480
+note gt key 72 start 60960 length 360 velocity 72
+note gt key 71 start 61440 length 480
+note gt key 69 start 61920 length 480
+note gt key 67 start 62400 length 480
+note gt key 66 start 62880 length 480
+note gt key 64 start 63360 length 960
+note gt key 66 start 64320 length 960
+note gt key 59 start 65280 length 480
+note gt key 57 start 65760 length 480
+note gt key 55 start 66240 length 1920
+note gt key 64 start 66240 length 1920
+note gt key 67 start 69120 length 480
+note gt key 72 start 69600 length 480
+note gt key 71 start 70080 length 360 velocity 72
+note gt key 64 start 70560 length 480
+note gt key 57 start 71040 length 480
+note gt key 63 start 71040 length 480
+note gt key 66 start 71040 length 480
+note gt key 67 start 71520 length 480
+note gt key 40 start 72000 length 1920
+note gt key 64 start 72000 length 1920
+note gt key 55 start 74880 length 480
+note gt key 59 start 74880 length 480
+note gt key 76 start 75360 length 480
+note gt key 57 start 75840 length 960
+note gt key 72 start 76320 length 480
+note gt key 54 start 76800 length 960
+note gt key 69 start 77280 length 480
+note gt key 47 start 77760 length 1920
+note gt key 63 start 77760 length 1920
+note gt key 66 start 77760 length 1920
+note gt key 59 start 79680 length 480
+note gt key 66 start 80160 length 480
+note gt key 67 start 80640 length 960
+note gt key 69 start 81600 length 960
+note gt key 71 start 82560 length 960
+note gt key 74 start 83520 length 480
+note gt key 72 start 84000 length 360 velocity 72
+note gt key 71 start 84480 length 480
+note gt key 69 start 84960 length 480
+note gt key 67 start 85440 length 480
+note gt key 66 start 85920 length 480
+note gt key 64 start 86400 length 960
+note gt key 66 start 87360 length 960
+note gt key 59 start 88320 length 480
+note gt key 57 start 88800 length 480
+note gt key 55 start 89280 length 1920
+note gt key 64 start 89280 length 1920
+note gt key 68 start 92160 length 960
+note gt key 69 start 93120 length 960
+note gt key 71 start 94080 length 960
+note gt key 51 start 95040 length 2880
+note gt key 66 start 95040 length 2880
+note gt key 68 start 97920 length 960
+note gt key 69 start 98880 length 960
+note gt key 71 start 99840 length 960
+note gt key 51 start 100800 length 2880
+note gt key 66 start 100800 length 2880
+note gt key 76 start 103680 length 960
+note gt key 75 start 104640 length 960
+note gt key 73 start 105600 length 960
+note gt key 71 start 106560 length 960
+note gt key 61 start 107520 length 1920
+note gt key 64 start 108000 length 480
+note gt key 66 start 108480 length 480
+note gt key 69 start 108960 length 480
+note gt key 68 start 109440 length 960
+note gt key 61 start 110400 length 480
+note gt key 66 start 110880 length 480
+note gt key 47 start 111360 length 480
+note gt key 57 start 111840 length 480
+note gt key 63 start 111840 length 480
+note gt key 56 start 112320 length 1920
+note gt key 64 start 112320 length 1920
+note gt key 52 start 0 length 480
+note gt key 59 start 480 length 480
+note gt key 54 start 960 length 480
+note gt key 59 start 1440 length 480
+note gt key 56 start 1920 length 480
+note gt key 59 start 2400 length 480
+note gt key 59 start 3360 length 480
+note gt key 57 start 3840 length 480
+note gt key 59 start 4320 length 480
+note gt key 47 start 4800 length 480
+note gt key 59 start 5280 length 480
+note gt key 52 start 5760 length 480
+note gt key 59 start 6240 length 480
+note gt key 54 start 6720 length 480
+note gt key 59 start 7200 length 480
+note gt key 56 start 7680 length 480
+note gt key 59 start 8160 length 480
+note gt key 59 start 9120 length 480
+note gt key 57 start 9600 length 480
+note gt key 59 start 10080 length 480
+note gt key 47 start 10560 length 480
+note gt key 59 start 11040 length 480
+note gt key 61 start 11520 length 480
+note gt key 64 start 12000 length 480
+note gt key 59 start 12480 length 480
+note gt key 64 start 12960 length 480
+note gt key 57 start 13440 length 480
+note gt key 66 start 13920 length 480
+note gt key 59 start 14400 length 480
+note gt key 68 start 14880 length 480
+note gt key 59 start 17280 length 480
+note gt key 64 start 17760 length 480
+note gt key 58 start 18240 length 960
+note gt key 52 start 20160 length 960
+note gt key 40 start 21120 length 960
+note gt key 52 start 23040 length 480
+note gt key 59 start 23520 length 480
+note gt key 54 start 24000 length 480
+note gt key 59 start 24480 length 480
+note gt key 56 start 24960 length 480
+note gt key 59 start 25440 length 480
+note gt key 59 start 26400 length 480
+note gt key 57 start 26880 length 480
+note gt key 59 start 27360 length 480
+note gt key 47 start 27840 length 480
+note gt key 59 start 28320 length 480
+note gt key 52 start 28800 length 480
+note gt key 59 start 29280 length 480
+note gt key 54 start 29760 length 480
+note gt key 59 start 30240 length 480
+note gt key 56 start 30720 length 480
+note gt key 59 start 31200 length 480
+note gt key 59 start 32160 length 480
+note gt key 57 start 32640 length 480
+note gt key 59 start 33120 length 480
+note gt key 47 start 33600 length 480
+note gt key 59 start 34080 length 480
+note gt key 61 start 34560 length 480
+note gt key 64 start 35040 length 480
+note gt key 59 start 35520 length 480
+note gt key 64 start 36000 length 480
+note gt key 57 start 36480 length 480
+note gt key 66 start 36960 length 480
+note gt key 59 start 37440 length 480
+note gt key 68 start 37920 length 480
+note gt key 59 start 40320 length 480
+note gt key 64 start 40800 length 480
+note gt key 58 start 41280 length 960
+note gt key 52 start 43200 length 960
+note gt key 40 start 44160 length 960
+note gt key 40 start 46080 length 1920
+note gt key 59 start 46080 length 1920
+note gt key 47 start 48000 length 960
+note gt key 57 start 49440 length 480
+note gt key 60 start 49440 length 480
+note gt key 55 start 49920 length 480
+note gt key 59 start 49920 length 480
+note gt key 54 start 50400 length 480
+note gt key 57 start 50400 length 480
+note gt key 52 start 50880 length 480
+note gt key 55 start 50880 length 480
+note gt key 54 start 51360 length 480
+note gt key 57 start 51360 length 480
+note gt key 40 start 51840 length 960
+note gt key 59 start 55200 length 480
+note gt key 60 start 55680 length 360 velocity 72
+note gt key 59 start 56160 length 480
+note gt key 52 start 57600 length 480
+note gt key 59 start 58080 length 480
+note gt key 54 start 58560 length 480
+note gt key 59 start 59040 length 480
+note gt key 55 start 59520 length 480
+note gt key 59 start 60000 length 480
+note gt key 45 start 60480 length 2880
+note gt key 55 start 63840 length 480
+note gt key 59 start 63840 length 480
+note gt key 57 start 64800 length 480
+note gt key 60 start 64800 length 480
+note gt key 47 start 65280 length 480
+note gt key 51 start 65760 length 480
+note gt key 52 start 66240 length 960
+note gt key 40 start 67200 length 960
+note gt key 40 start 69120 length 1920
+note gt key 59 start 69120 length 1920
+note gt key 47 start 71040 length 960
+note gt key 57 start 72480 length 480
+note gt key 60 start 72480 length 480
+note gt key 55 start 72960 length 480
+note gt key 59 start 72960 length 480
+note gt key 54 start 73440 length 480
+note gt key 57 start 73440 length 480
+note gt key 52 start 73920 length 480
+note gt key 55 start 73920 length 480
+note gt key 54 start 74400 length 480
+note gt key 57 start 74400 length 480
+note gt key 40 start 74880 length 960
+note gt key 59 start 78240 length 480
+note gt key 60 start 78720 length 360 velocity 72
+note gt key 59 start 79200 length 480
+note gt key 52 start 80640 length 480
+note gt key 59 start 81120 length 480
+note gt key 54 start 81600 length 480
+note gt key 59 start 82080 length 480
+note gt key 55 start 82560 length 480
+note gt key 59 start 83040 length 480
+note gt key 45 start 83520 length 2880
+note gt key 55 start 86880 length 480
+note gt key 59 start 86880 length 480
+note gt key 57 start 87840 length 480
+note gt key 60 start 87840 length 480
+note gt key 47 start 88320 length 480
+note gt key 51 start 88800 length 480
+note gt key 52 start 89280 length 960
+note gt key 40 start 90240 length 960
+note gt key 52 start 92160 length 480
+note gt key 59 start 92640 length 480
+note gt key 54 start 93120 length 480
+note gt key 59 start 93600 length 480
+note gt key 56 start 94080 length 480
+note gt key 59 start 94560 length 480
+note gt key 59 start 95520 length 480
+note gt key 57 start 96000 length 480
+note gt key 59 start 96480 length 480
+note gt key 47 start 96960 length 480
+note gt key 59 start 97440 length 480
+note gt key 52 start 97920 length 480
+note gt key 59 start 98400 length 480
+note gt key 54 start 98880 length 480
+note gt key 59 start 99360 length 480
+note gt key 56 start 99840 length 480
+note gt key 59 start 100320 length 480
+note gt key 59 start 101280 length 480
+note gt key 57 start 101760 length 480
+note gt key 59 start 102240 length 480
+note gt key 47 start 102720 length 480
+note gt key 59 start 103200 length 480
+note gt key 61 start 103680 length 480
+note gt key 64 start 104160 length 480
+note gt key 59 start 104640 length 480
+note gt key 64 start 105120 length 480
+note gt key 57 start 105600 length 480
+note gt key 66 start 106080 length 480
+note gt key 59 start 106560 length 480
+note gt key 68 start 107040 length 480
+note gt key 59 start 109440 length 480
+note gt key 64 start 109920 length 480
+note gt key 58 start 110400 length 960
+note gt key 52 start 112320 length 960
+note gt key 40 start 113280 length 960
+end 115200
