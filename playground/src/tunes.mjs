@@ -108,11 +108,11 @@ block 25..32 {
   gt.1: C4/4 E/8. G3/16 G/8. G/16 | C4/4 E/2 | C/8 B3 C4 B3 C4 C# | D/4. G3/8 G G | B/4 D4/8. G3/16 G/8. G/16 | B/4 D4/2 | rit { G/8 A G F E D } | C/2.!fermata
   gt.2: C3/4 E3 G2 | C3 [E3 G3] q | C3 [E3 G3] A2 | G2 F3 r | G2 F3 r | B2 [F3 G3] q | G2 [F3 G3] q | [C3 E3 G3]/2.
 }` },
-  { name: "Sonata in C, K. 545", by: "Mozart, 1788", shows: "Piano: a whole first movement", text: `title "Sonata in C, K. 545, first movement"
+  { name: "Sonata in C, K. 545", by: "Mozart, 1788", shows: "Piano: a whole first movement, with its repeats", text: `title "Sonata in C, K. 545, first movement"
 tempo 132
 part pno piano
 block 1..8 {
-  pno.rh: p C5/2 E/4 G | B4/4. C5/16 D C/4 r | A5/2 G/4 C6 | G5 F/8!tr E/16 F E/4 r | A4/8 B/16 C5 D E F G A G F E D C B4 A | G/8 A/16 B C5 D E F G F E D C B4 A G | F/8 G/16 A B C5 D E F E D C B4 A G F | E/8 F/16 G A B C5 D E D C B4 A G F E
+  pno.rh: |: p C5/2 E/4 G | B4/4. C5/16 D C/4 r | A5/2 G/4 C6 | G5 F/8!tr E/16 F E/4 r | A4/8 B/16 C5 D E F G A G F E D C B4 A | G/8 A/16 B C5 D E F G F E D C B4 A G | F/8 G/16 A B C5 D E F E D C B4 A G F | E/8 F/16 G A B C5 D E D C B4 A G F E
   pno.lh: p C4/8 G E G C G E G | D G F G C G E G | C A4 F A C4 G E G | B3 G4 D G C G E G | F/4 r r [F3 C4] | [E3 C4] r r [E3 C4] | [D3 C4] r r [D3 B3] | [C3 C4] r r [C3 E]
 }
 block 9..16 {
@@ -124,7 +124,7 @@ block 17..25 {
   pno.lh: C4/16 D B3 D4 A3 D4 B3 D4 C D B3 D4 C D A3 D4 | r B3 D4 G B/4 r/16 C4 E G C5/4 | r/16 A3 C4 F# A/4 r/16 B3 D4 F B/4 | r/16 G3 B E4 G/4 r/16 A3 C4 E A/4 | r/16 F#3 A D4 F#/4 r/16 G3 B D4 G/4 | cresc { [C E]/8 [C E] [C E] [C E] [C E] [C E] [C E] [C E] | [C E] [C E] [C E] [C E] [C E] [C E] [C E] [C E] | D/16 B4 G B D4 B4 G B D4 B4 G B D4 B4 G B | D4/16 C5 F#4 C5 D4 C5 F4 C5 D4 C5 F4 C5 D4 C5 F4 C5 }
 }
 block 26..32 {
-  pno.rh: f G5/4 G/16 D G B D6 B5 G B C6 A5 F# A | G/4 G4/16 D G B D5 B4 G B C5 A4 F# A | G/4 [D5 B5] [B4 G5] r | f G4 G5/16 D G Bb D6 B5 G B C6 A5 F# A | G/4 G4/16 D G Bb D5 B4 G B C5 A4 F# A | G/4 r r/16 G5 Bb A G F E D | C#/4 r r/16 C#6 E D C Bb5 A G
+  pno.rh: f G5/4 G/16 D G B D6 B5 G B C6 A5 F# A | G/4 G4/16 D G B D5 B4 G B C5 A4 F# A | G/4 [D5 B5] [B4 G5] r :|: f G4 G5/16 D G Bb D6 B5 G B C6 A5 F# A | G/4 G4/16 D G Bb D5 B4 G B C5 A4 F# A | G/4 r r/16 G5 Bb A G F E D | C#/4 r r/16 C#6 E D C Bb5 A G
   pno.lh: f [G4 B]/4 r r [D4 A C5] | [G4 B] r r [D3 A C4] | [G3 B] [G2 G3] [G2 G3] r | f [G2 G3] r r [D4 A C5] | [G4 Bb] r r [D3 A C4] | r/16 G2 A Bb C3 D E F# G/4 r | r/16 A2 B C#3 D E F# G# A/4 r
 }
 block 33..41 {
@@ -144,7 +144,7 @@ block 57..64 {
   pno.lh: G2/4 G3 G2 r | p F#4/16 G F G F G F G F= G F G F G F G | E G E G E G E G E G E G E G E G | F G E G D G E G F G E G F G D G | E G E G E G E G E G E G E G E G | F G E G D G E G F G E G F G D G | r E3 G C4 E/4 r/16 F3 A C4 F/4 | r/16 D3 F B D4/4 r/16 E3 G B E4/4
 }
 block 65..73 {
-  pno.rh: E6/4 r/16 E C A5 F/4 r/16 F A F | D6/4 r/16 D B5 G E/4 r/16 C6 G5 E | D/2 cresc { C#/16 D/8. C/16 D/8. | A/2 G#/16 A/8. G/16 A/8. | G/8 A/16 B C6 D E D C B5 A G F E D C | D/1!tr trill-end { C5 D } } | f C/4 C/16 G4 C5 E G E C E F D B4 D5 | C/4 C4/16 G3 C4 E G E C E F D B3 D4 | C4/4 [E5 G C6] C5 r
+  pno.rh: E6/4 r/16 E C A5 F/4 r/16 F A F | D6/4 r/16 D B5 G E/4 r/16 C6 G5 E | D/2 cresc { C#/16 D/8. C/16 D/8. | A/2 G#/16 A/8. G/16 A/8. | G/8 A/16 B C6 D E D C B5 A G F E D C | D/1!tr trill-end { C5 D } } | f C/4 C/16 G4 C5 E G E C E F D B4 D5 | C/4 C4/16 G3 C4 E G E C E F D B3 D4 | C4/4 [E5 G C6] C5 r :|
   pno.lh: r/16 C4 E A C5/4 r/16 D4 F A D5/4 | r/16 B3 D4 G B/4 r/16 C4 E G C5/4 | r/8 [F4 A] [F A] [F A] cresc { [F A] [F A] [F A] [F A] | r [F#3 C4 Eb] [F3 C4 E] [F3 C4 E] [F3 C4 E] [F3 C4 E] [F3 C4 E] [F3 C4 E] | G3/16 E4 C E G3 E4 C E G3 E4 C E G3 E4 C E | G3 F4 B3 F4 G3 F4 B3 F4 G3 F4 B3 F4 G3 F4 B3 F4 } | f [C E]/4 r r [G3 D4 F] | [C E] r r [G2 D3 F] | [C3 E]/4 [C C4] [C2 C3] r
 }` },
   { name: "Für Elise", by: "Beethoven, 1810", shows: "Piano: repeats with two endings, an upbeat, pedal, triplets, 8va", text: `title "Für Elise"

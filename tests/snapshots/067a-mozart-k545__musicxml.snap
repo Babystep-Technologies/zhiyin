@@ -15,6 +15,7 @@ expression: xml
   </part-list>
   <part id="pno">
     <measure number="1">
+      <barline location="left"><bar-style>heavy-light</bar-style><repeat direction="forward"/></barline>
       <attributes>
         <divisions>8</divisions>
         <key><fifths>0</fifths><mode>major</mode></key>
@@ -4594,8 +4595,10 @@ expression: xml
         <type>quarter</type>
         <staff>2</staff>
       </note>
+      <barline location="right"><bar-style>light-heavy</bar-style><repeat direction="backward"/></barline>
     </measure>
     <measure number="29">
+      <barline location="left"><bar-style>heavy-light</bar-style><repeat direction="forward"/></barline>
       <direction placement="below"><direction-type><dynamics><f/></dynamics></direction-type><staff>1</staff></direction>
       <note>
         <pitch><step>G</step><octave>4</octave></pitch>
@@ -12199,7 +12202,7 @@ expression: xml
         <type>quarter</type>
         <staff>2</staff>
       </note>
-      <barline location="right"><bar-style>light-heavy</bar-style></barline>
+      <barline location="right"><bar-style>light-heavy</bar-style><repeat direction="backward"/></barline>
     </measure>
   </part>
 </score-partwise>
