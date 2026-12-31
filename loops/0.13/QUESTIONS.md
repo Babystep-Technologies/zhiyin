@@ -1,6 +1,6 @@
 # Questions for 0.13
 
-**Status:** Q1 to Q10 are answered (Marshall, 2026-12-28: "approve all recommendations, write the full texts of the pieces"). No question is open.
+**Status:** Q1 to Q10 are answered (Marshall, 2026-12-28: "approve all recommendations, write the full texts of the pieces"). Q11, about the evaluation, is open.
 
 ## Q1 · how much goes into 0.13
 
@@ -109,3 +109,32 @@ The Nocturne has both in a few places, and they have no version yet. **Recommend
 With its repeats the Mozart is twice as long: 146 bars. The player can start from any bar, so I propose no switch that skips repeats.
 
 **Answer:** as recommended (Marshall, 2026-12-28). The print confirms the form of *Lágrima*: two repeated sections of eight bars, *Fin* at the end of the first, *D.C. hasta Fin* at the end of the second.
+
+## Q11 · 2026-12-31 · What to do about the evaluation
+
+`EVALUATION.md` has no blocker, 4 major findings, 4 minor and 3 notes. E02, E04, E05, E06 and E09 were reproduced a second time, and the lines named as the cause of E03 were read and are as described. No wrong note was found.
+
+**Plain bugs, to fix as the report says, each with a test:** E02 (a last ending that is short by the upbeat of its own section is refused), E03 (quoted words later on a line break the marks of tied notes), E05 (a second, untrue E0413), E06 (`tempo 60 8va {` is refused; older).
+
+**Decisions:**
+
+1. **E01, `written-out.zy` can be changed without approval.** Recommendation: protect `written-out.zy` and `input.ir.json` in every fixture, and `.githooks/*`, and add a self-test that every file of a fixture is protected. That changes `tools/protect.py` and `tools/verify.py`.
+2. **E04, a dynamic and a `!sfz` of the lower voice on the first beat of a bar.** The fault is older than 0.13. Recommendation: fix it now. In a trial, Verovio drew the bar rightly once that direction did not name voice 2 before the upper voice's first note. No score we have changes.
+3. **E07, `tempo 60 "dolce"`.** Recommendation: still an error, because a text right behind a tempo is the tempo's own word (`tempo 4=60 "Adagio"`). R50 names this exception, and the help shows both ways.
+4. **E07 to E10, the messages.** Recommendation:
+
+| Input | Code | New message | Help |
+| --- | --- | --- | --- |
+| `tempo 60 "dolce" D5` | E0221 | as now | for the tempo's word, `tempo 4=60 "dolce"`; for words to the player, write them first: `"dolce" tempo 60` |
+| `“dolce” C5/1` | E0105 | these are curly quotes | write straight ones: `"dolce"` |
+| `tempo "Piu mosso D` | E0221 | this `"` is not closed on its line | such as `tempo "Più mosso"` |
+| `melody: :\|: C5/1` in the first bar of the piece | E0408 | as now | write `\|:` here |
+| `C5/1 :\| :\| D` | E0403 | this `:\|` is written twice | take one out |
+| `rit poco { D }` | E0220, alone | `poco` goes in the words that `rit` prints | such as `rit "poco rit." { C5/4 D E F }` |
+| a short bar with `dc`, then a full bar | E0413 | bar 2 is a quarter note short, and the bar after the *D.C.* is a full one | start bar 3 with a pickup of a quarter note, or end the piece with `fine` and `dc-al-fine` |
+| `time 3/4`, `G4/4 \| C5/2. \| E/2`: the first bar and the last fill one together | E0401, alone | bar 1 of melody lasts 1/4; 3/4 needs 1/2 more (as now) | if it is an upbeat, write it as `block upbeat { … }`, or else add a half note of silence, such as `r/2` |
+| *Più mosso* at `tempo 900`, *Meno mosso* at `tempo 4` | H0203 | … so it plays at 999 quarter notes a minute, the fastest there is (4: the slowest there is) | as now |
+
+5. **E11, what the tests do not see.** Recommendation: the oracle also checks that words are in italics and that a marcato points up, with a self-test case for each, 32 in all; a browser test that in every piece of "Try this music" each tied note has its own word, and that the bar of E04 has two voices on the page. The text of E0410 in `spec/errors.md` also names the jumps. That changes `tools/oracle.py` and `tools/verify.py`.
+
+**Answer:**
