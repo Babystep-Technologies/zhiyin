@@ -1,0 +1,10 @@
+# R50, Marshall, 2026-12-31: "print the word first when you write it first". It changes nothing in the sound.
+# staff bar start length pitch
+melody 1 0 1/4 C5
+melody 1 1/4 1/4 D5
+melody 1 1/2 1/4 E5
+melody 1 3/4 1/4 F5
+melody 2 1 1/4 C5
+melody 2 5/4 1/4 D5
+melody 2 3/2 1/4 E5
+melody 2 7/4 1/4 F5

@@ -8574,7 +8574,7 @@ expression: xml
       </note>
     </measure>
     <measure number="27">
-      <direction placement="below"><direction-type><dynamics><pp/></dynamics></direction-type><direction-type><words font-style="italic" font-weight="normal">sempre</words></direction-type><staff>1</staff></direction>
+      <direction placement="below"><direction-type><words font-style="italic" font-weight="normal">sempre </words></direction-type><direction-type><dynamics><pp/></dynamics></direction-type><staff>1</staff></direction>
       <note>
         <pitch><step>B</step><alter>-1</alter><octave>5</octave></pitch>
         <duration>48</duration>

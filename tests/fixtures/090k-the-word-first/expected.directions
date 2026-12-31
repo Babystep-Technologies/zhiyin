@@ -1,0 +1,6 @@
+# R50: *sempre pp* and *p dolce*, each in the order it is written in. The snapshot has the order.
+# staff bar start mark place
+melody 1 0 sempre below
+melody 1 0 pp below
+melody 2 1 p below
+melody 2 1 dolce below

@@ -1305,8 +1305,13 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
             }));
             words[k].extend(line.words.iter().filter_map(|w| {
                 let place = spans.iter().find(|s| s.0 == (w.bar, w.item))?;
-                let text = w.text.clone();
-                Some(Words { at: place.1, text })
+                let mut here =
+                    (line.dynamics.iter()).filter(|d| (d.bar, d.item) == (w.bar, w.item));
+                Some(Words {
+                    at: place.1,
+                    text: w.text.clone(),
+                    before_dynamic: here.any(|d| w.span.start < d.span.start),
+                })
             }));
             // A `~` on the line's last note or chord has nothing to join.
             diags.extend(no_note_to_join(source, std::mem::take(&mut pending), None));

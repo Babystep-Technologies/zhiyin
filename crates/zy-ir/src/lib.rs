@@ -402,6 +402,9 @@ pub struct Words {
     #[serde(with = "time_serde")]
     pub at: Time,
     pub text: String,
+    /// Written before the dynamic at its place, and so printed left of it: *sempre pp*, not *pp sempre*.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub before_dynamic: bool,
 }
 
 /// A clef from one place on.
@@ -3721,6 +3724,7 @@ mod tests {
             let words = places.iter().map(|&(n, text)| Words {
                 at: Ratio::new(n, 4),
                 text: text.into(),
+                before_dynamic: false,
             });
             piece.parts[0].staves[0].words = words.collect();
             piece.validate().is_ok()

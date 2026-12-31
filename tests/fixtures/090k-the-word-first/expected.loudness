@@ -1,0 +1,10 @@
+# *pp* is 40 and *p* is 52 (R26); the words change nothing.
+# staff bar start pitch loudness
+melody 1 0 C5 40
+melody 1 1/4 D5 40
+melody 1 1/2 E5 40
+melody 1 3/4 F5 40
+melody 2 1 C5 52
+melody 2 5/4 D5 52
+melody 2 3/2 E5 52
+melody 2 7/4 F5 52

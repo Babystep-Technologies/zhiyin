@@ -672,7 +672,8 @@ expression: ir.to_json()
             },
             {
               "at": "313/8",
-              "text": "sempre"
+              "text": "sempre",
+              "before_dynamic": true
             },
             {
               "at": "161/4",

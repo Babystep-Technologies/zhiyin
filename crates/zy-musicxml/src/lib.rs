@@ -797,7 +797,7 @@ enum Order {
     Dynamic,
     /// A dynamic and the `sfz` of the same note, side by side.
     WithSfz,
-    /// Words for the player: right of a dynamic, *p dolce*.
+    /// Words for the player that are not beside a dynamic.
     Words,
     HairpinStart,
 }
@@ -1094,7 +1094,8 @@ fn printed_directions(part: &Part, divisions: i64) -> (Vec<Vec<Direction>>, Vec<
         }
         // Between the staves of a piano, by the hand they are for (contract 0.13, D7).
         for w in &staff.words {
-            if part.staves[..si].iter().any(|s| s.words.contains(w)) {
+            let same = |o: &Words| (o.at, &o.text) == (w.at, &w.text);
+            if part.staves[..si].iter().any(|s| s.words.iter().any(same)) {
                 continue;
             }
             let (place, tag) = match (si, multi) {
@@ -1106,7 +1107,8 @@ fn printed_directions(part: &Part, divisions: i64) -> (Vec<Vec<Direction>>, Vec<
                 "<direction-type><words font-style=\"italic\" font-weight=\"normal\">{}</words></direction-type>",
                 escape(&w.text)
             );
-            // Side by side with a dynamic on the same side of the staff, *p dolce*, as editions print them.
+            // Side by side with a dynamic on the same side of the staff, as editions print them, in the order
+            // they are written in: *p dolce*, *sempre pp*.
             let head = format!("      <direction placement=\"{place}\">");
             let beside = |d: &Direction| {
                 let shares = matches!(d.1, Order::Dynamic | Order::WithSfz);
@@ -1114,7 +1116,15 @@ fn printed_directions(part: &Part, divisions: i64) -> (Vec<Vec<Direction>>, Vec<
             };
             let mut dynamics = out.iter_mut().flatten().chain(&mut printed);
             if let Some((_, _, xml)) = dynamics.find(|d| beside(d)).filter(|_| has_room(part, w)) {
-                *xml = xml.replacen("</direction-type>", &format!("</direction-type>{what}"), 1);
+                let (next, both) = match w.before_dynamic {
+                    // Without the space a reader draws them touching.
+                    true => {
+                        let what = what.replace("</words>", " </words>");
+                        ("<direction-type>", format!("{what}<direction-type>"))
+                    }
+                    false => ("</direction-type>", format!("</direction-type>{what}")),
+                };
+                *xml = xml.replacen(next, &both, 1);
             } else {
                 let xml = format!("{head}{what}{tag}</direction>\n");
                 printed.push((w.at, Order::Words, xml));

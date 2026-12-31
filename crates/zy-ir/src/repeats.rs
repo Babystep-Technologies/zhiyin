@@ -787,7 +787,7 @@ fn unfold_staff(
         let here = staff.words.iter().filter(|w| run.has(w.at));
         words.extend(here.map(|w| crate::Words {
             at: w.at + run.later,
-            text: w.text.clone(),
+            ..w.clone()
         }));
         let here = staff.octaves.iter().filter(|l| run.has(l.from));
         octaves.extend(here.map(|l| crate::OctaveLine {
