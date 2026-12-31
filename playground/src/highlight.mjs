@@ -12,6 +12,7 @@ const WORDS = new Set([
   "piano", "violin", "cello", "flute", "guitar",
   "acciaccatura", "appoggiatura", "a-tempo", "ped",
   "triplet", "tuplet", "run",
+  "upbeat", "ending", "segno", "coda", "to-coda", "fine", "dc", "ds", "dc-al-fine", "dc-al-coda", "ds-al-fine", "ds-al-coda",
   "cresc", "crescendo", "cres", "dim", "diminuendo", "decrescendo", "decresc", "decres",
   "rit", "ritard", "ritardando", "ritenuto", "rall", "rallentando", "accel", "accelerando",
 ]);
@@ -37,7 +38,7 @@ const RULES = [
   ["word", /[a-z][A-Za-z0-9_-]*/y],
   ["number", /\d+(?:\/\d+|\.\.\d+)?/y],
   ["star", /\*/y], // the pedal comes up
-  ["bar", /\|/y],
+  ["bar", /:?\|:?/y], // and the repeat signs
   ["brace", /[[\](){}]/y],
   ["tie", /[~'-]/y],
 ];

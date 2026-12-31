@@ -3,6 +3,21 @@
 
 export const WHATS_NEW = [
   {
+    version: "0.13",
+    summary: "Scores as they are printed: repeats, first and second endings, an upbeat, D.C. al Fine, and words such as dolce.",
+    items: [
+      { topic: "repeat", name: "Repeat signs", text: "|: and :| go where a barline goes, and the bars between them are played twice. :|: ends one repeat and starts the next. Without a |: the music goes back to the beginning.", example: "melody: |: C5/4 D E F :|: G/4 F E D :|" },
+      { topic: "ending", name: "First and second endings", text: "ending 1 { } and ending 2 { } hold the bars under the numbered brackets. Every ending but the last closes with :|.", example: "melody: |: C5/4 D E G | ending 1 { F/2 D :| } ending 2 { D/2 C }" },
+      { topic: "upbeat", name: "Upbeat", text: "block upbeat { } at the start holds a bar that is not full. It has no number, so the next bar is bar 1. The last bar may be shorter by the same length. In the middle of a bar, a repeat sign may split it in two.", example: "time 3/4\nblock upbeat {\n  melody: G4/4\n}\nblock 1..4 {\n  melody: C5/4 D E | G/2 E/4 | D/4 E D | C/2\n}" },
+      { topic: "da-capo", name: "D.C. al Fine", text: "dc-al-fine at the end of a bar goes back to the beginning, and the piece ends at fine. After the jump, repeats are not taken again.", example: "melody: C5/4 D E C | G/2 C fine | A4/4 G F E | D/1 dc-al-fine" },
+      { topic: "coda", name: "Segno and coda", text: "segno and coda go before the first note of a bar. ds-al-coda goes back to the segno, and from to-coda the music goes on at the coda. There are also dc, ds, dc-al-coda and ds-al-fine.", example: "melody: C5/4 D E F | segno G/4 A G E to-coda | F/4 E D/2 ds-al-coda | coda C/1" },
+      { topic: "words", name: "Words for the player", text: "Words in quotes before a note print in italics, such as \"dolce\" or \"cantabile\". Beside a dynamic they print in the order you write them. The sound stays the same.", example: "melody: p \"dolce\" C5/4 D E G | \"cantabile\" A/2 G" },
+      { topic: "tempo-words", name: "Tempo words", text: "rit \"poco rit.\" { } prints your own words. poco slows down less than a plain rit, molto more. tempo \"Tempo I\" goes back to the first tempo; \"Più mosso\" is faster and \"Meno mosso\" slower.", example: "tempo 4=100 \"Andante\"\nmelody: C5/4 D E F | rit \"poco rit.\" { G/4 F E D } | tempo 4=120 \"Più mosso\" C/4 D E F | tempo \"Tempo I\" C/1" },
+      { topic: "long-trill", name: "The line of a long trill", text: "A trill on a tied note prints a wavy line to the end of the tie. There is nothing more to write.", example: "melody: D5/1!tr~ | D/2 C" },
+      { topic: "marcato", name: "Marcato and staccatissimo", text: "!marcato is a stronger accent, and !staccatissimo is shorter than a staccato. They touch the note.", example: "melody: C5/4!marcato E G/2!marcato | C5/8!staccatissimo D!staccatissimo E!staccatissimo F!staccatissimo G/2" },
+    ],
+  },
+  {
     version: "0.12",
     summary: "Whole pieces: two voices on a staff, triplets, runs, the pedal, and a cadenza in free time.",
     items: [

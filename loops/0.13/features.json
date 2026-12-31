@@ -163,8 +163,8 @@
         "F117",
         "F118"
       ],
-      "passes": false,
-      "evidence": null
+      "passes": true,
+      "evidence": "verify PASS 22819/22819 and selftest 30/30 at the commit 'F119: the playground for 0.13'"
     }
   ]
 }

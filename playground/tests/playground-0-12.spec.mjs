@@ -1,4 +1,4 @@
-// Contract 0.12, D13: P73 to P80 (F105). The heading, the 0.12 section of All syntax, the four pieces, and
+// Contract 0.12, D13: P73 to P80 (F105). The 0.12 section of All syntax, the four pieces, and
 // Highlight, Spotlight, the line and Follow with every new sign.
 import { existsSync, readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
@@ -96,13 +96,13 @@ const timeline = (page, text) =>
     return notes.map((n) => ({ ...n, word: t.slice(n.from, n.to), start: seconds(n.start), end: seconds(n.end) })).sort((a, b) => a.start - b.start);
   }, text);
 
-test("P73: the heading says 0.12, and All syntax has a 0.12 section with every new sign", async ({ page }) => {
+test("P73: All syntax has a 0.12 section above 0.11 with every new sign", async ({ page }) => {
   await open(page);
-  await expect(page.locator("h1 .version")).toHaveText("0.12");
   await page.locator("#whats-new-button").click();
   await expect(page.locator("#whats-new")).toBeVisible();
   const versions = await page.locator("#whats-new .version").evaluateAll((els) => els.map((el) => el.textContent));
-  expect(versions.slice(0, 2)).toEqual(["0.12", "0.11"]);
+  expect(versions.indexOf("0.12")).toBeGreaterThanOrEqual(0);
+  expect(versions.indexOf("0.12")).toBeLessThan(versions.indexOf("0.11"));
   for (const topic of TOPICS) {
     const item = page.locator(`#whats-new li[data-topic="${topic}"]`);
     await expect(item, topic).toHaveCount(1);
