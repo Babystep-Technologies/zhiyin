@@ -1,0 +1,13 @@
+part pno piano
+block 1 free {
+  pno.rh: C5/4 D!marcato
+  pno.lh: C3/1
+}
+block 2 free {
+  pno.rh: C5/4 D!marcato-
+  pno.lh: C3/1
+}
+block 3 free {
+  pno.rh: C5/4 D/8!marcato~ D/4
+  pno.lh: C3/1
+}

@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0216",
+    "severity": "error",
+    "line": 1,
+    "column": 20,
+    "message": "this note is already accented",
+    "help": "`!marcato` is the stronger accent; keep one of the two"
+  }
+]

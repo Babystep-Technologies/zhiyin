@@ -1,0 +1,94 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: zy_midi_dump(ir)
+---
+ticks-per-quarter 960
+tempo-us-per-quarter 500000
+track pno channel 1 program 1
+note pno key 72 start 0 length 5760
+note pno key 79 start 0 length 160
+note pno key 77 start 160 length 160
+note pno key 79 start 320 length 160
+note pno key 77 start 480 length 160
+note pno key 79 start 640 length 160
+note pno key 77 start 800 length 160
+note pno key 79 start 960 length 160
+note pno key 77 start 1120 length 160
+note pno key 79 start 1280 length 160
+note pno key 77 start 1440 length 160
+note pno key 79 start 1600 length 160
+note pno key 77 start 1760 length 160
+note pno key 79 start 1920 length 160
+note pno key 77 start 2080 length 160
+note pno key 79 start 2240 length 160
+note pno key 77 start 2400 length 160
+note pno key 79 start 2560 length 160
+note pno key 77 start 2720 length 160
+note pno key 79 start 2880 length 160
+note pno key 77 start 3040 length 160
+note pno key 79 start 3200 length 160
+note pno key 77 start 3360 length 160
+note pno key 79 start 3520 length 160
+note pno key 77 start 3680 length 160
+note pno key 79 start 3840 length 160
+note pno key 77 start 4000 length 160
+note pno key 79 start 4160 length 160
+note pno key 77 start 4320 length 160
+note pno key 79 start 4480 length 160
+note pno key 77 start 4640 length 160
+note pno key 79 start 4800 length 160
+note pno key 77 start 4960 length 160
+note pno key 79 start 5120 length 160
+note pno key 77 start 5280 length 160
+note pno key 76 start 5440 length 160
+note pno key 77 start 5600 length 160
+note pno key 79 start 5760 length 1440 velocity 104
+note pno key 55 start 0 length 160
+note pno key 53 start 160 length 160
+note pno key 55 start 320 length 160
+note pno key 53 start 480 length 160
+note pno key 55 start 640 length 160
+note pno key 53 start 800 length 160
+note pno key 55 start 960 length 160
+note pno key 53 start 1120 length 160
+note pno key 55 start 1280 length 160
+note pno key 53 start 1440 length 160
+note pno key 55 start 1600 length 160
+note pno key 53 start 1760 length 160
+note pno key 55 start 1920 length 160
+note pno key 53 start 2080 length 160
+note pno key 55 start 2240 length 160
+note pno key 53 start 2400 length 160
+note pno key 55 start 2560 length 160
+note pno key 53 start 2720 length 160
+note pno key 55 start 2880 length 160
+note pno key 53 start 3040 length 160
+note pno key 55 start 3200 length 160
+note pno key 53 start 3360 length 160
+note pno key 55 start 3520 length 160
+note pno key 53 start 3680 length 160
+note pno key 55 start 3840 length 160
+note pno key 53 start 4000 length 160
+note pno key 55 start 4160 length 160
+note pno key 53 start 4320 length 160
+note pno key 55 start 4480 length 160
+note pno key 53 start 4640 length 160
+note pno key 55 start 4800 length 160
+note pno key 53 start 4960 length 160
+note pno key 55 start 5120 length 160
+note pno key 53 start 5280 length 160
+note pno key 55 start 5440 length 160
+note pno key 53 start 5600 length 160
+note pno key 55 start 5760 length 160
+note pno key 53 start 5920 length 160
+note pno key 55 start 6080 length 160
+note pno key 53 start 6240 length 160
+note pno key 55 start 6400 length 160
+note pno key 53 start 6560 length 160
+note pno key 55 start 6720 length 160
+note pno key 53 start 6880 length 160
+note pno key 55 start 7040 length 160
+note pno key 53 start 7200 length 160
+note pno key 55 start 7360 length 160
+note pno key 53 start 7520 length 160
+end 7680

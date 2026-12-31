@@ -6566,6 +6566,8 @@ pub(crate) fn to_be(mark: Mark) -> &'static str {
         Mark::Tenuto => "be tenuto",
         Mark::Portato => "be portato",
         Mark::Accent => "be accented",
+        Mark::Marcato => "be marcato",
+        Mark::Staccatissimo => "be staccatissimo",
         Mark::Fermata => "have a fermata",
         _ => "have `!sfz`",
     }
@@ -6578,11 +6580,11 @@ fn rest_mark(source: &str, mark: Mark, at: Span) -> Diagnostic {
 }
 
 /// E0216 when a note with `marks` cannot take `mark` as well: it has it already, or one of
-/// staccato, tenuto and portato, of which there is one at a time.
+/// staccato, staccatissimo, tenuto and portato, or of accent and marcato, of which there is one at a time.
 fn second_mark(source: &str, marks: &[MarkSyntax], mark: Mark, at: Span) -> Option<Diagnostic> {
-    let (has, _) = marks
-        .iter()
-        .find(|(m, _)| *m == mark || (m.is_touch() && mark.is_touch()))?;
+    let (has, _) = marks.iter().find(|(m, _)| {
+        *m == mark || (m.is_touch() && mark.is_touch()) || (m.is_accent() && mark.is_accent())
+    })?;
     if matches!(
         (has, mark),
         (Mark::Staccato, Mark::Tenuto) | (Mark::Tenuto, Mark::Staccato)
@@ -6595,12 +6597,21 @@ fn second_mark(source: &str, marks: &[MarkSyntax], mark: Mark, at: Span) -> Opti
             Some("such as `C4/4-'`"),
         ));
     }
+    let help = match (has, mark) {
+        (Mark::Accent, Mark::Marcato) | (Mark::Marcato, Mark::Accent) => {
+            Some("`!marcato` is the stronger accent; keep one of the two")
+        }
+        (Mark::Staccato, Mark::Staccatissimo) | (Mark::Staccatissimo, Mark::Staccato) => {
+            Some("staccatissimo is the shorter one; keep one of the two")
+        }
+        _ => None,
+    };
     let has = to_be(*has);
     let message = match (has.strip_prefix("be "), has.strip_prefix("have ")) {
         (Some(what), _) => format!("this note is already {what}"),
         (_, what) => format!("this note already has {}", what.unwrap_or(has)),
     };
-    Some(err(source, "E0216", at, &message, None))
+    Some(err(source, "E0216", at, &message, help))
 }
 
 /// What a mark written with `!` is.
@@ -6624,6 +6635,8 @@ fn mark_name(source: &str, name: &str, at: Span) -> Result<Sort, Diagnostic> {
         "prall" => return ornament(Sign::Prall),
         "turn" => return ornament(Sign::Turn),
         "accent" => return Ok(Sort::Played(Mark::Accent)),
+        "marcato" => return Ok(Sort::Played(Mark::Marcato)),
+        "staccatissimo" => return Ok(Sort::Played(Mark::Staccatissimo)),
         "sfz" => return Ok(Sort::Played(Mark::Sforzando)),
         "fermata" => return Ok(Sort::Played(Mark::Fermata)),
         _ => {}
@@ -6655,8 +6668,8 @@ fn mark_name(source: &str, name: &str, at: Span) -> Result<Sort, Diagnostic> {
     let help = match mark_near_miss(name) {
         Some(("", help)) => help.to_string(),
         Some((meant, _)) => format!("did you mean `!{meant}`?"),
-        None => "the marks are `'`, `-`, `-'`, `!accent`, `!sfz`, `!fermata`, `!tr`, `!mordent`, \
-                 `!prall` and `!turn`"
+        None => "the marks are `'`, `-`, `-'`, `!accent`, `!marcato`, `!staccatissimo`, `!sfz`, \
+                 `!fermata`, `!tr`, `!mordent`, `!prall` and `!turn`"
             .to_string(),
     };
     let message = format!("`!{name}` is not a mark of zhiyin");
@@ -6855,6 +6868,8 @@ fn mark_near_miss(name: &str) -> Option<(&'static str, &'static str)> {
     let sign = |help| Some(("", help));
     match name.to_lowercase().as_str() {
         "sf" | "fz" | "sffz" | "sforz" | "sforzando" | "sforzato" => return Some(("sfz", "")),
+        "marc" | "martellato" | "wedge" => return Some(("marcato", "")),
+        "staccatiss" | "stroke" => return Some(("staccatissimo", "")),
         "staccato" | "stacc" | "dot" => return sign("staccato is `'`, such as `C4/4'`"),
         "tenuto" | "ten" | "line" => return sign("tenuto is `-`, such as `C4/4-`"),
         "ferm" | "fermate" | "hold" | "pause" | "corona" => return Some(("fermata", "")),
@@ -6864,6 +6879,15 @@ fn mark_near_miss(name: &str) -> Option<(&'static str, &'static str)> {
         "portato" => return sign("portato is `-'`, such as `C4/4-'`"),
         lower if lower.starts_with('a') && crate::resolve::edit_distance(lower, "accent") <= 2 => {
             return Some(("accent", ""));
+        }
+        lower if lower.starts_with('m') && crate::resolve::edit_distance(lower, "marcato") <= 2 => {
+            return Some(("marcato", ""));
+        }
+        lower
+            if lower.starts_with('s')
+                && crate::resolve::edit_distance(lower, "staccatissimo") <= 3 =>
+        {
+            return Some(("staccatissimo", ""));
         }
         _ => {}
     }

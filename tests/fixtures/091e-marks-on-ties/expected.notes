@@ -1,0 +1,8 @@
+# Contract 0.13, D10: a marcato prints on the first note of a tie, a staccatissimo on the last; both shorten the last.
+# staff bar start length pitch
+melody 1 0 11/8 C5
+melody 2 3/2 5/8 D5
+melody 3 5/2 3/8 C5
+melody 3 5/2 3/8 E5
+melody 4 3 7/4 C5
+melody 4 3 7/4 E5

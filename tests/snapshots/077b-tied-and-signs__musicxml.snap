@@ -34,7 +34,7 @@ expression: xml
         <tie type="start"/>
         <voice>1</voice>
         <type>quarter</type>
-        <notations><tied type="start"/><ornaments><trill-mark placement="above"/></ornaments></notations>
+        <notations><tied type="start"/><ornaments><trill-mark placement="above"/><wavy-line type="start" number="1" placement="above"/></ornaments></notations>
       </note>
     </measure>
     <measure number="2">
@@ -44,7 +44,7 @@ expression: xml
         <tie type="stop"/>
         <voice>1</voice>
         <type>quarter</type>
-        <notations><tied type="stop"/></notations>
+        <notations><tied type="stop"/><ornaments><wavy-line type="stop" number="1"/></ornaments></notations>
       </note>
       <note>
         <grace steal-time-previous="20"/>

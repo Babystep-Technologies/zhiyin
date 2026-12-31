@@ -1,0 +1,11 @@
+# Contract 0.13, D10: the last note of a voice does not ring on to the barline when it is marcato, unless it is held (0.12, D6).
+# staff bar start length pitch
+pno.rh 1 0 1/4 C5
+pno.rh 1 1/4 3/16 D5
+pno.rh 2 1 1/4 C5
+pno.rh 2 5/4 3/4 D5
+pno.rh 3 2 1/4 C5
+pno.rh 3 9/4 5/16 D5
+pno.lh 1 0 1 C3
+pno.lh 2 1 1 C3
+pno.lh 3 2 1 C3

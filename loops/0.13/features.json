@@ -96,8 +96,8 @@
         "091c"
       ],
       "depends_on": [],
-      "passes": false,
-      "evidence": null
+      "passes": true,
+      "evidence": "verify PASS 22739/22739 and selftest 30/30 at the commit 'F114: the wavy line, marcato and staccatissimo'"
     },
     {
       "id": "F115",

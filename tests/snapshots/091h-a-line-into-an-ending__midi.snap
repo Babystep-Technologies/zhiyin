@@ -1,0 +1,93 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: zy_midi_dump(ir)
+---
+ticks-per-quarter 960
+tempo-us-per-quarter 500000
+track melody channel 1 program 1
+note melody key 74 start 0 length 160
+note melody key 72 start 160 length 160
+note melody key 74 start 320 length 160
+note melody key 72 start 480 length 160
+note melody key 74 start 640 length 160
+note melody key 72 start 800 length 160
+note melody key 74 start 960 length 160
+note melody key 72 start 1120 length 160
+note melody key 74 start 1280 length 160
+note melody key 72 start 1440 length 160
+note melody key 74 start 1600 length 160
+note melody key 72 start 1760 length 160
+note melody key 74 start 1920 length 160
+note melody key 72 start 2080 length 160
+note melody key 74 start 2240 length 160
+note melody key 72 start 2400 length 160
+note melody key 74 start 2560 length 160
+note melody key 72 start 2720 length 160
+note melody key 74 start 2880 length 160
+note melody key 72 start 3040 length 160
+note melody key 74 start 3200 length 160
+note melody key 72 start 3360 length 160
+note melody key 74 start 3520 length 160
+note melody key 72 start 3680 length 160
+note melody key 74 start 3840 length 160
+note melody key 72 start 4000 length 160
+note melody key 74 start 4160 length 160
+note melody key 72 start 4320 length 160
+note melody key 74 start 4480 length 160
+note melody key 72 start 4640 length 160
+note melody key 74 start 4800 length 160
+note melody key 72 start 4960 length 160
+note melody key 74 start 5120 length 160
+note melody key 72 start 5280 length 160
+note melody key 74 start 5440 length 160
+note melody key 72 start 5600 length 160
+note melody key 74 start 5760 length 160
+note melody key 72 start 5920 length 160
+note melody key 74 start 6080 length 160
+note melody key 72 start 6240 length 160
+note melody key 74 start 6400 length 160
+note melody key 72 start 6560 length 160
+note melody key 74 start 6720 length 160
+note melody key 72 start 6880 length 160
+note melody key 74 start 7040 length 160
+note melody key 72 start 7200 length 160
+note melody key 74 start 7360 length 160
+note melody key 72 start 7520 length 160
+note melody key 74 start 7680 length 160
+note melody key 72 start 7840 length 160
+note melody key 74 start 8000 length 160
+note melody key 72 start 8160 length 160
+note melody key 74 start 8320 length 160
+note melody key 72 start 8480 length 160
+note melody key 74 start 8640 length 160
+note melody key 72 start 8800 length 160
+note melody key 74 start 8960 length 160
+note melody key 72 start 9120 length 160
+note melody key 74 start 9280 length 160
+note melody key 72 start 9440 length 160
+note melody key 74 start 9600 length 160
+note melody key 72 start 9760 length 160
+note melody key 74 start 9920 length 160
+note melody key 72 start 10080 length 160
+note melody key 74 start 10240 length 160
+note melody key 72 start 10400 length 160
+note melody key 74 start 10560 length 160
+note melody key 72 start 10720 length 160
+note melody key 74 start 10880 length 160
+note melody key 72 start 11040 length 160
+note melody key 74 start 11200 length 160
+note melody key 72 start 11360 length 160
+note melody key 74 start 11520 length 160
+note melody key 72 start 11680 length 160
+note melody key 74 start 11840 length 160
+note melody key 72 start 12000 length 160
+note melody key 74 start 12160 length 160
+note melody key 72 start 12320 length 160
+note melody key 74 start 12480 length 160
+note melody key 72 start 12640 length 160
+note melody key 74 start 12800 length 160
+note melody key 72 start 12960 length 160
+note melody key 74 start 13120 length 160
+note melody key 72 start 13280 length 160
+note melody key 74 start 13440 length 1920
+end 15360

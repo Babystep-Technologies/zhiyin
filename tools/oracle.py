@@ -930,6 +930,7 @@ def rings_on(xml: Path) -> dict[tuple[str, Fraction], Fraction]:
     out = {}
     for part in page(xml).iter("part"):
         divisions, start = 1, 0
+        began: dict[str, set[str]] = {}
         for measure in part.findall("measure"):
             divisions = int(measure.findtext("attributes/divisions") or divisions)
             pos = longest = start
@@ -941,7 +942,7 @@ def rings_on(xml: Path) -> dict[tuple[str, Fraction], Fraction]:
                 elif el.tag == "forward":
                     pos += length
                 elif el.tag == "note" and el.find("grace") is None and el.find("chord") is None:
-                    silent = el.find("rest") is not None or el.find("notations/articulations/staccato") is not None
+                    silent = el.find("rest") is not None or is_short(el, began.setdefault(line_of(part, el), set()))
                     last[line_of(part, el)] = (pos, pos + length, silent)
                     pos += length
                 longest = max(longest, pos)
@@ -950,6 +951,17 @@ def rings_on(xml: Path) -> dict[tuple[str, Fraction], Fraction]:
                     out[line, Fraction(at, 4 * divisions)] = Fraction(longest - end, 4 * divisions)
             start = longest
     return out
+
+
+def is_short(note, began: set[str]) -> bool:
+    """Whether the marks on a printed note say it stops early: a dot, a stroke, or a wedge with neither a line
+    nor a fermata, which say how long it is themselves (contract 0.13, D10). A wedge or a line where its tie
+    began counts too; `began` keeps those from note to note."""
+    marks = {a.tag for a in note.findall("notations/articulations/*")} | {f.tag for f in note.findall("notations/fermata")}
+    if not any(t.get("type") == "stop" for t in note.findall("tie")):
+        began.clear()
+    began |= marks & {"strong-accent", "tenuto"}
+    return bool(marks & {"staccato", "staccatissimo"}) or "strong-accent" in began and "tenuto" not in began and "fermata" not in marks
 
 
 def notes_from_musicxml(xml: Path, modern: bool = False, performed: bool = False, rings: bool = True, romantic: Romantic | None = None) -> list[dict]:
@@ -987,6 +999,7 @@ def notes_from_musicxml(xml: Path, modern: bool = False, performed: bool = False
         touches = own(printed_touches(xml).get(staff, []))
         slurs = own(printed_slurs(xml).get(staff, []))
         plain = own(printed_plain(xml).get(staff, [])) if performed else []
+        wedges = own(printed_wedges(xml).get(staff, []))
         dynamics = directions_from_musicxml(xml)
         under = under_the_melody(xml).get(staff_of(staff), set()) if performed else set()
         sounds = []  # the row of each printed note
@@ -998,6 +1011,7 @@ def notes_from_musicxml(xml: Path, modern: bool = False, performed: bool = False
             touch = {t for t, _ in touches[i]} if i < len(touches) else set()
             touch |= slurs[i] if i < len(slurs) else set()
             touch |= {"gap"} if i < len(plain) and plain[i] else set()
+            touch |= {"wedge"} if i < len(wedges) and wedges[i] else set()
             on = Fraction(0) if n.duration.isGrace else longer.get((staff, n.editorial.written_at), Fraction(0))
             cut = early(length, touch, tempos, start + length + on) - on
             # A note that continues a tie is the same sound as the note before it (contract 0.4,
@@ -1238,7 +1252,7 @@ def printed_ornaments(xml: Path) -> dict[str, list[dict | None]]:
 
 
 # The articulations of contract 0.9 (D14); dot and line together are a portato.
-ARTICULATIONS = {"staccato": "staccato", "tenuto": "tenuto", "accent": "accent"}
+ARTICULATIONS = {"staccato": "staccato", "tenuto": "tenuto", "accent": "accent", "strong-accent": "marcato"}  # and staccatissimo, contract 0.13 (D10)
 PLAIN = 80  # how loud a note is with no mark and no dynamic (contract 0.9, D4)
 
 
@@ -1341,12 +1355,13 @@ def printed_slurs(xml: Path) -> dict[str, list[set[str]]]:
 
 def printed_plain(xml: Path) -> dict[str, list[bool]]:
     """For each printed note, per staff in document order, whether a player leaves a small gap after
-    it (contract 0.10, D6): not a grace note, not under a slur, not tied on, and with no staccato,
-    tenuto or fermata on it, nor a tenuto on the note its tie comes from."""
+    it (contract 0.10, D6): not a grace note, not under a slur, not tied on, and with no staccato, staccatissimo,
+    tenuto or fermata on it, nor a tenuto or marcato on the note its tie comes from."""
     out: dict[str, list[bool]] = {}
     for part in page(xml).iter("part"):
         slur_open: dict[str, bool] = {}
         long: dict[str, bool] = {}  # whether what sounds now began with a tenuto
+        wedge: dict[str, bool] = {}  # or with a marcato (contract 0.13, D10)
         chord: dict[str, bool] = {}  # what holds for every note of the chord being read
         for el in part.iter("note"):
             name = line_of(part, el)
@@ -1362,9 +1377,36 @@ def printed_plain(xml: Path) -> dict[str, list[bool]]:
                 under = slur_open.get(name, False) or "start" in slurs
                 held = any(t.get("type") == "stop" for t in el.findall("tie"))
                 long[name] = "tenuto" in marks or (held and long.get(name, False))
-                chord[name] = not (under or long[name] or marks & {"staccato", "fermata"})
+                wedge[name] = "strong-accent" in marks or (held and wedge.get(name, False))
+                chord[name] = not (under or long[name] or wedge[name] or marks & {"staccato", "staccatissimo", "fermata"})
                 slur_open[name] = "start" in slurs or (slur_open.get(name, False) and "stop" not in slurs)
             here.append(chord[name] and not any(t.get("type") == "start" for t in el.findall("tie")))
+    return out
+
+
+def printed_wedges(xml: Path) -> dict[str, list[bool]]:
+    """For each printed note, per staff in document order, whether it ends early because it began with a
+    marcato, itself or where its tie comes from (contract 0.13, D10): not where it is tied on, nor where a
+    tenuto, a fermata, a dot or a stroke says how long it is."""
+    out: dict[str, list[bool]] = {}
+    for part in page(xml).iter("part"):
+        began: dict[str, set[str]] = {}  # the marks what sounds now began with, along its ties
+        cut: dict[str, bool] = {}  # what holds for every note of the chord being read
+        for el in part.iter("note"):
+            name = line_of(part, el)
+            if el.find("rest") is not None:
+                continue
+            here = out.setdefault(name, [])
+            if el.find("grace") is not None:
+                here.append(False)
+                continue
+            ties = {t.get("type") for t in el.findall("tie")}
+            if el.find("chord") is None:
+                own = {a.tag for a in el.findall("notations/articulations/*")} | {f.tag for f in el.findall("notations/fermata")}
+                before = began.get(name, set()) if "stop" in ties else set()
+                began[name] = (own | before) & {"strong-accent", "tenuto"}
+                cut[name] = "strong-accent" in began[name] and not (own | began[name]) & {"tenuto", "fermata", "staccato", "staccatissimo"}
+            here.append(cut[name] and "start" not in ties)
     return out
 
 
@@ -1671,16 +1713,19 @@ def free_bars(fixture: Path) -> set[int]:
 def early(length: Fraction, touch: set[str], tempos: list, end: Fraction) -> Fraction:
     """How much earlier a note ends (contract 0.9, D2, D8): a staccato keeps half, a portato, which a
     staccato under a slur is too, three quarters; the end of a slur gives up a quarter, but at most
-    1/8 of a second before `end`, with every tempo and hold on the way. The gap after a plain note in
+    1/8 of a second before `end`, with every tempo and hold on the way. A staccatissimo keeps a quarter, and what
+    began with a marcato three quarters (contract 0.13, D10). The gap after a plain note in
     a performance is as large (contract 0.10, D6). In whole MIDI
     ticks, and at least one of them is kept."""
     ticks = int((on_tick(end) - on_tick(end - length)) * TICKS_PER_WHOLE)
     end = on_tick(end)
     if ticks <= 0:
         return Fraction(0)
-    if "staccato" in touch and "under" not in touch:
+    if "staccatissimo" in touch:
+        kept = ticks // 4
+    elif "staccato" in touch and "under" not in touch:
         kept = ticks // 2
-    elif touch & {"staccato", "portato"}:
+    elif touch & {"staccato", "portato", "wedge"}:
         kept = 3 * ticks // 4
     elif touch & {"lift", "gap"}:
         kept, most = 3 * ticks // 4, 0.125
@@ -1695,7 +1740,7 @@ def early(length: Fraction, touch: set[str], tempos: list, end: Fraction) -> Fra
 
 def louder(touch: set[str], level: int = PLAIN) -> int:
     """How loud a note with these marks is where a plain one has `level` (contract 0.9, D2)."""
-    more = {"tenuto": 8, "accent": 16, "sfz": 32, "softer": -8}
+    more = {"tenuto": 8, "accent": 16, "marcato": 24, "sfz": 32, "softer": -8}
     return min(127, level + sum(more.get(t, 0) for t in touch))
 
 
@@ -2757,7 +2802,7 @@ def marks_from_musicxml(xml: Path) -> list[tuple]:
                         pos += int(child.findtext("duration") or 0)
                     longest = max(longest, pos)
                     staff = line_of(part_el, child)
-                    marks = [(ORNAMENTS.get(o.tag, o.tag if o.tag != "accidental-mark" else f"small-{o.text}"), o.get("placement") or "unplaced") for o in child.findall("notations/ornaments/*")]
+                    marks = [(ORNAMENTS.get(o.tag, o.tag if o.tag != "accidental-mark" else f"small-{o.text}"), o.get("placement") or "unplaced") for o in child.findall("notations/ornaments/*") if o.tag != "wavy-line"]
                     marks += [(f"finger={f.text}", f.get("placement") or "unplaced") for f in child.findall("notations/technical/fingering")]
                     for slur in child.findall("notations/slur"):
                         number, starts = slur.get("number") or "1", slur.get("type") == "start"
@@ -2796,6 +2841,44 @@ def check_marks(fixture: Path, out: Path) -> dict:
     missing, extra = [r for r in expected if r not in got], [r for r in got if r not in expected]
     ok = sorted(expected) == got
     return result("5-marks", ok, "" if ok else f"missing from the score: {show(missing)}\nnot expected: {show(extra)}")
+
+
+def check_wavy_lines(out: Path) -> dict:
+    """A trill on a tied note has a wavy line from its sign to the last note of the tie, and nothing else has
+    one (contract 0.13, D9). Two that are open at once in a part have two numbers."""
+    xml, problems = out / "score.musicxml", []
+    if not xml.exists():
+        return result("5-wavy-lines", True)
+    for part in page(xml).iter("part"):
+        name_of = lambda el: "".join(el.findtext(f"pitch/{t}") or "" for t in ("step", "alter", "octave"))
+        waiting: dict[str, str] = {}  # the pitch of the tied trill of each voice
+        lines: dict[str, str] = {}  # the voice of each line that is open, by its number
+        for measure in part.findall("measure"):
+            for el in measure.findall("note"):
+                if el.find("rest") is not None or el.find("grace") is not None:
+                    continue
+                voice, pitch, ties = line_of(part, el), name_of(el), {t.get("type") for t in el.findall("tie")}
+                want = []
+                if el.find("notations/ornaments/trill-mark") is not None and "start" in ties:
+                    want, waiting[voice] = ["start"], pitch
+                elif "stop" in ties and waiting.get(voice) == pitch and "start" not in ties:
+                    want = ["stop"]
+                    del waiting[voice]
+                drawn = el.findall("notations/ornaments/wavy-line")
+                where = f"{voice}, bar {measure.get('number')}, {pitch}"
+                if [w.get("type") for w in drawn] != want:
+                    problems.append(f"{where}: the wavy line is {[w.get('type') for w in drawn]}, expected {want}")
+                for w in drawn:
+                    number, starts = w.get("number") or "1", w.get("type") == "start"
+                    if (number in lines) if starts else (lines.pop(number, None) != voice):
+                        problems.append(f"{where}: wavy line {number} is not told apart from another")
+                    if starts:
+                        lines[number] = voice
+                        sign = el.find("notations/ornaments/trill-mark")
+                        if w.get("placement") != sign.get("placement"):
+                            problems.append(f"{where}: the wavy line is not on the side of its trill")
+        problems += [f"{voice}: a wavy line does not end" for voice in lines.values()]
+    return result("5-wavy-lines", not problems, "\n".join(problems[:8]))
 
 
 def check_directions(fixture: Path, out: Path) -> dict:
@@ -3366,6 +3449,7 @@ def main() -> int:
     results.append(check_clefs(fixture, out))
     results.append(check_octaves(fixture, out))
     results.append(check_marks(fixture, out))
+    results.append(check_wavy_lines(out))
     results.append(check_loudness(fixture, played))
     results.append(check_performance(fixture, played))
     results.append(check_directions(fixture, out))

@@ -674,6 +674,7 @@ fn struck_notes(piece: &Piece, reading: Reading) -> Struck {
                 let shapes = Shapes::of(piece, part, si, voice);
                 // True while a tie holds a note with a tenuto.
                 let mut held_tenuto = false;
+                let mut held_marcato = false;
                 // Notes tied into the next event, as indexes into `out`: that event's note of the
                 // same key goes on sounding instead of starting again.
                 let mut open: Vec<(u8, usize)> = Vec::new();
@@ -779,6 +780,7 @@ fn struck_notes(piece: &Piece, reading: Reading) -> Struck {
                         .iter()
                         .all(|(p, _)| open.iter().any(|(k, _)| *k == p.midi() as u8));
                     held_tenuto = marks.contains(&Mark::Tenuto) || (held_tenuto && is_held);
+                    held_marcato = marks.contains(&Mark::Marcato) || (held_marcato && is_held);
                     for (pitch, tie_next) in pitches {
                         let key = pitch.midi() as u8;
                         let index = match open.iter().find(|(k, _)| *k == key) {
@@ -811,6 +813,10 @@ fn struck_notes(piece: &Piece, reading: Reading) -> Struck {
                         // Dots under a slur mean portato on paper (D8).
                         Some(Mark::Staccato) if slurred.inside => Some(Early::Mark(Mark::Portato)),
                         Some(&mark) => Some(Early::Mark(mark)),
+                        // A marcato is short too, unless the note is held long (contract 0.13, D10).
+                        None if held_marcato && !held_tenuto && !marks.contains(&Mark::Fermata) => {
+                            Some(Early::Mark(Mark::Marcato))
+                        }
                         // The hand lifts at the end of a slur, unless the last note is held long.
                         None if slurred.last && !held_tenuto => Some(Early::Lift),
                         // Between plain notes a player leaves a gap, as large as at the end of a
@@ -874,13 +880,14 @@ fn struck_notes(piece: &Piece, reading: Reading) -> Struck {
         }
     }
     // What is left is rounded down to a whole tick but never to nothing: half for staccato, three
-    // quarters for portato (contract 0.9, D2). At the end of a slur a quarter goes, but at most 1/8
+    // quarters for portato (contract 0.9, D2) and marcato, a quarter for staccatissimo (0.13, D10). At the end of a slur a quarter goes, but at most 1/8
     // of a second (D8), and the same of a plain note in a performance (contract 0.10, D6). Grace
     // notes of the next note may have taken the whole of a short last piece already.
     for (index, why, last) in early.into_iter().filter(|&(_, _, last)| last > 0) {
         let kept = match why {
             Early::Mark(Mark::Staccato) => last / 2,
-            Early::Mark(Mark::Portato) => last * 3 / 4,
+            Early::Mark(Mark::Staccatissimo) => last / 4,
+            Early::Mark(Mark::Portato | Mark::Marcato) => last * 3 / 4,
             Early::Mark(_) => last,
             Early::Lift => {
                 let end = out[index].start + out[index].length;
@@ -901,7 +908,7 @@ fn struck_notes(piece: &Piece, reading: Reading) -> Struck {
 /// Why a note ends early.
 #[derive(Clone, Copy)]
 enum Early {
-    /// Staccato or portato.
+    /// Staccato, staccatissimo, portato or marcato.
     Mark(Mark),
     /// The end of a slur, or a plain note in a performance.
     Lift,
@@ -954,6 +961,7 @@ fn loudness(level: i16, marks: &[Mark], softer: bool) -> u8 {
         .map(|m| match m {
             Mark::Tenuto => 8,
             Mark::Accent => 16,
+            Mark::Marcato => 24,
             Mark::Sforzando => 32,
             _ => 0,
         })

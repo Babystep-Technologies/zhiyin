@@ -1,0 +1,4 @@
+# Contract 0.13, D9: the lower voice has its line below, as its trill.
+# staff bar start pitch mark place
+melody 1 0 D5 tr above
+melody 1 0 E4 tr below

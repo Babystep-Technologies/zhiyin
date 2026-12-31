@@ -2887,6 +2887,7 @@ fn played(
             let sign = match mark {
                 Mark::Portato => "-'",
                 Mark::Fermata => "!fermata",
+                Mark::Staccatissimo => "!staccatissimo",
                 _ => "'",
             };
             diags.push(error(

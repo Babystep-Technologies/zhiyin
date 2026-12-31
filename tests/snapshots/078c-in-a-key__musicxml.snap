@@ -27,7 +27,7 @@ expression: xml
         <tie type="start"/>
         <voice>1</voice>
         <type>half</type>
-        <notations><tied type="start"/><ornaments><trill-mark placement="above"/><accidental-mark placement="above">natural</accidental-mark></ornaments></notations>
+        <notations><tied type="start"/><ornaments><trill-mark placement="above"/><accidental-mark placement="above">natural</accidental-mark><wavy-line type="start" number="1" placement="above"/></ornaments></notations>
       </note>
       <note>
         <pitch><step>D</step><octave>5</octave></pitch>
@@ -35,7 +35,7 @@ expression: xml
         <tie type="stop"/>
         <voice>1</voice>
         <type>quarter</type>
-        <notations><tied type="stop"/></notations>
+        <notations><tied type="stop"/><ornaments><wavy-line type="stop" number="1"/></ornaments></notations>
       </note>
       <note>
         <pitch><step>E</step><alter>-1</alter><octave>5</octave></pitch>

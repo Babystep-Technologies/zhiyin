@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0120",
+    "severity": "error",
+    "line": 1,
+    "column": 13,
+    "message": "`!loud` is not a mark of zhiyin",
+    "help": "the marks are `'`, `-`, `-'`, `!accent`, `!marcato`, `!staccatissimo`, `!sfz`, `!fermata`, `!tr`, `!mordent`, `!prall` and `!turn`"
+  }
+]

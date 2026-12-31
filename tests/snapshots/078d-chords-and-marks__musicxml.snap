@@ -86,7 +86,7 @@ expression: xml
         <voice>1</voice>
         <type>quarter</type>
         <staff>1</staff>
-        <notations><tied type="start"/><ornaments><trill-mark placement="above"/><accidental-mark placement="above">sharp</accidental-mark></ornaments><technical><fingering placement="above">3</fingering></technical><articulations><accent/></articulations></notations>
+        <notations><tied type="start"/><ornaments><trill-mark placement="above"/><accidental-mark placement="above">sharp</accidental-mark><wavy-line type="start" number="1" placement="above"/></ornaments><technical><fingering placement="above">3</fingering></technical><articulations><accent/></articulations></notations>
       </note>
       <backup><duration>4</duration></backup>
       <note>
@@ -114,7 +114,7 @@ expression: xml
         <voice>1</voice>
         <type>quarter</type>
         <staff>1</staff>
-        <notations><tied type="stop"/></notations>
+        <notations><tied type="stop"/><ornaments><wavy-line type="stop" number="1"/></ornaments></notations>
       </note>
       <note>
         <pitch><step>F</step><octave>5</octave></pitch>

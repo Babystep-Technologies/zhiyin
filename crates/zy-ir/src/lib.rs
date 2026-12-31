@@ -597,13 +597,25 @@ impl Staff {
         let short = |m: &Mark| m.is_touch() && *m != Mark::Tenuto;
         let is_last = voice.events.get(i + 1).is_none_or(|e| e.at.time > end);
         let silent = event.kind.as_rest().is_some() || event.kind.as_grace().is_some();
-        if silent || !is_last || event.kind.marks().iter().any(short) {
+        let marks = event.kind.marks();
+        if silent || !is_last || marks.iter().any(short) || is_cut_by_marcato(&voice.events, i) {
             return end;
         }
         let mut free = self.bars.iter().filter(|b| b.free);
         free.find(|b| b.start < end && end < b.end())
             .map_or(end, Bar::end)
     }
+}
+
+/// Whether event `i` is short because it, or the note its tie comes from, is marcato: any mark that says
+/// itself how long the note is comes first (contract 0.13, D10).
+fn is_cut_by_marcato(events: &[Event], i: usize) -> bool {
+    let first = (0..=i).rev().find(|&n| is_struck(events, n)).unwrap_or(i);
+    let sound = || events[first..=i].iter().flat_map(|e| e.kind.marks());
+    let ends = events[i].kind.marks();
+    sound().any(|m| *m == Mark::Marcato)
+        && !sound().any(|m| *m == Mark::Tenuto)
+        && !ends.iter().any(|m| m.at_end())
 }
 
 /// Whether event `i` is a note or chord with something struck: not a rest, a grace note, or one that
@@ -1201,6 +1213,10 @@ pub enum Mark {
     Accent,
     /// `sfz`.
     Sforzando,
+    /// A stronger accent, and a little short: a wedge (contract 0.13, D10).
+    Marcato,
+    /// Shorter than staccato: a small stroke (contract 0.13, D10).
+    Staccatissimo,
     /// Held, while everyone waits (D12). The only one a rest may have.
     Fermata,
 }
@@ -1208,12 +1224,23 @@ pub enum Mark {
 impl Mark {
     /// True for a mark about the end of the sound; the others are about its start.
     pub fn at_end(self) -> bool {
-        matches!(self, Mark::Staccato | Mark::Portato | Mark::Fermata)
+        matches!(
+            self,
+            Mark::Staccato | Mark::Staccatissimo | Mark::Portato | Mark::Fermata
+        )
     }
 
-    /// True for staccato, tenuto and portato, of which a note has at most one.
+    /// True for staccato, staccatissimo, tenuto and portato, of which a note has at most one.
     pub fn is_touch(self) -> bool {
-        matches!(self, Mark::Staccato | Mark::Tenuto | Mark::Portato)
+        matches!(
+            self,
+            Mark::Staccato | Mark::Staccatissimo | Mark::Tenuto | Mark::Portato
+        )
+    }
+
+    /// True for the accent and the marcato, of which a note has at most one.
+    pub fn is_accent(self) -> bool {
+        matches!(self, Mark::Accent | Mark::Marcato)
     }
 }
 
@@ -2485,7 +2512,7 @@ fn validate_slurs(slurs: &[Slur], events: &[Event]) -> Result<(), String> {
 }
 
 /// Invariant 15 (contract 0.9, D13): each mark is at most once on an event, with at most one of
-/// staccato, tenuto and portato; a mark of the start is on a note that is struck, not one held by
+/// staccato, staccatissimo, tenuto and portato, and one of accent and marcato (0.13); a mark of the start is on a note that is struck, not one held by
 /// a tie from before (`tied_in`), and a mark of the end on one that no tie goes on from. A rest has
 /// only a fermata.
 fn validate_marks(kind: &EventKind, tied_in: &[Pitch]) -> Result<(), String> {
@@ -2498,7 +2525,10 @@ fn validate_marks(kind: &EventKind, tied_in: &[Pitch]) -> Result<(), String> {
         return Err("has the same mark twice".into());
     }
     if marks.iter().filter(|m| m.is_touch()).count() > 1 {
-        return Err("has two of staccato, tenuto and portato".into());
+        return Err("has two of staccato, staccatissimo, tenuto and portato".into());
+    }
+    if marks.iter().filter(|m| m.is_accent()).count() > 1 {
+        return Err("has both an accent and a marcato".into());
     }
     let (held, tied_on) = match kind {
         EventKind::Note {
@@ -3662,6 +3692,17 @@ mod tests {
         assert!(!alone(&[Mark::Accent, Mark::Accent]));
         assert!(!alone(&[Mark::Staccato, Mark::Tenuto]));
         assert!(!alone(&[Mark::Portato, Mark::Tenuto]));
+        // 0.13: staccatissimo is one of the touches, and marcato one of the accents.
+        assert!(alone(&[
+            Mark::Staccatissimo,
+            Mark::Marcato,
+            Mark::Sforzando
+        ]));
+        assert!(!alone(&[Mark::Staccatissimo, Mark::Staccato]));
+        assert!(!alone(&[Mark::Accent, Mark::Marcato]));
+        assert!(ok(half(true, &[Mark::Marcato]), half(false, &[])));
+        assert!(!ok(half(true, &[]), half(false, &[Mark::Marcato])));
+        assert!(!ok(half(true, &[Mark::Staccatissimo]), half(false, &[])));
         // The start of a tied sound takes the marks of the start, its end those of the end.
         for mark in [Mark::Accent, Mark::Sforzando, Mark::Tenuto] {
             assert!(ok(half(true, &[mark]), half(false, &[])));

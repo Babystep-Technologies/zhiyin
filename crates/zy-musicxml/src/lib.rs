@@ -1224,18 +1224,29 @@ fn printed_pedals(part: &Part) -> VecDeque<PedalSign> {
     signs.flatten().collect()
 }
 
+/// What a written note is to the wavy line of a trill.
+#[derive(Clone, Copy, PartialEq)]
+enum Wavy {
+    Start,
+    Stop,
+}
+
 /// The marks printed at one written note (contract 0.9, D14).
 #[derive(Clone, Copy, Default)]
 struct Printed {
     staccato: bool,
     tenuto: bool,
     accent: bool,
+    marcato: bool,
+    staccatissimo: bool,
     sfz: bool,
     fermata: bool,
+    /// The wavy line of a trill (contract 0.13, D9).
+    wavy: Option<Wavy>,
     slur_start: bool,
     slur_end: bool,
-    /// The hands of a piano may have a slur each at the same time, told apart by this number.
-    slur_no: usize,
+    /// The hands of a piano may have a slur, or a wavy line, each at the same time, told apart by this number.
+    voice_no: usize,
     tuplet: TupletSign,
 }
 
@@ -1256,6 +1267,8 @@ impl Printed {
                     printed.tenuto = true;
                 }
                 Mark::Accent => printed.accent = true,
+                Mark::Marcato => printed.marcato = true,
+                Mark::Staccatissimo => printed.staccatissimo = true,
                 Mark::Sforzando => printed.sfz = true,
                 Mark::Fermata => printed.fermata = true,
                 _ => {}
@@ -1268,6 +1281,8 @@ impl Printed {
     fn articulations(self) -> String {
         let signs: String = [
             (self.accent, "<accent/>"),
+            (self.marcato, "<strong-accent type=\"up\"/>"),
+            (self.staccatissimo, "<staccatissimo/>"),
             (self.staccato, "<staccato/>"),
             (self.tenuto, "<tenuto/>"),
         ]
@@ -1282,7 +1297,34 @@ impl Printed {
     }
 }
 
-fn slots(voice: &Voice, bars: &[Bar], slurs: &[Slur], slur_no: usize) -> Vec<Placed> {
+/// A trill on a tied note has a wavy line, from its sign to the last note of the tie (contract 0.13, D9).
+fn wavy_lines(placed: &mut [Placed]) {
+    let mut trilled: Option<Pitch> = None;
+    for p in placed {
+        let Slot::Note {
+            pitch,
+            tie_start,
+            tie_stop,
+            ornament,
+            marks,
+            ..
+        } = &mut p.what
+        else {
+            continue;
+        };
+        let starts = ornament.is_some_and(|o| o.sign == Sign::Trill) && *tie_start;
+        let goes_on = *tie_stop && trilled == Some(*pitch);
+        if starts {
+            marks.wavy = Some(Wavy::Start);
+            trilled = Some(*pitch);
+        } else if goes_on && !*tie_start {
+            marks.wavy = Some(Wavy::Stop);
+            trilled = None;
+        }
+    }
+}
+
+fn slots(voice: &Voice, bars: &[Bar], slurs: &[Slur], voice_no: usize) -> Vec<Placed> {
     // A later ending goes on from the bar before the first one, with its ties.
     let mut later = later_endings(bars).into_iter().peekable();
     let events = &voice.events;
@@ -1291,7 +1333,7 @@ fn slots(voice: &Voice, bars: &[Bar], slurs: &[Slur], slur_no: usize) -> Vec<Pla
     let marks_on = |event: &Event, first: bool, last: bool| Printed {
         slur_start: first && slurs.iter().any(|s| s.first == event.id),
         slur_end: last && slurs.iter().any(|s| s.last == event.id),
-        slur_no,
+        voice_no,
         ..Printed::on(event.kind.marks(), first, last)
     };
     // The pitches the event before ties on into this one.
@@ -1397,6 +1439,7 @@ fn slots(voice: &Voice, bars: &[Bar], slurs: &[Slur], slur_no: usize) -> Vec<Pla
         tied_in = tied_out;
     }
     group_graces(events, &mut out);
+    wavy_lines(&mut out);
     out
 }
 
@@ -1474,8 +1517,11 @@ fn write_notations(
     let lower = stem == Some(Stem::Down);
     let articulations = marks.articulations();
     let slurred = marks.slur_start || marks.slur_end;
-    let decorated =
-        ornament.is_some() || finger.is_some() || !articulations.is_empty() || marks.fermata;
+    let decorated = ornament.is_some()
+        || finger.is_some()
+        || !articulations.is_empty()
+        || marks.fermata
+        || marks.wavy.is_some();
     let tuplet = marks.tuplet.xml();
     if tie_start || tie_stop || slurred || decorated || !tuplet.is_empty() {
         out.push_str("        <notations>");
@@ -1486,10 +1532,10 @@ fn write_notations(
             out.push_str("<tied type=\"start\"/>");
         }
         if marks.slur_end {
-            let _ = write!(out, "<slur type=\"stop\" number=\"{}\"/>", marks.slur_no);
+            let _ = write!(out, "<slur type=\"stop\" number=\"{}\"/>", marks.voice_no);
         }
         if marks.slur_start {
-            let _ = write!(out, "<slur type=\"start\" number=\"{}\"/>", marks.slur_no);
+            let _ = write!(out, "<slur type=\"start\" number=\"{}\"/>", marks.voice_no);
         }
         out.push_str(&tuplet);
         if let Some((ornament, small)) = ornament {
@@ -1510,7 +1556,21 @@ fn write_notations(
                     );
                 }
             }
+            if marks.wavy == Some(Wavy::Start) {
+                let no = marks.voice_no;
+                let _ = write!(
+                    out,
+                    "<wavy-line type=\"start\" number=\"{no}\" placement=\"{place}\"/>"
+                );
+            }
             out.push_str("</ornaments>");
+        }
+        if marks.wavy == Some(Wavy::Stop) {
+            let no = marks.voice_no;
+            let _ = write!(
+                out,
+                "<ornaments><wavy-line type=\"stop\" number=\"{no}\"/></ornaments>"
+            );
         }
         if let Some(f) = finger {
             let place = match f.place.unwrap_or(side) {
