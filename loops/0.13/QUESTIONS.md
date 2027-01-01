@@ -1,6 +1,6 @@
 # Questions for 0.13
 
-**Status:** Q1 to Q10 are answered (Marshall, 2026-12-28: "approve all recommendations, write the full texts of the pieces"). Q11, about the evaluation, is answered ("approve Q11, make all the fixes"). Q12, about one help text, is answered ("approve the help text, fix the short bar 3 message").
+**Status:** Q1 to Q10 are answered (Marshall, 2026-12-28: "approve all recommendations, write the full texts of the pieces"). Q11, about the evaluation, is answered ("approve Q11, make all the fixes"). Q12, about one help text, is answered ("approve the help text, fix the short bar 3 message"). Q13, about *Clair de lune*, is open.
 
 ## Q1 · how much goes into 0.13
 
@@ -145,4 +145,26 @@ For a short bar with `dc` and a full bar behind it, the table of Q11 has this he
 
 **Recommendation:** give only the half that works: "end the piece there, with `fine` and `dc-al-fine`" (after a *D.S.*, `ds-al-fine`). It is built this way, because the other help would send the writer into an error. The message itself is as approved.
 
-**Answer:** as recommended (Marshall, 2027-01-01: "approve the help text, fix the short bar 3 message"). The second half is about a mistake found while answering: where the bar after the *D.C.* is short too, as the last bar of a piece with an upbeat may be, the message still called it "a full one". It now says only "bar 2 is a quarter note short", with the same help.
+**Answer:** as recommended (Marshall, 2027-01-01: "approve the help text, fix the short bar 3 message"). Q13, about *Clair de lune*, is open. The second half is about a mistake found while answering: where the bar after the *D.C.* is short too, as the last bar of a piece with an upbeat may be, the message still called it "a full one". It now says only "bar 2 is a quarter note short", with the same help.
+
+## Q13 · 2027-01-01 · *Clair de lune* as a test piece
+
+Marshall, at Gate B: "All sounds right, to test the dynamic, can you also add "claire de lune" as one of the test pieces?" It is not in the contract, so a complete text is ready to hear first: [clair-de-lune.zy](clair-de-lune.zy), all 72 bars, without errors or hints.
+
+**Followed:** E. Fromont, Paris, 1905, plate E. 1404 F., the scan of the Harold B. Lee Library at the Internet Archive. **Checked:** every note against the Mutopia encoding (public domain). It differs in two bars, and the print is right in both: bar 18 has a C5 in the fourth chord, and the bass of bar 22 is C, not A flat.
+
+**Where the score differs from the print:**
+
+- **Rolled chords** (bars 25, 26, 55, 57 and 72) are plain, because zhiyin has no sign for them yet. This is the one thing the piece needs that the language lacks.
+- **Ours:** the tempo numbers, the pedal (the print has none), the hairpins that carry out *peu à peu cresc.*, *dim. molto*, *cresc.*, *più cresc.*, *dim.* and *morendo*, the *ppp* of the last chord, `style romantic` and `final-rit on`.
+- Arpeggios that go from one staff to the other stay on the left hand's. Where the print has three voices on a staff (bars 14, 17, 19, 21, 23, 61 and 62), two are written as chords, or a bass note is shorter and the pedal holds it. Some slurs start one note later, after a tie. *m.d.* is left out.
+
+**Options:**
+
+- **A.** Add it to 0.13 as it is, as fixture 094a with its expected files and in "Try this music". The rolled chords come in a later version, and the piece gets them then.
+- **B.** Add a sign for rolled chords, `!arp`, to 0.13 first, and then the piece. That is one more feature, with an evaluation of its own.
+- **C.** Keep the piece for 0.14, together with `!arp`.
+
+**Recommendation:** A. It tests the dynamics now, and 0.13 stays at Gate B.
+
+**Answer:** open.
