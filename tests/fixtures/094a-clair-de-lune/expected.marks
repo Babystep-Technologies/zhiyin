@@ -1,4 +1,4 @@
-# Contract 0.13, section 6, 094a.
+# Contract 0.13, section 6, 094a, with the rolled chords of contract 0.14 (D2).
 # staff bar start pitch mark place
 pno.rh 1 1/4 F5 slur-start -
 pno.rh 2 9/8 Db5 slur-end -
@@ -60,8 +60,12 @@ pno.rh 23 411/16 Bb4 slur-end -
 pno.rh 24 26 Bb4 slur-start -
 pno.rh 24 215/8 Eb5 slur-end -
 pno.rh 25 27 Ab5 tenuto -
+pno.rh 25 27 Ab5 arpeggio -
 pno.rh 25 111/4 Ab5 tenuto -
+pno.rh 25 111/4 Ab5 arpeggio -
 pno.rh 26 225/8 Ab5 tenuto -
+pno.rh 26 225/8 Ab5 arpeggio -
+pno.rh 26 231/8 Ab4 arpeggio -
 pno.rh 27 117/4 F4 slur-start -
 pno.rh 27 121/4 Db5 slur-end -
 pno.rh 28 243/8 F4 slur-start -
@@ -160,6 +164,7 @@ pno.rh 69 615/8 Cb6 slur-start -
 pno.rh 69 309/4 Db6 slur-end -
 pno.rh 70 621/8 Cb6 slur-start -
 pno.rh 70 627/8 Fb6 slur-end -
+pno.rh 72 639/8 Ab5 arpeggio -
 pno.lh 9 9 Db2 slur-start -
 pno.lh 9 75/8 F4 slur-end -
 pno.lh 11 91/8 F3 slur-start -
@@ -195,10 +200,14 @@ pno.lh 22 195/8 Gb3 slur-end -
 pno.lh 23 399/16 Gb3 slur-start -
 pno.lh 23 411/16 Bb3 slur-end -
 pno.lh 25 27 F4 tenuto -
+pno.lh 25 27 F4 arpeggio -
 pno.lh 25 27 F4 slur-start -
 pno.lh 25 111/4 Fb4 tenuto -
+pno.lh 25 111/4 Fb4 arpeggio -
 pno.lh 26 225/8 Eb4 tenuto -
+pno.lh 26 225/8 Eb4 arpeggio -
 pno.lh 26 225/8 Eb4 slur-end -
+pno.lh 26 231/8 Ab3 arpeggio -
 pno.lh 27 117/4 Db2 slur-start -
 pno.lh 27 473/16 Db4 slur-end -
 pno.lh 27 237/8 F2 slur-start -
@@ -325,6 +334,7 @@ pno.lh 54 959/16 Gb5 slur-end -
 pno.lh 55 243/4 Db4 slur-start -
 pno.lh 55 243/4 Db4 slur-start -
 pno.lh 55 977/16 Eb5 slur-end -
+pno.lh 55 123/2 C4 arpeggio -
 pno.lh 55 123/2 C4 slur-end -
 pno.lh 56 495/8 C3 slur-start -
 pno.lh 56 495/8 C3 slur-start -
@@ -333,6 +343,7 @@ pno.lh 56 501/8 F3 slur-end -
 pno.lh 57 63 Ab3 slur-start -
 pno.lh 57 63 Ab3 slur-start -
 pno.lh 57 1013/16 Bb4 slur-end -
+pno.lh 57 255/4 Gb3 arpeggio -
 pno.lh 57 255/4 Gb3 slur-end -
 pno.lh 58 513/8 F3 slur-start -
 pno.lh 58 1031/16 Ab4 slur-end -
@@ -365,3 +376,4 @@ pno.lh 70 621/8 Ab3 slur-start -
 pno.lh 70 78 Fb5 slur-end -
 pno.lh 71 315/4 Db2 slur-start -
 pno.lh 71 319/4 Db6 slur-end -
+pno.lh 72 639/8 Db4 arpeggio -

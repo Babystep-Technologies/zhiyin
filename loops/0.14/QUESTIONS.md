@@ -129,10 +129,12 @@ The other choice is to begin the next block nine bars earlier, and to type those
 
 **Answer:** as recommended (Marshall, 2027-01-01: "approve Q10 and the 0.14 contract, start with rolled chords").
 
-## Q11. Spotlight on a rolled chord (F122): open
+## Q11. Spotlight on a rolled chord (F122): answered
 
 The browser test "what lights up is what the sound file plays" fails for *Clair de lune*. The notes of a rolled chord enter one after another in the sound, and Spotlight lights the chord as a whole, from the moment it begins. The contract does not say which is right.
 
 **Recommendation:** the whole chord lights up at once, as the one chord that is printed. A trill already works this way: its one printed note stays lit. Then the test leaves out `!arpeggio` when it reads the sound, as it does for `!tr`, `!mordent`, `!prall` and `!turn`: one word in `playground/tests/spotlight.spec.mjs`. Every note of the chords is still checked. Tried on a copy outside the repository: the test for *Clair de lune* passes.
 
 The other way: each note lights up when it enters. The notes are 1/16 of a second apart, so this is hardly visible, and Spotlight would have to change.
+
+**Answer:** as recommended (Marshall, 2027-01-01: "approve Q11, finish F122").

@@ -150,7 +150,7 @@ for (const [name, texts] of PIECES) {
         // D12; P46). So the sound is read without the signs, and every printed note is still checked.
         // Nor does a note's light go out early when it sounds short (contract 0.9, D16), so the signs
         // that shorten a note go too: slurs, staccato, tenuto and portato, and marcato and staccatissimo (0.13).
-        const plain = text.replace(/!(tr|mordent|prall|turn)\b(\[[^\]]*\])?/g, "").replace(/!(marcato|staccatissimo)\b/g, "").replace(/[()]/g, "").replace(/(?<=\S)(-'|'|-)(?=\s|$)/g, "");
+        const plain = text.replace(/!(tr|mordent|prall|turn|arpeggio)\b(\[[^\]]*\])?/g, "").replace(/!(marcato|staccatissimo)\b/g, "").replace(/[()]/g, "").replace(/(?<=\S)(-'|'|-)(?=\s|$)/g, "");
         const written = compile(plain);
         const notes = readMidi(written.midi);
         // The page plays the performance (contract 0.10, D15), whose tempo bends. So each moment of the
