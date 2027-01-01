@@ -14,8 +14,8 @@
         "095e"
       ],
       "depends_on": [],
-      "passes": false,
-      "evidence": ""
+      "passes": true,
+      "evidence": "verify PASS 24716/24716 at 7751760"
     },
     {
       "id": "F122",
