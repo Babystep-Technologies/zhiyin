@@ -864,12 +864,15 @@ pub fn fits(
                 },
             ),
             // Only behind a sign may a bar be short, so what follows a *D.C.* cannot begin with a pickup.
-            Some(_) if starts(b) == zero && goes_on.is_some() => {
+            Some(b) if starts(Some(b)) == zero && goes_on.is_some() => {
                 let (called, word) = goes_on.expect("just looked");
+                // The last bar may be short itself, by the upbeat of the piece.
+                let after = match bars[b].filled() == bars[b].time.bar_length() {
+                    true => format!(", and the bar after the {called} is a full one"),
+                    false => String::new(),
+                };
                 (
-                    format!(
-                        "{bar_a} is {short} short, and the bar after the {called} is a full one"
-                    ),
+                    format!("{bar_a} is {short} short{after}"),
                     format!("end the piece there, with `fine` and `{word}`"),
                 )
             }

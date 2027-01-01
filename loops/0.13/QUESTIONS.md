@@ -1,6 +1,6 @@
 # Questions for 0.13
 
-**Status:** Q1 to Q10 are answered (Marshall, 2026-12-28: "approve all recommendations, write the full texts of the pieces"). Q11, about the evaluation, is answered ("approve Q11, make all the fixes"). Q12, about one help text, is open.
+**Status:** Q1 to Q10 are answered (Marshall, 2026-12-28: "approve all recommendations, write the full texts of the pieces"). Q11, about the evaluation, is answered ("approve Q11, make all the fixes"). Q12, about one help text, is answered ("approve the help text, fix the short bar 3 message").
 
 ## Q1 · how much goes into 0.13
 
@@ -145,4 +145,4 @@ For a short bar with `dc` and a full bar behind it, the table of Q11 has this he
 
 **Recommendation:** give only the half that works: "end the piece there, with `fine` and `dc-al-fine`" (after a *D.S.*, `ds-al-fine`). It is built this way, because the other help would send the writer into an error. The message itself is as approved.
 
-**Answer:** open.
+**Answer:** as recommended (Marshall, 2027-01-01: "approve the help text, fix the short bar 3 message"). The second half is about a mistake found while answering: where the bar after the *D.C.* is short too, as the last bar of a piece with an upbeat may be, the message still called it "a full one". It now says only "bar 2 is a quarter note short", with the same help.
