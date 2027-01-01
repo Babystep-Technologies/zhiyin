@@ -43,3 +43,9 @@
 ## Gate B · 2027-01-01 · Marshall approved 0.13
 
 "approve 0.13, set the version to 0.13.0". The version is 0.13.0 and the playground builds to `/v0.13/`. Then: "yes, tag v0.13.0 and publish it once it's green".
+
+## Published · 2027-01-01 · v0.13.0
+
+"yes, tag v0.13.0 and publish it once it's green" and "yes, start the 0.13.0 release and publish the docs". The tag is on 7dd35eb (CI green, 23268/23268). https://playground.zhiyin-lang.org opens `/v0.13/`; the older versions stay at their own addresses. The GitHub Release has five builds and both installers; the install line was run in an empty home folder (`zy 0.13.0`, and `zy play` plays a repeat). The docs on zhiyin-lang.org are those of 0.13.0: 28 pages, 90 examples, each compiled by the released `zy`.
+
+After the release Marshall pointed at bars 25 and 26 of *Clair de lune*: the chords should be rolled, with the wavy line before each. That needs a new sign in the language.
