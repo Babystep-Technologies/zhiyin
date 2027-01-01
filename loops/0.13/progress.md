@@ -39,3 +39,7 @@
 (2027-01-01) Q12 answered: "approve the help text, fix the short bar 3 message". Where a bar before a *D.C.* or *D.S.* is short and the last bar behind it is short too, E0413 no longer calls that one "a full one"; it says only "bar 2 is a quarter note short", with the same help. New fixture: 089-E0413-a-short-bar-after-the-dc; no earlier snapshot changed. Evidence: verify PASS 23243/23243, selftest 32/32. `VERIFY.md` is written; its samples compile without errors or hints. Next: Gate B.
 
 (2027-01-01) F120: Debussy, *Clair de lune*, added at Gate B (Q13: "add Clair de lune to 0.13 as it is"). 72 bars from the first edition of 1905, every note compared with the Mutopia encoding; the two differ in bars 18 and 22, where the print is right. The expected files were worked out from the text by a program that never sees the compiler, and agree with it in all 1,497 notes. The compiler did not change. Two gaps in the oracle showed, and its change and the contract's addition are approved (Q14): "approve the checker change and the contract addition". The piece is in "Try this music". Evidence: verify PASS 23268/23268, selftest 32/32; no earlier snapshot or expected file changed. For a later version: a sign for rolled chords. Next: the version number.
+
+## Gate B · 2027-01-01 · Marshall approved 0.13
+
+"approve 0.13, set the version to 0.13.0". The version is 0.13.0 and the playground builds to `/v0.13/`. Then: "yes, tag v0.13.0 and publish it once it's green".
