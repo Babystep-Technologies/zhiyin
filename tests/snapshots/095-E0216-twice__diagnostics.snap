@@ -1,0 +1,13 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0216",
+    "severity": "error",
+    "line": 1,
+    "column": 28,
+    "message": "this chord is already rolled"
+  }
+]

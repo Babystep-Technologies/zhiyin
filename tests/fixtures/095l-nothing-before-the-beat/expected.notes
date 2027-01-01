@@ -1,0 +1,5 @@
+# The rules of D1 in contract 0.14, rule 2: with nothing before it, the chord starts on the beat.
+# staff bar start length pitch
+melody 1 0 1 C4
+melody 1 1/32 31/32 E4
+melody 1 1/16 15/16 G4

@@ -6611,6 +6611,7 @@ pub(crate) fn to_be(mark: Mark) -> &'static str {
         Mark::Marcato => "be marcato",
         Mark::Staccatissimo => "be staccatissimo",
         Mark::Fermata => "have a fermata",
+        Mark::Arpeggio => "be rolled",
         _ => "have `!sfz`",
     }
 }
@@ -6648,6 +6649,10 @@ fn second_mark(source: &str, marks: &[MarkSyntax], mark: Mark, at: Span) -> Opti
         }
         _ => None,
     };
+    if *has == Mark::Arpeggio {
+        let message = "this chord is already rolled";
+        return Some(err(source, "E0216", at, message, None));
+    }
     let has = to_be(*has);
     let message = match (has.strip_prefix("be "), has.strip_prefix("have ")) {
         (Some(what), _) => format!("this note is already {what}"),
@@ -6681,6 +6686,7 @@ fn mark_name(source: &str, name: &str, at: Span) -> Result<Sort, Diagnostic> {
         "staccatissimo" => return Ok(Sort::Played(Mark::Staccatissimo)),
         "sfz" => return Ok(Sort::Played(Mark::Sforzando)),
         "fermata" => return Ok(Sort::Played(Mark::Fermata)),
+        "arpeggio" => return Ok(Sort::Played(Mark::Arpeggio)),
         _ => {}
     }
     if is_dynamic(name) {
@@ -6711,7 +6717,7 @@ fn mark_name(source: &str, name: &str, at: Span) -> Result<Sort, Diagnostic> {
         Some(("", help)) => help.to_string(),
         Some((meant, _)) => format!("did you mean `!{meant}`?"),
         None => "the marks are `'`, `-`, `-'`, `!accent`, `!marcato`, `!staccatissimo`, `!sfz`, \
-                 `!fermata`, `!tr`, `!mordent`, `!prall` and `!turn`"
+                 `!fermata`, `!arpeggio`, `!tr`, `!mordent`, `!prall` and `!turn`"
             .to_string(),
     };
     let message = format!("`!{name}` is not a mark of zhiyin");
@@ -6917,6 +6923,14 @@ fn mark_near_miss(name: &str) -> Option<(&'static str, &'static str)> {
         "ferm" | "fermate" | "hold" | "pause" | "corona" => return Some(("fermata", "")),
         lower if lower.starts_with('f') && crate::resolve::edit_distance(lower, "fermata") <= 2 => {
             return Some(("fermata", ""));
+        }
+        "arp" | "arpeggiate" | "arpeggiated" | "arpeggiato" | "roll" | "rolled" | "broken" => {
+            return Some(("arpeggio", ""));
+        }
+        lower
+            if lower.starts_with("ar") && crate::resolve::edit_distance(lower, "arpeggio") <= 3 =>
+        {
+            return Some(("arpeggio", ""));
         }
         "portato" => return sign("portato is `-'`, such as `C4/4-'`"),
         lower if lower.starts_with('a') && crate::resolve::edit_distance(lower, "accent") <= 2 => {

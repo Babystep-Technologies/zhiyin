@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0216",
+    "severity": "error",
+    "line": 1,
+    "column": 13,
+    "message": "only a chord can be rolled",
+    "help": "write its notes in brackets, such as `[C4 E G]/1!arpeggio`"
+  }
+]

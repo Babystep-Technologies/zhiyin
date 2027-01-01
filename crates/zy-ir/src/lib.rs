@@ -1218,6 +1218,9 @@ pub enum Mark {
     Staccatissimo,
     /// Held, while everyone waits (D12). The only one a rest may have.
     Fermata,
+    /// A chord whose notes enter one after another, from the lowest: a wavy line before it (contract
+    /// 0.14, D1).
+    Arpeggio,
 }
 
 impl Mark {
@@ -2529,6 +2532,13 @@ fn validate_marks(kind: &EventKind, tied_in: &[Pitch]) -> Result<(), String> {
     if marks.iter().filter(|m| m.is_accent()).count() > 1 {
         return Err("has both an accent and a marcato".into());
     }
+    // Invariant 15 (contract 0.14, D1): what is rolled is a chord, and has no ornament.
+    if marks.contains(&Mark::Arpeggio)
+        && (kind.as_ornament().is_some()
+            || kind.as_chord().is_none_or(|(notes, _)| notes.len() < 2))
+    {
+        return Err("is rolled but is no chord, or has an ornament as well".into());
+    }
     let (held, tied_on) = match kind {
         EventKind::Note {
             pitch, tie_next, ..
@@ -3700,6 +3710,25 @@ mod tests {
         assert!(!alone(&[Mark::Staccatissimo, Mark::Staccato]));
         assert!(!alone(&[Mark::Accent, Mark::Marcato]));
         assert!(ok(half(true, &[Mark::Marcato]), half(false, &[])));
+        // 0.14: what is rolled is a chord of two notes or more, struck there, with no ornament.
+        let rolled = |tie_next, on: bool| {
+            let note = |octave| ChordNote {
+                pitch: Pitch { octave, ..c4 },
+                tie_next,
+                finger: None,
+            };
+            EventKind::Chord {
+                notes: vec![note(4), note(5)],
+                written: Duration::new(2, 0),
+                name: None,
+                ornament: None,
+                marks: if on { vec![Mark::Arpeggio] } else { Vec::new() },
+            }
+        };
+        assert!(!alone(&[Mark::Arpeggio]));
+        assert!(ok(rolled(false, true), half(false, &[])));
+        assert!(ok(rolled(true, true), rolled(false, false)));
+        assert!(!ok(rolled(true, false), rolled(false, true)));
         assert!(!ok(half(true, &[]), half(false, &[Mark::Marcato])));
         assert!(!ok(half(true, &[Mark::Staccatissimo]), half(false, &[])));
         // The start of a tied sound takes the marks of the start, its end those of the end.

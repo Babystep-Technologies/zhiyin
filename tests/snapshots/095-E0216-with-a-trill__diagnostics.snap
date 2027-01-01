@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0216",
+    "severity": "error",
+    "line": 1,
+    "column": 22,
+    "message": "a rolled chord cannot have an ornament as well",
+    "help": "keep one of the two"
+  }
+]

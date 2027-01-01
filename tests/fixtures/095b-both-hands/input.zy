@@ -1,0 +1,5 @@
+part pno piano
+block 1 {
+  pno.rh: [C5 E G]/1!arpeggio
+  pno.lh: [C3 G]/1!arpeggio
+}

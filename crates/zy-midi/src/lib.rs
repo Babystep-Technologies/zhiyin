@@ -479,6 +479,7 @@ pub fn notes_of(piece: &Piece, reading: Reading) -> Vec<MidiNote> {
         ends,
         played,
         shared,
+        rolled,
     } = struck_notes(piece, reading);
     let clock = Clock::new(piece);
     // Ornaments are worked out last, on what each note really sounds: after its grace notes, with
@@ -505,10 +506,12 @@ pub fn notes_of(piece: &Piece, reading: Reading) -> Vec<MidiNote> {
         }
         if let Some(part) = shared[index] {
             for note in out.split_off(first) {
-                match struck.get(&(part, note.start, note.key)) {
+                // A note of a rolled chord is struck where its chord is (contract 0.14, D1).
+                let place = note.start - rolled[index];
+                match struck.get(&(part, place, note.key)) {
                     Some(&at) => out[at] = together(&out[at], note),
                     None => {
-                        struck.insert((part, note.start, note.key), out.len());
+                        struck.insert((part, place, note.key), out.len());
                         out.push(note);
                     }
                 }
@@ -521,8 +524,11 @@ pub fn notes_of(piece: &Piece, reading: Reading) -> Vec<MidiNote> {
 /// The one sound of a key that both voices of a staff, or both hands of a pianist, strike at one
 /// moment: as long as the longer note, and as loud as the louder one (contract 0.12, D3, Q17).
 fn together(one: &MidiNote, other: MidiNote) -> MidiNote {
+    let start = one.start.min(other.start);
+    let end = (one.start + one.length).max(other.start + other.length);
     MidiNote {
-        length: one.length.max(other.length),
+        start,
+        length: end - start,
         velocity: one.velocity.max(other.velocity),
         events: one.events.iter().copied().chain(other.events).collect(),
         ..one.clone()
@@ -626,6 +632,8 @@ struct Struck {
     played: Vec<Played>,
     /// For each note, its part, counted through the piece, if that has several voices or staves.
     shared: Vec<Option<usize>>,
+    /// For each note, how much later than its chord it enters, when that is rolled; less than 0 before it.
+    rolled: Vec<i64>,
 }
 
 /// What a player does with the loudness of a note.
@@ -663,6 +671,7 @@ fn struck_notes(piece: &Piece, reading: Reading) -> Struck {
     let mut ends_of: Vec<(usize, Vec<EndNote>)> = Vec::new();
     let mut played = Vec::new();
     let mut shared = Vec::new();
+    let mut rolled = Vec::new();
     // Notes that end early (contract 0.9, D2, D8): the index into `out`, why, and how long the last
     // written piece sounds, which is the part that is shortened (D3).
     let mut early: Vec<(usize, Early, i64)> = Vec::new();
@@ -715,6 +724,15 @@ fn struck_notes(piece: &Piece, reading: Reading) -> Struck {
                     let modern = piece.ornaments == OrnamentStyle::Modern
                         && !matches!(graces.first(), Some((_, Some(_), _)));
                     let count = graces.len() as i64;
+                    let marks = event.kind.marks();
+                    let is_open = |p: &Pitch| open.iter().any(|(k, _)| *k == p.midi() as u8);
+                    // How many notes of a rolled chord enter before its highest: what a tie holds is
+                    // not struck (contract 0.14, D1).
+                    let lower = match marks.contains(&Mark::Arpeggio) {
+                        true => pitches.iter().filter(|(p, _)| !is_open(p)).count() as i64 - 1,
+                        false => 0,
+                    }
+                    .max(0);
                     // Grace notes before the beat start, and the note before them ends, while the old
                     // tempo still holds; on the beat the new one does (contract 0.9, D11).
                     let (tempo_before, tempo_here) = (
@@ -725,18 +743,27 @@ fn struck_notes(piece: &Piece, reading: Reading) -> Struck {
                     // would round to nothing, they are played on the beat (Q13).
                     let lender = before
                         .take()
-                        .filter(|_| modern && count > 0)
+                        .filter(|_| modern && count + lower > 0)
                         .map(|(notes, sounds)| {
-                            (notes, acciaccatura_ticks(tempo_before, count, sounds))
+                            let each = acciaccatura_ticks(tempo_before, count + lower, sounds);
+                            (notes, each)
                         })
                         .filter(|&(_, each)| each > 0);
+                    // How much later each next note of a rolled chord enters, and where the first does.
+                    let mut roll = (0, 0);
                     if let Some((notes, each)) = lender {
+                        roll = (each, -lower * each);
                         // Before the beat: the grace notes end where this note starts, and the
                         // event before them makes room. A rest gives up its silence.
+                        let given = (count + lower) * each;
                         for index in notes {
-                            out[index].length -= count * each;
+                            // What is tied into a rolled chord sounds on.
+                            if lower > 0 && open.iter().any(|(_, at)| *at == index) {
+                                continue;
+                            }
+                            out[index].length -= given;
                             for (_, _, last) in early.iter_mut().filter(|(at, _, _)| *at == index) {
-                                *last -= count * each;
+                                *last -= given;
                             }
                         }
                         for (j, (pitch, _, id)) in graces.drain(..).enumerate() {
@@ -744,7 +771,7 @@ fn struck_notes(piece: &Piece, reading: Reading) -> Struck {
                                 track: part.id.clone(),
                                 channel: midi_channel(i),
                                 key: pitch.midi() as u8,
-                                start: start - (count - j as i64) * each,
+                                start: start - given + j as i64 * each,
                                 length: each,
                                 velocity: level.clamp(1, 127) as u8,
                                 events: vec![id],
@@ -771,7 +798,6 @@ fn struck_notes(piece: &Piece, reading: Reading) -> Struck {
                         start += count * each;
                         length -= count * each;
                     }
-                    let marks = event.kind.marks();
                     let velocity = loudness(level, marks, slurred.softer);
                     let mut next_open = Vec::new();
                     let mut sounding = Vec::new();
@@ -781,34 +807,6 @@ fn struck_notes(piece: &Piece, reading: Reading) -> Struck {
                         .all(|(p, _)| open.iter().any(|(k, _)| *k == p.midi() as u8));
                     held_tenuto = marks.contains(&Mark::Tenuto) || (held_tenuto && is_held);
                     held_marcato = marks.contains(&Mark::Marcato) || (held_marcato && is_held);
-                    for (pitch, tie_next) in pitches {
-                        let key = pitch.midi() as u8;
-                        let index = match open.iter().find(|(k, _)| *k == key) {
-                            // A tied note is one sound as long as all its pieces.
-                            Some(&(_, index)) => {
-                                out[index].length += length;
-                                out[index].events.push(event.id);
-                                index
-                            }
-                            None => {
-                                out.push(MidiNote {
-                                    track: part.id.clone(),
-                                    channel: midi_channel(i),
-                                    key,
-                                    start,
-                                    length,
-                                    velocity,
-                                    events: vec![event.id],
-                                });
-                                out.len() - 1
-                            }
-                        };
-                        sounding.push(index);
-                        if tie_next {
-                            tied_on.push(index);
-                            next_open.push((key, index));
-                        }
-                    }
                     let why = match marks.iter().find(|m| m.at_end() && m.is_touch()) {
                         // Dots under a slur mean portato on paper (D8).
                         Some(Mark::Staccato) if slurred.inside => Some(Early::Mark(Mark::Portato)),
@@ -830,6 +828,51 @@ fn struck_notes(piece: &Piece, reading: Reading) -> Struck {
                         }
                         None => None,
                     };
+                    if lower > 0 && roll.0 == 0 {
+                        // On the beat: all enter in the first half of what sounds of the chord.
+                        let sounds = first_piece(event) - (start - to_ticks(event.at.time));
+                        let sounds = match why {
+                            Some(Early::Mark(mark)) if pitches.iter().any(|(_, tie)| !tie) => {
+                                kept_of(mark, sounds)
+                            }
+                            _ => sounds,
+                        };
+                        roll.0 = acciaccatura_ticks(tempo_here, lower, sounds);
+                    }
+                    let mut enters = roll.1;
+                    let mut latest = 0;
+                    for (pitch, tie_next) in pitches {
+                        let key = pitch.midi() as u8;
+                        let index = match open.iter().find(|(k, _)| *k == key) {
+                            // A tied note is one sound as long as all its pieces.
+                            Some(&(_, index)) => {
+                                out[index].length += length;
+                                out[index].events.push(event.id);
+                                index
+                            }
+                            None => {
+                                out.push(MidiNote {
+                                    track: part.id.clone(),
+                                    channel: midi_channel(i),
+                                    key,
+                                    start: start + enters,
+                                    length: length - enters,
+                                    velocity,
+                                    events: vec![event.id],
+                                });
+                                rolled.resize(out.len() - 1, 0);
+                                rolled.push(enters);
+                                latest = latest.max(enters);
+                                enters += roll.0;
+                                out.len() - 1
+                            }
+                        };
+                        sounding.push(index);
+                        if tie_next {
+                            tied_on.push(index);
+                            next_open.push((key, index));
+                        }
+                    }
                     if let Some(why) = why {
                         let last = event.kind.as_note_pieces().map_or_else(
                             || event.kind.length(),
@@ -867,12 +910,13 @@ fn struck_notes(piece: &Piece, reading: Reading) -> Struck {
                     };
                     played.resize(out.len(), Played { softer, gesture });
                     shared.resize(out.len(), several.then_some(i));
+                    rolled.resize(out.len(), 0);
                     open = next_open;
                     // In a free bar there may be nothing between its end and the next note (contract
                     // 0.12, D6).
                     let next = voice.events.get(n + 1).map_or(ends, |e| e.at.time);
                     before = Some(match ticks_between(ends, next) {
-                        0 => (sounding, length),
+                        0 => (sounding, length - latest),
                         empty => (Vec::new(), empty),
                     });
                 }
@@ -885,10 +929,7 @@ fn struck_notes(piece: &Piece, reading: Reading) -> Struck {
     // notes of the next note may have taken the whole of a short last piece already.
     for (index, why, last) in early.into_iter().filter(|&(_, _, last)| last > 0) {
         let kept = match why {
-            Early::Mark(Mark::Staccato) => last / 2,
-            Early::Mark(Mark::Staccatissimo) => last / 4,
-            Early::Mark(Mark::Portato | Mark::Marcato) => last * 3 / 4,
-            Early::Mark(_) => last,
+            Early::Mark(mark) => kept_of(mark, last),
             Early::Lift => {
                 let end = out[index].start + out[index].length;
                 (last * 3 / 4).max(last - clock.ticks_before(end, 0.125))
@@ -902,6 +943,17 @@ fn struck_notes(piece: &Piece, reading: Reading) -> Struck {
         ends: ends_of,
         played,
         shared,
+        rolled,
+    }
+}
+
+/// What is left of a note, or of its last written piece, with this mark.
+fn kept_of(mark: Mark, last: i64) -> i64 {
+    match mark {
+        Mark::Staccato => last / 2,
+        Mark::Staccatissimo => last / 4,
+        Mark::Portato | Mark::Marcato => last * 3 / 4,
+        _ => last,
     }
 }
 

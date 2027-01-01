@@ -1,0 +1,4 @@
+# Contract 0.14, section 6, 095b-both-hands.
+# staff bar start pitch mark place
+pno.rh 1 0 C5 arpeggio -
+pno.lh 1 0 C3 arpeggio -

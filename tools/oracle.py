@@ -998,7 +998,6 @@ def notes_from_musicxml(xml: Path, modern: bool = False, performed: bool = False
         ends = trill_ends(notes, ending)
         notes = [n for n, is_end in zip(notes, ending) if not is_end]
         own = lambda rows: [r for r, is_end in zip(rows, ending) if not is_end]  # without the ends of trills
-        notes = time_graces(notes, tempos, printed_graces(xml).get(staff, []), modern, [r for r in all_rests if r["line"] == staff], {at: more for (line, at), more in longer.items() if line == staff})
         all_signs = printed.get(staff, [])
         signs = own(all_signs)
         ornaments = own(printed_ornaments(xml).get(staff, []))
@@ -1006,6 +1005,11 @@ def notes_from_musicxml(xml: Path, modern: bool = False, performed: bool = False
         slurs = own(printed_slurs(xml).get(staff, []))
         plain = own(printed_plain(xml).get(staff, [])) if performed else []
         wedges = own(printed_wedges(xml).get(staff, []))
+        rolls = own(printed_rolls(xml).get(staff, []))
+        # What is left of `ticks` of printed note `i` with the marks on it, for how a chord is rolled.
+        marked = lambda i: {t for t, _ in touches[i]} & {"staccato", "staccatissimo", "portato"} | (slurs[i] & {"under"}) | ({"wedge"} if wedges[i] else set())
+        short = lambda i, ticks: ticks - int(early(Fraction(ticks, TICKS_PER_WHOLE), marked(i), tempos, Fraction(ticks, TICKS_PER_WHOLE)) * TICKS_PER_WHOLE)
+        notes = time_graces(notes, tempos, printed_graces(xml).get(staff, []), modern, [r for r in all_rests if r["line"] == staff], {at: more for (line, at), more in longer.items() if line == staff}, rolls, short)
         dynamics = directions_from_musicxml(xml)
         under = under_the_melody(xml).get(staff_of(staff), set()) if performed else set()
         sounds = []  # the row of each printed note
@@ -1039,12 +1043,15 @@ def notes_from_musicxml(xml: Path, modern: bool = False, performed: bool = False
                     target.setdefault("bad_tie", []).append(f"a tied piece prints the sign {signs[i]}")
                 sounds.append(target)
                 continue
+            # A note of a rolled chord enters later, or before the beat, and ends with the others (contract 0.14, D1).
+            enters = n.editorial.enters if "enters" in n.editorial else Fraction(0)
             row = {
                 "staff": staff_of(staff),
                 "line": staff,
                 "bar": bar,
-                "start": start,
-                "length": length - cut,
+                "start": start + enters,
+                "length": length - cut - enters,
+                "enters": enters,
                 "loudness": louder(touch, level_at(dynamics, staff_of(staff), n.editorial.written_at)),
                 "pitch": (p.step, alter, p.octave),
                 "sign": signs[i] if i < len(signs) else None,
@@ -1057,7 +1064,7 @@ def notes_from_musicxml(xml: Path, modern: bool = False, performed: bool = False
                     row["loudness"] = louder(touch, level)
                     if row["under"] and romantic.is_after_a_lead(staff_of(staff), at):
                         row["under"] = 16
-            if n.duration.isGrace and "taken_from_before" in n.editorial:
+            if (n.duration.isGrace and "taken_from_before" in n.editorial) or enters < 0:
                 row["before_beat"] = True
             if i < len(ornaments) and ornaments[i] is not None:
                 row["ornament"] = ornaments[i]
@@ -1119,15 +1126,17 @@ def struck_once(rows: list[dict]) -> list[dict]:
     out: dict[tuple, dict] = {}
     staves = list(dict.fromkeys(r["staff"] for r in rows))
     for row in rows:
-        key = (staves.index(row["staff"]), on_tick(row["start"]), row.get("key", midi_of(*row["pitch"])))
+        # A note of a rolled chord is struck where its chord is (contract 0.14, D1).
+        key = (staves.index(row["staff"]), on_tick(row["start"] - row.get("enters", 0)), row.get("key", midi_of(*row["pitch"])))
         other = out.get(key)
         if other is None or other["line"] == row["line"]:
             out[key if other is None else (*key, len(out))] = row
         else:
             longer = max((other, row), key=lambda r: r["start"] + r["length"])
             ends = longer["start"] + longer["length"]
-            out[key] = {**other, "length": ends - other["start"], "loudness": max(other["loudness"], row["loudness"]), "held_by": longer["line"]}
-    return [out[key] for key in sorted(out)]
+            start = min(other["start"], row["start"])
+            out[key] = {**other, "start": start, "length": ends - start, "loudness": max(other["loudness"], row["loudness"]), "held_by": longer["line"]}
+    return sorted((out[key] for key in sorted(out)), key=lambda r: (staves.index(r["staff"]), on_tick(r["start"]), r.get("key", midi_of(*r["pitch"]))))
 
 
 def under_the_melody(xml: Path) -> dict[str, set[tuple[int, Fraction]]]:
@@ -1308,12 +1317,60 @@ def printed_touches(xml: Path) -> dict[str, list[list[tuple[str, str]]]]:
             if {("staccato", "-"), ("tenuto", "-")} <= set(marks):
                 marks = [m for m in marks if m[0] not in ("staccato", "tenuto")] + [("portato", "-")]
             marks += [("fermata", fermata_side(f)) for f in el.findall("notations/fermata")]
+            marks += [("arpeggio", a.get("placement") or "-") for a in el.findall("notations/arpeggiate")]
             if staff_of(name).endswith(".lh") and here_at in between and el.find("grace") is None:
                 marks.append(("sfz", "between"))
             # The upper voice's place for a sign may be before the lower one's grace notes, which it is not for.
             alone = f"{staff_of(name)}.2" not in staff_names_of(part)
             here.append(marks + (waiting.pop((name, here_at), []) if alone or el.find("grace") is None else []))
     return out
+
+
+def printed_rolls(xml: Path) -> dict[str, list[bool]]:
+    """For each printed note, per staff in document order, whether it is in a chord with a wavy line before it
+    (contract 0.14, D1)."""
+    out: dict[str, list[bool]] = {}
+    for part in page(xml).iter("part"):
+        for el in part.iter("note"):
+            if el.find("rest") is None:
+                out.setdefault(line_of(part, el), []).append(el.find("notations/arpeggiate") is not None)
+    return out
+
+
+def check_rolled_chords(out: Path) -> dict:
+    """A wavy line stands before a whole chord of two notes or more, upward as the sound is, and two lines at one
+    moment have two numbers: with one number a reader joins them into one (contract 0.14, D1)."""
+    xml, problems = out / "score.musicxml", []
+    if not xml.exists():
+        return result("5-rolled-chords", True)
+    for part in page(xml).iter("part"):
+        for measure in part.findall("measure"):
+            pos, chords = 0, []  # the chords of the bar: place, staff and voice, notes
+            for el in measure:
+                if el.tag in ("backup", "forward"):
+                    pos += int(el.findtext("duration")) * (1 if el.tag == "forward" else -1)
+                if el.tag != "note" or el.find("rest") is not None:
+                    continue
+                if el.find("chord") is None:
+                    chords.append((pos, line_of(part, el), []))
+                    pos += int(el.findtext("duration") or 0)
+                chords[-1][2].append(el)
+            numbers: dict[tuple[int, str], str] = {}
+            for at, line, notes in chords:
+                signs = [n.findall("notations/arpeggiate") for n in notes]
+                if not any(signs):
+                    continue
+                where = f"{line}, bar {measure.get('number')}"
+                if len(notes) < 2 or any(len(s) != 1 for s in signs):
+                    problems.append(f"{where}: the wavy line is not before a whole chord")
+                    continue
+                same = {s[0].get("number") or "1" for s in signs}
+                if len(same) != 1 or any(s[0].get("direction", "up") != "up" for s in signs):
+                    problems.append(f"{where}: the wavy line is not one line, upward")
+                other = numbers.setdefault((at, min(same)), line)
+                if other != line:
+                    problems.append(f"{where}: its wavy line has the number of the one of {other}")
+    return result("5-rolled-chords", not problems, "\n".join(problems[:8]))
 
 
 def fermata_side(sign) -> str:
@@ -2257,7 +2314,7 @@ def has_final_rit(fixture: Path) -> bool:
     return json.loads((fixture / "input.ir.json").read_text()).get("final_rit", False)
 
 
-def time_graces(notes: list, tempos: list, printed: list, modern: bool, rests: list, longer: dict) -> list:
+def time_graces(notes: list, tempos: list, printed: list, modern: bool, rests: list, longer: dict, rolls: list, short) -> list:
     """When grace notes sound (contract 0.7, D6), worked out here from the score alone.
 
     A grace note has no time in the bar, so music21 gives it length 0 at its main note's offset.
@@ -2273,23 +2330,37 @@ def time_graces(notes: list, tempos: list, printed: list, modern: bool, rests: l
     nothing before them, or no time there to borrow, they stay on the beat.
 
     `longer` is how much longer than printed the last note before a free bar's end sounds, by its place. After one
-    that does not go on, or a rest, the empty end of the bar gives the time (contract 0.12, D6)."""
+    that does not go on, or a rest, the empty end of the bar gives the time (contract 0.12, D6).
+
+    A rolled chord, one of whose notes `rolls` marks (contract 0.14, D1), enters from the lowest note up, 1/16 of a second
+    apart, in the first half of what sounds of it: `short` says what its marks leave. With `modern` its highest
+    note is on the beat, and the others before it, after the grace notes, all of them together as a group of
+    those. What a tie holds is not struck. How much later than the chord each enters is its `enters`."""
     ticks_per_quarter = TICKS_PER_WHOLE // 4
     out, waiting = [], []
     printed = list(printed)
     shifted = None  # (offset of the main note as written, how much later it now sounds)
     written = []  # the offset each entry of `out` is written at; None for a grace note
-    for n, (bar, start, length) in notes:
+    own = [None if n.duration.isGrace else n.editorial.written_at for n, _ in notes]
+    goes_on = lambda m: m.tie is not None and m.tie.type in ("stop", "continue")
+    for i, (n, (bar, start, length)) in enumerate(notes):
         if n.duration.isGrace:
             waiting.append((n, bar, start))
             continue
-        if waiting:
+        first_of_chord = i == 0 or own[i - 1] != start
+        rolled = [notes[k][0] for k in range(i, len(notes)) if own[k] == start] if first_of_chord and i < len(rolls) and rolls[i] else []
+        whole = range(i, i + len(rolled))
+        rolled = [m for m in rolled if not goes_on(m)]
+        lower = max(len(rolled) - 1, 0)
+        long = len(waiting) == 1 and not printed[0][0]
+        after = len(waiting) + lower if modern and not long else len(waiting)
+        if after:
             group, printed = printed[: len(waiting)], printed[len(waiting) :]
-            long = len(group) == 1 and not group[0][0]
             # The event before, for `modern`: the latest one written before the main note.
             last_note = max((w for w in written if w is not None and w < start), default=None)
             last_rest = max((r for r in rests if r["start"] < start), key=lambda r: r["start"], default=None)
             before = modern and not long and (last_note is not None or last_rest is not None)
+            after = after if before else len(waiting)
             lender = []  # the notes of the event before, as indexes into `out`
             if before and (last_note is None or (last_rest is not None and last_rest["start"] > last_note)):
                 since, before_bar = last_rest["start"], last_rest["bar"]
@@ -2304,6 +2375,8 @@ def time_graces(notes: list, tempos: list, printed: list, modern: bool, rests: l
                     since = out[k][1][1]
                     source += out[k][1][2]
                 source = on_tick(since + source + longer.get(last_note, 0)) - on_tick(since)
+                # A rolled chord lends from what its last note sounds.
+                source -= max([out[k][0].editorial.enters for k in lender if "enters" in out[k][0].editorial] + [0])
             else:
                 source = on_tick(start + length) - on_tick(start)
             if before:
@@ -2314,23 +2387,27 @@ def time_graces(notes: list, tempos: list, printed: list, modern: bool, rests: l
             # Before the beat the old tempo still holds, on the beat a new one that starts there.
             tempo = tempo_at(tempos, start, ends=bool(before))
             each = int(tempo * ticks_per_quarter / 960)
-            if len(waiting) * each > first // 2:
-                each = (first // 2) // len(waiting)
+            if after * each > first // 2:
+                each = (first // 2) // after
             if before and each == 0:
                 # No time to borrow: on the beat, from the main note (contract 0.7, section 8, Q13).
                 before = False
                 first = int((on_tick(start + length) - on_tick(start)) * TICKS_PER_WHOLE)
-                each = min(int(tempo_at(tempos, start) * ticks_per_quarter / 960), (first // 2) // len(waiting))
+                each = min(int(tempo_at(tempos, start) * ticks_per_quarter / 960), (first // 2) // max(len(waiting), 1))
             step = group[0][1] if long else Fraction(each, TICKS_PER_WHOLE)
             if before:
-                total = len(waiting) * step
+                total = after * step
                 for k in lender:
                     m, (mbar, mstart, mlength) = out[k]
+                    if lower and m.tie is not None and m.tie.type in ("start", "continue") and any(notes[w][0].pitch.midi == m.pitch.midi for w in whole):
+                        continue  # a tie holds it through the roll
                     out[k] = (m, (mbar, mstart, mlength - total))
                 for j, (g, _, _) in enumerate(waiting):
                     g.editorial.taken_from_before = True
                     out.append((g, (before_bar, start - total + j * step, step)))
                     written.append(None)
+                for j, m in enumerate(rolled if lower else []):
+                    m.editorial.enters = (j - lower) * step
                 waiting, shifted = [], None
                 out.append((n, (bar, start, length)))
                 written.append(start)
@@ -2338,10 +2415,17 @@ def time_graces(notes: list, tempos: list, printed: list, modern: bool, rests: l
             for j, (g, gbar, gstart) in enumerate(waiting):
                 out.append((g, (gbar, gstart + j * step, step)))
                 written.append(None)
-            shifted = (start, len(waiting) * step)
+            shifted = (start, len(waiting) * step) if waiting else None
             waiting = []
         elif shifted is not None and start != shifted[0]:
             shifted = None
+        if lower:
+            # On the beat, or right after the grace notes that are there.
+            left = int((on_tick(start + length) - on_tick(start) - (shifted[1] if shifted else 0)) * TICKS_PER_WHOLE)
+            left = min(short(k, left) for k in whole)
+            each = min(int(tempo_at(tempos, start) * ticks_per_quarter / 960), (left // 2) // lower)
+            for j, m in enumerate(rolled):
+                m.editorial.enters = Fraction(j * each, TICKS_PER_WHOLE)
         written.append(start)
         if shifted is not None:
             # The main note, and every other note of a main chord at the same offset.
@@ -3475,6 +3559,7 @@ def main() -> int:
     results.append(check_octaves(fixture, out))
     results.append(check_marks(fixture, out))
     results.append(check_wavy_lines(out))
+    results.append(check_rolled_chords(out))
     results.append(check_loudness(fixture, played))
     results.append(check_performance(fixture, played))
     results.append(check_directions(fixture, out))

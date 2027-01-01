@@ -897,9 +897,12 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                             let held_over =
                                 chord.iter().all(|p| pending.iter().any(|t| t.pitch == *p));
                             diags.extend(held_dynamic(source, dynamic, held_over));
+                            let others = chord.len() > 1;
+                            let marks =
+                                rolled(source, &c.marks, others, c.ornament.is_some(), &mut diags);
                             let marks = played(
                                 source,
-                                &c.marks,
+                                &marks,
                                 held_over,
                                 notes.iter().any(|n| n.tie_next),
                                 &mut diags,
@@ -1010,8 +1013,11 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                             let held_over =
                                 chord.iter().all(|p| pending.iter().any(|t| t.pitch == *p));
                             diags.extend(held_dynamic(source, dynamic, held_over));
+                            let others = chord.len() > 1;
                             let marks =
-                                played(source, &r.marks, held_over, r.tie.is_some(), &mut diags);
+                                rolled(source, &r.marks, others, r.ornament.is_some(), &mut diags);
+                            let marks =
+                                played(source, &marks, held_over, r.tie.is_some(), &mut diags);
                             if !enters(now) {
                                 set_note_ties(&pending, &names, &mut events[v]);
                             }
@@ -1146,7 +1152,8 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                     let held = joined || pending.iter().any(|t| t.pitch == pitch);
                     diags.extend(held_finger(source, n, held));
                     diags.extend(held_dynamic(source, dynamic, held));
-                    let marks = played(source, &n.marks, held, n.tie.is_some(), &mut diags);
+                    let marks = rolled(source, &n.marks, false, false, &mut diags);
+                    let marks = played(source, &marks, held, n.tie.is_some(), &mut diags);
                     if let Some(t) = pending.first().filter(|_| goes_on)
                         && let EventKind::Note { marks: before, .. } = &mut events[v][t.event].kind
                     {
@@ -2916,7 +2923,16 @@ fn played(
     let mut kept = Vec::new();
     for &(mark, at) in marks {
         let cannot = crate::syntax::to_be(mark);
-        if held && !mark.at_end() {
+        // Only a chord is rolled (contract 0.14, D1).
+        if held && mark == Mark::Arpeggio {
+            diags.push(error(
+                source,
+                "E0324",
+                at,
+                "this chord is held by a tie, so it cannot be rolled".into(),
+                Some("write it on the first chord of the tie".into()),
+            ));
+        } else if held && !mark.at_end() {
             diags.push(error(
                 source,
                 "E0324",
@@ -2942,6 +2958,35 @@ fn played(
             kept.push(mark);
         }
     }
+    kept
+}
+
+/// The marks of a note, or of a chord with `others` in it, without an `!arpeggio` that cannot be there
+/// (E0216): on a single note, or beside an ornament (contract 0.14, D1).
+fn rolled(
+    source: &str,
+    marks: &[MarkSyntax],
+    others: bool,
+    ornament: bool,
+    diags: &mut Vec<Diagnostic>,
+) -> Vec<MarkSyntax> {
+    let mut kept = marks.to_vec();
+    kept.retain(|&(mark, at)| {
+        let wrong = match mark {
+            Mark::Arpeggio if !others => (
+                "only a chord can be rolled",
+                "write its notes in brackets, such as `[C4 E G]/1!arpeggio`",
+            ),
+            Mark::Arpeggio if ornament => (
+                "a rolled chord cannot have an ornament as well",
+                "keep one of the two",
+            ),
+            _ => return true,
+        };
+        let (message, help) = (wrong.0.into(), Some(wrong.1.into()));
+        diags.push(error(source, "E0216", at, message, help));
+        false
+    });
     kept
 }
 

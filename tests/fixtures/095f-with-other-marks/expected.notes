@@ -1,0 +1,11 @@
+# The rules of D1 in contract 0.14, rule 5: the marks; the notes end together.
+# staff bar start length pitch
+melody 1 0 1/8 C4
+melody 1 1/32 3/32 E4
+melody 1 1/16 1/16 G4
+melody 1 1/4 1/4 C4
+melody 1 9/32 7/32 E4
+melody 1 5/16 3/16 G4
+melody 1 1/2 1/2 C4
+melody 1 33/64 31/64 E4
+melody 1 17/32 15/32 G4

@@ -1,0 +1,7 @@
+# The rules of D1 in contract 0.14, rule 2, after a grace note, which comes first.
+# staff bar start length pitch
+melody 1 0 13/32 C5
+melody 1 13/32 1/32 B3
+melody 1 7/16 9/16 C4
+melody 1 15/32 17/32 E4
+melody 1 1/2 1/2 G4

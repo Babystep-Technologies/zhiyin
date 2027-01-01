@@ -1,0 +1,4 @@
+# The rules of D1 in contract 0.14, rule 4: a `let` name, and `q` with the mark.
+# staff bar start pitch mark place
+melody 1 0 C4 arpeggio -
+melody 1 1/2 C4 arpeggio -

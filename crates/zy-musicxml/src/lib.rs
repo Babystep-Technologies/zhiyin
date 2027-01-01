@@ -1275,11 +1275,14 @@ struct Printed {
     staccatissimo: bool,
     sfz: bool,
     fermata: bool,
+    /// The wavy line before a rolled chord (contract 0.14, D1), which every note of it has.
+    arpeggio: bool,
     /// The wavy line of a trill (contract 0.13, D9).
     wavy: Option<Wavy>,
     slur_start: bool,
     slur_end: bool,
-    /// The hands of a piano may have a slur, or a wavy line, each at the same time, told apart by this number.
+    /// The hands of a piano may have a slur, a wavy line or a rolled chord, each at the same time, told apart
+    /// by this number.
     voice_no: usize,
     tuplet: TupletSign,
 }
@@ -1421,7 +1424,10 @@ fn slots(voice: &Voice, bars: &[Bar], slurs: &[Slur], voice_no: usize) -> Vec<Pl
                     ornament: ornament.filter(|_| i + 1 == notes.len()),
                     finger: n.finger,
                     // Once for the chord, at its first note.
-                    marks: marks_on(event, i == 0, i == 0),
+                    marks: Printed {
+                        arpeggio: event.kind.marks().contains(&Mark::Arpeggio),
+                        ..marks_on(event, i == 0, i == 0)
+                    },
                 };
                 out.push(Placed {
                     harmony,
@@ -1555,6 +1561,7 @@ fn write_notations(
         || finger.is_some()
         || !articulations.is_empty()
         || marks.fermata
+        || marks.arpeggio
         || marks.wavy.is_some();
     let tuplet = marks.tuplet.xml();
     if tie_start || tie_stop || slurred || decorated || !tuplet.is_empty() {
@@ -1622,6 +1629,9 @@ fn write_notations(
         out.push_str(&articulations);
         if marks.fermata {
             out.push_str(fermata(stem));
+        }
+        if marks.arpeggio {
+            let _ = write!(out, "<arpeggiate number=\"{}\"/>", marks.voice_no);
         }
         out.push_str("</notations>\n");
     }

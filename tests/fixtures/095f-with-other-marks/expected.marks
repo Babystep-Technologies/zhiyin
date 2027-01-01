@@ -1,0 +1,9 @@
+# The rules of D1 in contract 0.14, rule 5: the marks; the notes end together.
+# staff bar start pitch mark place
+melody 1 0 C4 arpeggio -
+melody 1 0 C4 staccato -
+melody 1 1/4 C4 accent -
+melody 1 1/4 C4 arpeggio -
+melody 1 1/2 C4 arpeggio -
+melody 1 1/2 C4 fermata -
+melody 1 1/2 C4 tenuto -

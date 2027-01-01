@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0324",
+    "severity": "error",
+    "line": 1,
+    "column": 31,
+    "message": "this chord is held by a tie, so it cannot be rolled",
+    "help": "write it on the first chord of the tie"
+  }
+]
