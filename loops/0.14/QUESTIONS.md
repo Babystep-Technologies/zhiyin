@@ -1,0 +1,105 @@
+# Questions for 0.14
+
+**Status:** Q1 to Q9 are open. Already decided by Marshall (2027-01-01): the mark is `!arpeggio`, the full name, and it is part of 0.14.
+
+## Q1 · how much goes into 0.14
+
+The plan puts three things here: rolled chords, named blocks with `form`, and `zy learn`, the lessons in the terminal (six features of its own). They need each other in nothing. Together they are 16 features; 0.13 had 13.
+
+- **A.** Rolled chords and named blocks now. `zy learn` becomes 0.15, and each later version moves up by one, so 1.0 comes after 0.21.
+- **B.** Everything in 0.14.
+- **C.** Rolled chords and `zy learn` now, and named blocks in 0.15.
+
+**Recommendation:** A. The plan already says that `zy learn` moves to a version of its own if 0.14 grows too large, and rolled chords have been added since.
+
+**Answer:**
+
+## Q2 · when a rolled chord starts
+
+- **A. On the beat:** the lowest note is on the beat, and the others follow.
+- **B. Before the beat:** the highest note, usually the melody, is on the beat, and the others come before it.
+
+Pianists do both, and teachers disagree. With a pedal that changes on the beat, as in *Clair de lune*, B has the low notes sound a moment in the old harmony.
+
+**Recommendation:** A, and B with `ornaments modern`, because that line already moves the short grace notes before the beat. So both are there, and no new word is needed. Listen to the two samples of bars 23 to 28 first.
+
+**How fast:** 1/16 of a second from note to note, as the short grace notes have. A chord of five notes then takes a quarter of a second.
+
+**Answer:**
+
+## Q3 · named blocks
+
+```
+block verse {
+  melody: C5/4 D E F | G/1
+}
+block chorus {
+  melody: G5/4 F E D | C/1
+}
+form verse verse chorus verse chorus
+```
+
+**Recommendation:** this. With a `form`, every block has a name; bar numbers and names are not mixed in one piece. The other choice is a separate word, `section`, around numbered blocks, which is one more level for the same thing.
+
+**Answer:**
+
+## Q4 · names on the page
+
+Lead sheets and songbooks print *Verse* and *Chorus* in a box. A minuet or a nocturne prints nothing.
+
+**Recommendation:** only what stands in quotes is printed, as with *dolce*: `block chorus "Chorus" { … }`. The other choice is to print every name, which would put words such as *opening* on a classical page.
+
+**Answer:**
+
+## Q5 · a section played three times
+
+```
+form verse times 2 chorus times 3
+melody: |: C5/1 :| times 3
+```
+
+**Recommendation:** the word `times` in both places, and the number is how often the music is played in all. `verse times 2` prints repeat signs, and `verse verse` prints the bars twice, so you choose how the page looks. The plan's draft had `:|x3` for the second.
+
+**Answer:**
+
+## Q6 · the last chorus a step higher
+
+```
+form verse chorus (chorus transpose up M2)
+```
+
+**a. Spelling.** **Recommendation:** `up` or `down`, and the interval in its usual short form: `M2` a major second, `m3` a minor third, `P5` a perfect fifth. The other choices are semitones (`+2`), which cannot say how the notes are spelled, or the new key (`to D major`), which leaves open whether it goes up or down.
+
+**b. Awkward keys.** A half step up from D flat major is, by the rule, E double flat major. **Recommendation:** zhiyin writes D major, as any arranger would, whenever a key would need more than six sharps or flats.
+
+**Answer:**
+
+## Q7 · the bar-repeat sign `%`
+
+The sign for "the same bar again". Verovio draws it in a bar so narrow that it touches both barlines, and adds a count over it.
+
+- **A.** Leave it for a later version, with drums and rhythm charts, where it is used most.
+- **B.** Allow `%` in the text, and print the bar in full.
+- **C.** Build it as it is drawn now.
+
+**Recommendation:** A. Piano and guitar editions mostly print the bar again, and B would make the page say something else than the text.
+
+**Answer:**
+
+## Q8 · a complete piece
+
+- **A. Satie, *Gymnopédie No. 1*** (1888), for piano. Its two halves are nearly the same and end differently, so most of it can be written once. It is also the first piece of the benchmark. It does not use `transpose`.
+- **B. A song with verse and chorus** in our own piano arrangement, with the last chorus a step higher. It uses everything, but there is no edition to compare it with.
+- **C. Both.**
+
+**Recommendation:** A. `transpose` has fixtures and a short example in the playground. What I say about the form of the piece is from memory, and is checked against a print before the text is written.
+
+**Answer:**
+
+## Q9 · the playground
+
+A note that is typed once can now stand on the page three times.
+
+**Recommendation:** while the music plays, Spotlight marks the one that sounds and its place in the text. When you select text, Highlight marks every place it is printed. When you select a note on the page, its text is marked, and the other places are not. Play from a note on the page starts at that note; Play from the text starts at its first place.
+
+**Answer:**

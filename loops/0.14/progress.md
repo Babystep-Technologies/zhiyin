@@ -1,0 +1,3 @@
+# Progress, version 0.14
+
+(2027-01-01) Contract drafted at Marshall's request: "yes, start drafting the 0.14 contract". It starts with rolled chords, `!arpeggio`, which Marshall asked for after hearing *Clair de lune*. A MusicXML file made by hand was drawn with Verovio 6.4.1. Surprising: two hands that roll at once are joined into one long wavy line unless they are numbered apart; *3×* is not printed unless it is written as a word; and a bar with the bar-repeat sign is too narrow to read, so `%` is a question (Q7). Two sound samples of bars 23 to 28 of *Clair de lune*, with the roll on the beat and before it, were made outside the repository for Q2. Q1 to Q9 are open; the text of the new piece follows the answers. Next: Marshall's answers, then Gate A.

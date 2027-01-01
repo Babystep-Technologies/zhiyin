@@ -1,0 +1,151 @@
+{
+  "version": "0.14",
+  "status": "draft",
+  "rules": "Agents may change only `passes` and `evidence`. Everything else changes only in a commit marked approved-by: Marshall.",
+  "features": [
+    {
+      "id": "F121",
+      "title": "Rolled chords (D1); the oracle checks the line in the score and each start in the sound; one selftest case",
+      "fixtures": [
+        "095a",
+        "095b",
+        "095c",
+        "095d",
+        "095e"
+      ],
+      "depends_on": [],
+      "passes": false,
+      "evidence": ""
+    },
+    {
+      "id": "F122",
+      "title": "Clair de lune with its rolled chords (D2)",
+      "fixtures": [
+        "094a"
+      ],
+      "depends_on": [
+        "F121"
+      ],
+      "passes": false,
+      "evidence": ""
+    },
+    {
+      "id": "F123",
+      "title": "Named blocks and form (D3); each fixture compared with its written-out twin; one selftest case",
+      "fixtures": [
+        "096a",
+        "096b",
+        "096c",
+        "096d"
+      ],
+      "depends_on": [],
+      "passes": false,
+      "evidence": ""
+    },
+    {
+      "id": "F124",
+      "title": "Section names (D4)",
+      "fixtures": [
+        "096e"
+      ],
+      "depends_on": [
+        "F123"
+      ],
+      "passes": false,
+      "evidence": ""
+    },
+    {
+      "id": "F125",
+      "title": "Ties between blocks (D5)",
+      "fixtures": [
+        "096f",
+        "096g"
+      ],
+      "depends_on": [
+        "F123"
+      ],
+      "passes": false,
+      "evidence": ""
+    },
+    {
+      "id": "F126",
+      "title": "times, and :| times 3 (D6); one selftest case",
+      "fixtures": [
+        "097a",
+        "097b",
+        "097c",
+        "097d",
+        "097e"
+      ],
+      "depends_on": [
+        "F123"
+      ],
+      "passes": false,
+      "evidence": ""
+    },
+    {
+      "id": "F127",
+      "title": "transpose (D7); one selftest case",
+      "fixtures": [
+        "098a",
+        "098b",
+        "098c",
+        "098d",
+        "098e"
+      ],
+      "depends_on": [
+        "F123"
+      ],
+      "passes": false,
+      "evidence": ""
+    },
+    {
+      "id": "F128",
+      "title": "The playground with notes that stand in several places (D9)",
+      "fixtures": [
+        "P89",
+        "P90",
+        "P91"
+      ],
+      "depends_on": [
+        "F126",
+        "F127"
+      ],
+      "passes": false,
+      "evidence": ""
+    },
+    {
+      "id": "F129",
+      "title": "Satie, Gymnopédie No. 1 (D8)",
+      "fixtures": [
+        "099a"
+      ],
+      "depends_on": [
+        "F125"
+      ],
+      "passes": false,
+      "evidence": ""
+    },
+    {
+      "id": "F130",
+      "title": "spec/errors.md has every new code; All syntax and the heading for 0.14 (D9)",
+      "fixtures": [
+        "P92",
+        "P93"
+      ],
+      "depends_on": [
+        "F121",
+        "F122",
+        "F123",
+        "F124",
+        "F125",
+        "F126",
+        "F127",
+        "F128",
+        "F129"
+      ],
+      "passes": false,
+      "evidence": ""
+    }
+  ]
+}
