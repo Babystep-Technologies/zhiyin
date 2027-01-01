@@ -1,6 +1,6 @@
 # Questions for 0.14
 
-**Status:** Q1 to Q9 are answered (Marshall, 2027-01-01). Q10 is open. Already decided by Marshall (2027-01-01): the mark is `!arpeggio`, the full name, and it is part of 0.14.
+**Status:** Q1 to Q10 are answered (Marshall, 2027-01-01). Already decided by Marshall (2027-01-01): the mark is `!arpeggio`, the full name, and it is part of 0.14.
 
 ## Q1 · how much goes into 0.14
 
@@ -127,4 +127,4 @@ Found while writing the Satie. In bars 26 to 31 a long slur ends on a D that is 
 
 The other choice is to begin the next block nine bars earlier, and to type those nine bars twice.
 
-**Answer:**
+**Answer:** as recommended (Marshall, 2027-01-01: "approve Q10 and the 0.14 contract, start with rolled chords").

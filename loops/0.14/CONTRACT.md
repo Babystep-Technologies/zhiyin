@@ -1,6 +1,6 @@
 # Version 0.14 contract: rolled chords, and a piece built from named blocks
 
-**Status: DRAFT, 2027-01-01.** Asked for by Marshall: "yes, start drafting the 0.14 contract". Q1 to Q9 in `QUESTIONS.md` are answered (Marshall, 2027-01-01). The texts of the pieces are in `PIECES.md` and move into section 6 at Gate A, with the answer to Q10. Nothing is built before Gate A.
+**Status: APPROVED (Gate A), Marshall, 2027-01-01:** "approve Q10 and the 0.14 contract, start with rolled chords". Q1 to Q10 in `QUESTIONS.md` are answered.
 
 **Process:** the same loop as 0.1 to 0.13: a contract approved by Marshall (Gate A), one feature per session checked by `./verify`, an independent evaluation, then `VERIFY.md` and Gate B. After Gate B come the release and the docs. Scope: "0.14" of the implementation plan.
 
@@ -40,7 +40,7 @@ Two things a musician misses in 0.13:
 | D2 | *Clair de lune* | The chords that have the wavy line in the print get `!arpeggio`. Nothing else in the piece changes |
 | D3 | Named blocks (Q3) | `block verse { … }` has a name in place of bar numbers. One line, `form verse verse chorus`, gives the order. The bars are numbered as the form prints them |
 | D4 | Section names (Q4) | `block chorus print "Chorus" { … }` prints *Chorus* in a box over its first bar, each time. Without `print` nothing is printed |
-| D5 | Ties between blocks | A `~` at the end of a line goes to the first note of the next block on that staff. It is checked at each place where two blocks meet |
+| D5 | Ties between blocks | A `~` at the end of a line goes to the first note of the next block on that staff. It is checked at each place where two blocks meet. A slur that ends on that note is closed after the sign, `D5/2.~)`, and is drawn to where the tie ends (Q10) |
 | D6 | `times` (Q5) | `form verse times 2 chorus` prints the verse once between repeat signs. From three on, the score says *3×* over the sign. In the music itself, `:\| times 3` means the same |
 | D7 | `transpose` (Q6) | `form chorus (chorus transpose up whole-step)` plays the chorus a whole step higher, in its new key. The rules are below |
 | D8 | The piece (Q8) | Satie, *Gymnopédie No. 1*, complete |
@@ -62,7 +62,7 @@ Two things a musician misses in 0.13:
 3. A block that the form never uses gives a hint. A name that no block has is an error, which offers the closest one.
 4. A block keeps the key of the `key { }` it is written in, wherever the form puts it.
 5. What is in force goes on as in music typed out: a block that begins without a dynamic is as loud as what came before it. The same holds for the tempo and the clef.
-6. A slur, a hairpin and a repeated section begin and end in the same named block. A pedal that is down at its end comes up there.
+6. A slur, a hairpin and a repeated section begin and end in the same named block. Only a slur that ends on a note tied into the next block goes on with the tie (D5). A pedal that is down at its end comes up there.
 7. `segno`, `coda`, `fine` and the *D.C.* and *D.S.* words do not go together with `form`, because both say the order.
 8. A message about a bar names the block: "bar 2 of `chorus` is a quarter note short".
 9. `form`, `times` and `transpose` are words of zhiyin only where these lines need them. A `let` with such a name still works.
@@ -90,7 +90,7 @@ Two things a musician misses in 0.13:
 | F122 | *Clair de lune* with its rolled chords (D2) | `094a` | F121 |
 | F123 | Named blocks and `form` (D3); each fixture compared with its written-out twin; one selftest case | `096a` to `096d` | none |
 | F124 | Section names (D4) | `096e` | F123 |
-| F125 | Ties between blocks (D5) | `096f`, `096g` | F123 |
+| F125 | Ties between blocks (D5) | `096f`, `096g`, `096h` | F123 |
 | F126 | `times`, and `:\| times 3` (D6); one selftest case | `097a` to `097e` | F123 |
 | F127 | `transpose` (D7); one selftest case | `098a` to `098e` | F123 |
 | F128 | The playground with notes that stand in several places (D9) | P89 to P91 | F126, F127 |
@@ -119,6 +119,7 @@ All are in 4/4 at the usual tempo, 120, unless they say otherwise. Starts and le
 | 096e a section name | 096a with `block b print "Chorus"` | as 096a | *Chorus* in a box over bar 2 |
 | 096f a tie between blocks | `block a { melody: C5/1~ }`, `block b { melody: C5/2 D }`, `form a b` | C5 0 3/2, D5 3/2 1/2 | a tie over the barline |
 | 096g a tie that does not fit | 096f with `form a b a` | none: an error at the last `a`, whose tie has no note to join | |
+| 096h a slur that ends on such a tie | `block a { melody: (C5/2 D5~) }`, `block b { melody: D5/2 E }`, `form a b` | C5 0 1/2, D5 1/2 1, E5 3/2 1/2; the D a little shorter at the end of the slur (R28) | the slur from C5 to the second D5, and a tie over the barline |
 | 097a twice | 096a with `form a times 2 b` | C5 0 1, C5 1 1, D5 2 1 | bars 1 and 2, signs around bar 1 |
 | 097b three times | 096a with `form a times 3 b` | C5 three times, D5 at 3 | as 097a, with *3×* over the sign |
 | 097c a group | 096a with `form (a b) times 2` | C5, D5, C5, D5 | signs around bars 1 and 2 |
@@ -134,9 +135,67 @@ All are in 4/4 at the usual tempo, 120, unless they say otherwise. Starts and le
 
 `expected.notes` is written from the texts and never from the compiler. Marshall compares each score with its edition at Gate B, and listens.
 
-**094a, *Clair de lune*.** The chords with a wavy line in the first edition of 1905 (E. Fromont, Paris). Bars 25 and 26 have one for each hand, on all four chords. Bars 55, 57 and 72 are read from the print again before the text is written.
+#### 094a, Debussy, *Clair de lune*
 
-**099a, *Gymnopédie No. 1*.** Written after Q8 is answered, from a public domain print, and compared with a public domain encoding.
+Read from the first edition, E. Fromont, Paris, 1905, and compared with the Mutopia encoding (public domain): both have the wavy line at the same chords. Twelve chords get `!arpeggio`, and nothing else changes.
+
+| Bar | Right hand | Left hand |
+| --- | --- | --- |
+| 25, 26 | both chords of each bar | both chords of each bar |
+| 55 | | `[C4 Eb4 F4 Ab4 C5]/4.!arpeggio` |
+| 57 | | `[Gb3 Bb3 Db4 Eb4]/4.!arpeggio` |
+| 72 | `[Ab5 Db6 F6 Ab6]/2.!arpeggio` | `[Db4 Ab4 Db5 F5]/2.!arpeggio` |
+
+Bars 25 and 26:
+
+```
+pno.rh: "dim. molto" dim { 8va { [Ab5 Db6 Ab6]/2.-!arpeggio [Ab5 Db6 Ab6]/4.-!arpeggio | [Ab5 Db6 Ab6]/2.-!arpeggio } [Ab4 Eb5 Ab5]/4.!arpeggio }
+pno.lh: dim { ped ([F4 Ab4 Db5 F5]/2.-!arpeggio ped [Fb4 Ab4 Bb4 Db5 Fb5]/4.-!arpeggio | ped [Eb4 Gb4 Ab4 Db5 Eb5]/2.-!arpeggio) ped [Ab3 Eb4 Gb4 C5]/4.!arpeggio }
+```
+
+#### 099a, Satie, *Gymnopédie No. 1*
+
+**Source:** the original edition, in the scan at Wikimedia Commons (public domain, dated Paris, 1888), which prints all 78 bars. Every note was compared with the Mutopia encoding (public domain): there is no difference. Bars 40 to 69 have the same notes as bars 1 to 30, so they are written once, as `theme`. The first ending closes on D major and the second on D minor.
+
+```
+title "Gymnopédie No. 1"
+style romantic
+final-rit on
+time 3/4
+tempo 4=72 "Lent et douloureux"
+part pno piano
+key D major {
+  block theme {
+    pno.rh.1: pp R | R | R | R | pp r/4 cresc { (F#5 A5 | G5 F#5 C#5 | B4 C#5 } dim { D5 | A4/2.) } | f F#4/2.~ | F#4~ | F#4~ | F#4 | pp r/4 cresc { (F#5 A5 | G5 F#5 C#5 | B4 C#5 D5 } | dim { A4/2. | C#5 | F#5 } | E4~ | E4~ | E4) | p (A4/4 cresc { B4 C=5 | E5 D5 B4 | D5 C=5 B4 } | dim { D5/2.~ } | D5/2) cresc { (D5/4 | E5 F=5 G5 | A5 C=5 D5 } | dim { E5 D5 B4 | D5/2.~) }
+    pno.rh.2: r/4 [D4 F#4]/2 | r/4 [C#4 F#4]/2 | r/4 [D4 F#4]/2 | r/4 [C#4 F#4]/2 | r/4 [D4 F#4]/2 | r/4 [C#4 F#4]/2 | r/4 [D4 F#4]/2 | r/4 [C#4 F#4]/2 | r/4 [D4 F#4]/2 | r/4 [C#4 F#4]/2 | r/4 [D4 F#4]/2 | r/4 [C#4 F#4]/2 | r/4 [D4 F#4]/2 | r/4 [C#4 F#4]/2 | r/4 [D4 F#4]/2 | r/4 [C#4 F#4]/2 | r/4 [C#4 F#4]/2 | r/4 [D4 F#4]/2 | _/2. | r/4 [D4 G4]/2 | r/4 D4/2 | r/4 [C=4 E4]/2 | r/4 E4/2 | r/4 E4/2 | _/4 D4/2 | _/4 D4/2 | r/4 [C=4 F=4]/2 | r/4 [C=4 E4]/2 | r/4 E4/2 | r/4 D4/2
+    pno.lh.1: pp _/4 B3/2 | _/4 A3/2 | _/4 B3/2 | _/4 A3/2 | _/4 B3/2 | _/4 A3/2 | _/4 B3/2 | _/4 A3/2 | f _/4 B3/2 | _/4 A3/2 | _/4 B3/2 | _/4 A3/2 | pp _/4 B3/2 | _/4 A3/2 | _/4 B3/2 | _/4 A3/2 | _/4 A3/2 | _/4 B3/2 | r/4 [G3 B3]/2 | _/4 B3/2 | _/4 [F=3 A3]/2 | p _/4 A3/2 | _/4 [G3 B3]/2 | _/4 [D3 G3 B3]/2 | r/4 [C=3 E3 A3]/2 | r/4 [C=3 F#3 A3]/2 | _/4 A3/2 | _/4 A3/2 | _/4 [D3 G3 B3]/2 | _/4 [C=3 E3 A3]/2
+    pno.lh.2: ped G2/2. | ped D2/2. | ped G2/2. | ped D2/2. | ped G2/2. | ped D2/2. | ped G2/2. | ped D2/2. | ped G2/2. | ped D2/2. | ped G2/2. | ped D2/2. | ped G2/2. | ped D2/2. | ped G2/2. | ped D2/2. | ped F#2/2. | ped B1/2. | ped E2/2. | ped E2/2. | ped D2/2. | ped A1/2. | ped D2/2. | ped D2/2. | ped D2/2. | ped D2/2. | ped D2/2. | ped D2/2. | ped D2/2. | ped D2/2.
+  }
+  block major-end {
+    pno.rh.1: D5/2 cresc { (D5/4 | G5/2. | F#5 } | B4/4 A4 B4 | C#5 D5 E5 | C#5 dim { D5 E5 | F#4/2. } | [C=4 E4 A4 C=5]) | [D4 F#4 A4 D5]
+    pno.rh.2: r/4 D4/2 | r/4 [E4 G4]/2 | r/4 [C#4 F#4]/2 | r/4 [D4 F#4]/2 | r/4 [C#4 E4 A4]/2 | r/4 [C#4 F#4 A4]/2 | r/4 D4 [D4 G4] | _/2. | _/2.
+    pno.lh.1: _/4 [C=3 F#3 A3]/2 | _/4 B3/2 | _/4 A3/2 | _/4 B3/2 | _/2. | _/4 A3/2 | r/4 [B2 A3] [E3 B3] | _/2. | _/2.
+    pno.lh.2: ped D2/2. | ped E2/2. | ped F#2/2. | ped B1/2. | ped E2/2. | ped E2/2. | ped E2/2. | ped [A2 G3]/2. | ped [D2 A2 D3]/2.
+  }
+  block minor-end {
+    pno.rh.1: D5/2 cresc { (D5/4 | G5/2. | F=5 } | B4/4 C=5 F=5 | E5 D5 C=5 | E5 D5 C=5 | dim { F=4/2. | [C=4 E4 A4 C=5] } | [D4 F=4 A4 D5])
+    pno.rh.2: r/4 D4/2 | r/4 [E4 G4]/2 | r/4 [D4 F=4 A4]/2 | r/4 [C=4 F=4]/2 | r/4 [C=4 E4 A4]/2 | r/4 [C=4 F=4 A4]/2 | r/4 D4 [D4 G4] | _/2. | _/2.
+    pno.lh.1: _/4 [C=3 F#3 A3]/2 | _/4 B3/2 | _/4 A3/2 | _/4 A3/2 | _/2. | _/4 A3/2 | r/4 [B2 A3] [E3 B3] | _/2. | _/2.
+    pno.lh.2: ped D2/2. | ped E2/2. | ped E2/2. | ped E2/2. | ped E2/2. | ped E2/2. | ped E2/2. | ped [A2 G3]/2. | ped [D2 A2 D3]/2.
+  }
+}
+form theme major-end theme minor-end
+```
+
+Typed out in full, with the slurs over the two joins closed in the next bar (Q10), the same text compiles with 0.13 without errors or hints, and lasts 3 minutes 16 seconds.
+
+**Where our score differs from the print:**
+
+- The print gives the two halves slightly different slurs and hairpins. Ours are the same in both. The first slur ends at bar 8, as the second half has it. The long slur of bar 13 ends with the tied E, at bar 21, because a slur ends on the last note of a tie; the print ends it at bar 19, and in the second half at bar 59. The hairpins are those of the first half.
+- The `f` of bars 9 and 48, the `pp` of bar 40 and the `p` of bar 61 stand before the second beat in the print. Ours are on the first beat, where the print has the same signs elsewhere.
+- In the print, one stem joins the notes of a chord on both staves. Ours has a stem on each staff.
+- In bars 37 and 76 the left hand has three lines. The two upper ones are written as chords.
+- Ours are the tempo number, 72, the pedal in every bar (the print has none), and the slower end, `final-rit on`.
 
 ### Changed expectations
 

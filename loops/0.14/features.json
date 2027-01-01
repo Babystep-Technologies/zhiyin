@@ -1,6 +1,6 @@
 {
   "version": "0.14",
-  "status": "draft",
+  "status": "approved",
   "rules": "Agents may change only `passes` and `evidence`. Everything else changes only in a commit marked approved-by: Marshall.",
   "features": [
     {
@@ -59,7 +59,8 @@
       "title": "Ties between blocks (D5)",
       "fixtures": [
         "096f",
-        "096g"
+        "096g",
+        "096h"
       ],
       "depends_on": [
         "F123"
