@@ -712,7 +712,7 @@ Each later version should add rules and types without changing the meaning of an
 **Principles that keep extension additive.**
 
 1. **Contextual keywords.** New keywords are special only at the start of a statement, so a piece that already uses `ornaments` as a part name keeps working now that `ornaments modern` exists. The eight dynamic words are the exception: they are reserved (R22).
-2. **One general form for new marks.** A mark on one note, beyond the commonest few, is written `!name` (`!tr`, `!accent`, `!arp`). Adding a mark adds a name, never new punctuation, so the lexer does not change. Two things are not `!` marks (decided December 22): fingering is `^` and a number, and dynamics are plain words. See "Fingering, dynamics and marks" below.
+2. **One general form for new marks.** A mark on one note, beyond the commonest few, is written `!name` (`!tr`, `!accent`, `!arpeggio`). Adding a mark adds a name, never new punctuation, so the lexer does not change. Two things are not `!` marks (decided December 22): fingering is `^` and a number, and dynamics are plain words. See "Fingering, dynamics and marks" below.
 3. **Sum types that grow.** New kinds of event are new variants of `EventKind`, marked `#[non_exhaustive]` in Rust so that code outside the core must already handle "a kind I don't know".
 4. **Room reserved in advance.** `Position.order`, the separate `Bar` list and the per-staff key timeline exist before the features that need them, so grace notes, free bars and transposing instruments add data rather than reshape it.
 5. **Clear errors for the future.** A construct from a later version gets a specific message ("chords arrive in 0.5"), not a generic syntax error.
