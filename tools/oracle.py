@@ -1124,8 +1124,9 @@ def struck_once(rows: list[dict]) -> list[dict]:
         if other is None or other["line"] == row["line"]:
             out[key if other is None else (*key, len(out))] = row
         else:
-            ends = max(r["start"] + r["length"] for r in (other, row))
-            out[key] = {**other, "length": ends - other["start"], "loudness": max(other["loudness"], row["loudness"])}
+            longer = max((other, row), key=lambda r: r["start"] + r["length"])
+            ends = longer["start"] + longer["length"]
+            out[key] = {**other, "length": ends - other["start"], "loudness": max(other["loudness"], row["loudness"]), "held_by": longer["line"]}
     return [out[key] for key in sorted(out)]
 
 
@@ -2550,7 +2551,7 @@ def check_reader(fixture: Path, out: Path) -> dict:
         # the notes the others of that part are expected to play (contract 0.5, D3).
         staff = staff_of(line)
         others = [(*heard(e["start"], e["length"]).values(), midi_of(*e["pitch"])) for e in expected if part_of(e["staff"]) == part_of(staff) and e["staff"] != staff]
-        others += [(*heard(g["start"], g["length"]).values(), g.get("key", midi_of(*g["pitch"]))) for g in got if g["staff"] == staff and g["line"] != line]
+        others += [(*heard(g["start"], g["length"]).values(), g.get("key", midi_of(*g["pitch"]))) for g in got if g["staff"] == staff and g.get("held_by", g["line"]) != line]
         left = [n for n in midi if n["staff"] == part_of(staff)]
         # Those that overlap another note of their key may have its length (`first_ends_first`).
         for exactly in (True, False):
@@ -2779,7 +2780,12 @@ def check_loudness(fixture: Path, out: Path) -> dict:
     problems = []
     score = [(g["staff"], g["bar"], g["start"], g.get("key", midi_of(*g["pitch"])), g["loudness"]) for g in notes_from_musicxml(xml, modern_ornaments(fixture))]
     sound = sorted((n["staff"], n["start"], n["key"], n["loudness"]) for n in midi)
-    both = [("score", sorted(expected), sorted(score)), ("MIDI file", sorted((part_of(s), on_tick(start), key, v) for s, _, start, key, v in expected), sound)]
+    # A key that both hands strike at one moment sounds once, as loud as the louder one (contract 0.12, D3 and Q17).
+    once: dict[tuple, int] = {}
+    for staff, _, start, key, loudness in expected:
+        struck = (part_of(staff), on_tick(start), key)
+        once[struck] = max(once.get(struck, 0), loudness)
+    both = [("score", sorted(expected), sorted(score)), ("MIDI file", sorted((*struck, loudness) for struck, loudness in once.items()), sound)]
     for what, want, got in both:
         for i in range(max(len(want), len(got))):
             e, g = (rows[i] if i < len(rows) else None for rows in (want, got))

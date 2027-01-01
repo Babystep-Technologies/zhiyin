@@ -88,6 +88,7 @@ Named blocks, `form`, `times`, `transpose` by interval, a repeat played three ti
 | F117 | *Maple Leaf Rag* | `092a` | F110 |
 | F118 | Tárrega, *Lágrima*, for guitar | `093a` | F111 |
 | F119 | `spec/errors.md` has every new code; All syntax and the heading for 0.13 (D12) | P85, P86 | F112 to F118 |
+| F120 | Debussy, *Clair de lune*, for piano (added at Gate B, Q13) | `094a` | F113 |
 
 Each new rule also gets one fixture for each mistake it can catch. Its code and message are written with the feature, in the style of `spec/errors.md`, and shown to Marshall before the feature is closed.
 
@@ -123,7 +124,7 @@ Each new rule also gets one fixture for each mistake it can catch. Its code and 
 | 091b marcato | `melody: C5/4!marcato D E F` | C5 at 104, 3/16 long | a wedge over C5 |
 | 091c staccatissimo | `melody: C5/4!staccatissimo D E F` | C5 at 80, 1/16 long | a stroke over C5 |
 
-### The pieces (F115 to F118)
+### The pieces (F115 to F118, F120)
 
 `expected.notes` is written from these texts, in the order played, and never from the compiler. Marshall compares each score with its edition at Gate B, and listens.
 
@@ -134,6 +135,7 @@ Each new rule also gets one fixture for each mistake it can catch. Its code and 
 | 067a | Mozart, K. 545, first movement | As in 0.11: Breitkopf & Härtel, 1878 | 73 bars written, 146 played: 1 to 28 twice, 29 to 73 twice | Every note is that of the 0.12 text. The print has the repeat signs after bar 28 and at the end |
 | 092a | Joplin, *Maple Leaf Rag* | John Stark & Son, 1899 | 84 bars and the upbeat, 145 played, the upbeat included | Unfolded in the order played, with the tie into both endings, it has all 2,566 notes of the Mutopia encoding (public domain) at their places, and the two more that the print has |
 | 093a | Tárrega, *Lágrima* | Ildefonso Alier, Madrid, no. 5230, the scan of Washington University at the Internet Archive (marked public domain) | 16 bars written, 40 played: 1 to 8 twice, 9 to 16 twice, 1 to 8 | Typed from the print, which has *Fin* at bar 8 and *D.C. hasta Fin* at bar 16. All 130 notes agree with the Mutopia encoding, an arrangement for two guitars (public domain); it has three more, two of them bass notes of the arranger, one a C sharp that both our voices have and that sounds once |
+| 094a | Debussy, *Clair de lune* (added at Gate B, Q13) | E. Fromont, Paris, 1905, plate E. 1404 F., the scan of the Harold B. Lee Library at the Internet Archive | 72 bars, no repeats | Every note compared with the Mutopia encoding (public domain). They differ in two bars, where the print is right: bar 18 has a C5 in its fourth chord, and the bass of bar 22 is C. Signs, slurs and dynamics were read from the print |
 
 With the new signs taken out, all five texts compile with 0.12 without errors or hints. The new signs themselves cannot be compiled before they are built.
 
@@ -144,6 +146,7 @@ With the new signs taken out, all five texts compile with 0.12 without errors or
 - **Mozart:** *legato* in bars 14 and 58, and the slurs and dots, are left out, as in 0.11 and 0.12.
 - **Maple Leaf Rag:** the word *Trio*, and *l.h.* and *r.h.*, are left out. The tempo number, 88, is ours, and the hairpin ends at the barline.
 - **Lágrima:** a staff has at most two voices, and the print has three in places. There, a long bass note is written in the chord above it, or lasts an eighth and not a quarter, as in bars 1, 3 and 13; in bar 12 it lasts a half note and not three quarters. Left out are the slide and its small note in bar 9, the fingers, and the barré signs. The tempo number, 76, and the *a tempo* in bar 9 are ours. The score says *Fine* and *D.C. al Fine* for *Fin* and *D.C. hasta Fin*.
+- **Clair de lune:** the rolled chords (bars 25, 26, 55, 57 and 72) are plain, because there is no sign for them yet. Ours are the tempo numbers, the pedal (the print has none), the hairpins that carry out *peu à peu cresc.*, *dim. molto*, *cresc.*, *più cresc.*, *dim.* and *morendo*, and the *ppp* of the last chord. Arpeggios that cross the staves stay on the left hand's. Where the print has three voices on a staff (bars 14, 17, 19, 21, 23, 61 and 62), two are written as chords, or a bass note is shorter and the pedal holds it. Some slurs start one note later, after a tie. *m.d.* is left out.
 
 **What changes in the sound of the Nocturne:** the three *poco* places slow to five sixths of the tempo, where 0.12 had two thirds, and four notes have the new marks.
 
@@ -440,6 +443,74 @@ key E minor {
 }
 ```
 
+**094a**
+
+```
+title "Clair de lune"
+style romantic
+final-rit on
+time 9/8
+tempo 4.=48 "Andante très expressif"
+part pno piano
+key Db major {
+  block 1..14 {
+    pno.rh.1: pp "con sordina" r/4 ([F5 Ab5]/8~ [F5 Ab5]/4. [Db5 F5]~ | [Db5 F5]/8) ([C5 Eb5] [Db5 F5] [C5 Eb5]/2.~ | [C5 Eb5]/8) ([Bb4 Db5] [C5 Eb5] tuplet 2:3 { Db5/8 F5~ F5 Db5~ } | Db5/8 [Ab4 C5] [Bb4 Db5] [Ab4 C5~]/2. | C5/8) (Bb4 C5 Bb4 Eb5 Bb4 Ab4 Bb4 Ab4~ | Ab4/8 Gb4 Ab4 Gb4/4. F4/4.~ | F4/8) (F4 Gb4 F4 Bb4 F4 Eb4 F4 Eb4~ | Eb4/8 Db4 Eb4 Db4/4. C4/4. | r/4. [F5 Ab5]/4. [Db5 F5]~ | [Db5 F5]/8) (Eb5 F5 Eb5/2.~ | Eb5/8) ([Db4 Db5] [Eb4 Eb5] [Ab4 Db5 Ab5]/4. [F4 Db5 F5~] | F5/8) (Eb5 F5 Eb5/4. Db5~ | Db5/8) (cresc { [Db4 Db5] [Eb4 Eb5] } tuplet 2:3 { [Bb4 Bb5]/8 [Ab4 Ab5]~ [Ab4 Ab5] [F4 F5~] } | F5/8 Eb5 F5 dim { tuplet 2:3 { Eb5/8 Db5~ Db5 Bb4) } }
+    pno.rh.2: _/2. _/4. | _/2. _/4. | _/4. Bb4/2.~ | Bb4/8 _/1 | Gb4/2. Gb4/4. | Eb4/2. Eb4/4. | Db4/2.~ Db4/4. | Bb3/2. Ab3/4. | _/2. _/4. | r/8 [Gb4 Bb4]/4~ [Gb4 Bb4]/2. | _/8 Ab4/4 _/2. | r/8 [Gb4 Bb4]/4~ [Gb4 Bb4]/2. | _/8 Ab4/4 F5/2. | r/8 [F4 Bb4]/4~ [F4 Bb4]/2.
+    pno.lh.1: clef treble pp r/8 [F4 Ab4]/4~ [F4 Ab4]/2. | [Gb4 A=4]/2.~ [Gb4 A4]/4. | [F4 Ab4]/2.~ [F4 Ab4]/4. | [Eb4 Gb4]/2.~ [Eb4 Gb4]/4. | Eb4/2. Eb4/4. | Db4/2. C4/4. | clef bass Bb3/2.~ Bb3/4. | Ab3/2. Gb3/4. | _/4 clef treble _/8 _/2. | clef bass r/8 [Db3 Gb3 Bb3 Db4]/4~ [Db3 Gb3 Bb3 Db4]/2. | r/8 ([F3 Ab3]/4 [Db4 F4]/4. [Ab3 Db4]) | r/8 [Db3 Gb3 Bb3 Db4]/4~ [Db3 Gb3 Bb3 Db4]/2. | r/8 cresc { [F3 Cb4]/4 } [Cb4 Db4 F4]/4.~ [Cb4 Db4 F4]/8 r r | r/8 Eb4/4~ dim { tuplet 2:3 { Eb4/8 Db4~ } Db4/4. }
+    pno.lh.2: _/2. _/4. | _/2. _/4. | _/2. _/4. | _/2. _/4. | Db4/2. C4/4. | Bb3/2. A=3/4. | Ab3/2. Gb3/4. | F3/2. tuplet 2:3 { Eb3/8 Ab2~ } | ped ([Db2 Ab2]/8 [F3 Ab3] [F4 Ab4]~ [F4 Ab4]/2.) | ped [Gb2 Db3]/2. _/4. | ped [F2 Db3]/2. _/4. | ped [Gb2 Db3]/2. _/4. | ped Ab2/2.~ Ab2/4. | ped Bb2/8 [F3 Bb3]/4~ [F3 Bb3]/2.
+  }
+  block 15..24 {
+    pno.rh.1: tempo 4.=48 "Tempo rubato" pp tuplet 2:3 { r/8 ([F5 Bb5 F6]-~ } [F5 Bb5 F6]/8 [Eb5 Bb5 Eb6]- [Eb5 Bb5 Eb6]- [Eb5 Bb5 Eb6]- [Db5 Bb5 Db6]- [Db5 Bb5 Db6]- | [Db5 Bb5 Db6]/8- [C5 Gb5 Bb5 C6]- [C5 Gb5 Bb5 C6]- tuplet 2:3 { [C5 Gb5 Bb5 C6]- [Db5 Bb5 Db6]- } [Bb4 Gb5 Bb5]/4.-) | tuplet 2:3 { r/8 ([F5 Bb5 F6]-~ } [F5 Bb5 F6]/8 [Gb5 Bb5 Gb6] [F5 Bb5 F6] [Eb5 Bb5 Eb6] [F5 Bb5 F6] [Eb5 Bb5 Eb6] | [Db5 Bb5 Db6]/8 [Eb5 Bb5 Eb6] [Db5 Bb5 Db6] tuplet 2:3 { [C5 Bb5 C6] acciaccatura { Eb6 } [Db5 Bb5 Db6] } [Bb4 Gb5 Bb5]/4.~ | accel "peu à peu cresc. et animé" { cresc { tuplet 6:9 { [Bb4 Gb5 Bb5]/8) ([Gb4 Gb5] [Ab4 Eb5 Ab5] [C5 C6] [Bb4 Gb5 Bb5] [Gb4 Gb5]) } | r/8 ([Gb4 C5 Eb5 Gb5]- [Gb4 C5 Eb5 Gb5]- [Gb4 C5 Eb5 Gb5]- [Gb4 C5 Eb5 Gb5]- [Ab4 C5 Eb5 Ab5]- [Gb4 C5 Eb5 Gb5]/4.-) } | cresc { tuplet 6:9 { r/8 ([Gb4 Gb5] [Ab4 Ab5] [Db5 Db6] [Bb4 Bb5] [Gb4 Gb5]) } | r/8 ([Gb4 Bb4 Eb5 Gb5]- [Gb4 Bb4 Eb5 Gb5]- [Gb4 Bb4 Eb5 Gb5]- [Gb4 Bb4 Eb5 Gb5]- [Ab4 C5 F5 Ab5]- [Gb4 Bb4 Eb5 Gb5]/4.-) } | cresc { tuplet 6:9 { r/8 ([Gb4 Gb5] [Ab4 Ab5] [Eb5 Eb6] [Db5 Db6] [Bb4 Bb5]) } | r/8 ([Bb4 Gb5 Bb5] [Bb4 Gb5 Bb5] [Bb4 Gb5 Bb5] [Bb4 Gb5 Bb5] [C5 Ab5 C6] [Bb4 Gb5 Bb5] [Db5 Bb5 Db6] [Eb5 Bb5 Eb6]) } }
+    pno.rh.2: _/2. _/4. | _/2. _/4. | _/2. _/4. | _/2. _/4. | _/2. _/4. | _/2. _/4. | _/8. Db5/4. _/8. Gb5/4. | _/2. _/4. | _/8. [Bb4 Db5]/4. _/8. [Gb5 Bb5]/4. | _/2. _/4.
+    pno.lh.1: pp tuplet 2:3 { r/8 clef treble ([F4 Gb4 Bb4]-~ } [F4 Gb4 Bb4]/8 [Eb4 Gb4 Bb4]- [Eb4 Gb4 Bb4]- [Eb4 Gb4 Bb4]- [Db4 Gb4 Bb4]- [Db4 Gb4 Bb4]- | [Db4 Gb4 Bb4]/8- [C4 Gb4 Bb4]- [C4 Gb4 Bb4]- tuplet 2:3 { [C4 Gb4 Bb4]- [Db4 Gb4 Bb4]- } [Bb3 Db4 Gb4]/4.-) | clef bass tuplet 2:3 { r/8 clef treble [F4 Gb4 Bb4]~ } [F4 Gb4 Bb4]/8 [Gb4 Bb4 Eb5] [F4 Gb4 Bb4] [Eb4 Gb4 Bb4] [F4 Gb4 Bb4] [Eb4 Gb4 Bb4] | [Db4 Gb4 Bb4]/8 [Eb4 Gb4 Bb4] [Db4 Gb4 Bb4] tuplet 2:3 { [C4 Gb4 Bb4] [Db4 Gb4 Bb4] } [Bb3 Eb4 Gb4]/4. | clef bass cresc { tuplet 6:9 { r/8 (Gb3 [Ab3 C4 Eb4] C4 [Bb3 Eb4 Gb4] Gb3) } | r/8 ([Gb3 C4 Eb4] [Gb3 C4 Eb4] [Gb3 C4 Eb4] [Gb3 C4 Eb4] [Ab3 C4 Eb4] [Gb3 C4 Eb4]/4.) } | cresc { tuplet 6:9 { r/8 ([Gb3 Bb3 Db4] Ab3 Db4 [Bb3 Db4 Gb4] Gb3) } | r/8 ([Gb3 Bb3 Eb4]- [Gb3 Bb3 Eb4]- [Gb3 Bb3 Eb4]- [Gb3 Bb3 Eb4]- [Ab3 C4 F4]- [Gb3 Bb3 Eb4]/4.-) } | cresc { tuplet 6:9 { r/8 ([Gb3 Bb3 Db4] Ab3 Eb4 [Db4 Gb4 Bb4] Bb3) } | r/8 [Bb3 Db4 Gb4] [Bb3 Db4 Gb4] [Bb3 Db4 Gb4] [Bb3 Db4 Gb4] [C4 Eb4 Ab4] [Bb3 Db4 Gb4] clef treble [Db4 Gb4 Bb4] [Eb4 Gb4 Bb4] }
+    pno.lh.2: ped [Eb1 Eb2]/2. _/4. | _/2. _/4. | ped [Eb1 Eb2 Bb2]/2. _/4. | _/2. _/4. | ped [Ab1 Ab2]/2. _/4. | ped [A=1 A=2]/2. _/4. | ped [Bb1 Bb2]/2. _/4. | ped [C2 C3]/2. _/4. | ped [Db2 Db3]/2. _/4. | ped [Eb2 Eb3]/2. _/4.
+  }
+  block 25..26 {
+    pno.rh: "dim. molto" dim { 8va { [Ab5 Db6 Ab6]/2.- [Ab5 Db6 Ab6]/4.- | [Ab5 Db6 Ab6]/2.- } [Ab4 Eb5 Ab5]/4. }
+    pno.lh: dim { ped ([F4 Ab4 Db5 F5]/2.- ped [Fb4 Ab4 Bb4 Db5 Fb5]/4.- | ped [Eb4 Gb4 Ab4 Db5 Eb5]/2.-) ped [Ab3 Eb4 Gb4 C5]/4. }
+  }
+  block 27..36 {
+    pno.rh.1: tempo 4.=56 "un poco mosso" pp ([F4 Ab4]/2. [Ab4 Cb5]/4 Db5/8) | ([F4 Ab4]/2. [Ab4 Cb5]/4 Ab4/8) | cresc { ([F4 Db5]/4 [Ab4 Eb5]/8 [Db5 F5]/4. [F4 Db5]/4 [Db5 F5]/8) } | ([Eb5 G=5]/8 [Db5 F5] [Bb4 Db5] [Bb4 Db5]/4.) _/4. | p (Bb4/2. cresc { C5/4 F5/8) } | p (Bb4/2. cresc { C5/4 F5/8) } | (Gb5/4.~ tuplet 4:6 { Gb5/8 F5 D=5 Eb5 } | Bb5/2. Ab5/4.) | cresc { ([F5 Ab5]/2. [Ab5 Cb6]/4 Db6/8) | ([F5 Ab5]/2. [G#5 B=5]/4 G#5/8) }
+    pno.rh.2: _/2. _/4. | _/2. _/4. | _/2. _/4. | _/4. (G=4/8 F4 Db4 Db4/8. Bb3) | _/2. _/4 Ab4/16 F4 | _/2. _/4 Ab4/16 F4 | _/4. Gb5/16 Gb4 Bb4 F5 Gb4 Bb4 D=5 Gb4 Bb4 Eb5 Gb4 Bb4 | _/2. _/4. | _/2. _/4. | _/2. _/4.
+    pno.lh.1: clef bass pp (Db2/16 Ab2 Db3 F3 Ab3 Db4) (F2 C3 F3 Ab3 C4 F4) (Ab2 Fb3 Ab3 Cb4 Fb4 Ab4) | (Db2/16 Ab2 Db3 F3 Ab3 Db4) (F2 C3 F3 Ab3 C4 F4) (Ab2 Fb3 Ab3 Cb4 Ab4 Fb4) | cresc { (Db2/16 Ab2 Db3 F3 Ab3 Db4 F4 Ab4 F4 Db4 Ab3 F3 Ab3 F3 Db3 Ab2 Db3 Ab2) } | (Eb2/16 Bb2 Eb3 G=3 Bb3 Eb4 G=4 Eb4 Bb3 G=3 Eb3 Bb2 Eb2 Bb2 Eb3 G=3 Eb3 Bb2) | p (Ab2/16 Eb3 Gb3 Bb3 C4 Gb4) (Gb2 Db3 Gb3 Bb3 Db4 Gb4) cresc { (F2 C3 F3 Ab3 C4/8) } | p (Ab2/16 Eb3 Gb3 Bb3 C4 Gb4) (Gb2 Db3 Gb3 Bb3 Db4 Gb4) cresc { (F2 C3 F3 Ab3 C4/8) } | (Eb2/16 Bb2 Eb3 Gb3 Bb3 Eb4) _/2. | clef treble (D=4/16 Gb4 Bb4 Bb4 Gb5 Bb5) (Eb4 Gb4 Bb4 Bb4 Gb5 Bb5) (C4 E=4 Ab4 C5 E=5 Ab5) | clef bass cresc { (Db3/16 Ab3 Db4 F4 Ab4 Db5) (Ab3 C4 F4 Ab4 C5 F5) (Cb4 Fb4 Ab4 Cb5 Fb5 Ab5) | (Db3/16 Ab3 Db4 F4 Ab4 Db5) (Ab3 C4 F4 Ab4 C5 F5) (B=3 E=4 G#4 B=4 G#5 E=5) }
+    pno.lh.2: ped Db2/4. ped F2 ped Ab2 | ped Db2/4. ped F2 ped Ab2 | ped _/2. _/4. | ped _/2. _/4. | ped Ab2/4. ped Gb2 ped F2 | ped Ab2/4. ped Gb2 ped F2 | ped Eb2/4. ped tuplet 4:6 { (Gb4/8 F4 D=4 Eb4) } | ped D=4/4. ped Eb4 ped Ab3 | ped Db3/4. ped F3 ped Ab3 | ped Db3/4. ped F3 ped G#3
+  }
+}
+key C# minor {
+  block 37..42 {
+    pno.rh.1: accel "En animant" { "più cresc." cresc { (C#6/4 G#5/8) (E6/4 C#6/8) (G#6/4 E6/8) | (G#6/4. F#6/2.) | (F#6/2. A6/4 C#7/8) | (F#5/2. A5/4 C#6/8) } } | f ([C#6 E6]/8 [B5 D#6] [A5 C#6] tuplet 2:3 { [G#5 B5] [F#5 A5]~ } [F#5 A5]/8 [E5 G#5] [D#5 F#5]) | "dim." dim { ([C#5 E5]/8 [B4 D#5] [A4 C#5] [G#4 B4] [F#4 A4] [E4 G#4]~ [E4 G#4] [D#4 F#4] [C#4 E4]) }
+    pno.rh.2: C#6/8. C#5/16 G#5 E5 E6/8. E5/16 C#6 G#5 G#6/8. G#5/16 E6 B5 | _/2. _/4. | _/2. _/4. | _/2. _/4. | _/2. _/4. | _/2. A3/4.
+    pno.lh.1: clef treble cresc { (C#4/16 E4 G#4 B4/8.) (E4/16 G#4 B4 C#5/8.) (G#4/16 B4 C#5 E5/8.) | (G#4/16 A4 C#5 G#5 C#6 A5) (F#4/16 A4 C#5 F#5 C#6 A5) (F#4/16 A4 C#5 F#5 C#6 A5) | (F#4/16 A4 C#5 F#5 C#6 A5) (F#4/16 A4 C#5 F#5 C#6 A5) (E4/16 A4 C#5 E5 C#6 C#5) | (B3/16 D#4 F#4 F#4 C#5 A4) (A3 C#4 E4 F#4 C#5 A4) (G#3 C#4 E4 A4 E5 A5) } | f (F#3/16 C#4 E4 F#4 A4 C#5 E5 F#5 E5 C#5 A4 F#4) (E4 F#4 E4 C#4 A3 F#3) | clef bass dim { (F#2/16 C#3 E3 F#3 A3 C#4 E4 C#4 A3 F#3 E3 C#3) (F#2 C#3 F#2 C#3 F#2 C#3) }
+    pno.lh.2: ped B3/4. ped C#4 ped E4 | ped G#4/4. ped F#4 ped E#4 | ped E=4/4. ped D#4 ped C#4 | ped B3/4. ped A3 ped G#3 | ped F#3/2.~ F#3/4. | ped _/2. _/4.
+  }
+}
+key Db major {
+  block 43..50 {
+    pno.rh.1: tempo 4.=50 "Calmato" pp ([Db4 Eb4]/2. [Eb4 Gb4]/4 [Eb4 Gb4 Bb4]/8) | ([Db4 Eb4]/2. [Eb4 Gb4]/4 [Eb4 Gb4~ Bb4~]/8 | [Db4 Gb4 Bb4]/8) ([Ab4 C5 F5] [Gb4 Bb4 Eb5] [Gb4 Bb4]/4. [Gb4 Ab4]) | ([Db4 Gb4 Bb4]/8 [Ab4 C5 F5] [Gb4 Bb4 Eb5] [Gb4 Bb4]/4. [Gb4 Ab4]) | (Eb5/2. Gb5/4 Bb5/8) | (Eb5/2. Gb5/4 Bb5/8) | (Eb6/2.~ Eb6/4.~ | Eb6/4. Db6 Eb6)
+    pno.rh.2: (Gb3/4 Ab3/8 Bb3/4 Db4/8 C4/4.) | (Gb3/4 Ab3/8 Bb3/4 Db4/8 C4/4.) | _/4. Db4/8 Bb3 Db4 Bb3 C4 Eb4 | _/4. Db4/8 Bb3 Db4 Bb3 C4 Eb4 | Eb5/16 (Eb4 Gb4 Bb4 Gb4 Eb4) r (Eb4 Gb4 Bb4 Gb4 Eb4) _/4. | Eb5/16 (Eb4 Gb4 Bb4 Gb4 Eb4) r (Eb4 Gb4 Bb4 Gb4 Eb4) _/4. | _/2. _/4. | _/2. _/4.
+    pno.lh.1: pp (Ab2/16 Eb3 Ab2 Eb3 Ab2 Eb3 Ab2 Eb3 Ab2 Eb3 Ab2 Eb3 Ab2 Eb3 Ab2 Eb3 Ab2 Eb3 | Ab2/16 Eb3 Ab2 Eb3 Ab2 Eb3 Ab2 Eb3 Ab2 Eb3 Ab2 Eb3 Ab2 Eb3 Ab2 Eb3 Ab2 Eb3) | (Ab2/16 Eb2 Ab2 Eb3 Ab2 Eb3 Ab3 Eb3 Ab3 Eb4 Ab3 Eb3 Ab3 Eb3 Ab2 Eb3 Ab2 Eb2) | (Ab2/16 Eb2 Ab2 Eb3 Ab2 Eb3 Ab3 Eb3 Ab3 Eb4 Ab3 Eb3 Ab3 Eb3 Ab3 Eb3 Ab3 Eb3) | Db4/2. (C4/16 Eb4 Gb4 Bb4 C5 Eb5) | Db4/2. (C4/16 Eb4 Gb4 Bb4 C5 Eb5) | clef treble (Gb4/16 Bb4 Db5 Eb5 Gb5 Bb5) (Gb4 Bb4 Db5 Eb5 Gb5 C6) (Gb4 Bb4 Db5 Eb5 Gb5 Bb5) | (Gb4/16 A=4 Db5 Eb5 Gb5 A=5) (Gb4 A=4 Db5 Eb5 Gb5 Cb6) (Gb4 A=4 Db5 Eb5 Gb5 A=5)
+    pno.lh.2: ped _/2. _/4. | ped _/2. _/4. | ped _/2. _/4. | ped _/2. _/4. | ped (Gb3/4 Ab3/8 Bb3/4 Db4/8 C4/4.) | ped (Gb3/4 Ab3/8 Bb3/4 Db4/8 C4/4.) | ped Gb4/2.~ Gb4/4. | ped Gb4/2. Gb4/4.
+  }
+  block 51..54 {
+    pno.rh: tempo "Tempo I" ppp r/4 r/8 8va { ([F6 Ab6]/4. F6~ | F6/8 [C6 Eb6] [Db6 F6] [C6 Eb6]/2.~ | [C6 Eb6]/8) ([Bb5 Db6] [C6 Eb6] tuplet 2:3 { [Bb5 Db6] [Db6 F6]~ [Db6 F6] [Bb5 Db6]~ } | [Bb5 Db6]/8 [Ab5 C6] [Bb5 Db6] [Ab5 C6]/2.) }
+    pno.lh.1: ppp (F4/16 Ab4 C5 F5 Ab5 C6) r/4 r/8 r/4 r/8 | (F4/16 A=4 C5 Eb5 F5 A=5) r/4 r/8 r/4 r/8 | (F4/16 Ab4 Bb4 Db5 F5 Ab5) r/4 r/8 r/4 r/8 | (Eb4/16 Gb4 Ab4 C5 Eb5 Gb5) r/4 r/8 r/4 r/8
+    pno.lh.2: ped F4/2.- F4/4.- | ped F4/2.- F4/4.- | ped F4/2.- F4/4.- | ped Eb4/2.- Eb4/4.
+  }
+  block 55..65 {
+    pno.rh.1: r/8 ([Gb5 Bb5] [Ab5 C6] Bb5 Eb6 Bb5 Ab5 Bb5 Ab5~ | Ab5/8) ([Eb5 Gb5] [F5 Ab5] [Eb5 Gb5]/4. [A=4 F5~] | F5/8) ([Db5 F5] [Eb5 Gb5] F5 Bb5 F5 Eb5 F5 Eb5~ | Eb5/8 [Bb4 Db5] [C5 Eb5] [Bb4 Db5]/4. [Ab4 C5]) | pp r/4 r/8 ([F5 Ab5]/4. [Db5 F5]~ | [Db5 F5]/8) (Eb5 F5 Eb5/2.~ | Eb5/8) ([Db4 Db5] [Eb4 Eb5] [Ab4 F5 Ab5]/4. [F4 Db5 F5~] | F5/8) (Eb5 F5 Eb5/4. Db5) | r/8 (Db4 Eb4 [F4 Bb4]/4. [Ab3 Db4 F4]) | r/8 (Gb4 Ab4 [Bb4 Db5]/4. [Db4 Gb4 Bb4]) | r/8 (Bb4 C5 [C5 F5]/4. [C4 Gb4 Ab4])
+    pno.rh.2: _/4. Gb5/4. F5~ | F5/8 _/1 | _/4. Db5/4. Db5 | _/2. _/4. | _/2. _/4. | r/8 [Gb4 Bb4]/4~ [Gb4 Bb4]/2. | _/8 Ab4/4 _/2. | r/8 [F4 Bb4]/4~ [F4 Bb4]/2. | _/8 (Ab3/4 Db4/4.) _/4. | _/8 ([Bb3 Db4]/4 Gb4/4.) _/4. | _/8 ([C4 Gb4]/4 Ab4/4.) _/4.
+    pno.lh.1: (Db4/16 Eb4 Gb4 Bb4 Db5 Eb5) r/4 r/8 [C4 Eb4 F4 Ab4 C5]/4. | clef bass (C3/16 Gb3 Bb3 C4 Eb4 Gb4) Bb4/4. [C4 Eb4]/4. | clef treble (Ab3/16 Bb3 Db4 F4 Ab4 Bb4) r/4 r/8 [Gb3 Bb3 Db4 Eb4]/4. | clef bass (F3/16 Ab3 Bb3 Db4 F4 Ab4) r/4 r/8 [Gb3 C4]/4. | pp [Db2 Ab2]/8 [F3 Ab3] clef treble [F4 Ab4]~ [F4 Ab4]/2. | clef bass r/8 [Db3 Gb3 Bb3 Db4]/4~ [Db3 Gb3 Bb3 Db4]/2. | r/8 [F3 Ab3]/4 [Db4 F4]/4. Db4 | r/8 Eb4/4~ Eb4/4. Db4 | _/2. _/4. | _/4. (Eb3 Eb4) | (tuplet 2:3 { Ab2/8 Eb3 } clef treble Ab5/4. clef bass Ab3)
+    pno.lh.2: ped (Db4/2. ped C4/4.) | ped (C3/2. ped F3/4.) | ped (Ab3/2. ped Gb3/4.) | ped F3/2. ped tuplet 2:3 { Eb3/8 Ab2 } | ped _/4. Cb4/2.!accent | ped [Gb2 Db3]/2. _/4. | ped Ab2/4. Cb4/2. | ped Bb2/8 [F3 Bb3]/4~ [F3 Bb3]/2. | ped F2/2.~ F2/4. | ped Eb2/2. _/4. | ped Ab2/2. _/4.
+  }
+  block 66..72 {
+    pno.rh.1: pp "morendo jusqu'à la fin" R | r/4 r/8 (Cb5/4. Db5) | R | r/4 r/8 (Cb6/4. Db6) | dim { (Cb6/4. Db6 Fb6) | [F6 Ab6]/2.~ [F6 Ab6]/4. } | ppp [Ab5 Db6 F6 Ab6]/2. r/4 r/8
+    pno.rh.2: _/2. _/4. | _/4. Ab4/4. Fb4 | _/2. _/4. | _/4. Ab5/2. | Ab5/2. _/4. | _/2. _/4. | _/2. _/4.
+    pno.lh.1: pp (Db2/16 Ab2 Db3 F3 Ab3 Db4) (F2 C3 F3 Ab3 C4 F4) (Db2 Ab2 Db3 F3 Ab3 Db4) | (F2/16 C3 F3 Ab3 C4 F4) (Ab2 Fb3 Ab3 Cb4 Fb4 Gb4 Ab4/4.) | (Db3/16 Ab3 Db4 F4 Ab4 Db5) (F3 C4 F4 Ab4 C5 F5) (Db3 Ab3 Db4 F4 Ab4 Db5) | (F3/16 C4 F4 Ab4 C5 F5) clef treble (Ab3 Cb4 Fb4 Ab4 Cb5 Fb5~ Fb5/4.) | dim { (Ab3/16 Cb4 Fb4 Ab4 Cb5 Fb5~ Fb5/4.) clef bass Ab2/4. | (Db2/16 Ab2 Db3 F3 Ab3 Db4 clef treble F4/8 Ab4 Db5 F5 Ab5 Db6) } | ppp [Db4 Ab4 Db5 F5]/2. r/4 r/8 *
+    pno.lh.2: ped Db2/4. ped F2 ped Db2 | ped F2/4. ped Ab2/2. | ped Db3/4. ped F3 ped Db3 | ped F3/4. ped Ab3/2. | ped Ab3/2. _/4. | ped Db2/2. _/4. | ped _/2. _/4.
+  }
+}
+```
+
 ### Playground browser tests
 
 | Test | What it checks |
@@ -457,6 +528,7 @@ key E minor {
 | --- | --- | --- |
 | `067a`, `079a`, `080a`: the texts, their expected files and snapshots | repeated sections once; a full bar for the upbeat | as printed (D11) |
 | `tools/oracle.py`, `tools/verify.py` | bars sound in the order written | they work out the order played; P81 to P86 are required; three more selftest cases, 30 |
+| `tools/oracle.py` (F120) | a key that two voices strike was the upper voice's, however long the lower one held it; a key that both hands strike was expected twice in the loudness of the MIDI file | it belongs to the voice that holds it longer, and is expected once, as loud as the louder hand's (0.12, D3 and Q17) |
 | "Try this music" in the playground | the *Maple Leaf Rag* without its repeats | the texts above, and *Lágrima* |
 | Core IR invariants on bars | every bar is full, or free | also an upbeat, and short bars where the joins fit (D3) |
 | Playground tests that read "Bar 5 of 28" or the heading | one pass; 0.12 | with the pass, where there is one; 0.13 |
@@ -467,4 +539,4 @@ key E minor {
 
 ## 7. Done means
 
-F108 to F119 pass `./verify` with evidence; the evaluator's findings are fixed or accepted by Marshall; `VERIFY.md` is written; Marshall finds the scores right, apart from the differences listed, and the performances musical, and approves 0.13 at Gate B in their own words.
+F108 to F120 pass `./verify` with evidence; the evaluator's findings are fixed or accepted by Marshall; `VERIFY.md` is written; Marshall finds the scores right, apart from the differences listed, and the performances musical, and approves 0.13 at Gate B in their own words.

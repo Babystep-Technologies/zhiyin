@@ -1,0 +1,235 @@
+# Contract 0.13, section 6, 094a.
+# staff bar, and the stem of each note or chord, - where the engraver chooses
+pno.lh.1 1 - -
+pno.rh.1 1 - - -
+pno.lh.1 2 - -
+pno.rh.1 2 - - - -
+pno.lh.1 3 - -
+pno.rh.1 3 - - - up up up up
+pno.rh.2 3 down
+pno.lh.1 4 - -
+pno.rh.1 4 up up up -
+pno.rh.2 4 down
+pno.lh.1 5 up up
+pno.lh.2 5 down down
+pno.rh.1 5 up up up up up up up up up
+pno.rh.2 5 down down
+pno.lh.1 6 up up
+pno.lh.2 6 down down
+pno.rh.1 6 up up up up up
+pno.rh.2 6 down down
+pno.lh.1 7 up up
+pno.lh.2 7 down down
+pno.rh.1 7 up up up up up up up up up
+pno.rh.2 7 down down
+pno.lh.1 8 up up
+pno.lh.2 8 down down down
+pno.rh.1 8 up up up up up
+pno.rh.2 8 down down
+pno.lh.2 9 - - - -
+pno.rh.1 9 - -
+pno.lh.1 10 up up
+pno.lh.2 10 down
+pno.rh.1 10 up up up up
+pno.rh.2 10 down down
+pno.lh.1 11 up up -
+pno.lh.2 11 down
+pno.rh.1 11 up up up - -
+pno.rh.2 11 down
+pno.lh.1 12 up up
+pno.lh.2 12 down
+pno.rh.1 12 up up up up up
+pno.rh.2 12 down down
+pno.lh.1 13 up up up
+pno.lh.2 13 down down
+pno.rh.1 13 up up up up up up up
+pno.rh.2 13 down down
+pno.lh.1 14 up up up up
+pno.lh.2 14 down down down
+pno.rh.1 14 up up up up up up up
+pno.rh.2 14 down down
+pno.lh.1 15 up up up up - - -
+pno.lh.2 15 down
+pno.rh.1 15 - - - - - - -
+pno.lh.1 16 - - - - - -
+pno.rh.1 16 - - - - - -
+pno.lh.1 17 up up up up - - -
+pno.lh.2 17 down
+pno.rh.1 17 - - - - - - -
+pno.lh.1 18 - - - - - -
+pno.rh.1 18 - - - - - -
+pno.lh.1 19 up up up up up
+pno.lh.2 19 down
+pno.rh.1 19 - - - - - -
+pno.lh.1 20 up up up up up -
+pno.lh.2 20 down
+pno.rh.1 20 - - - - - -
+pno.lh.1 21 up up up up up
+pno.lh.2 21 down
+pno.rh.1 21 up up up up up
+pno.rh.2 21 down down
+pno.lh.1 22 up up up up up -
+pno.lh.2 22 down
+pno.rh.1 22 - - - - - -
+pno.lh.1 23 up up up up up
+pno.lh.2 23 down
+pno.rh.1 23 up up up up up
+pno.rh.2 23 down down
+pno.lh.1 24 up up up up up - - -
+pno.lh.2 24 down
+pno.rh.1 24 - - - - - - - -
+pno.lh.1 25 - -
+pno.rh.1 25 - -
+pno.lh.1 26 - -
+pno.rh.1 26 - -
+pno.lh.1 27 up up up up up up up up up up up up up up up up up up
+pno.lh.2 27 down down down
+pno.rh.1 27 - - -
+pno.lh.1 28 up up up up up up up up up up up up up up up up up up
+pno.lh.2 28 down down down
+pno.rh.1 28 - - -
+pno.lh.1 29 - - - - - - - - - - - - - - - - - -
+pno.rh.1 29 - - - - -
+pno.lh.1 30 - - - - - - - - - - - - - - - - - -
+pno.rh.1 30 - - - up
+pno.rh.2 30 down down down - -
+pno.lh.1 31 up up up up up up up up up up up up up up up up up
+pno.lh.2 31 down down down
+pno.rh.1 31 - - up
+pno.rh.2 31 down down
+pno.lh.1 32 up up up up up up up up up up up up up up up up up
+pno.lh.2 32 down down down
+pno.rh.1 32 - - up
+pno.rh.2 32 down down
+pno.lh.1 33 up up up up up up
+pno.lh.2 33 down - - - -
+pno.rh.1 33 - up up up up
+pno.rh.2 33 down down down down down down down down down down down down
+pno.lh.1 34 up up up up up up up up up up up up up up up up up up
+pno.lh.2 34 down down down
+pno.rh.1 34 - -
+pno.lh.1 35 up up up up up up up up up up up up up up up up up up
+pno.lh.2 35 down down down
+pno.rh.1 35 - - -
+pno.lh.1 36 up up up up up up up up up up up up up up up up up up
+pno.lh.2 36 down down down
+pno.rh.1 36 - - -
+pno.lh.1 37 up up up up up up up up up up up up
+pno.lh.2 37 down down down
+pno.rh.1 37 up up up up up up
+pno.rh.2 37 down down down down down down down down down down down down
+pno.lh.1 38 up up up up up up up up up up up up up up up up up up
+pno.lh.2 38 down down down
+pno.rh.1 38 - -
+pno.lh.1 39 up up up up up up up up up up up up up up up up up up
+pno.lh.2 39 down down down
+pno.rh.1 39 - - -
+pno.lh.1 40 up up up up up up up up up up up up up up up up up up
+pno.lh.2 40 down down down
+pno.rh.1 40 - - -
+pno.lh.1 41 up up up up up up up up up up up up up up up up up up
+pno.lh.2 41 down down
+pno.rh.1 41 - - - - - - - -
+pno.lh.1 42 - - - - - - - - - - - - - - - - - -
+pno.rh.1 42 - - - - - - up up up
+pno.rh.2 42 down
+pno.lh.1 43 - - - - - - - - - - - - - - - - - -
+pno.rh.1 43 up up up
+pno.rh.2 43 down down down down down
+pno.lh.1 44 - - - - - - - - - - - - - - - - - -
+pno.rh.1 44 up up up
+pno.rh.2 44 down down down down down
+pno.lh.1 45 - - - - - - - - - - - - - - - - - -
+pno.rh.1 45 - - - up up
+pno.rh.2 45 down down down down down down
+pno.lh.1 46 - - - - - - - - - - - - - - - - - -
+pno.rh.1 46 - - - up up
+pno.rh.2 46 down down down down down down
+pno.lh.1 47 up up up up up up up
+pno.lh.2 47 down down down down down
+pno.rh.1 47 up - -
+pno.rh.2 47 down down down down down down down down down down down
+pno.lh.1 48 up up up up up up up
+pno.lh.2 48 down down down down down
+pno.rh.1 48 up - -
+pno.rh.2 48 down down down down down down down down down down down
+pno.lh.1 49 up up up up up up up up up up up up up up up up up up
+pno.lh.2 49 down down
+pno.rh.1 49 - -
+pno.lh.1 50 up up up up up up up up up up up up up up up up up up
+pno.lh.2 50 down down
+pno.rh.1 50 - - -
+pno.lh.1 51 up up up up up up
+pno.lh.2 51 down down
+pno.rh.1 51 - -
+pno.lh.1 52 up up up up up up
+pno.lh.2 52 down down
+pno.rh.1 52 - - - -
+pno.lh.1 53 up up up up up up
+pno.lh.2 53 down down
+pno.rh.1 53 - - - - - - -
+pno.lh.1 54 up up up up up up
+pno.lh.2 54 down down
+pno.rh.1 54 - - - -
+pno.lh.1 55 up up up up up up up
+pno.lh.2 55 down down
+pno.rh.1 55 - - up up up up up up
+pno.rh.2 55 down down
+pno.lh.1 56 up up up up up up up up
+pno.lh.2 56 down down
+pno.rh.1 56 up up up - -
+pno.rh.2 56 down
+pno.lh.1 57 up up up up up up up
+pno.lh.2 57 down down
+pno.rh.1 57 - - - up up up up up up
+pno.rh.2 57 down down
+pno.lh.1 58 up up up up up up up
+pno.lh.2 58 down down down
+pno.rh.1 58 - - - - -
+pno.lh.1 59 - - - up
+pno.lh.2 59 down
+pno.rh.1 59 - -
+pno.lh.1 60 up up
+pno.lh.2 60 down
+pno.rh.1 60 up up up up
+pno.rh.2 60 down down
+pno.lh.1 61 up up up
+pno.lh.2 61 down down
+pno.rh.1 61 up up up - -
+pno.rh.2 61 down
+pno.lh.1 62 up up up
+pno.lh.2 62 down down down
+pno.rh.1 62 up up up up up
+pno.rh.2 62 down down
+pno.lh.2 63 - -
+pno.rh.1 63 up up up -
+pno.rh.2 63 down down
+pno.lh.1 64 up -
+pno.lh.2 64 down
+pno.rh.1 64 up up up -
+pno.rh.2 64 down down
+pno.lh.1 65 up up up -
+pno.lh.2 65 down
+pno.rh.1 65 up up up -
+pno.rh.2 65 down down
+pno.lh.1 66 up up up up up up up up up up up up up up up up up up
+pno.lh.2 66 down down down
+pno.lh.1 67 up up up up up up up up up up up up up
+pno.lh.2 67 down down
+pno.rh.1 67 up up
+pno.rh.2 67 down down
+pno.lh.1 68 up up up up up up up up up up up up up up up up up up
+pno.lh.2 68 down down down
+pno.lh.1 69 up up up up up up up up up up up up up
+pno.lh.2 69 down down
+pno.rh.1 69 up up
+pno.rh.2 69 down
+pno.lh.1 70 up up up up up up up -
+pno.lh.2 70 down
+pno.rh.1 70 up up -
+pno.rh.2 70 down
+pno.lh.1 71 up up up up up up up up up - - -
+pno.lh.2 71 down
+pno.rh.1 71 - -
+pno.lh.1 72 -
+pno.rh.1 72 -

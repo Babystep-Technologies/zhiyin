@@ -165,6 +165,18 @@
       ],
       "passes": true,
       "evidence": "verify PASS 22819/22819 and selftest 30/30 at the commit 'F119: the playground for 0.13'"
+    },
+    {
+      "id": "F120",
+      "title": "Debussy, *Clair de lune*, for piano (added at Gate B, Q13)",
+      "fixtures": [
+        "094a"
+      ],
+      "depends_on": [
+        "F113"
+      ],
+      "passes": true,
+      "evidence": "verify PASS 23268/23268 and selftest 32/32 at the commit 'F120: Clair de lune'"
     }
   ]
 }

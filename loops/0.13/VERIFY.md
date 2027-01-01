@@ -86,7 +86,7 @@ melody: D5/1!tr~ | D/2 C | C5/4!accent E!accent G!accent C6!accent | C5/4!marcat
 - [ ] A wavy line goes to the end of the tied D; pointed hats in bar 4, small wedges in bar 6
 - [ ] Bar 4 is stronger and shorter than bar 3, and bar 6 is shorter than bar 5
 
-## 8. The five pieces
+## 8. The six pieces
 
 All in "Try this music". Compare each with its edition; the differences we know of are in section 6 of the contract, "Where the scores will differ from the prints". Listen to each to the end.
 
@@ -95,6 +95,7 @@ All in "Try this music". Compare each with its edition; the differences we know 
 - [ ] Mozart, K. 545: both halves repeat
 - [ ] Joplin, *Maple Leaf Rag*: the repeats and endings
 - [ ] Tárrega, *Lágrima*: *D.C. al Fine*, ending at bar 8
+- [ ] Debussy, *Clair de lune*: from *pp* to the one *f* in bar 41 and back to *ppp*; the rolled chords are still plain
 
 ## 9. The playground
 

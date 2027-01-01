@@ -1,6 +1,6 @@
 # Questions for 0.13
 
-**Status:** Q1 to Q10 are answered (Marshall, 2026-12-28: "approve all recommendations, write the full texts of the pieces"). Q11, about the evaluation, is answered ("approve Q11, make all the fixes"). Q12, about one help text, is answered ("approve the help text, fix the short bar 3 message"). Q13, about *Clair de lune*, is open.
+**Status:** Q1 to Q10 are answered (Marshall, 2026-12-28: "approve all recommendations, write the full texts of the pieces"). Q11, about the evaluation, is answered ("approve Q11, make all the fixes"). Q12, about one help text, is answered ("approve the help text, fix the short bar 3 message"). Q13, about *Clair de lune*, is answered ("add Clair de lune to 0.13 as it is"). Q14, about the checker, is answered ("approve the checker change and the contract addition").
 
 ## Q1 · how much goes into 0.13
 
@@ -145,11 +145,11 @@ For a short bar with `dc` and a full bar behind it, the table of Q11 has this he
 
 **Recommendation:** give only the half that works: "end the piece there, with `fine` and `dc-al-fine`" (after a *D.S.*, `ds-al-fine`). It is built this way, because the other help would send the writer into an error. The message itself is as approved.
 
-**Answer:** as recommended (Marshall, 2027-01-01: "approve the help text, fix the short bar 3 message"). Q13, about *Clair de lune*, is open. The second half is about a mistake found while answering: where the bar after the *D.C.* is short too, as the last bar of a piece with an upbeat may be, the message still called it "a full one". It now says only "bar 2 is a quarter note short", with the same help.
+**Answer:** as recommended (Marshall, 2027-01-01: "approve the help text, fix the short bar 3 message"). Q13, about *Clair de lune*, is answered ("add Clair de lune to 0.13 as it is"). Q14, about the checker, is answered ("approve the checker change and the contract addition"). The second half is about a mistake found while answering: where the bar after the *D.C.* is short too, as the last bar of a piece with an upbeat may be, the message still called it "a full one". It now says only "bar 2 is a quarter note short", with the same help.
 
 ## Q13 · 2027-01-01 · *Clair de lune* as a test piece
 
-Marshall, at Gate B: "All sounds right, to test the dynamic, can you also add "claire de lune" as one of the test pieces?" It is not in the contract, so a complete text is ready to hear first: [clair-de-lune.zy](clair-de-lune.zy), all 72 bars, without errors or hints.
+Marshall, at Gate B: "All sounds right, to test the dynamic, can you also add "claire de lune" as one of the test pieces?" It is not in the contract, so a complete text is ready to hear first: now the fixture `094a`, all 72 bars, without errors or hints.
 
 **Followed:** E. Fromont, Paris, 1905, plate E. 1404 F., the scan of the Harold B. Lee Library at the Internet Archive. **Checked:** every note against the Mutopia encoding (public domain). It differs in two bars, and the print is right in both: bar 18 has a C5 in the fourth chord, and the bass of bar 22 is C, not A flat.
 
@@ -167,4 +167,15 @@ Marshall, at Gate B: "All sounds right, to test the dynamic, can you also add "c
 
 **Recommendation:** A. It tests the dynamics now, and 0.13 stays at Gate B.
 
-**Answer:** open.
+**Answer:** A (Marshall, 2027-01-01: "add Clair de lune to 0.13 as it is").
+
+## Q14 · 2027-01-01 · Two gaps in the checker
+
+*Clair de lune* has two combinations that no earlier piece had, and `tools/oracle.py` reads both wrongly. The sound is right in both.
+
+- **Bars 51 to 55:** both voices of the left hand strike one key, the lower voice holds it, and the upper one goes on and then rests. The checker gave the whole long note to the upper voice and said that it sounds inside that voice's rest. It now belongs to the voice that holds it longer.
+- **Bar 28:** both hands strike one A flat. It sounds once (Q17 of 0.12), but the check of the loudness expected it twice in the MIDI file. It now expects it once, as loud as the louder hand's.
+
+**Recommendation:** approve both. No other check changes.
+
+**Answer:** approved (Marshall, 2027-01-01: "approve the checker change and the contract addition").
