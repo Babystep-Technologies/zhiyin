@@ -1,6 +1,6 @@
 # Questions for 0.14
 
-**Status:** Q1, Q2, Q3, Q5, Q7, Q8 and Q9 are answered (Marshall, 2027-01-01). Q4 and Q6a have new proposals, which are open. Already decided by Marshall (2027-01-01): the mark is `!arpeggio`, the full name, and it is part of 0.14.
+**Status:** Q1 to Q9 are answered (Marshall, 2027-01-01). Q10 is open. Already decided by Marshall (2027-01-01): the mark is `!arpeggio`, the full name, and it is part of 0.14.
 
 ## Q1 · how much goes into 0.14
 
@@ -57,7 +57,7 @@ block chorus print "Chorus" {
 
 Without `print`, the name is only for the text and the `form` line.
 
-**Answer:**
+**Answer:** the new recommendation (Marshall, 2027-01-01: "print "Chorus" sounds good").
 
 ## Q5 · a section played three times
 
@@ -87,7 +87,7 @@ The other choices are semitones (`+2`), which cannot say how the notes are spell
 
 **b. Awkward keys.** A half step up from D flat major is, by the rule, E double flat major. **Recommendation:** zhiyin writes D major, as any arranger would, whenever a key would need more than six sharps or flats.
 
-**Answer:** b as recommended (Marshall, 2027-01-01). a is open.
+**Answer:** a and b as recommended (Marshall, 2027-01-01: "yes use explicit half-step/whole-step/perfect-fifth etc."). The names of two words have a hyphen, as Marshall wrote them: `minor-third`, `perfect-fifth`.
 
 ## Q7 · the bar-repeat sign `%`
 
@@ -118,3 +118,13 @@ A note that is typed once can now stand on the page three times.
 **Recommendation:** while the music plays, Spotlight marks the one that sounds and its place in the text. When you select text, Highlight marks every place it is printed. When you select a note on the page, its text is marked, and the other places are not. Play from a note on the page starts at that note; Play from the text starts at its first place.
 
 **Answer:** as recommended (Marshall, 2027-01-01: "all other questions/recommendations look good").
+
+## Q10 · a slur that ends on a tie into the next block
+
+Found while writing the Satie. In bars 26 to 31 a long slur ends on a D that is tied over the barline, and the bar after the barline belongs to the next block. A slur ends on the last note of a tie (0.9), and by rule 6 of D3 it may not leave its block, so neither place would be allowed.
+
+**Recommendation:** at the end of a named block, `D5/2.~)` closes the slur, and it is drawn to where the tie ends, as if typed out. Nothing else about slurs changes. It gets a fixture, `096h`, with F125.
+
+The other choice is to begin the next block nine bars earlier, and to type those nine bars twice.
+
+**Answer:**

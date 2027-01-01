@@ -1,6 +1,6 @@
 # Version 0.14 contract: rolled chords, and a piece built from named blocks
 
-**Status: DRAFT, 2027-01-01.** Asked for by Marshall: "yes, start drafting the 0.14 contract". Q1 to Q9 in `QUESTIONS.md` are open; this draft follows their recommendations. The text of the new piece is written after the answers, because it depends on the spelling. Nothing is built before Gate A.
+**Status: DRAFT, 2027-01-01.** Asked for by Marshall: "yes, start drafting the 0.14 contract". Q1 to Q9 in `QUESTIONS.md` are answered (Marshall, 2027-01-01). The texts of the pieces are in `PIECES.md` and move into section 6 at Gate A, with the answer to Q10. Nothing is built before Gate A.
 
 **Process:** the same loop as 0.1 to 0.13: a contract approved by Marshall (Gate A), one feature per session checked by `./verify`, an independent evaluation, then `VERIFY.md` and Gate B. After Gate B come the release and the docs. Scope: "0.14" of the implementation plan.
 
@@ -30,7 +30,7 @@ Two things a musician misses in 0.13:
 
 ## 3. Out of scope (later versions)
 
-`zy learn` (Q1) and the bar-repeat sign `%` (Q7). One long wavy line through both hands; an arpeggio from the top down; a bracket that forbids a roll. Composition operations other than these, such as `with`, `invert` and `augment`; layers of one section in several blocks; a named block with an upbeat of its own; a change of time signature inside a piece; a named block from another file (0.15, or one later, see Q1).
+`zy learn`, which is 0.15 (Q1), and the bar-repeat sign `%`, which is 0.17, with drums and grooves (Q7). One long wavy line through both hands; an arpeggio from the top down; a bracket that forbids a roll. Composition operations other than these, such as `with`, `invert` and `augment`; layers of one section in several blocks; a named block with an upbeat of its own; a change of time signature inside a piece; a named block from another file (0.16).
 
 ## 4. Decisions
 
@@ -39,10 +39,10 @@ Two things a musician misses in 0.13:
 | D1 | Rolled chords (Q2) | `[C4 E G]/2!arpeggio`, a mark that touches the chord, beside the others (`/2.-!arpeggio`). The score draws a wavy line before the chord of that hand. The notes enter from the lowest to the highest and all last to the end of the chord. The rules are below |
 | D2 | *Clair de lune* | The chords that have the wavy line in the print get `!arpeggio`. Nothing else in the piece changes |
 | D3 | Named blocks (Q3) | `block verse { … }` has a name in place of bar numbers. One line, `form verse verse chorus`, gives the order. The bars are numbered as the form prints them |
-| D4 | Section names (Q4) | `block chorus "Chorus" { … }` prints *Chorus* in a box over its first bar, each time. Without the quotes nothing is printed |
+| D4 | Section names (Q4) | `block chorus print "Chorus" { … }` prints *Chorus* in a box over its first bar, each time. Without `print` nothing is printed |
 | D5 | Ties between blocks | A `~` at the end of a line goes to the first note of the next block on that staff. It is checked at each place where two blocks meet |
 | D6 | `times` (Q5) | `form verse times 2 chorus` prints the verse once between repeat signs. From three on, the score says *3×* over the sign. In the music itself, `:\| times 3` means the same |
-| D7 | `transpose` (Q6) | `form chorus (chorus transpose up M2)` plays the chorus a major second higher, in its new key. The rules are below |
+| D7 | `transpose` (Q6) | `form chorus (chorus transpose up whole-step)` plays the chorus a whole step higher, in its new key. The rules are below |
 | D8 | The piece (Q8) | Satie, *Gymnopédie No. 1*, complete |
 | D9 | Playground (Q9) | The heading says 0.14, and All syntax has a 0.14 section. A note typed once may stand in several places on the page: Highlight then marks all of them, and Spotlight marks the one that sounds, and its text |
 
@@ -76,7 +76,7 @@ Two things a musician misses in 0.13:
 
 **`transpose` (D7).**
 
-1. Intervals are written as musicians shorten them: `m2` `M2` `m3` `M3` `P4` `A4` `d5` `P5` `m6` `M6` `m7` `M7` `P8`, with `up` or `down` before them. Case matters: `m3` is minor, `M3` major.
+1. Intervals are written in words, after `up` or `down`: `minor-second`, `major-second`, `minor-third`, `major-third`, `perfect-fourth`, `perfect-fifth`, `minor-sixth`, `major-sixth`, `minor-seventh`, `major-seventh`, `octave`, and the rare `augmented-fourth` and `diminished-fifth`. `half-step` is the same as `minor-second`, and `whole-step` as `major-second`. The short forms of theory books, such as `M2`, are an error whose message gives the words.
 2. Like `times`, it belongs to the name before it or to a group in brackets. The brackets may be left out for one name.
 3. Notes, chord names, trill neighbours and grace notes move, and so does the key signature. Spelling follows the interval: F sharp up a major second is G sharp.
 4. If the new key would need more than six sharps or flats, it gets its other name, and the notes with it: D flat major up a minor second is D major, and B major up a major second is D flat major.
@@ -116,7 +116,7 @@ All are in 4/4 at the usual tempo, 120, unless they say otherwise. Starts and le
 | 096b no form | 096a without its last line | C5 0 1, D5 1 1 | bars 1 and 2 |
 | 096c two keys | `key C major { block a { melody: F5/1 } }`, `key G major { block b { melody: F5/1 } }`, `form a b a` | F5, F sharp 5, F5 | the signature of G at bar 2, and none again at bar 3 |
 | 096d dynamics go on | `block a { melody: p C5/1 }`, `block b { melody: D5/1 }`, `block c { melody: f E5/1 }`, `form a b c b` | 52, 52, 96, 96 | one `p`, one `f` |
-| 096e a section name | 096a with `block b "Chorus"` | as 096a | *Chorus* in a box over bar 2 |
+| 096e a section name | 096a with `block b print "Chorus"` | as 096a | *Chorus* in a box over bar 2 |
 | 096f a tie between blocks | `block a { melody: C5/1~ }`, `block b { melody: C5/2 D }`, `form a b` | C5 0 3/2, D5 3/2 1/2 | a tie over the barline |
 | 096g a tie that does not fit | 096f with `form a b a` | none: an error at the last `a`, whose tie has no note to join | |
 | 097a twice | 096a with `form a times 2 b` | C5 0 1, C5 1 1, D5 2 1 | bars 1 and 2, signs around bar 1 |
@@ -124,11 +124,11 @@ All are in 4/4 at the usual tempo, 120, unless they say otherwise. Starts and le
 | 097c a group | 096a with `form (a b) times 2` | C5, D5, C5, D5 | signs around bars 1 and 2 |
 | 097d signs inside | `block a { melody: \|: C5/1 :\| D }`, `form a times 2` | C5 C5 D5 C5 C5 D5 | bars 1 to 4; signs around bar 1 and bar 3 |
 | 097e in the music | `melody: \|: C5/1 :\| times 3 D` | C5 three times, D5 at 3 | as 097b |
-| 098a up a major second | `key C major { block a { melody: C5/4 E G B } }`, `form a (a transpose up M2)` | C5 E5 G5 B5, D5 F sharp 5 A5 C sharp 6 | two sharps from bar 2 |
-| 098b down a minor third | 098a with `down m3` | bar 2: A4 C sharp 5 E5 G sharp 5 | three sharps from bar 2 |
-| 098c the other name | `key Db major { block a { melody: Db5/4 F A C6 } }`, `form a (a transpose up m2)` | bar 2: D5 F sharp 5 A5 C sharp 6 | five flats, then two sharps |
-| 098d a chord name | `chord-symbols on`, `block a { melody: [C4 maj7]/1 }`, `form a (a transpose up M2)` | bar 2: D4 F sharp 4 A4 C sharp 5 | *Cmaj7*, *Dmaj7* |
-| 098e a group, twice | 096a with `form ((a b) transpose up P5) times 2` | G5 A5 G5 A5 | one sharp; signs around bars 1 and 2 |
+| 098a up a major second | `key C major { block a { melody: C5/4 E G B } }`, `form a (a transpose up major-second)` | C5 E5 G5 B5, D5 F sharp 5 A5 C sharp 6 | two sharps from bar 2 |
+| 098b down a minor third | 098a with `down minor-third` | bar 2: A4 C sharp 5 E5 G sharp 5 | three sharps from bar 2 |
+| 098c the other name | `key Db major { block a { melody: Db5/4 F A C6 } }`, `form a (a transpose up half-step)` | bar 2: D5 F sharp 5 A5 C sharp 6 | five flats, then two sharps |
+| 098d a chord name | `chord-symbols on`, `block a { melody: [C4 maj7]/1 }`, `form a (a transpose up whole-step)` | bar 2: D4 F sharp 4 A4 C sharp 5 | *Cmaj7*, *Dmaj7* |
+| 098e a group, twice | 096a with `form ((a b) transpose up perfect-fifth) times 2` | G5 A5 G5 A5 | one sharp; signs around bars 1 and 2 |
 
 ### The pieces (F122, F129)
 
