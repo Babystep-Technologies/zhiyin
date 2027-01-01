@@ -1,6 +1,6 @@
 # Questions for 0.14
 
-**Status:** Q1 to Q9 are open. Already decided by Marshall (2027-01-01): the mark is `!arpeggio`, the full name, and it is part of 0.14.
+**Status:** Q1, Q2, Q3, Q5, Q7, Q8 and Q9 are answered (Marshall, 2027-01-01). Q4 and Q6a have new proposals, which are open. Already decided by Marshall (2027-01-01): the mark is `!arpeggio`, the full name, and it is part of 0.14.
 
 ## Q1 · how much goes into 0.14
 
@@ -12,7 +12,7 @@ The plan puts three things here: rolled chords, named blocks with `form`, and `z
 
 **Recommendation:** A. The plan already says that `zy learn` moves to a version of its own if 0.14 grows too large, and rolled chords have been added since.
 
-**Answer:**
+**Answer:** as recommended (Marshall, 2027-01-01: "all other questions/recommendations look good").
 
 ## Q2 · when a rolled chord starts
 
@@ -25,7 +25,7 @@ Pianists do both, and teachers disagree. With a pedal that changes on the beat, 
 
 **How fast:** 1/16 of a second from note to note, as the short grace notes have. A chord of five notes then takes a quarter of a second.
 
-**Answer:**
+**Answer:** as recommended (Marshall, 2027-01-01: "all other questions/recommendations look good").
 
 ## Q3 · named blocks
 
@@ -41,13 +41,21 @@ form verse verse chorus verse chorus
 
 **Recommendation:** this. With a `form`, every block has a name; bar numbers and names are not mixed in one piece. The other choice is a separate word, `section`, around numbered blocks, which is one more level for the same thing.
 
-**Answer:**
+**Answer:** as recommended (Marshall, 2027-01-01: "all other questions/recommendations look good").
 
 ## Q4 · names on the page
 
 Lead sheets and songbooks print *Verse* and *Chorus* in a box. A minuet or a nocturne prints nothing.
 
-**Recommendation:** only what stands in quotes is printed, as with *dolce*: `block chorus "Chorus" { … }`. The other choice is to print every name, which would put words such as *opening* on a classical page.
+The first proposal was quotes alone, `block chorus "Chorus"`. Marshall, 2027-01-01: "make the print option more obvious, not just putting in quotes".
+
+**New recommendation:** a word that says what happens:
+
+```
+block chorus print "Chorus" {
+```
+
+Without `print`, the name is only for the text and the `form` line.
 
 **Answer:**
 
@@ -60,19 +68,26 @@ melody: |: C5/1 :| times 3
 
 **Recommendation:** the word `times` in both places, and the number is how often the music is played in all. `verse times 2` prints repeat signs, and `verse verse` prints the bars twice, so you choose how the page looks. The plan's draft had `:|x3` for the second.
 
-**Answer:**
+**Answer:** as recommended (Marshall, 2027-01-01: "all other questions/recommendations look good").
 
 ## Q6 · the last chorus a step higher
 
+**a. Spelling.** The first proposal was the short forms of theory books, `up M2`, `down m3`. Marshall, 2027-01-01: "what does that mean? and is it well understood among the musicians?" They are usual in theory classes, and unknown to many who play by ear or from chord sheets. `M2` and `m2` also differ only in a capital letter and are two different notes.
+
+**New recommendation:** the words musicians say:
+
 ```
-form verse chorus (chorus transpose up M2)
+form verse chorus (chorus transpose up whole-step)
+form verse chorus (chorus transpose down minor third)
 ```
 
-**a. Spelling.** **Recommendation:** `up` or `down`, and the interval in its usual short form: `M2` a major second, `m3` a minor third, `P5` a perfect fifth. The other choices are semitones (`+2`), which cannot say how the notes are spelled, or the new key (`to D major`), which leaves open whether it goes up or down.
+`half-step` and `whole-step` for the two most common, and the full names for all: `minor second`, `major second`, `minor third`, `major third`, `perfect fourth`, `perfect fifth`, `minor sixth`, `major sixth`, `minor seventh`, `major seventh`, `octave`, and the rare `augmented fourth` and `diminished fifth`.
+
+The other choices are semitones (`+2`), which cannot say how the notes are spelled, or the new key (`to D major`), which leaves open whether it goes up or down.
 
 **b. Awkward keys.** A half step up from D flat major is, by the rule, E double flat major. **Recommendation:** zhiyin writes D major, as any arranger would, whenever a key would need more than six sharps or flats.
 
-**Answer:**
+**Answer:** b as recommended (Marshall, 2027-01-01). a is open.
 
 ## Q7 · the bar-repeat sign `%`
 
@@ -84,7 +99,7 @@ The sign for "the same bar again". Verovio draws it in a bar so narrow that it t
 
 **Recommendation:** A. Piano and guitar editions mostly print the bar again, and B would make the page say something else than the text.
 
-**Answer:**
+**Answer:** A (Marshall, 2027-01-01), who asked which version. It is 0.17, the version with the drum staff, loops and grooves, where the bar-repeat sign is used most.
 
 ## Q8 · a complete piece
 
@@ -94,7 +109,7 @@ The sign for "the same bar again". Verovio draws it in a bar so narrow that it t
 
 **Recommendation:** A. `transpose` has fixtures and a short example in the playground. What I say about the form of the piece is from memory, and is checked against a print before the text is written.
 
-**Answer:**
+**Answer:** as recommended (Marshall, 2027-01-01: "all other questions/recommendations look good").
 
 ## Q9 · the playground
 
@@ -102,4 +117,4 @@ A note that is typed once can now stand on the page three times.
 
 **Recommendation:** while the music plays, Spotlight marks the one that sounds and its place in the text. When you select text, Highlight marks every place it is printed. When you select a note on the page, its text is marked, and the other places are not. Play from a note on the page starts at that note; Play from the text starts at its first place.
 
-**Answer:**
+**Answer:** as recommended (Marshall, 2027-01-01: "all other questions/recommendations look good").

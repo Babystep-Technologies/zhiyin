@@ -732,7 +732,7 @@ Each later version should add rules and types without changing the meaning of an
 | 0.12 | `run 3/8 { }`, `block 32 free`, two voices, tuplets | Bars whose length differs from the time signature; several voices per staff |
 | 0.13 | Repeat signs, endings, the upbeat, *D.C.* and *D.S.*; words such as *dolce* and *Più mosso* | The order the bars are played in; upbeats and short bars |
 | 0.14 | Named phrases, `form`, `times`, `transpose` by interval | Phrase values; the laws of the composition algebra as property tests |
-| 0.15 and later | Several parts and projects of several files (import piano), chord symbols, Roman numerals and Nashville numbers, drum staff, swing, lyrics | A harmony layer, unpitched events, a groove layer over the time map |
+| 0.16 and later | Several parts and projects of several files (import piano), chord symbols, Roman numerals and Nashville numbers, drum staff, swing, lyrics | A harmony layer, unpitched events, a groove layer over the time map |
 
 **Fingering, dynamics and marks (decided December 22).** Each form has one job:
 
@@ -764,7 +764,7 @@ dynamic   = "ppp" | "pp" | "p" | "mp" | "mf" | "f" | "ff" | "fff" ;      (* stan
 
 Settled at Gate A of 0.8: `^` and `!name` come in either order, and `~` last; a hyphen right after a finger number is always a finger change, so a tenuto `-` cannot be written there; Verovio draws finger changes and trill fingers from MusicXML when they are one text, `4-5`.
 
-**Imports (decided November 22, arriving with baos in 0.16).** Imports come first in a file, Python style, and bao names are always qualified:
+**Imports (decided November 22, arriving with baos in 0.17).** Imports come first in a file, Python style, and bao names are always qualified:
 
 ```ebnf
 piece       = { import_line } { NL } { header_item NL { NL } } ( { top_item { NL } } | { staff_line } ) EOF ;
@@ -776,7 +776,7 @@ qualified   = NAME "." NAME ;                                      (* lk.drums *
 
 An import anywhere but the top is an error. Names brought in with `from … import` enter the file's symbol table directly, so a clash with a part, a `let` name or another import is an error; there is no `import *`, because a bao that adds a name later must never change a piece that did not ask for it. The dot means two things, part and staff (`pno.rh`) or bao and name (`lk.drums`); the resolver tells them apart through the symbol table, and a name used as both is an error.
 
-**Local files (decided December 4, arriving in 0.15).** The same `import_line` also loads files of the same project: `import piano` reads `piano.zy` from the project root (the folder holding the Baofile), and `from drums import groove-a` takes one name from `drums.zy`. A NAME is looked up among the project's files and the Baofile's baos; one that matches both is an error asking for a rename. Files share named phrases, `let` values and part declarations; a phrase keeps the key scope it was written in. An import loop is an error that names the files in it. Every file is also a complete piece, and the project's entry (`main.zy` by default) is named in the Baofile.
+**Local files (decided December 4, arriving in 0.16).** The same `import_line` also loads files of the same project: `import piano` reads `piano.zy` from the project root (the folder holding the Baofile), and `from drums import groove-a` takes one name from `drums.zy`. A NAME is looked up among the project's files and the Baofile's baos; one that matches both is an error asking for a rename. Files share named phrases, `let` values and part declarations; a phrase keeps the key scope it was written in. An import loop is an error that names the files in it. Every file is also a complete piece, and the project's entry (`main.zy` by default) is named in the Baofile.
 
 **Root and relative imports (decided December 4).** `import` and `from` look in the project root, then the Baofile's baos; `import_relative` and `from_relative` look in the importing file's folder. Subfolders are slash paths without the `.zy` extension, the last segment is the bound name, and `..` is allowed only in relative paths and never above the project root.
 
@@ -823,5 +823,5 @@ All questions needed before iteration 2 are now settled.
 | 10 | Can a silent staff be omitted from a block? | Error; full-bar rests implied | Error until 0.3, then full-bar rests, with a hint (settled in 0.3: H0302; a block with no line at all stays an error) | 0.3 |
 | 11 | Clef changes, such as a left hand that climbs high | Automatic; written `clef` directive | A written directive in a later version; fixed by instrument until then (settled in 0.12: R42) | After 0.5 |
 | 12 | MIDI resolution | 480 or 960 ticks per quarter; computed per piece | 960 fixed: exact for every planned length | 0.1 |
-| 13 | What an event id is derived from | Position; content; stored identifiers | Positional behind an opaque type in 0.x; durable ids before timing files in 0.18 | Before 0.18 |
-| 14 | Do lyrics, chords and drums need changes to the lexer? | New tokens; reuse names and `!name` | Unknown until designed; noted so that no 0.x choice blocks them | 0.15 |
+| 13 | What an event id is derived from | Position; content; stored identifiers | Positional behind an opaque type in 0.x; durable ids before timing files in 0.19 | Before 0.19 |
+| 14 | Do lyrics, chords and drums need changes to the lexer? | New tokens; reuse names and `!name` | Unknown until designed; noted so that no 0.x choice blocks them | 0.16 |
