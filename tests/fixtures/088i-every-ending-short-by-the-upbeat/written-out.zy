@@ -1,0 +1,8 @@
+time 3/4
+
+block 1..5 {
+  melody: C5/2. | D/2 G4/4 | C5/2. | E/2 G4/4 | C5/2.
+}
+block 6 free {
+  melody: E5/2
+}

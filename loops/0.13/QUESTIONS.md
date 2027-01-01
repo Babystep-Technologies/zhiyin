@@ -1,6 +1,6 @@
 # Questions for 0.13
 
-**Status:** Q1 to Q10 are answered (Marshall, 2026-12-28: "approve all recommendations, write the full texts of the pieces"). Q11, about the evaluation, is open.
+**Status:** Q1 to Q10 are answered (Marshall, 2026-12-28: "approve all recommendations, write the full texts of the pieces"). Q11, about the evaluation, is answered ("approve Q11, make all the fixes"). Q12, about one help text, is open.
 
 ## Q1 · how much goes into 0.13
 
@@ -137,4 +137,12 @@ With its repeats the Mozart is twice as long: 146 bars. The player can start fro
 
 5. **E11, what the tests do not see.** Recommendation: the oracle also checks that words are in italics and that a marcato points up, with a self-test case for each, 32 in all; a browser test that in every piece of "Try this music" each tied note has its own word, and that the bar of E04 has two voices on the page. The text of E0410 in `spec/errors.md` also names the jumps. That changes `tools/oracle.py` and `tools/verify.py`.
 
-**Answer:**
+**Answer:** approved, all of it (Marshall, 2026-12-31: "approve Q11, make all the fixes").
+
+## Q12 · 2026-12-31 · Half of one help text of Q11 does not work
+
+For a short bar with `dc` and a full bar behind it, the table of Q11 has this help: "start bar 3 with a pickup of a quarter note, or end the piece with `fine` and `dc-al-fine`". The first half leads to a new error: only a bar beside a repeat sign may be short, so bar 3 as a pickup is E0401. That was my mistake in the table.
+
+**Recommendation:** give only the half that works: "end the piece there, with `fine` and `dc-al-fine`" (after a *D.S.*, `ds-al-fine`). It is built this way, because the other help would send the writer into an error. The message itself is as approved.
+
+**Answer:** open.

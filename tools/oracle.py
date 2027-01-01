@@ -342,10 +342,15 @@ def bars_that_do_not_fit(part, free: set[int], page) -> list[str]:
         else:
             heard.append([i])
     upbeat = lengths[0][0] if is_later_part(measures[0]) else Fraction(0)
+    # A last section that begins with an upbeat of its own leaves room for that one too, in every ending (Q11).
+    signs, last = repeat_signs(part), len(measures) - 1
+    start = max((i for i in range(last + 1) if signs[i][0]), default=0)
+    closes = signs[last][1] or ending_numbers(part)[last] is not None
+    own = lengths[start][0] if closes and is_later_part(measures[start]) else upbeat
     problems = []
     for n, bar in enumerate(heard):
         lasts, whole = sum(lengths[i][0] for i in bar), lengths[bar[-1]][1]
-        fits = {whole} | ({whole - upbeat} if n == len(heard) - 1 else set())
+        fits = {whole} | ({whole - upbeat, whole - own} if n == len(heard) - 1 else set())
         if n == 0 and upbeat:
             ok = lasts < whole
         else:
@@ -1254,6 +1259,14 @@ def printed_ornaments(xml: Path) -> dict[str, list[dict | None]]:
 
 # The articulations of contract 0.9 (D14); dot and line together are a portato.
 ARTICULATIONS = {"staccato": "staccato", "tenuto": "tenuto", "accent": "accent", "strong-accent": "marcato"}  # and staccatissimo, contract 0.13 (D10)
+
+
+def articulation(sign) -> str:
+    """A wedge points up, on either side of the staff (Q11 of contract 0.13)."""
+    down = sign.tag == "strong-accent" and sign.get("type", "up") != "up"
+    return ARTICULATIONS.get(sign.tag, sign.tag) + ("-turned-over" if down else "")
+
+
 PLAIN = 80  # how loud a note is with no mark and no dynamic (contract 0.9, D4)
 
 
@@ -1290,7 +1303,7 @@ def printed_touches(xml: Path) -> dict[str, list[list[tuple[str, str]]]]:
             if el.find("chord") is not None:
                 here.append(here[-1])
                 continue
-            marks = [(ARTICULATIONS.get(a.tag, a.tag), a.get("placement") or "-") for a in el.findall("notations/articulations/*")]
+            marks = [(articulation(a), a.get("placement") or "-") for a in el.findall("notations/articulations/*")]
             if {("staccato", "-"), ("tenuto", "-")} <= set(marks):
                 marks = [m for m in marks if m[0] not in ("staccato", "tenuto")] + [("portato", "-")]
             marks += [("fermata", fermata_side(f)) for f in el.findall("notations/fermata")]
@@ -2895,7 +2908,12 @@ def check_directions(fixture: Path, out: Path) -> dict:
             expected.append((staff, int(bar), Fraction(start), mark, place))
     show = lambda rows: "; ".join(" ".join(map(str, r)) for r in rows) or "nothing"
     ok = sorted(expected) == got
-    return result("5-directions", ok, "" if ok else f"expected {show(sorted(expected))}\ngot {show(got)}")
+    # Words for the player, and those that say where the music goes, are in italics (Q11 of contract 0.13).
+    signs = [d for d in page(xml).iter("direction")] if xml.exists() else []
+    upright = [w.text for d in signs for w in d.findall("direction-type/words") if not is_italic(w) and (w in jump_words(d) or not is_for_everyone(d))]
+    problems = [] if ok else [f"expected {show(sorted(expected))}\ngot {show(got)}"]
+    problems += [f"not in italics: {', '.join(upright)}"] if upright else []
+    return result("5-directions", not problems, "\n".join(problems))
 
 
 # ---------- beams (contract 0.11, D1) ----------

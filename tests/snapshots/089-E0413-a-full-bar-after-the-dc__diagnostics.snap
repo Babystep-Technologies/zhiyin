@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0413",
+    "severity": "error",
+    "line": 7,
+    "column": 23,
+    "message": "bar 2 is a quarter note short, and the bar after the D.C. is a full one",
+    "help": "end the piece there, with `fine` and `dc-al-fine`"
+  }
+]

@@ -141,12 +141,15 @@ fn tied_words(source: &str, first: Span, pieces: &[Duration]) -> Option<Vec<(Tim
         let rest = &source[span.end as usize..];
         let line = rest.lines().next()?;
         // What may stand between the two: a barline, a brace, `(`, a dynamic, `triplet {`. The words
-        // of a new tempo may look like notes.
-        let apart = |c: char| c.is_whitespace() || "|{}()".contains(c);
+        // of a new tempo, or for the player, may look like notes, so what is in quotes is passed over.
+        let mut quoted = false;
+        let mut apart = |c: char| {
+            quoted ^= c == '"';
+            quoted || c == '"' || c.is_whitespace() || "|{}()".contains(c)
+        };
         let next = line
-            .split(apart)
-            .find(|word| word.starts_with(|c: char| ('A'..='G').contains(&c)))
-            .filter(|_| !line.contains('"'))?;
+            .split(&mut apart)
+            .find(|word| word.starts_with(|c: char| ('A'..='G').contains(&c)))?;
         let between = next.as_ptr() as usize - rest.as_ptr() as usize;
         follow_braces(&rest[..between], &mut braces);
         let start = span.end + between as u32;
@@ -781,6 +784,25 @@ mod tests {
                 (3.0, 4.0, "F/4"),
             ]
         );
+    }
+
+    #[test]
+    fn words_in_quotes_are_no_notes_of_a_tie() {
+        let words = |source: &str| -> Vec<String> {
+            let v: serde_json::Value =
+                serde_json::from_slice(&compile_to_parts(source).json).unwrap();
+            let notes = v["timeline"]["notes"].as_array().unwrap().iter();
+            let at = |n: &serde_json::Value, k: &str| n[k].as_u64().unwrap() as usize;
+            let word = |n| source[at(n, "from")..at(n, "to")].to_string();
+            notes.map(word).collect()
+        };
+        for source in [
+            "melody: C5/1~ | C/2 D | \"dolce\" E/1\n",
+            "melody: C5/1~ | \"Come prima\" C/2 D | E/1\n",
+            "melody: C5/1~ | tempo 4=90 \"Con brio\" C/2 D | \"E F\" E/1\n",
+        ] {
+            assert_eq!(words(source), ["C5/1~", "C/2", "D", "E/1"], "{source}");
+        }
     }
 
     #[test]

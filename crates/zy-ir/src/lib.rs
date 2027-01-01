@@ -10,7 +10,7 @@
 mod repeats;
 
 use num_rational::Ratio;
-pub use repeats::{Played, is_a_join, joins, later_endings, play_order};
+pub use repeats::{Played, back_from, is_a_join, joins, later_endings, play_order};
 use serde::{Deserialize, Serialize};
 
 /// An exact fraction of a whole note.

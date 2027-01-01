@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0413",
+    "severity": "error",
+    "line": 2,
+    "column": 21,
+    "message": "bar 2 is split by the repeat sign, and its two parts are an eighth note too long",
+    "help": "shorten bar 2 by an eighth note"
+  }
+]

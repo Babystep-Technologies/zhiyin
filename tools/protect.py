@@ -20,9 +20,7 @@ import sys
 
 APPROVAL = "approved-by: Marshall"
 PROTECTED = [
-    "tests/fixtures/*/expected.*",
-    "tests/fixtures/*/input.zy",
-    "tests/fixtures/*/.selftest",
+    "tests/fixtures/*",  # every file of a fixture, whatever it is called (Q11 of 0.13)
     "crates/*/tests/*",
     "playground/tests/*",
     "playground/playwright.config.mjs",

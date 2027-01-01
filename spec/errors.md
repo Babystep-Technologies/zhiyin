@@ -62,7 +62,7 @@ help: a note is a letter, then an accidental, an octave and a length, such as Bb
 
 ### E0105
 
-A character or a word that means nothing in zhiyin.
+A character or a word that means nothing in zhiyin, or words in curly quotes: a text stands in straight ones, `"dolce"`.
 
 ```zy
 melody: C4/1 %
@@ -1126,7 +1126,7 @@ help: leave it out
 
 ### E0401
 
-A bar is too short.
+A bar is too short. Where the first bar and the last are, and fill one bar together, the first is most likely an upbeat, and the help shows how to write one.
 
 ```zy
 melody: C4/4 D E
@@ -1152,7 +1152,7 @@ help: shorten the bar by a quarter note, or end it earlier with `|`
 
 ### E0403
 
-A bar has nothing in it.
+A bar has nothing in it. Two `:|` in a row have such a bar between them.
 
 ```zy
 melody: C4/1 | | D4/1
@@ -1249,7 +1249,7 @@ help: write the repeat signs on one line, or at the same places on both
 
 ### E0410
 
-A hairpin, a slur, `rit`, `accel`, `small`, `8va` or `8vb` goes over a repeat sign, or into or out of an ending; or the pedal is still down where the endings start.
+A hairpin, a slur, `rit`, `accel`, `small`, `8va` or `8vb` goes over a repeat sign or the place of a jump (`segno`, `coda`, `fine`, `to-coda`, `dc`, `ds` and the others), or into or out of an ending; or the pedal is still down where the endings start, or at the `to-coda`.
 
 ```zy
 melody: |: C5/2 cresc { D :| E } F

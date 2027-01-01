@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "H0203",
+    "severity": "hint",
+    "line": 2,
+    "column": 22,
+    "message": "`Più mosso` has no number, so it plays at 999 quarter notes a minute, the fastest there is",
+    "help": "`tempo 4=999 \"Più mosso\"`"
+  }
+]

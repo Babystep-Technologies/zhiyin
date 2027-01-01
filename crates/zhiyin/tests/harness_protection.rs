@@ -28,6 +28,26 @@ fn write(dir: &Path, path: &str, text: &str) {
     std::fs::write(p, text).unwrap();
 }
 
+/// Q11 of 0.13 (E01): whatever files a fixture has, each of them is protected.
+#[test]
+fn every_file_of_a_fixture_is_protected() {
+    let check = "import pathlib, sys; sys.path.insert(0, 'tools'); import protect; \
+        files = [str(p) for p in pathlib.Path('tests/fixtures').rglob('*') if p.is_file()]; \
+        assert len(files) > 2000, len(files); \
+        open_to_all = [f for f in files + ['tools/hooks/commit-msg'] if not protect.protected(f)]; \
+        assert not open_to_all, open_to_all";
+    let python = Command::new("python3")
+        .args(["-B", "-c", check])
+        .current_dir(repo_root())
+        .output()
+        .unwrap();
+    assert!(
+        python.status.success(),
+        "{}",
+        String::from_utf8_lossy(&python.stderr)
+    );
+}
+
 #[test]
 fn protected_changes_need_approval() {
     let tmp = std::env::temp_dir().join(format!("zy-protect-selftest-{}", std::process::id()));

@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0105",
+    "severity": "error",
+    "line": 1,
+    "column": 9,
+    "message": "these are curly quotes",
+    "help": "write straight ones: `\"con forza\"`"
+  }
+]

@@ -161,6 +161,8 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
     };
     // The lines with a bar that is short beside a sign, and where: its joins are checked at the end (0.13, D3).
     let mut short_lines: Vec<repeats::Short> = Vec::new();
+    // The ones that are just too short.
+    let mut too_short: Vec<repeats::Short> = Vec::new();
     for (nth, block) in blocks.iter().enumerate() {
         let start = next_bar;
         if block.upbeat && nth > 0 {
@@ -514,6 +516,19 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                 if written.is_empty() {
                     // At the `|` that closes the bar, or the staff name if there is none.
                     let at = line.pipes.get(j).copied().unwrap_or(line.staff_span);
+                    let sign = |at: Span| &source[at.start as usize..at.end as usize] == ":|";
+                    let before = j.checked_sub(1).and_then(|j| line.pipes.get(j));
+                    if sign(at) && before.is_some_and(|b| sign(*b)) {
+                        let message = "this `:|` is written twice".into();
+                        diags.push(error(
+                            source,
+                            "E0403",
+                            at,
+                            message,
+                            Some("take one out".into()),
+                        ));
+                        continue;
+                    }
                     // An upbeat has no length of its own to be silent for.
                     let help = match block.upbeat && block.lines.len() == 1 {
                         true => "write its notes, or remove the block",
@@ -572,7 +587,17 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                         }
                         None => {
                             let named = layout.named(number);
-                            diags.extend(bar_check(source, staff, &named, time, held, written));
+                            let wrong = bar_check(source, staff, &named, time, held, written);
+                            if wrong.as_ref().is_some_and(|d| d.code == "E0401") {
+                                let lengths = written.iter().filter_map(Item::length);
+                                too_short.push(repeats::Short {
+                                    bar: number,
+                                    staff: staff.clone(),
+                                    lasts: held + lengths.map(Duration::value).sum::<Time>(),
+                                    at: written[0].span(),
+                                });
+                            }
+                            diags.extend(wrong);
                         }
                     }
                 }
@@ -1597,6 +1622,11 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
         endings.extend(block_endings);
         next_bar = start + count;
     }
+    if !too_short.is_empty() {
+        too_short.extend(short_lines.iter().cloned());
+        let (full, is_last) = (time.bar_length(), |bar: u64| bar + 1 == next_bar);
+        diags = repeats::perhaps_an_upbeat(source, full, &too_short, is_last, diags);
+    }
     // After another error the `)` may be on a line that was not read.
     if diags.is_empty() {
         for open in open_slurs.iter().flatten() {
@@ -1813,7 +1843,13 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
             Mosso::Slower => (before * Time::new(4, 5), Some(", a fifth slower")),
         };
         // A whole number, which the hint says and a person can write.
-        let now = how.map_or(now, |_| now.round().clamp(SLOWEST.into(), FASTEST.into()));
+        let (slowest, fastest) = (Time::from(SLOWEST), Time::from(FASTEST));
+        let how = how.map(|how| match now.round() {
+            now if now > fastest => ", the fastest there is",
+            now if now < slowest => ", the slowest there is",
+            _ => how,
+        });
+        let now = how.map_or(now, |_| now.round().clamp(slowest, fastest));
         hints.extend(how.and_then(|how| tempo_word_hint(source, &written, now, how)));
         if let TempoKind::Tempo { tempo, .. } = &mut piece.tempo_changes[n].kind {
             *tempo = now;

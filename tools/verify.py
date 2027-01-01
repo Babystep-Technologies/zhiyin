@@ -12,7 +12,7 @@ Layers (see zhiyin-studio/loops/LOOP-DESIGN.md, section 6):
                     must sound exactly as its written-out.zy
   6 diagnostics     diagnostics.json equals expected.diagnostics
   7 render          Verovio renders every score (skipped with --no-render)
-  8 playground      browser tests P1-P86 in headless Chromium via Playwright
+  8 playground      browser tests P1-P88 in headless Chromium via Playwright
                     (playground/tests; skipped with --no-render, like layer 7)
   9 determinism     building twice gives byte-identical outputs
  10 wasm            compile() built for WebAssembly, run in Node, gives byte-identical
@@ -56,7 +56,7 @@ PY = ROOT / ".venv" / "bin" / "python"
 ZY = ROOT / "target" / "debug" / "zy"
 PLAYGROUND = ROOT / "playground"
 # The contract's browser tests (section 6); each must run in layer 8.
-REQUIRED_BROWSER_TESTS = [f"P{n}" for n in range(1, 87) if n != 6]  # P6 (Feedback) was removed in 0.2, F22
+REQUIRED_BROWSER_TESTS = [f"P{n}" for n in range(1, 89) if n != 6]  # P6 (Feedback) was removed in 0.2, F22
 WASM = ROOT / "target" / "wasm32-unknown-unknown" / "release" / "zy_wasm.wasm"
 
 
@@ -412,7 +412,8 @@ def tampered_sign_checks() -> list[tuple[str, bool, str]]:
     final barline, and one whose dynamic for the right hand stands where one for both hands does. And of five
     of contract 0.12 (Q25): an `8va` turned into an `8vb`, a clef that is missing, a small note of the usual
     size, a wrong note at the end of a trill, and a performance without the romantic style. And three of contract
-    0.13: a repeat sign that is missing, an upbeat that the page counts as a bar, and a *Fine* that is missing."""
+    0.13: a repeat sign that is missing, an upbeat that the page counts as a bar, and a *Fine* that is missing; and
+    two more (Q11): words for the player that are not in italics, and a marcato that points down."""
     results = []
     for what, name, cut, put, layers in (
         ("no-final-barline", "001-one-note", r"\s*<barline.*?</barline>", "", {"5-barline"}),
@@ -424,6 +425,8 @@ def tampered_sign_checks() -> list[tuple[str, bool, str]]:
         ("repeat-sign-missing", "086a-a-repeat", r'<repeat direction="backward"/>', "", {"5-played", "5-reader"}),
         ("upbeat-counted-as-a-bar", "088a-an-upbeat", r' implicit="yes"', "", {"5-played"}),
         ("fine-missing", "089a-dc-al-fine", r'\s*<direction placement="above"><direction-type><words[^>]*>Fine</words></direction-type><sound fine="yes"/></direction>', "", {"5-played"}),
+        ("words-not-in-italics", "090a-a-word", r' font-style="italic"', "", {"5-directions"}),
+        ("marcato-turned-over", "091b-marcato", r'<strong-accent type="up"/>', '<strong-accent type="down"/>', {"5-marks"}),
         ("performance-without-its-style", "084f-a-cadenza", None, "084g-without-the-line", {"5-performance"}),
     ):
         fixture, out = FIXTURES / name, OUT / "selftest-signs" / what

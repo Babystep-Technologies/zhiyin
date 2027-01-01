@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0413",
+    "severity": "error",
+    "line": 2,
+    "column": 21,
+    "message": "bar 2 is 5/8 short, and the repeat goes back to a full bar",
+    "help": "fill bar 2, or start the section with a pickup of 5/8"
+  }
+]

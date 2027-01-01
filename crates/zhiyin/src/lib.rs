@@ -98,9 +98,7 @@ pub(crate) fn diagnostic(
     message: String,
     help: Option<String>,
 ) -> Diagnostic {
-    let before = &source[..(span.start as usize).min(source.len())];
-    let line = before.matches('\n').count() as u32 + 1;
-    let column = before.rsplit('\n').next().map_or(0, |l| l.chars().count()) as u32 + 1;
+    let (line, column) = line_and_column(source, span);
     Diagnostic {
         code: code.into(),
         severity,
@@ -109,6 +107,14 @@ pub(crate) fn diagnostic(
         message,
         help,
     }
+}
+
+/// Where `span` starts, 1-based, the column in characters.
+pub(crate) fn line_and_column(source: &str, span: Span) -> (u32, u32) {
+    let before = &source[..(span.start as usize).min(source.len())];
+    let line = before.matches('\n').count() as u32 + 1;
+    let column = before.rsplit('\n').next().map_or(0, |l| l.chars().count()) as u32 + 1;
+    (line, column)
 }
 
 /// Lowers a Core IR document (JSON) to both readings. Used by harness fixtures

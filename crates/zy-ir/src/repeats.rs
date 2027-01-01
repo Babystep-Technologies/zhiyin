@@ -94,8 +94,11 @@ pub fn joins(bars: &[Bar]) -> Vec<(usize, Option<usize>, bool)> {
         let whole = bar.filled() == bar.time.bar_length();
         let starts = next.map_or(bars[0].offset, |b| bars[b].offset);
         let zero = Time::from_integer(0);
-        // The last one of a section that begins with an upbeat of its own has room for that.
-        let goes_back = next.is_none() && out.iter().any(|(a, _, fits)| *a == now.bar && *fits);
+        // The last one of a section that begins with an upbeat of its own has room for that, in every ending.
+        let back = back_from(bars, now.bar).filter(|b| bars[*b].offset > zero);
+        let goes_back = next.is_none()
+            && (out.iter().any(|(a, _, fits)| *a == now.bar && *fits)
+                || back.is_some_and(|b| bar.filled() == bars[b].offset));
         let fits = match whole {
             _ if goes_back => true,
             true => next.is_none() || starts == zero,
@@ -106,6 +109,15 @@ pub fn joins(bars: &[Bar]) -> Vec<(usize, Option<usize>, bool)> {
         }
     }
     out
+}
+
+/// Where the repeated section starts that a bar closes: one with a `:|`, or one in an ending.
+pub fn back_from(bars: &[Bar], at: usize) -> Option<usize> {
+    if !bars[at].repeat_end && bars[at].ending.is_none() {
+        return None;
+    }
+    let start = bars[..=at].iter().rposition(|b| b.repeat_start);
+    Some(start.unwrap_or(0))
 }
 
 /// Bars that are played one after the other as they are written.

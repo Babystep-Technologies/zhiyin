@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0403",
+    "severity": "error",
+    "line": 1,
+    "column": 17,
+    "message": "this `:|` is written twice",
+    "help": "take one out"
+  }
+]

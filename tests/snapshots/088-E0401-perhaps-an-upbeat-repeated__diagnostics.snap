@@ -1,0 +1,22 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0401",
+    "severity": "error",
+    "line": 3,
+    "column": 12,
+    "message": "bar 1 of pno.rh lasts 1/4; 3/4 needs 1/2 more",
+    "help": "if it is an upbeat, write it as `block upbeat { … }`, or else add a half note of silence, such as `r/2`"
+  },
+  {
+    "code": "E0401",
+    "severity": "error",
+    "line": 4,
+    "column": 12,
+    "message": "bar 1 of pno.lh lasts 1/4; 3/4 needs 1/2 more",
+    "help": "if it is an upbeat, write it as `block upbeat { … }`, or else add a half note of silence, such as `r/2`"
+  }
+]

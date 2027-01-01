@@ -12,7 +12,7 @@ mod voices;
 
 use beams::{Beams, beam_bars, beam_group, mark_tuplets};
 use num_integer::Integer;
-use std::collections::{BTreeSet, HashSet, VecDeque};
+use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
 use std::fmt::Write;
 use voices::{print_signs, share_staff};
 use zy_ir::{
@@ -103,6 +103,7 @@ pub fn write(piece: &Piece) -> String {
             .collect();
         // Each staff's dynamics and hairpins still to print, first ones last.
         let (mut directions, joined) = printed_directions(part, divisions);
+        let mut lower = for_lower_voices(part, &mut directions);
         let mut pedals = printed_pedals(part);
         let mut prev_time_sig = None;
         for (n, bar) in staff.bars.iter().enumerate() {
@@ -302,6 +303,9 @@ pub fn write(piece: &Piece) -> String {
                             ..marks
                         };
                         let in_time = time_modification(written);
+                        if let Some(direction) = lower.remove(&(si, vi, slot.at)) {
+                            out.push_str(&direction);
+                        }
                         if marks.sfz && !joined[si].contains(&(vi, slot.at)) {
                             let staff = if multi {
                                 format!("<staff>{}</staff>", si + 1)
@@ -1163,6 +1167,26 @@ fn printed_directions(part: &Part, divisions: i64) -> (Vec<Vec<Direction>>, Vec<
         printed.sort_by_key(|(at, order, _)| std::cmp::Reverse((*at, *order)));
     }
     (out, joined)
+}
+
+/// Takes out the dynamics that share their sign with an `sfz` of a lower voice alone, by staff, voice and place:
+/// each is written right before the note it is for. A reader that meets the lower voice's number before the
+/// upper voice's first note takes the lower voice for the first one.
+fn for_lower_voices(
+    part: &Part,
+    directions: &mut [Vec<Direction>],
+) -> HashMap<(usize, usize, Time), String> {
+    let mut out = HashMap::new();
+    for (si, here) in directions.iter_mut().enumerate() {
+        here.retain(|(at, order, xml)| {
+            let (with, without) = sfz_voices(&part.staves[si], *at);
+            let voice = with.first().filter(|vi| **vi > 0 && !without.is_empty());
+            let voice = voice.filter(|_| *order == Order::WithSfz);
+            out.extend(voice.map(|vi| ((si, *vi, *at), xml.clone())));
+            voice.is_none()
+        });
+    }
+    out
 }
 
 /// Whether words have room next to the dynamic at their place before the next dynamic or hairpin, which would

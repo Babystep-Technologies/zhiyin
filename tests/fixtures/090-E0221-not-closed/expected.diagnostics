@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0221",
+    "severity": "error",
+    "line": 1,
+    "column": 9,
+    "message": "this `\"` is not closed on its line",
+    "help": "such as `tempo \"Più mosso\"`"
+  }
+]

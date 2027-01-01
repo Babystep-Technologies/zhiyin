@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0221",
+    "severity": "error",
+    "line": 1,
+    "column": 14,
+    "message": "a tempo with a word needs its beat too",
+    "help": "for the tempo's word, `tempo 4=60 \"dolce\"`; for words to the player, write them first: `\"dolce\" tempo 60`"
+  }
+]

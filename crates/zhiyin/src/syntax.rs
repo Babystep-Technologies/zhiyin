@@ -801,7 +801,8 @@ pub fn parse(source: &str) -> (File, Vec<Diagnostic>) {
                     diags.push(mixed(source, *span));
                     mixed_reported = true;
                 }
-                let block = block(source, &toks, &mut i, &mut diags, &known);
+                let is_first = file.blocks.is_empty();
+                let block = block(source, &toks, &mut i, &mut diags, &known, is_first);
                 file.blocks.push(block);
             }
             Tok::Name(_) if colon_next => {
@@ -809,7 +810,7 @@ pub fn parse(source: &str) -> (File, Vec<Diagnostic>) {
                     diags.push(mixed(source, *span));
                     mixed_reported = true;
                 }
-                let line = staff_line(source, &toks, &mut i, &mut diags, &known, false);
+                let line = staff_line(source, &toks, &mut i, &mut diags, &known, false, true);
                 file.lines.push(line);
             }
             Tok::Other(d) => {
@@ -823,7 +824,14 @@ pub fn parse(source: &str) -> (File, Vec<Diagnostic>) {
                 diags.push(err(source, "E0412", *span, message, Some(help)));
                 if matches!(toks.get(i + 1), Some((Tok::LBrace, _))) {
                     // Read as the block it is, whose word would be right before the `{`.
-                    let mut block = block(source, &toks, &mut i, &mut diags, &known);
+                    let mut block = block(
+                        source,
+                        &toks,
+                        &mut i,
+                        &mut diags,
+                        &known,
+                        file.blocks.is_empty(),
+                    );
                     block.upbeat = true;
                     file.blocks.push(block);
                 } else {
@@ -1143,7 +1151,7 @@ fn key_scope(
             Some((Tok::Name(word), _))
                 if word == "block" && !matches!(toks.get(*i + 1), Some((Tok::Colon, _))) =>
             {
-                let mut b = block(source, toks, i, diags, known);
+                let mut b = block(source, toks, i, diags, known, false);
                 seen_block = true;
                 b.key = key;
                 b.scope = Some(scope);
@@ -1319,6 +1327,7 @@ fn block(
     i: &mut usize,
     diags: &mut Vec<Diagnostic>,
     known: &HashSet<String>,
+    is_first: bool,
 ) -> Block {
     let keyword_span = toks[*i].1;
     *i += 1;
@@ -1484,7 +1493,7 @@ fn block(
                 break;
             }
             Some((Tok::Name(_), _)) if matches!(toks.get(*i + 1), Some((Tok::Colon, _))) => {
-                let line = staff_line(source, toks, i, diags, known, true);
+                let line = staff_line(source, toks, i, diags, known, true, is_first);
                 block.lines.push(line);
             }
             Some((Tok::Other(d), _)) => {
@@ -2211,7 +2220,7 @@ fn parse_chord(
 }
 
 /// `staff_ref ":" bar { "|" bar } [ "|" ]`, starting at the staff name. Stops
-/// before the newline or a closing brace.
+/// before the newline or a closing brace. `opens_piece`: no block stands before it.
 fn staff_line(
     source: &str,
     toks: &[(Tok, Span)],
@@ -2219,6 +2228,7 @@ fn staff_line(
     diags: &mut Vec<Diagnostic>,
     known: &HashSet<String>,
     in_block: bool,
+    opens_piece: bool,
 ) -> StaffLine {
     let (Tok::Name(name), span) = &toks[*i] else {
         unreachable!("called on a staff name")
@@ -2535,7 +2545,9 @@ fn staff_line(
                     }
                 } else if *ends && line.pipes.is_empty() && line.bars[0].is_empty() {
                     let message = format!("there is no bar before this `{text}`");
-                    let help = if *starts {
+                    let help = if *starts && opens_piece {
+                        "write `|:` here"
+                    } else if *starts {
                         "write `|:` here, and `:|` at the end of the line of the block before"
                     } else {
                         "it goes after the last bar of a repeated section, such as `|: C5/1 | D :|`"
@@ -2897,6 +2909,13 @@ fn staff_line(
                 let words: Vec<&(Tok, Span)> =
                     toks[*i + 1..=words_after(toks, *i)].iter().collect();
                 *i += words.len();
+                // `rit poco { … }`.
+                let how_much = toks.get(*i + 1).and_then(|(tok, _)| match tok {
+                    Tok::Name(word) if matches!(word.as_str(), "poco" | "molto") => Some(word),
+                    _ => None,
+                });
+                let how_much = how_much.filter(|word| !known.contains(*word));
+                *i += usize::from(how_much.is_some());
                 let printed = words.iter().find_map(|(tok, _)| match tok {
                     Tok::Str(text) => Some(text.trim().to_string()),
                     _ => None,
@@ -2913,6 +2932,10 @@ fn staff_line(
                     Some((message, such_as()))
                 } else if !right {
                     Some((format!("`{text}` is written `{shown}`"), such_as()))
+                } else if let Some(word) = how_much {
+                    let message = format!("`{word}` goes in the words that `{shown}` prints");
+                    let help = format!("such as `{shown} \"{word} {shown}.\" {{ C5/4 D E F }}`");
+                    Some((message, Some(help)))
                 } else if !braced {
                     let message = format!("`{shown}` needs braces around its notes");
                     let help = words.first().map(|(_, at)| {
@@ -3542,8 +3565,18 @@ fn staff_line(
                     }),
                     Err(TempoError::Range(d)) => diags.push(d),
                     Err(TempoError::Shape(message, help)) => {
-                        let help = help.unwrap_or("such as `tempo 60` or `tempo 4=60`");
-                        diags.push(err(source, "E0221", *span, &message, Some(help)));
+                        let help = match args {
+                            // The tempo's own word, or one for the player.
+                            [(Tok::Int(_), number), (Tok::Str(_), words)] => {
+                                let (number, words) =
+                                    (text_of(source, *number), text_of(source, *words));
+                                format!(
+                                    "for the tempo's word, `tempo 4={number} {words}`; for words to the player, write them first: `{words} tempo {number}`"
+                                )
+                            }
+                            _ => help.unwrap_or("such as `tempo 60` or `tempo 4=60`").into(),
+                        };
+                        diags.push(err(source, "E0221", *span, &message, Some(&help)));
                     }
                 }
                 *i += args.len();
@@ -3778,7 +3811,9 @@ fn tempo_args<'a>(source: &str, after: &'a [(Tok, Span)]) -> &'a [(Tok, Span)] {
         Tok::Equals => true,
         _ => {
             let text = text_of(source, *at);
+            // `tempo 60 8va { … }`: the line over the notes is no part of the tempo.
             text.starts_with(|c: char| c.is_ascii_digit() || matches!(c, '=' | '-'))
+                && !matches!(text, "8va" | "8vb")
                 || is_tempo_word(text) && (first || matches!(tok, Tok::Other(_)))
         }
     };
@@ -3900,6 +3935,12 @@ fn read_tempo(source: &str, word: Span, args: &[(Tok, Span)]) -> Result<TempoSyn
         start: word.start,
         end: args.last().map_or(word.end, |(_, at)| at.end),
     };
+    if args.iter().any(|(tok, _)| *tok == Tok::BadStr) {
+        return Err(TempoError::Shape(
+            "this `\"` is not closed on its line".into(),
+            Some("such as `tempo \"Più mosso\"`"),
+        ));
+    }
     if mosso_words(source, args).is_some() {
         return Err(TempoError::Shape(
             "a tempo word goes in quotes".into(),
@@ -7025,6 +7066,21 @@ fn lex(source: &str, lets: &HashSet<String>) -> (Vec<(Tok, Span)>, Vec<Diagnosti
                     ))),
                 };
                 toks.push((tok, span(i)));
+            }
+            // `“dolce”`, as a word processor writes it: read as if its quotes were straight.
+            _ if source[i..].starts_with(['“', '”', '„']) => {
+                let text = i + '“'.len_utf8();
+                let line = source[text..].lines().next().unwrap_or("");
+                let (len, mark) = match line.find(['“', '”', '"']) {
+                    Some(n) => (n, line[n..].chars().next().map_or(0, char::len_utf8)),
+                    None => (line.find(char::is_whitespace).unwrap_or(line.len()), 0),
+                };
+                i = text + len + mark;
+                let words = &line[..len];
+                let help = format!("write straight ones: `\"{words}\"`");
+                let message = "these are curly quotes";
+                diags.push(err(source, "E0105", span(i), message, Some(&help)));
+                toks.push((Tok::Str(words.to_string()), span(i)));
             }
             b'"' => {
                 // STRING: to the next `"` on the same line.

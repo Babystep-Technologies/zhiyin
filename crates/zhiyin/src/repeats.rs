@@ -4,7 +4,7 @@
 use crate::resolve::{amount_in_words, bar_time, silence};
 use crate::syntax::{JumpWord, StaffLine};
 use crate::{Diagnostic, error};
-use zy_ir::{Bar, Jump, Pitch, Span, Time, Voice, joins};
+use zy_ir::{Bar, Jump, Pitch, Span, Time, Voice, back_from, joins};
 
 /// `|:` or `:|`, or one half of a `:|:`.
 #[derive(Debug, Clone, Copy)]
@@ -733,6 +733,7 @@ pub fn ties(
 }
 
 /// A short bar of one line, and where it begins.
+#[derive(Clone)]
 pub struct Short {
     pub bar: u64,
     pub staff: String,
@@ -759,6 +760,14 @@ pub fn fits(
     let mut out: Vec<Diagnostic> = Vec::new();
     for &(a, b, _) in all.iter().filter(|(.., fits)| !fits) {
         let bar = &bars[a];
+        // What is wrong with the last bar of a section is wrong where it goes back to its upbeat, and said there.
+        let starts_short = |s: usize| {
+            let back = |j: &&(usize, Option<usize>, bool)| j.1 == Some(s) && !j.2 && j.0 >= s;
+            bars[s].offset > zero && all.iter().any(|j| back(&j))
+        };
+        if b.is_none() && back_from(bars, a).is_some_and(starts_short) {
+            continue;
+        }
         let (full, meter) = (
             bar.time.bar_length(),
             format!("{}/{}", bar.time.beats, bar.time.unit),
@@ -805,7 +814,7 @@ pub fn fits(
             JumpWord::End(jump) if jump.goes_back() => {
                 let segno = bars.iter().position(|b| b.segno);
                 back && b == Some(segno.filter(|_| jump.to_segno()).unwrap_or(0))
-                    && !(bars[a].repeat_end && goes_back_to(bars, a) == b)
+                    && !(bars[a].repeat_end && back_from(bars, a) == b)
             }
             _ => false,
         });
@@ -813,8 +822,15 @@ pub fn fits(
             "D.S." => "the D.S.",
             _ => "the D.C.",
         });
+        // The one that was played already, where the music goes on behind it.
+        let mut here = jumps.iter().filter(|j| j.bar == a as u64 + 1);
+        let is_over = here.find(|j| !back && j.word.goes_back());
+        let goes_on = is_over.map(|j| match j.called() {
+            "D.S." => ("D.S.", "ds-al-fine"),
+            _ => ("D.C.", "dc-al-fine"),
+        });
         let first = || short.iter().find(|s| s.bar == a as u64 + 1).map(|s| s.at);
-        let at = jump.map(|j| j.span).or_else(|| sign(true));
+        let at = jump.or(is_over).map(|j| j.span).or_else(|| sign(true));
         let at = at.or_else(|| sign(false)).or_else(first);
         let Some(at) = at else { continue };
         let together = bar.filled() + full - starts(b);
@@ -847,6 +863,16 @@ pub fn fits(
                     None => format!("fill {bar_a}, or start the section with a pickup of {short}"),
                 },
             ),
+            // Only behind a sign may a bar be short, so what follows a *D.C.* cannot begin with a pickup.
+            Some(_) if starts(b) == zero && goes_on.is_some() => {
+                let (called, word) = goes_on.expect("just looked");
+                (
+                    format!(
+                        "{bar_a} is {short} short, and the bar after the {called} is a full one"
+                    ),
+                    format!("end the piece there, with `fine` and `{word}`"),
+                )
+            }
             Some(_) if starts(b) == zero => (
                 format!("{bar_a} is {short} short, and the bar after the repeat is a full one"),
                 format!("start what follows with a pickup of {short}, or write two endings"),
@@ -881,15 +907,45 @@ pub fn fits(
             out.push(error(source, "E0413", at, message, Some(help)));
         }
     }
-    out
+    let closes = |bar: u64| {
+        let mut here = all.iter().filter(|j| j.0 as u64 + 1 == bar);
+        here.any(|j| matches!(j.1, None | Some(0)))
+    };
+    match bars[0].offset == zero {
+        true => perhaps_an_upbeat(source, bars[0].time.bar_length(), short, closes, out),
+        false => out,
+    }
 }
 
-/// Where the `:|` at the end of a bar goes back to.
-fn goes_back_to(bars: &[Bar], at: usize) -> Option<usize> {
-    Some(
-        bars[..=at]
-            .iter()
-            .rposition(|b| b.repeat_start)
-            .unwrap_or(0),
-    )
+/// Where the first bar and the last are too short, and fill one bar together, the first is most likely an upbeat:
+/// E0401 for it alone, with a help that says how to write one. `closes`: the bars after which the piece ends, or
+/// starts again.
+pub fn perhaps_an_upbeat(
+    source: &str,
+    full: Time,
+    short: &[Short],
+    closes: impl Fn(u64) -> bool,
+    diags: Vec<Diagnostic>,
+) -> Vec<Diagnostic> {
+    let Some(first) = short.iter().find(|s| s.bar == 1) else {
+        return diags;
+    };
+    let fills = |s: &&Short| s.bar > 1 && closes(s.bar) && s.lasts + first.lasts == full;
+    let last: Vec<&Short> = short.iter().filter(fills).collect();
+    if last.is_empty() {
+        return diags;
+    }
+    let place = |s: &Short| crate::line_and_column(source, s.at);
+    let is_at = |d: &Diagnostic, s: &Short| d.code == "E0401" && (d.line, d.column) == place(s);
+    let kept = (diags.into_iter()).filter(|d| !last.iter().any(|s| is_at(d, s)));
+    let helped = kept.map(|mut d| {
+        if short.iter().any(|s| s.bar == 1 && is_at(&d, s)) {
+            let silence = silence(full - first.lasts);
+            d.help = Some(format!(
+                "if it is an upbeat, write it as `block upbeat {{ … }}`, or else {silence}"
+            ));
+        }
+        d
+    });
+    helped.collect()
 }

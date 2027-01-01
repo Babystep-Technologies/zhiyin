@@ -1,0 +1,6 @@
+block upbeat {
+  melody: G4/4
+}
+block 1..5 {
+  melody: C5/1 | D/2 |: G4/2 | C5/1 | ending 1 { E/2 :| } ending 2 { E/2 }
+}

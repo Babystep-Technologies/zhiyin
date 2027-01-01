@@ -1,0 +1,10 @@
+[
+  {
+    "code": "H0203",
+    "severity": "hint",
+    "line": 2,
+    "column": 22,
+    "message": "`Meno mosso` has no number, so it plays at 4 quarter notes a minute, the slowest there is",
+    "help": "`tempo 4=4 \"Meno mosso\"`"
+  }
+]

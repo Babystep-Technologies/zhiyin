@@ -1,0 +1,11 @@
+# Evaluation of 0.13, 088j-an-upbeat-and-a-longer-one (EVALUATION.md, QUESTIONS.md Q11).
+# staff bar start length pitch; the bars are counted as they are played, from 0 for an upbeat
+melody 0 0 1/4 G4
+melody 1 1/4 1 C5
+melody 2 5/4 1/2 D5
+melody 2 7/4 1/2 G4
+melody 3 9/4 1 C5
+melody 4 13/4 1/2 E5
+melody 4 15/4 1/2 G4
+melody 5 17/4 1 C5
+melody 6 21/4 1/2 E5
