@@ -1,0 +1,4 @@
+# Contract 0.14, section 6, 096f: one C5 over the barline between the blocks.
+# staff bar start length pitch
+melody 1 0 3/2 C5
+melody 2 3/2 1/2 D5

@@ -12,9 +12,12 @@ fn a_form_prints_as_its_twin() {
         "096b-no-form",
         "096c-two-keys",
         "096d-dynamics-go-on",
+        "096f-a-tie-between-blocks",
+        "096h-a-slur-to-the-tied-note",
         "096i-after-an-upbeat",
         "096j-the-pedal-comes-up",
         "096l-a-free-block",
+        "096n-tied-chords",
     ] {
         let read = |name: &str| std::fs::read_to_string(fixtures.join(id).join(name)).expect(id);
         same(&read("input.zy"), &read("written-out.zy"));
@@ -142,6 +145,63 @@ fn random_pieces_sound_as_typed_out() {
             let text = if is_last { texts.next() } else { texts.nth(1) };
             typed += &scope(key, "", text.unwrap());
         }
+        same(&form, &typed);
+    }
+}
+
+/// Ties between the blocks, also through a whole one, and slurs to where they end: typed out, the `)` stands
+/// there.
+#[test]
+fn random_ties_between_blocks() {
+    let mut dice = Dice(125);
+    for _ in 0..400 {
+        let tied = dice.pick(&["C5", "F#5", "[C5 E5]", "[D5 Bb5]"]);
+        let low = dice.pick(&["R", "C3/1", "ped C3/2 * G3"]);
+        // Each block begins with the tied note; all but the last one end with it.
+        let whole = |d: &mut Dice| d.roll(3) == 0;
+        let blocks: Vec<Option<(String, bool)>> = (0..1 + dice.roll(3))
+            .map(|_| {
+                let middle = format!("{} G4/4", dice.pick(&["r/4", "A4/4", "mf A4/4"]));
+                (!whole(&mut dice)).then(|| (middle, dice.roll(2) == 0))
+            })
+            .collect();
+        let order: Vec<usize> = (0..1 + dice.roll(5))
+            .map(|_| dice.roll(blocks.len()))
+            .collect();
+        let hands = |rh: &str| format!("  pno.rh: {rh}\n  pno.lh: {low}\n");
+        let two = |rh: &str| format!("  pno.rh: {rh}\n  pno.lh: {low} | {low}\n");
+        let names = ["a", "b", "c"];
+        let mut form = "part pno piano\n".to_string();
+        for (block, name) in blocks.iter().zip(names) {
+            let lines = match block {
+                None => hands(&format!("{tied}/1~")),
+                Some((middle, slur)) => {
+                    let (open, close) = if *slur { ("(", ")") } else { ("", "") };
+                    two(&format!("{tied}/2 {middle} | {open}G4/2 {tied}~{close}"))
+                }
+            };
+            form += &format!("block {name} {{\n{lines}}}\n");
+        }
+        form += &format!("block last {{\n{}}}\n", hands(&format!("{tied}/2 D5")));
+        let called: Vec<&str> = order.iter().map(|&n| names[n]).collect();
+        form += &format!("form {} last\n", called.join(" "));
+
+        let mut typed = "part pno piano\n".to_string();
+        let mut open = false;
+        for block in order.iter().map(|&n| &blocks[n]) {
+            let close = if open && block.is_some() { ")" } else { "" };
+            let lines = match block {
+                None => hands(&format!("{tied}/1~")),
+                Some((middle, slur)) => {
+                    open = *slur;
+                    let slur = if *slur { "(" } else { "" };
+                    two(&format!("{tied}/2{close} {middle} | {slur}G4/2 {tied}~"))
+                }
+            };
+            typed += &format!("block {{\n{lines}}}\n");
+        }
+        let close = if open { ")" } else { "" };
+        typed += &format!("block {{\n{}}}\n", hands(&format!("{tied}/2{close} D5")));
         same(&form, &typed);
     }
 }

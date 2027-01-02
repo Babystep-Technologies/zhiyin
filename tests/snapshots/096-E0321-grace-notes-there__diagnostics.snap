@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0321",
+    "severity": "error",
+    "line": 2,
+    "column": 15,
+    "message": "a tie cannot pass over the grace notes at the start of `b`",
+    "help": "put the grace notes before the first note of the tie, or remove the `~`"
+  }
+]

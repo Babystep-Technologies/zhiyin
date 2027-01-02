@@ -1,0 +1,9 @@
+part pno piano
+block a {
+  pno.rh: C5/1~
+  pno.lh: C4/1
+}
+block b {
+  pno.lh: C4/1
+}
+form a b

@@ -1,0 +1,6 @@
+# Contract 0.14, section 6, 096h: the slur ends where the tie does,
+# and its last note is 1/8 of a second shorter (R28).
+# staff bar start length pitch
+melody 1 0 1/2 C5
+melody 1 1/2 15/16 D5
+melody 2 3/2 1/2 E5

@@ -1,0 +1,14 @@
+part pno piano
+block a {
+  pno.rh: (G5/2 [E5 G5]~)
+  pno.lh: C3/1~
+}
+block b {
+  pno.rh: [E5 G5]/1~
+  pno.lh: C3/1
+}
+block c {
+  pno.rh: [E5 G5]/2 F5
+  pno.lh: G3/1
+}
+form a b c

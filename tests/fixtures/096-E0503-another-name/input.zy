@@ -1,0 +1,7 @@
+block a {
+  melody: C#5/1~
+}
+block b {
+  melody: Db5/1
+}
+form a b

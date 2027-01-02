@@ -170,6 +170,13 @@ fn build(
     let has_coda = (written.flat_map(|l| &l.jumps)).any(|j| j.word == JumpWord::Coda);
     // What is tied, and which trill still sounds, at the *To Coda* of each voice: the coda goes on from there.
     let mut into_coda: Vec<(Vec<Tied>, Option<TiedTrill>)> = vec![(Vec::new(), None); 2 * second];
+    // The same at the end of each block: the next one goes on from there (0.14, D5).
+    let mut into_next = into_coda.clone();
+    // And before the first ending, which a later one goes on from.
+    let mut into_endings = into_coda.clone();
+    // A slur that ends on a note tied into the next block, by its voice, its index there, and the index of
+    // its passage: it is drawn to where the tie ends.
+    let mut tied_slurs: Vec<(usize, usize, usize)> = Vec::new();
     let mut passages: Vec<repeats::Passage> = Vec::new();
     let mut tied_out: Vec<repeats::TiedOut> = Vec::new();
     let mut next_id = 1;
@@ -191,6 +198,21 @@ fn build(
     let mut too_short: Vec<repeats::Short> = Vec::new();
     for (nth, block) in blocks.iter().enumerate() {
         let start = next_bar;
+        let silent = vec![(Vec::new(), None); 2 * second];
+        let mut arriving = std::mem::replace(&mut into_next, silent);
+        let next_block = blocks.get(nth + 1);
+        // True where that block has a line for this voice, or one that could not be read.
+        let goes_on_in = |v: usize, next: &BlockView| {
+            next.lines.iter().any(|line| {
+                let (_, voice) = voice_of(&line.staff);
+                match line_part(source, line, &parts, &declared, file.parts.is_empty()) {
+                    Ok(part) => {
+                        part.is_some_and(|k| v == k + second * usize::from(voice == Some(1)))
+                    }
+                    Err(_) => true,
+                }
+            })
+        };
         layout.blocks.push((start, block.name.map(String::from)));
         if block.upbeat && nth > 0 {
             diags.push(upbeat_error(
@@ -306,6 +328,9 @@ fn build(
         let (block_signs, block_endings, block_jumps, wrong) =
             repeats::of_block(source, block.lines, start, &|bar| layout.named(bar));
         diags.extend(wrong);
+        if block_endings.iter().any(|e| e.number == 1) {
+            into_endings = vec![(Vec::new(), None); 2 * second];
+        }
         // No note is split over a repeat sign or an end of an ending for the writer: they say where a
         // tie goes.
         let is_sign = |bar: u64| {
@@ -341,6 +366,8 @@ fn build(
             layout.add_free(start, longest);
         }
 
+        // A slur stays in a block that has a name, which may be followed by another one each time.
+        let closes_slurs = block.name.is_some() || next_block.is_some_and(|b| b.name.is_some());
         // The staves with a line, and which of their voices it is for, if it says so.
         let mut seen: Vec<(usize, Option<usize>, &StaffLine)> = Vec::new();
         let mut mixed: Vec<Option<usize>> = Vec::new();
@@ -505,11 +532,9 @@ fn build(
             hints.extend(more_hints);
             diags.append(&mut found);
             // The note a `~` has just tied: its index in `events[v]` and its pitch.
-            let mut pending: Vec<Tied> = Vec::new();
-            // The trill still sounding on a tied note.
-            let mut trill: Option<TiedTrill> = None;
-            // Both, as they are before the first ending: every ending goes on from there.
-            let mut into_endings: (Vec<Tied>, Option<TiedTrill>) = (Vec::new(), None);
+            // And the trill still sounding on it. Both may come from the block before.
+            let (mut pending, mut trill) = std::mem::take(&mut arriving[v]);
+            let named_before = nth.checked_sub(1).and_then(|n| blocks[n].name);
             // The last chord of this line, for `q`: what it sounds, not how it was written.
             let mut last_chord: Option<Vec<ChordNote>> = None;
             // T12: how much of a note split at the last barline runs on into this bar.
@@ -527,8 +552,8 @@ fn build(
                     here.any(|j| j.word == word)
                 };
                 match ending.map(|e| e.number) {
-                    Some(1) => into_endings = (pending.clone(), trill),
-                    Some(_) => (pending, trill) = into_endings.clone(),
+                    Some(1) => into_endings[v] = (pending.clone(), trill),
+                    Some(_) => (pending, trill) = into_endings[v].clone(),
                     None if word(JumpWord::Coda) => {
                         (pending, trill) = std::mem::take(&mut into_coda[v]);
                     }
@@ -541,6 +566,16 @@ fn build(
                     _ => None,
                 };
                 let enters = |now: Time| into.is_some() && now == layout.start(number);
+                // For the messages about a tie out of the block before, or into this one.
+                let first = |now: Time| j == 0 && now == layout.start(number);
+                let tied_from = |now: Time| named_before.filter(|_| first(now) && into.is_none());
+                let tied_into = |now: Time| match &into {
+                    Some(into) => enters(now).then(|| format!(" in {into}")),
+                    None => block
+                        .name
+                        .filter(|_| first(now))
+                        .map(|b| format!(" in `{b}`")),
+                };
                 if written.is_empty() {
                     // At the `|` that closes the bar, or the staff name if there is none.
                     let at = line.pipes.get(j).copied().unwrap_or(line.staff_span);
@@ -718,6 +753,19 @@ fn build(
                     }
                     let (n, octave, length) = match item {
                         Item::Grace(g, notes) => {
+                            // E0321 out of the block before; in one line it is found as that is read.
+                            if let Some(tie) = pending.first().map(|t| t.tie) {
+                                pending.clear();
+                                let notes = match block.name {
+                                    Some(name) => {
+                                        format!("the grace notes at the start of `{name}`")
+                                    }
+                                    None => "grace notes".into(),
+                                };
+                                let message = format!("a tie cannot pass over {notes}");
+                                let help = "put the grace notes before the first note of the tie, or remove the `~`";
+                                diags.push(error(source, "E0321", tie, message, Some(help.into())));
+                            }
                             // One event per grace note at the main note's time, orders -k..-1 (D7).
                             // Signs follow the usual rules (D4): a written sign lasts to the barline.
                             let count = g.notes.len() as i16;
@@ -785,11 +833,11 @@ fn build(
                             continue;
                         }
                         Item::BarRest(span, marks) => {
-                            let into = into.as_deref().filter(|_| enters(now));
+                            let into = tied_into(now);
                             diags.extend(no_note_to_join(
                                 source,
                                 std::mem::take(&mut pending),
-                                into,
+                                into.as_deref(),
                             ));
                             events[v].push(Event {
                                 id: next_id,
@@ -811,11 +859,11 @@ fn build(
                         }
                         Item::Rest(r, dur) => {
                             let dur = *dur;
-                            let into = into.as_deref().filter(|_| enters(now));
+                            let into = tied_into(now);
                             diags.extend(no_note_to_join(
                                 source,
                                 std::mem::take(&mut pending),
-                                into,
+                                into.as_deref(),
                             ));
                             events[v].push(Event {
                                 id: next_id,
@@ -939,7 +987,13 @@ fn build(
                                 source, trill, ornament, c.ornament, &chord, &pending, &mut diags,
                             );
                             // The ties waiting for this chord must find their pitch in it (D8).
-                            diags.extend(match_ties(source, &pending, &seen, true, c.span));
+                            diags.extend(match_ties(
+                                source,
+                                &pending,
+                                &seen,
+                                true,
+                                (c.span, tied_from(now)),
+                            ));
                             if !enters(now) {
                                 set_note_ties(&pending, &seen, &mut events[v]);
                             }
@@ -1015,7 +1069,13 @@ fn build(
                                     (n.pitch, spell(n.pitch, false, key_alter))
                                 })
                                 .collect();
-                            diags.extend(match_ties(source, &pending, &names, true, r.span));
+                            diags.extend(match_ties(
+                                source,
+                                &pending,
+                                &names,
+                                true,
+                                (r.span, tied_from(now)),
+                            ));
                             // The signs follow the usual rules for the new position (D7).
                             for n in &notes {
                                 let place = (n.pitch.letter, n.pitch.octave);
@@ -1172,7 +1232,7 @@ fn build(
                                 &pending,
                                 &[(pitch, name.clone())],
                                 false,
-                                n.span,
+                                (n.span, tied_from(now)),
                             ));
                             false
                         }
@@ -1261,7 +1321,8 @@ fn build(
                         pending.clear();
                     }
                 }
-                if block.free && now < ends && j + 1 < full.len() && !pending.is_empty() {
+                let goes_on = j + 1 < full.len() || next_block.is_some_and(|b| goes_on_in(v, b));
+                if block.free && now < ends && goes_on && !pending.is_empty() {
                     let tie = pending[0].tie;
                     pending.clear();
                     diags.push(tied_too_early(
@@ -1373,8 +1434,25 @@ fn build(
                     before_dynamic: here.any(|d| w.span.start < d.span.start),
                 })
             }));
-            // A `~` on the line's last note or chord has nothing to join.
-            diags.extend(no_note_to_join(source, std::mem::take(&mut pending), None));
+            // A `~` on the line's last note or chord goes to the first one of the next block.
+            let tied_over = match next_block {
+                Some(next) if goes_on_in(v, next) => {
+                    let tied_over = !pending.is_empty();
+                    into_next[v] = (std::mem::take(&mut pending), trill);
+                    tied_over
+                }
+                next => {
+                    let into = match next {
+                        Some(next) => next.name.map(|name| format!(" in `{name}`")),
+                        None => block
+                            .name
+                            .map(|name| format!(", because `{name}` ends the piece")),
+                    };
+                    let ties = std::mem::take(&mut pending);
+                    diags.extend(no_note_to_join(source, ties, into.as_deref()));
+                    false
+                }
+            };
             for t in &line.tempos {
                 // None after an error in the line's bars, which are then not all timed.
                 let Some(place) = spans.iter().find(|s| s.0 == (t.bar, t.item)) else {
@@ -1562,6 +1640,10 @@ fn build(
                             Item::Repeat(r, _) => r.tie.is_some(),
                             _ => false,
                         };
+                        // The last note of the block, tied into the next one (0.14, Q10).
+                        let bar = full[paren.bar].len();
+                        let at_end = (paren.bar + 1, paren.item) == (full.len(), bar);
+                        let goes_on = tied_on && at_end && tied_over && closes_slurs;
                         let wrong = match item {
                             Item::Rest(..) | Item::BarRest(..) => {
                                 "a slur ends on a note, not on a rest"
@@ -1571,7 +1653,7 @@ fn build(
                             }
                             Item::Chord(..) | Item::Repeat(..) if from == to => continue,
                             _ if tied_on && wrong_tie => continue,
-                            _ if tied_on => "a slur ends on the last note of a tie",
+                            _ if tied_on && !goes_on => "a slur ends on the last note of a tie",
                             _ => {
                                 // A tied note that goes on added no event of its own.
                                 let last = if from == to { from - 1 } else { from };
@@ -1579,6 +1661,9 @@ fn build(
                                     let message = "a slur needs two notes or more";
                                     diags.push(slur_error(source, at, message, None));
                                 } else {
+                                    if goes_on {
+                                        tied_slurs.push((v, slurs[v].len(), passages.len()));
+                                    }
                                     let end = &events[v][last];
                                     passages.push(repeats::Passage {
                                         from: events[v][first].at.time,
@@ -1652,9 +1737,7 @@ fn build(
                 events[k].extend(bars.map(|bar| whole_bar(bar, &layout, &mut next_id)));
             }
         }
-        // A slur stays in a block that has a name, which may be followed by another one each time.
-        let next_named = blocks.get(nth + 1).is_some_and(|b| b.name.is_some());
-        if diags.is_empty() && (block.name.is_some() || next_named) {
+        if diags.is_empty() && closes_slurs {
             for open in open_slurs.iter_mut().filter_map(Option::take) {
                 let message = format!("this slur is still open at the end of {label}");
                 let help = "write `)` after its last note in this block";
@@ -1667,6 +1750,11 @@ fn build(
         jumps.extend(block_jumps);
         endings.extend(block_endings);
         next_bar = start + count;
+    }
+    for (v, slur, passage) in tied_slurs {
+        let end = end_of_tie(&events[v], slurs[v][slur].last);
+        slurs[v][slur].last = end.id;
+        passages[passage].to = end.at.time + end.kind.length();
     }
     if !too_short.is_empty() {
         too_short.extend(short_lines.iter().cloned());
@@ -4372,10 +4460,32 @@ struct Tied {
     from_note: bool,
 }
 
+/// The last note or chord of a tie that the event with this id starts or goes on with. The pieces of a
+/// single note are one event already.
+fn end_of_tie(events: &[Event], id: u32) -> &Event {
+    let mut notes = events.iter().skip_while(|e| e.id != id);
+    let mut notes = notes.by_ref().filter(|e| e.kind.as_grace().is_none());
+    let mut end = notes
+        .next()
+        .expect("the slur ends on an event of its voice");
+    for next in notes {
+        let tied = match &end.kind {
+            EventKind::Note { tie_next, .. } => *tie_next,
+            EventKind::Chord { notes, .. } => notes.iter().all(|n| n.tie_next),
+            _ => false,
+        };
+        if !tied {
+            break;
+        }
+        end = next;
+    }
+    end
+}
+
 /// E0313: the ties of a note or chord have nothing to join. A tie on a whole chord is one
 /// mistake, so it gives one message.
-fn no_note_to_join(source: &str, ties: Vec<Tied>, into: Option<&str>) -> Vec<Diagnostic> {
-    let place = into.map_or(String::new(), |place| format!(" in {place}"));
+fn no_note_to_join(source: &str, ties: Vec<Tied>, place: Option<&str>) -> Vec<Diagnostic> {
+    let place = place.unwrap_or_default();
     let mut seen: Vec<Span> = Vec::new();
     let mut out = Vec::new();
     for t in ties {
@@ -4410,14 +4520,16 @@ fn set_note_ties(pending: &[Tied], next: &[(Pitch, String)], events: &mut [Event
 }
 
 /// E0503: every tied pitch must be in the next event. `next` is that event's pitches, as pitch
-/// and spelled name; `chord` is true when it is a chord.
+/// and spelled name; `chord` is true when it is a chord. `from` is the named block before, when the tie
+/// comes from there.
 fn match_ties(
     source: &str,
     pending: &[Tied],
     next: &[(Pitch, String)],
     chord: bool,
-    at: Span,
+    (at, from): (Span, Option<&str>),
 ) -> Vec<Diagnostic> {
+    let from = from.map_or(String::new(), |name| format!(" at the end of `{name}`"));
     let mut out = Vec::new();
     for t in pending {
         if next.iter().any(|(p, _)| *p == t.pitch) {
@@ -4432,7 +4544,7 @@ fn match_ties(
                 let spelled = t.name.trim_end_matches(|c: char| c.is_ascii_digit());
                 (
                     format!(
-                        "`{name}` is spelled differently from the `{}` it is tied to",
+                        "`{name}` is spelled differently from the `{}` it is tied to{from}",
                         t.name
                     ),
                     format!("write it as `{spelled}`, the way the tied note is spelled"),
@@ -4440,7 +4552,7 @@ fn match_ties(
             } else {
                 (
                     format!(
-                        "`{name}` is not the same pitch as the `{}` it is tied to",
+                        "`{name}` is not the same pitch as the `{}` it is tied to{from}",
                         t.name
                     ),
                     "tie notes of one pitch, or remove the `~` to play two notes".to_string(),
@@ -4450,7 +4562,7 @@ fn match_ties(
             let what = if chord { "chord" } else { "note" };
             (
                 format!(
-                    "`{}` is tied, but the next {what} has no `{}`",
+                    "`{}` is tied{from}, but the next {what} has no `{}`",
                     t.name, t.name
                 ),
                 format!("tie only notes the next {what} repeats, or remove the `~`"),

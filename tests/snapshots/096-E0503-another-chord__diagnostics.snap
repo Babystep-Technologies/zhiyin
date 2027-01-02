@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0503",
+    "severity": "error",
+    "line": 5,
+    "column": 11,
+    "message": "`E5` is tied at the end of `a`, but the next chord has no `E5`",
+    "help": "tie only notes the next chord repeats, or remove the `~`"
+  }
+]

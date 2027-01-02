@@ -6,9 +6,9 @@ expression: out.diagnostics_json()
   {
     "code": "E0313",
     "severity": "error",
-    "line": 4,
+    "line": 2,
     "column": 15,
-    "message": "the tie after `C5/4` has no note to join",
+    "message": "the tie after `C5/1` has no note to join, because `a` ends the piece",
     "help": "remove the `~`, or write the note it joins"
   }
 ]
