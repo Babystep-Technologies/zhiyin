@@ -1,0 +1,329 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: ir.to_json()
+---
+{
+  "title": null,
+  "tempo": 120,
+  "parts": [
+    {
+      "id": "pno",
+      "instrument": {
+        "name": "Piano",
+        "midi_program": 1
+      },
+      "staves": [
+        {
+          "id": "pno.rh",
+          "clef": "treble",
+          "bars": [
+            {
+              "number": 1,
+              "start": "0",
+              "length": "1",
+              "time": {
+                "beats": 4,
+                "unit": 4
+              }
+            },
+            {
+              "number": 2,
+              "start": "1",
+              "length": "1",
+              "time": {
+                "beats": 4,
+                "unit": 4
+              }
+            },
+            {
+              "number": 3,
+              "start": "2",
+              "length": "1",
+              "time": {
+                "beats": 4,
+                "unit": 4
+              }
+            },
+            {
+              "number": 4,
+              "start": "3",
+              "length": "1",
+              "time": {
+                "beats": 4,
+                "unit": 4
+              }
+            }
+          ],
+          "keys": [],
+          "voices": [
+            {
+              "events": [
+                {
+                  "id": 1,
+                  "at": {
+                    "time": "0",
+                    "order": 0
+                  },
+                  "kind": {
+                    "type": "rest",
+                    "length": "1",
+                    "style": "fullbar"
+                  },
+                  "src": {
+                    "start": 35,
+                    "end": 36
+                  }
+                },
+                {
+                  "id": 4,
+                  "at": {
+                    "time": "1",
+                    "order": 0
+                  },
+                  "kind": {
+                    "type": "rest",
+                    "length": "1",
+                    "style": "fullbar"
+                  },
+                  "src": {
+                    "start": 81,
+                    "end": 82
+                  }
+                },
+                {
+                  "id": 6,
+                  "at": {
+                    "time": "2",
+                    "order": 0
+                  },
+                  "kind": {
+                    "type": "rest",
+                    "length": "1",
+                    "style": "fullbar"
+                  },
+                  "src": {
+                    "start": 35,
+                    "end": 36
+                  }
+                },
+                {
+                  "id": 9,
+                  "at": {
+                    "time": "3",
+                    "order": 0
+                  },
+                  "kind": {
+                    "type": "rest",
+                    "length": "1",
+                    "style": "fullbar"
+                  },
+                  "src": {
+                    "start": 81,
+                    "end": 82
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "pno.lh",
+          "clef": "bass",
+          "bars": [
+            {
+              "number": 1,
+              "start": "0",
+              "length": "1",
+              "time": {
+                "beats": 4,
+                "unit": 4
+              }
+            },
+            {
+              "number": 2,
+              "start": "1",
+              "length": "1",
+              "time": {
+                "beats": 4,
+                "unit": 4
+              }
+            },
+            {
+              "number": 3,
+              "start": "2",
+              "length": "1",
+              "time": {
+                "beats": 4,
+                "unit": 4
+              }
+            },
+            {
+              "number": 4,
+              "start": "3",
+              "length": "1",
+              "time": {
+                "beats": 4,
+                "unit": 4
+              }
+            }
+          ],
+          "keys": [],
+          "voices": [
+            {
+              "events": [
+                {
+                  "id": 2,
+                  "at": {
+                    "time": "0",
+                    "order": 0
+                  },
+                  "kind": {
+                    "type": "note",
+                    "pitch": {
+                      "letter": "C",
+                      "alter": 0,
+                      "octave": 3
+                    },
+                    "written": {
+                      "base": 2,
+                      "dots": 0
+                    }
+                  },
+                  "src": {
+                    "start": 51,
+                    "end": 55
+                  }
+                },
+                {
+                  "id": 3,
+                  "at": {
+                    "time": "1/2",
+                    "order": 0
+                  },
+                  "kind": {
+                    "type": "note",
+                    "pitch": {
+                      "letter": "G",
+                      "alter": 0,
+                      "octave": 3
+                    },
+                    "written": {
+                      "base": 2,
+                      "dots": 0
+                    }
+                  },
+                  "src": {
+                    "start": 56,
+                    "end": 58
+                  }
+                },
+                {
+                  "id": 5,
+                  "at": {
+                    "time": "1",
+                    "order": 0
+                  },
+                  "kind": {
+                    "type": "note",
+                    "pitch": {
+                      "letter": "C",
+                      "alter": 0,
+                      "octave": 3
+                    },
+                    "written": {
+                      "base": 1,
+                      "dots": 0
+                    }
+                  },
+                  "src": {
+                    "start": 93,
+                    "end": 97
+                  }
+                },
+                {
+                  "id": 7,
+                  "at": {
+                    "time": "2",
+                    "order": 0
+                  },
+                  "kind": {
+                    "type": "note",
+                    "pitch": {
+                      "letter": "C",
+                      "alter": 0,
+                      "octave": 3
+                    },
+                    "written": {
+                      "base": 2,
+                      "dots": 0
+                    }
+                  },
+                  "src": {
+                    "start": 51,
+                    "end": 55
+                  }
+                },
+                {
+                  "id": 8,
+                  "at": {
+                    "time": "5/2",
+                    "order": 0
+                  },
+                  "kind": {
+                    "type": "note",
+                    "pitch": {
+                      "letter": "G",
+                      "alter": 0,
+                      "octave": 3
+                    },
+                    "written": {
+                      "base": 2,
+                      "dots": 0
+                    }
+                  },
+                  "src": {
+                    "start": 56,
+                    "end": 58
+                  }
+                },
+                {
+                  "id": 10,
+                  "at": {
+                    "time": "3",
+                    "order": 0
+                  },
+                  "kind": {
+                    "type": "note",
+                    "pitch": {
+                      "letter": "C",
+                      "alter": 0,
+                      "octave": 3
+                    },
+                    "written": {
+                      "base": 1,
+                      "dots": 0
+                    }
+                  },
+                  "src": {
+                    "start": 93,
+                    "end": 97
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "pedals": [
+        {
+          "down": "0",
+          "up": "1"
+        },
+        {
+          "down": "2",
+          "up": "3"
+        }
+      ]
+    }
+  ]
+}

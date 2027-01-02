@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0415",
+    "severity": "error",
+    "line": 2,
+    "column": 1,
+    "message": "a `form` puts blocks in order, and this piece has none",
+    "help": "write the music in blocks with names, such as `block verse {`"
+  }
+]

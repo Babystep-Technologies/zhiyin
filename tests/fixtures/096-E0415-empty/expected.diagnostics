@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0415",
+    "severity": "error",
+    "line": 4,
+    "column": 1,
+    "message": "`form` needs the names of the blocks, in the order they are played",
+    "help": "such as `form verse chorus verse`"
+  }
+]

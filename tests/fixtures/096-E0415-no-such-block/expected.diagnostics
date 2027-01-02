@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0415",
+    "severity": "error",
+    "line": 4,
+    "column": 12,
+    "message": "there is no block called `bridge`",
+    "help": "write `block bridge {` and its music, or take `bridge` out"
+  }
+]

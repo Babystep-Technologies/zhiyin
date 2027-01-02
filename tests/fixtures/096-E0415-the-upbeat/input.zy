@@ -1,0 +1,7 @@
+block upbeat {
+  melody: G4/4
+}
+block a {
+  melody: C5/1
+}
+form upbeat a a

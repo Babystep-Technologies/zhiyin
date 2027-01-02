@@ -389,7 +389,7 @@ help: such as `melody: C4/4 D E F`
 
 ### E0209
 
-A block is written wrongly: its bars, its braces, or a line inside it.
+A block is written wrongly: its bar numbers or its name, its braces, or a line inside it.
 
 ```zy
 block 1 {
@@ -1326,6 +1326,25 @@ E0414: Error 1:22 there is no `fine` for this `dc-al-fine`
 help: write `fine` at the end of the bar where the piece ends
 ```
 
+### E0415
+
+The `form` line does not fit the blocks. It stands once, outside the blocks, and gives their names in the order they are played. Every block has a name then, and no two have the same. The upbeat is not in it, and `segno`, `fine` and the other words that say where the music goes do not go together with it.
+
+```zy
+block verse {
+  melody: C5/1
+}
+block chorus {
+  melody: G5/1
+}
+form verse chrous verse
+```
+
+```text
+E0415: Error 7:12 there is no block called `chrous`
+help: did you mean `chorus`?
+```
+
 ## Pitches
 
 ### E0501
@@ -1474,6 +1493,25 @@ melody: C4/4. D/1 | E/2 F/8
 ```text
 H0401: Hint 1:15 `D/1` runs past the end of bar 1, so it is split and tied into bar 2
 help: write the tie yourself, such as `D/2~ D/8~ | D/4.`
+```
+
+### H0402
+
+The `form` never plays a block, so it is not heard or printed.
+
+```zy
+block verse {
+  melody: C5/1
+}
+block bridge {
+  melody: D5/1
+}
+form verse verse
+```
+
+```text
+H0402: Hint 4:7 the `form` never plays `bridge`
+help: write `bridge` in the `form`, or take the block out
 ```
 
 ## Not from a text

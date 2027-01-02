@@ -1,0 +1,7 @@
+block a {
+  melody: C5/1
+}
+block cadenza free {
+  melody: E5/4 F G
+}
+form a cadenza a

@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0415",
+    "severity": "error",
+    "line": 7,
+    "column": 12,
+    "message": "there is no block called `chrous`",
+    "help": "did you mean `chorus`?"
+  }
+]

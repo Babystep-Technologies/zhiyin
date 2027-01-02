@@ -1,0 +1,4 @@
+block chorus {
+  melody: C5/1 | | D/1
+}
+form chorus chorus

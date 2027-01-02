@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0415",
+    "severity": "error",
+    "line": 5,
+    "column": 3,
+    "message": "the `form` line stands outside the key scope",
+    "help": "write it below the last `}`"
+  }
+]

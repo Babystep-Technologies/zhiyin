@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0415",
+    "severity": "error",
+    "line": 3,
+    "column": 3,
+    "message": "the `form` line stands outside the blocks",
+    "help": "write it below the last block"
+  }
+]

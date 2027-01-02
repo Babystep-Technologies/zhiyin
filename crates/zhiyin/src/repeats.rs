@@ -1,7 +1,7 @@
 //! Repeat signs (contract 0.13, D1): which bars they stand between, whether they pair, and what may not
 //! go over them.
 
-use crate::resolve::{amount_in_words, bar_time, silence};
+use crate::resolve::{amount_in_words, bar_of, bar_time, silence};
 use crate::syntax::{JumpWord, StaffLine};
 use crate::{Diagnostic, error};
 use zy_ir::{Bar, Jump, Pitch, Span, Time, Voice, back_from, joins};
@@ -12,7 +12,7 @@ pub struct Sign {
     /// How many bars of the piece are before it.
     pub after: u64,
     pub starts: bool,
-    span: Span,
+    pub span: Span,
 }
 
 /// `ending 1 { … }`, with the numbers of its first bar and of its last.
@@ -146,11 +146,16 @@ pub fn of_block(
             word: format!("ending {}", e.number),
             place: match (first + e.bars.0 as u64, first + e.bars.1 as u64 - 1) {
                 (a, b) if a >= b => format!("for {}", named(a)),
-                (a, b) => format!(
-                    "for bars {} to {}",
-                    named(a).trim_start_matches("bar "),
-                    named(b).trim_start_matches("bar ")
-                ),
+                (a, b) => {
+                    // "bars 1 to 2 of `chorus`".
+                    let a = named(a);
+                    let a = a.split(" of ").next().unwrap_or(&a);
+                    format!(
+                        "for bars {} to {}",
+                        a.trim_start_matches("bar "),
+                        named(b).trim_start_matches("bar ")
+                    )
+                }
             },
             span: e.span,
         });
@@ -635,7 +640,7 @@ pub fn crossed(
         if let Some((_, over)) = bars.iter().find(over) {
             let help = if over.contains("ending") {
                 "end it at the barline, and start another behind it"
-            } else if over.ends_with('`') {
+            } else if !over.contains("repeat sign") {
                 "end it at that barline, and start another behind it"
             } else {
                 "end it before the sign, and start another behind it"
@@ -669,6 +674,7 @@ pub fn ties(
     (sections, jumps): (&[Section], &[Mark]),
     voices: &[Voice],
     bars: &[Bar],
+    named: &dyn Fn(u64) -> String,
 ) -> Vec<Diagnostic> {
     let mut out = Vec::new();
     let mut seen: Vec<Span> = Vec::new();
@@ -705,11 +711,8 @@ pub fn ties(
         .iter()
         .flat_map(|t| goes_to(t.bar).into_iter().map(move |to| (t, to)));
     for (t, (first, goes)) in goes {
-        let Bar { start, number, .. } = bars[first as usize - 1];
-        let back = match number {
-            0 => "the upbeat".to_string(),
-            number => format!("bar {number}"),
-        };
+        let Bar { start, .. } = bars[first as usize - 1];
+        let back = named(first);
         let begins = voices[t.voice].pitches_at(start);
         let mut events = voices[t.voice].events.iter();
         let grace = events.any(|e| e.at.time == start && e.kind.as_grace().is_some());
@@ -748,11 +751,9 @@ pub fn fits(
     bars: &[Bar],
     (signs, jumps): (&[Sign], &[Mark]),
     short: &[Short],
+    bar_named: &dyn Fn(u64) -> String,
 ) -> Vec<Diagnostic> {
-    let named = |b: usize| match bars[b].number {
-        0 => "the upbeat".to_string(),
-        number => format!("bar {number}"),
-    };
+    let named = |b: usize| bar_named(b as u64 + 1);
     let zero = Time::from_integer(0);
     let all = joins(bars);
     let mut seen: Vec<Span> = Vec::new();
@@ -783,9 +784,8 @@ pub fn fits(
                     "E0401",
                     s.at,
                     format!(
-                        "{} of {} lasts {}; {meter} needs {} more",
-                        named(a),
-                        s.staff,
+                        "{} lasts {}; {meter} needs {} more",
+                        bar_of(&named(a), &s.staff),
                         bar_time(s.lasts),
                         bar_time(missing)
                     ),

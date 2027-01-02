@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0415",
+    "severity": "error",
+    "line": 5,
+    "column": 1,
+    "message": "there is a `form` already, in line 4",
+    "help": "write the whole order on one line"
+  }
+]

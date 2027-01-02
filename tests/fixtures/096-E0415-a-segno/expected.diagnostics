@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0415",
+    "severity": "error",
+    "line": 5,
+    "column": 11,
+    "message": "`segno` does not go together with a `form`: both say what is played next",
+    "help": "take it out, and write the order in the `form`"
+  }
+]

@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0415",
+    "severity": "error",
+    "line": 4,
+    "column": 7,
+    "message": "there is a block called `verse` already",
+    "help": "call this one something else, such as `verse-2`"
+  }
+]

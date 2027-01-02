@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0408",
+    "severity": "error",
+    "line": 5,
+    "column": 16,
+    "message": "this repeated section starts in `a` and ends in `b`",
+    "help": "write `|:` and `:|` in one block"
+  }
+]

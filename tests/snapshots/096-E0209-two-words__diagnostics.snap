@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0209",
+    "severity": "error",
+    "line": 1,
+    "column": 7,
+    "message": "a block's name is one word",
+    "help": "write `block last-chorus {`"
+  }
+]

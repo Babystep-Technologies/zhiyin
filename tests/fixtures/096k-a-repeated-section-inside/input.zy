@@ -1,0 +1,7 @@
+block a {
+  melody: |: C5/1 :| D/1
+}
+block b {
+  melody: |: E5/1 | ending 1 { F/1 :| } ending 2 { G/1 }
+}
+form a b a

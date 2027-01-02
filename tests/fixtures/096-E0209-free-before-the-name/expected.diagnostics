@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0209",
+    "severity": "error",
+    "line": 1,
+    "column": 7,
+    "message": "`free` goes after the name",
+    "help": "write `block cadenza free {`"
+  }
+]

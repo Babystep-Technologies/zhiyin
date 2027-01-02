@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0403",
+    "severity": "error",
+    "line": 2,
+    "column": 18,
+    "message": "bar 2 of melody in `chorus` is empty",
+    "help": "write `R` for a bar of silence"
+  }
+]

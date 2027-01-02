@@ -1,0 +1,15 @@
+key C major {
+  block 1 {
+    melody: F5/1
+  }
+}
+key G major {
+  block 2 {
+    melody: F5/1
+  }
+}
+key C major {
+  block 3 {
+    melody: F5/1
+  }
+}

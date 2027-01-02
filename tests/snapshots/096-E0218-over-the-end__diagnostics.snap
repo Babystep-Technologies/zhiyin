@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0218",
+    "severity": "error",
+    "line": 2,
+    "column": 11,
+    "message": "this slur is still open at the end of `a`",
+    "help": "write `)` after its last note in this block"
+  }
+]

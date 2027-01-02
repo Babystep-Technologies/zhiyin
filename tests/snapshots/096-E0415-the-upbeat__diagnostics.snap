@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0415",
+    "severity": "error",
+    "line": 7,
+    "column": 6,
+    "message": "the upbeat comes first by itself, so the `form` does not name it",
+    "help": "take `upbeat` out"
+  }
+]

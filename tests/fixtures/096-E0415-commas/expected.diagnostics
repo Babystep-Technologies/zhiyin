@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0415",
+    "severity": "error",
+    "line": 7,
+    "column": 6,
+    "message": "a `form` is only names, with spaces between them",
+    "help": "such as `form verse chorus verse`"
+  }
+]

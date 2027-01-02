@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0415",
+    "severity": "error",
+    "line": 4,
+    "column": 7,
+    "message": "there is a block called `verse` already",
+    "help": "call this one something else, such as `verse-2`"
+  }
+]

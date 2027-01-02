@@ -1,0 +1,12 @@
+# Contract 0.14, D3: a repeated section in a block. Every note as it sounds; the bars are counted as they are played.
+# staff bar start length pitch
+melody 1 0 1 C5
+melody 2 1 1 C5
+melody 3 2 1 D5
+melody 4 3 1 E5
+melody 5 4 1 F5
+melody 6 5 1 E5
+melody 7 6 1 G5
+melody 8 7 1 C5
+melody 9 8 1 C5
+melody 10 9 1 D5

@@ -567,6 +567,8 @@ pub struct StaffLine {
 pub struct Block {
     pub keyword_span: Span,
     pub range: Option<BarRange>,
+    /// `block verse {`: its name, in place of bar numbers (contract 0.14, D3).
+    pub name: Option<(String, Span)>,
     /// `block 32 free {`: its bars need not fill the time signature (contract 0.12, D6).
     pub free: bool,
     /// `block upbeat {`: one bar, shorter than the time signature and without a number (contract 0.13, D3).
@@ -576,6 +578,20 @@ pub struct Block {
     pub key: Option<Key>,
     /// Which scope that is: an index into `File::scopes`.
     pub scope: Option<usize>,
+}
+
+impl Block {
+    pub fn is_called(&self, name: &str) -> bool {
+        self.name.as_ref().is_some_and(|(n, _)| n == name)
+    }
+}
+
+/// `form verse chorus verse`: the blocks in the order they are played (contract 0.14, D3).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Form {
+    /// The word `form`.
+    pub span: Span,
+    pub names: Vec<(String, Span)>,
 }
 
 /// `1..8`, or `9` for one bar, as written after `block`.
@@ -617,6 +633,7 @@ pub struct File {
     pub lines: Vec<StaffLine>,
     /// Explicit blocks. A file has top-level lines or blocks, not both.
     pub blocks: Vec<Block>,
+    pub form: Option<Form>,
     /// Every `let`, in the order written.
     pub lets: Vec<LetSyntax>,
     /// Every key scope, in the order written.
@@ -796,6 +813,18 @@ pub fn parse(source: &str) -> (File, Vec<Diagnostic>) {
                     i = end;
                 }
             }
+            Tok::Name(word) if word == "form" && !colon_next => {
+                let end = line_end(&toks, i);
+                form_line(source, &toks[i..end], &mut file, &mut diags);
+                i = end;
+            }
+            // `form: verse chorus`, where no part has that name.
+            Tok::Name(word) if word == "form" && !file.parts.iter().any(|p| p.name == "form") => {
+                let message = "`form` has no `:` after it";
+                let help = "write `form` and then the names, such as `form verse chorus verse`";
+                diags.push(err(source, "E0415", toks[i + 1].1, message, Some(help)));
+                i = line_end(&toks, i);
+            }
             Tok::Name(word) if word == "block" && !colon_next => {
                 if !file.lines.is_empty() && !mixed_reported {
                     diags.push(mixed(source, *span));
@@ -872,6 +901,73 @@ pub fn parse(source: &str) -> (File, Vec<Diagnostic>) {
         }
     }
     (file, diags)
+}
+
+/// `form NAME { NAME }` (contract 0.14, D3), the tokens of its line. E0415 for what is no name; whether the
+/// blocks are there is checked when all of them are read.
+fn form_line(source: &str, line: &[(Tok, Span)], file: &mut File, diags: &mut Vec<Diagnostic>) {
+    let such_as = "such as `form verse chorus verse`";
+    let span = line[0].1;
+    let mut wrong = |at: Span, message: &str, help: &str| {
+        diags.push(err(source, "E0415", at, message, Some(help)));
+    };
+    if let Some(first) = &file.form {
+        let (at, _) = crate::line_and_column(source, first.span);
+        let message = format!("there is a `form` already, in line {at}");
+        return wrong(span, &message, "write the whole order on one line");
+    }
+    let mut names = Vec::new();
+    for (tok, at) in &line[1..] {
+        let text = text_of(source, *at);
+        let is_word = text.starts_with(|c: char| c.is_ascii_alphabetic())
+            && text
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_');
+        if is_word {
+            names.push((text.to_string(), *at));
+            continue;
+        }
+        match tok {
+            Tok::Int(_) | Tok::Range(..) => wrong(
+                *at,
+                "a `form` is made of names, not of bar numbers",
+                "write the name of a block, such as `form verse chorus verse`",
+            ),
+            _ => wrong(
+                *at,
+                "a `form` is only names, with spaces between them",
+                such_as,
+            ),
+        }
+        break;
+    }
+    if line.len() == 1 {
+        let message = "`form` needs the names of the blocks, in the order they are played";
+        wrong(span, message, such_as);
+    }
+    file.form = Some(Form { span, names });
+}
+
+/// Whether a `}` behind the line at `i` closes the braces that line stands in. Without one, the `}` before it was
+/// forgotten.
+fn stands_inside(toks: &[(Tok, Span)], i: usize) -> bool {
+    let mut open = 0;
+    let mut before = &Tok::Newline;
+    for (tok, _) in &toks[line_end(toks, i)..] {
+        match tok {
+            Tok::Name(w)
+                if *before == Tok::Newline && open == 0 && (w == "block" || w == "key") =>
+            {
+                return false;
+            }
+            Tok::LBrace => open += 1,
+            Tok::RBrace if open == 0 => return true,
+            Tok::RBrace => open -= 1,
+            _ => {}
+        }
+        before = tok;
+    }
+    false
 }
 
 /// The text of a key as written, such as `G# major`.
@@ -1198,6 +1294,23 @@ fn key_scope(
                 }
             }
             Some((Tok::Name(word), span))
+                if word == "form" && !matches!(toks.get(*i + 1), Some((Tok::Colon, _))) =>
+            {
+                if !stands_inside(toks, *i) {
+                    diags.push(scope_error(
+                        source,
+                        keyword_span,
+                        "this key scope has no closing `}`",
+                        Some("end the scope with `}` on its own line"),
+                    ));
+                    return;
+                }
+                let message = "the `form` line stands outside the key scope";
+                let help = "write it below the last `}`";
+                diags.push(err(source, "E0415", *span, message, Some(help)));
+                *i = line_end(toks, *i);
+            }
+            Some((Tok::Name(word), span))
                 if matches!(
                     word.as_str(),
                     "title"
@@ -1268,17 +1381,11 @@ fn upbeat_word(
         let (tok, at) = toks.get(i)?;
         matches!(tok, Tok::Name(_) | Tok::Other(_)).then(|| text_of(source, *at))
     };
+    // In small letters, the words of other languages are names (contract 0.14, D3).
     let is_upbeat = |w: &str| {
-        let w = w.to_ascii_lowercase();
-        [
-            "upbeat",
-            "pickup",
-            "anacrusis",
-            "auftakt",
-            "levare",
-            "levee",
-        ]
-        .contains(&w.as_str())
+        let lower = w.to_ascii_lowercase();
+        ["upbeat", "pickup"].contains(&lower.as_str())
+            || lower != w && ["anacrusis", "auftakt", "levare", "levee"].contains(&lower.as_str())
     };
     let first = *i;
     let Some(said) = word(first).filter(|w| is_upbeat(w)) else {
@@ -1319,7 +1426,91 @@ fn upbeat_word(
     true
 }
 
-/// `block [range] "{" { NL } { staff_line } "}"`, starting at the `block` keyword.
+/// The name of a block (contract 0.14, D3), if it has one: the bar numbers it has beside it are a mistake, and a
+/// `free` before it too, which is the last thing that is given back. Leaves `i` behind them.
+fn block_name(
+    source: &str,
+    toks: &[(Tok, Span)],
+    i: &mut usize,
+    range: Option<BarRange>,
+    diags: &mut Vec<Diagnostic>,
+) -> (Option<(String, Span)>, Option<BarRange>, bool) {
+    let word = |i: usize| {
+        let (tok, at) = toks.get(i)?;
+        let text = text_of(source, *at);
+        let is_word = matches!(tok, Tok::Str(_))
+            || *tok != Tok::BadStr && text.starts_with(|c: char| c.is_ascii_alphabetic());
+        let is_line = matches!(toks.get(i + 1), Some((Tok::Colon, _)));
+        (is_word && !is_line).then_some((text, *at))
+    };
+    let is_free = |i: usize| word(i).is_some_and(|(w, _)| w.eq_ignore_ascii_case("free"));
+    // As a name could be written, or a name for an example.
+    let slug = |text: &str| {
+        let text = text.trim_matches('"').trim().to_ascii_lowercase();
+        let text = text.replace([' ', '_'], "-");
+        if is_name(&text) {
+            text
+        } else {
+            "chorus".into()
+        }
+    };
+    let mut wrong = |at: Span, message: &str, help: String| {
+        diags.push(err(source, "E0209", at, message, Some(&help)));
+    };
+    let free_before = is_free(*i) && word(*i + 1).is_some() && !is_free(*i + 1);
+    let first = *i + usize::from(free_before);
+    let Some((text, at)) = word(first).filter(|_| !is_free(first)) else {
+        return (None, range, false);
+    };
+    let name = slug(text);
+    let free_at = toks[*i].1;
+    *i = first + 1;
+    let mut words = vec![name.clone()];
+    while let Some((more, _)) = word(*i).filter(|_| !is_free(*i)) {
+        words.push(slug(more));
+        *i += 1;
+    }
+    let numbers = match toks.get(*i) {
+        Some((Tok::Int(_) | Tok::Range(..), at)) => {
+            *i += 1;
+            Some(*at)
+        }
+        _ => None,
+    };
+    // One mistake at a time.
+    let both = |bars: Span| {
+        let bars = text_of(source, bars);
+        let message = "a block has bar numbers or a name, not both";
+        let help = format!("write `block {name} {{` or `block {bars} {{`");
+        (message, help)
+    };
+    if let Some(range) = range {
+        let (message, help) = both(range.span);
+        wrong(at, message, help);
+    } else if let Some(bars) = numbers {
+        let (message, help) = both(bars);
+        wrong(bars, message, help);
+    } else if words.len() > 1 {
+        let help = format!("write `block {} {{`", words.join("-"));
+        wrong(at, "a block's name is one word", help);
+    } else if free_before {
+        let help = format!("write `block {name} free {{`");
+        wrong(free_at, "`free` goes after the name", help);
+    } else if text.starts_with('"') {
+        let help = format!("write `block {name} {{`");
+        wrong(at, "a block's name has no quotes", help);
+    } else if text.bytes().any(|b| b.is_ascii_uppercase()) {
+        let help = format!("write `block {name} {{`");
+        wrong(at, "a block's name is written in small letters", help);
+    } else if !is_name(text) {
+        let message = "a block's name has only letters, digits and `-`";
+        let help = format!("such as `block {name} {{`");
+        wrong(at, message, help);
+    }
+    (Some((name, at)), None, free_before)
+}
+
+/// `block [range | name] "{" { NL } { staff_line } "}"`, starting at the `block` keyword.
 /// Leaves `i` after the closing brace.
 fn block(
     source: &str,
@@ -1353,6 +1544,10 @@ fn block(
         _ => None,
     };
     let upbeat = upbeat_word(source, toks, i, range, diags);
+    let (name, range, free_before) = match upbeat {
+        true => (None, range, false),
+        false => block_name(source, toks, i, range, diags),
+    };
     let is_free = |tok: Option<&(Tok, Span)>| matches!(tok, Some((Tok::Name(w), _)) if w == "free");
     // `Free`: read as the word it is.
     let capital = toks.get(*i).filter(|(tok, at)| {
@@ -1364,13 +1559,11 @@ fn block(
     if let Some((_, at)) = capital {
         *i += 1;
         let message = "`free` is written in small letters";
-        diags.push(err(
-            source,
-            "E0209",
-            *at,
-            message,
-            Some("such as `block 1 free {`"),
-        ));
+        let help = match &name {
+            Some((name, _)) => format!("write `block {name} free {{`"),
+            None => "such as `block 1 free {`".into(),
+        };
+        diags.push(err(source, "E0209", *at, message, Some(&help)));
     }
     // `free free`: said once, and read as one.
     let mut again = None;
@@ -1380,6 +1573,7 @@ fn block(
     }
     if let Some(at) = again {
         let bars = range.map_or("1", |r| text_of(source, r.span));
+        let bars = name.as_ref().map_or(bars, |(name, _)| name);
         let help = format!("write `block {bars} free {{`");
         diags.push(err(
             source,
@@ -1389,7 +1583,7 @@ fn block(
             Some(&help),
         ));
     }
-    let free = capital.is_some() || is_free(toks.get(*i));
+    let free = free_before || capital.is_some() || is_free(toks.get(*i));
     if let Some((Tok::Name(word), span)) = toks.get(*i)
         && matches!(
             toks.get(*i + 1),
@@ -1414,15 +1608,12 @@ fn block(
                 ),
             };
             diags.push(err(source, "E0209", *span, message, Some(help)));
-        } else if !free {
-            let message = format!("`{word}` is no kind of block");
-            let help = "a block in free time is `block 1 free {`, any other `block 1 {`";
-            diags.push(err(source, "E0209", *span, &message, Some(help)));
         }
     }
     let mut block = Block {
         keyword_span,
         range,
+        name,
         free,
         upbeat,
         lines: Vec::new(),
@@ -1456,12 +1647,16 @@ fn block(
             }
         }
     } else {
+        let help = match &block.name {
+            Some((name, _)) => format!("such as `block {name} {{`"),
+            None => "such as `block 1..2 {`".into(),
+        };
         diags.push(err(
             source,
             "E0209",
             keyword_span,
             "`block` needs `{` at the end of its line",
-            Some("such as `block 1..2 {`"),
+            Some(&help),
         ));
         *i = line_end(toks, *i);
         // A `{` alone on the next line is the same mistake: don't report it again.
@@ -1518,11 +1713,18 @@ fn block(
                 ));
                 *i = line_end(toks, *i);
             }
+            Some((Tok::Name(word), span)) if word == "form" && stands_inside(toks, *i) => {
+                let message = "the `form` line stands outside the blocks";
+                let help = "write it below the last block";
+                diags.push(err(source, "E0415", *span, message, Some(help)));
+                *i = line_end(toks, *i);
+            }
             // Another block, or a header, before this one's `}`: it was never closed.
             Some((Tok::Name(word), _))
                 if matches!(
                     word.as_str(),
                     "block"
+                        | "form"
                         | "title"
                         | "time"
                         | "tempo"

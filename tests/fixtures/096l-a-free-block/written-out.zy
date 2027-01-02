@@ -1,0 +1,9 @@
+block 1 {
+  melody: C5/1
+}
+block 2 free {
+  melody: E5/4 F G
+}
+block 3 {
+  melody: C5/1
+}

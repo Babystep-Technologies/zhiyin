@@ -1,0 +1,1 @@
+# Deliberately wrong: the form plays `a b a`, and its twin has `a a b`. The harness must catch it.

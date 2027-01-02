@@ -1,0 +1,10 @@
+[
+  {
+    "code": "H0402",
+    "severity": "hint",
+    "line": 4,
+    "column": 7,
+    "message": "the `form` never plays `bridge`",
+    "help": "write `bridge` in the `form`, or take the block out"
+  }
+]

@@ -1,0 +1,10 @@
+block a {
+  melody: p C5/1
+}
+block b {
+  melody: D5/1
+}
+block c {
+  melody: f E5/1
+}
+form a b c b

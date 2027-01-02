@@ -11,7 +11,7 @@
 
 use crate::syntax::NewTempoSyntax;
 use crate::syntax::{
-    BarItem, BarRange, Bend, ChordSyntax, DynamicSyntax, File, GraceSyntax, Hand, JumpWord,
+    BarItem, BarRange, Bend, Block, ChordSyntax, DynamicSyntax, File, GraceSyntax, Hand, JumpWord,
     MarkSyntax, NamedOrnament, NeighbourSyntax, NoteSyntax, OrnamentSyntax, RepeatSyntax,
     RestSyntax, ScopeInfo, Sharing, StaffLine, TempoSpeed, TempoSyntax, TrillEndSyntax,
     TupletSyntax,
@@ -35,13 +35,26 @@ const DEFAULT_TEMPO: i64 = 120;
 /// A file with no music (empty, or header lines only) compiles to nothing, with no
 /// diagnostics at all (Q5), unless its header lines have errors.
 pub fn resolve(source: &str, file: &File) -> (Option<Piece>, Vec<Diagnostic>) {
+    let (order, never) = match crate::form::in_order(source, file) {
+        Ok(found) => found,
+        Err(diags) => return (None, diags),
+    };
     if file.lines.is_empty() && file.blocks.is_empty() {
         return (None, declare_parts(source, file).2);
     }
-    match build(source, file) {
+    let (piece, mut diags) = match build(source, file, &order) {
         Ok((piece, hints)) => (Some(piece), hints),
         Err(diags) => (None, diags),
+    };
+    if piece.is_some() {
+        diags.extend(never);
     }
+    if file.form.is_some() {
+        // A mistake in a block that is played more than once is said once.
+        let mut seen = HashSet::new();
+        diags.retain(|d| seen.insert((d.code.clone(), d.line, d.column)));
+    }
+    (piece, diags)
 }
 
 /// A staff that can receive music: its id (`vn`, or `pno.rh` for a piano's hand), the part it
@@ -62,6 +75,8 @@ struct BlockView<'a> {
     anchor: Span,
     range: Option<BarRange>,
     explicit: bool,
+    /// `block verse {`.
+    name: Option<&'a str>,
     /// `block 32 free {`.
     free: bool,
     /// `block upbeat {`.
@@ -73,7 +88,12 @@ struct BlockView<'a> {
     scope: Option<usize>,
 }
 
-fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diagnostic>> {
+/// `order`: the blocks of the file as they are played.
+fn build(
+    source: &str,
+    file: &File,
+    order: &[&Block],
+) -> Result<(Piece, Vec<Diagnostic>), Vec<Diagnostic>> {
     let time = file.time.unwrap_or(DEFAULT_TIME);
     let (parts, declared, mut diags) = declare_parts(source, file);
 
@@ -83,6 +103,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
             anchor: file.lines[0].staff_span,
             range: None,
             explicit: false,
+            name: None,
             free: false,
             upbeat: false,
             lines: &file.lines,
@@ -90,12 +111,13 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
             scope: None,
         }]
     } else {
-        file.blocks
+        order
             .iter()
             .map(|b| BlockView {
                 anchor: b.keyword_span,
                 range: b.range,
                 explicit: true,
+                name: b.name.as_ref().map(|(name, _)| name.as_str()),
                 free: b.free,
                 upbeat: b.upbeat,
                 lines: &b.lines,
@@ -158,6 +180,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
         time,
         odd: BTreeMap::new(),
         less: Vec::new(),
+        blocks: Vec::new(),
     };
     // The lines with a bar that is short beside a sign, and where: its joins are checked at the end (0.13, D3).
     let mut short_lines: Vec<repeats::Short> = Vec::new();
@@ -165,6 +188,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
     let mut too_short: Vec<repeats::Short> = Vec::new();
     for (nth, block) in blocks.iter().enumerate() {
         let start = next_bar;
+        layout.blocks.push((start, block.name.map(String::from)));
         if block.upbeat && nth > 0 {
             diags.push(upbeat_error(
                 source,
@@ -269,6 +293,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
         let label = match block.range {
             Some(r) => format!("block {}", r.label()),
             None if block.upbeat => "the upbeat".to_string(),
+            None if block.name.is_some() => format!("`{}`", block.name.unwrap_or_default()),
             None if block.explicit => {
                 format!("block {}", bar_label(first_number, count - cuts.min(count)))
             }
@@ -538,7 +563,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                         source,
                         "E0403",
                         at,
-                        format!("{} of {} is empty", layout.named(number), line.staff),
+                        format!("{} is empty", bar_of(&layout.named(number), &line.staff)),
                         Some(help.into()),
                     ));
                     continue;
@@ -1238,7 +1263,7 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                     pending.clear();
                     diags.push(tied_too_early(
                         source,
-                        layout.number(number),
+                        &layout.named(number),
                         &line.staff,
                         tie,
                     ));
@@ -1624,6 +1649,17 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                 events[k].extend(bars.map(|bar| whole_bar(bar, &layout, &mut next_id)));
             }
         }
+        // A slur stays in a block that has a name, which may be followed by another one each time.
+        let next_named = blocks.get(nth + 1).is_some_and(|b| b.name.is_some());
+        if diags.is_empty() && (block.name.is_some() || next_named) {
+            for open in open_slurs.iter_mut().filter_map(Option::take) {
+                let message = format!("this slur is still open at the end of {label}");
+                let help = "write `)` after its last note in this block";
+                diags.push(slur_error(source, open.at, &message, Some(help)));
+                // Its `)` in a later block is no other mistake.
+                slurs_unread = true;
+            }
+        }
         signs.extend(block_signs);
         jumps.extend(block_jumps);
         endings.extend(block_endings);
@@ -1661,6 +1697,11 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
     }
     if !diags.is_empty() {
         return Err(diags);
+    }
+    signs.sort_by_key(|s| (s.after, s.starts));
+    let over = signs_over_blocks(source, &signs, &layout);
+    if !over.is_empty() {
+        return Err(over);
     }
     let sections = repeats::sections(source, &mut signs, &endings)?;
     let count = next_bar - 1;
@@ -1766,16 +1807,24 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
             JumpWord::End(word) => bar.jump = Some(word),
         }
     }
-    diags = repeats::fits(source, &bars, (&signs, &jumps), &short_lines);
+    let named = |bar: u64| layout.named(bar);
+    diags = repeats::fits(source, &bars, (&signs, &jumps), &short_lines, &named);
     if !diags.is_empty() {
         return Err(diags);
     }
     let back = |b: &Bar| {
         let jump = b.jump.filter(|j| j.goes_back()).map(Jump::as_str);
         let word = jump.or(b.repeat_end.then_some(":|"))?;
-        Some((b.end(), word))
+        Some((b.end(), format!("at the `{word}`")))
     };
-    let goes_back: Vec<(Time, &str)> = bars.iter().filter_map(back).collect();
+    let mut goes_back: Vec<(Time, String)> = bars.iter().filter_map(back).collect();
+    // A pedal that is down at the end of a block with a name comes up there.
+    for pair in layout.blocks.windows(2) {
+        if let (_, Some(name)) = &pair[0] {
+            goes_back.push((layout.start(pair[1].0), format!("at the end of `{name}`")));
+        }
+    }
+    goes_back.sort_by_key(|(at, _)| *at);
     let leaves = bars.iter().find(|b| b.jump == Some(Jump::ToCoda));
     let leaves = leaves.map(Bar::end);
     let into: Vec<Time> = later_endings(&bars).iter().map(|(_, body)| *body).collect();
@@ -1800,7 +1849,14 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
                     trill_ends,
                 })
                 .collect();
-            let wrong = repeats::ties(source, &tied_out, (&sections, &jumps), &voices, &bars);
+            let wrong = repeats::ties(
+                source,
+                &tied_out,
+                (&sections, &jumps),
+                &voices,
+                &bars,
+                &named,
+            );
             if !wrong.is_empty() {
                 return Err(wrong);
             }
@@ -1896,6 +1952,53 @@ fn build(source: &str, file: &File) -> Result<(Piece, Vec<Diagnostic>), Vec<Diag
     }
 }
 
+/// E0408: a repeated section begins and ends in the same block, where one of the two has a name (contract 0.14,
+/// D3). In the first block it may go back to the beginning, and so to an upbeat.
+fn signs_over_blocks(source: &str, signs: &[repeats::Sign], layout: &Layout) -> Vec<Diagnostic> {
+    let mut out = Vec::new();
+    // The sign before, by the block it is in.
+    let mut before: Option<(usize, bool)> = None;
+    for sign in signs {
+        // A `:|` belongs to the bar before it, a `|:` to the one behind it.
+        let bar = sign.after + u64::from(sign.starts);
+        let n = layout
+            .blocks
+            .iter()
+            .rposition(|(first, _)| *first <= bar)
+            .unwrap_or(0);
+        let (first, name) = &layout.blocks[n];
+        let opens_piece = layout.number(*first) <= 1 && before.is_none();
+        let open = before.filter(|(_, starts)| *starts).map(|(n, _)| n);
+        let is_known = before.is_some_and(|(m, _)| m == n);
+        before = Some((n, sign.starts));
+        if sign.starts || is_known {
+            continue;
+        }
+        let call = |name: &Option<String>| match name {
+            Some(name) => format!("`{name}`"),
+            None => "a block without a name".into(),
+        };
+        let here = call(name);
+        let from = open.map(|m| &layout.blocks[m].1);
+        let (message, help) = match from {
+            Some(from) if from.is_some() || name.is_some() => (
+                format!(
+                    "this repeated section starts in {} and ends in {here}",
+                    call(from)
+                ),
+                "write `|:` and `:|` in one block".into(),
+            ),
+            None if name.is_some() && !opens_piece => (
+                format!("there is no `|:` in {here} for this `:|`"),
+                "write it where the repeated section starts".into(),
+            ),
+            _ => continue,
+        };
+        out.push(error(source, "E0408", sign.span, message, Some(help)));
+    }
+    out
+}
+
 /// A `ped` or a `*`, where it happens (contract 0.12, D5).
 struct Press<'a> {
     part: &'a str,
@@ -1907,13 +2010,13 @@ struct Press<'a> {
 }
 
 /// Each time a pedal is down, by part. At one moment it comes up before it goes down, so a `ped` while
-/// it is down is a change, and it comes up where the music `goes_back` (contract 0.13, D1, D4): at the sign or
-/// the word given with it. `into` has where the music goes into an ending or, where it `leaves`, the coda. E0331: a `*` with
+/// it is down is a change, and it comes up where the music `goes_back` (contract 0.13, D1, D4), and at the end of a
+/// block with a name (contract 0.14, D3): at the place given with it. `into` has where the music goes into an ending or, where it `leaves`, the coda. E0331: a `*` with
 /// no pedal to lift, and one the other line has already.
 fn pedals(
     source: &str,
     mut presses: Vec<Press>,
-    (goes_back, into, leaves): (&[(Time, &str)], &[Time], Option<Time>),
+    (goes_back, into, leaves): (&[(Time, String)], &[Time], Option<Time>),
 ) -> Result<HashMap<String, Vec<Pedal>>, Vec<Diagnostic>> {
     let mut out: HashMap<String, Vec<Pedal>> = HashMap::new();
     let mut diags = Vec::new();
@@ -1938,9 +2041,8 @@ fn pedals(
             Some(pedal) => pedal.up = Some(p.at),
             None if !p.down && sign.is_some() => {
                 let sign = sign.expect("just looked");
-                let help = format!(
-                    "it comes up at the `{sign}` by itself; `ped` behind that presses it again"
-                );
+                let help =
+                    format!("it comes up {sign} by itself; `ped` behind that presses it again");
                 diags.push(wrong(
                     "the pedal is up here, so `*` has nothing to lift".into(),
                     &help,
@@ -2005,7 +2107,7 @@ fn pedals(
 /// that was the last thing to happen to it.
 fn lift_at_repeats<'a>(
     pedals: &mut [Pedal],
-    goes_back: &[(Time, &'a str)],
+    goes_back: &'a [(Time, String)],
     now: Time,
 ) -> Option<&'a str> {
     let pedal = pedals.last_mut()?;
@@ -2014,7 +2116,7 @@ fn lift_at_repeats<'a>(
         pedal.up = signs.find(|at| pedal.down < *at && *at < now);
     }
     let sign = goes_back.iter().find(|(at, _)| pedal.up == Some(*at));
-    sign.map(|(_, sign)| *sign)
+    sign.map(|(_, sign)| sign.as_str())
 }
 
 /// The staff a line is for, and which of its voices: 0 for `pno.lh.1`, 1 for `pno.lh.2`, a number past
@@ -2283,6 +2385,8 @@ struct Layout {
     /// From which bar on the numbers are how much less than the places: the upbeat is 0, and both parts of a bar
     /// that is cut have one number.
     less: Vec<(u64, u64)>,
+    /// The first bar of each block, and its name if it has one.
+    blocks: Vec<(u64, Option<String>)>,
 }
 
 #[derive(Clone, Copy)]
@@ -2365,10 +2469,20 @@ impl Layout {
 
     /// A bar as a message calls it.
     fn named(&self, bar: u64) -> String {
-        match self.number(bar) {
-            0 => "the upbeat".into(),
-            number => format!("bar {number}"),
+        match (self.number(bar), self.block_at(bar)) {
+            (0, _) => "the upbeat".into(),
+            // In a block with a name, which may be played in several places, the bars are counted from its
+            // first one.
+            (number, Some((first, Some(name)))) => {
+                format!("bar {} of `{name}`", number + 1 - self.number(*first))
+            }
+            (number, _) => format!("bar {number}"),
         }
+    }
+
+    /// The block a bar is in.
+    fn block_at(&self, bar: u64) -> Option<&(u64, Option<String>)> {
+        self.blocks.iter().rfind(|(first, _)| *first <= bar)
     }
 
     fn bars(&self, count: u32) -> Vec<Bar> {
@@ -2394,14 +2508,12 @@ impl Layout {
 }
 
 /// E0407: a tie out of a bar in free time that goes on when the note ends (contract 0.12, D6).
-fn tied_too_early(source: &str, number: u64, staff: &str, tie: Span) -> Diagnostic {
+fn tied_too_early(source: &str, bar: &str, staff: &str, tie: Span) -> Diagnostic {
     error(
         source,
         "E0407",
         tie,
-        format!(
-            "`{staff}` ends before free bar {number} does, so this tie does not reach the barline"
-        ),
+        format!("`{staff}` ends before free {bar} does, so this tie does not reach the barline"),
         Some(
             "leave the `~` out: the note sounds until the barline anyway; or write it longer"
                 .into(),
@@ -4433,14 +4545,14 @@ fn bar_check(
             first_over = Some(item.span());
         }
     }
-    let lasts = bar_time(total);
+    let (lasts, bar) = (bar_time(total), bar_of(bar, staff));
     if total < full {
         Some(error(
             source,
             "E0401",
             items[0].span(),
             format!(
-                "{bar} of {staff} lasts {lasts}; {meter} needs {} more",
+                "{bar} lasts {lasts}; {meter} needs {} more",
                 bar_time(full - total)
             ),
             Some(silence(full - total)),
@@ -4452,7 +4564,7 @@ fn bar_check(
                 "E0402",
                 span,
                 format!(
-                    "{bar} of {staff} lasts {lasts}; {meter} is {} shorter",
+                    "{bar} lasts {lasts}; {meter} is {} shorter",
                     bar_time(total - full)
                 ),
                 Some(format!(
@@ -4461,6 +4573,14 @@ fn bar_check(
                 )),
             )
         })
+    }
+}
+
+/// "bar 2 of melody", or for "bar 2 of `chorus`" "bar 2 of melody in `chorus`".
+pub(crate) fn bar_of(bar: &str, staff: &str) -> String {
+    match bar.split_once(" of ") {
+        Some((bar, block)) => format!("{bar} of {staff} in {block}"),
+        None => format!("{bar} of {staff}"),
     }
 }
 

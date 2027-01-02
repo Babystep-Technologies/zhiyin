@@ -1,0 +1,7 @@
+block verse {
+  melody: C5/1
+}
+block chorus {
+  melody: C5/1
+}
+form verse chrous
