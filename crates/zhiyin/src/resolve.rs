@@ -77,6 +77,7 @@ struct BlockView<'a> {
     explicit: bool,
     /// `block verse {`.
     name: Option<&'a str>,
+    print: Option<&'a str>,
     /// `block 32 free {`.
     free: bool,
     /// `block upbeat {`.
@@ -104,6 +105,7 @@ fn build(
             range: None,
             explicit: false,
             name: None,
+            print: None,
             free: false,
             upbeat: false,
             lines: &file.lines,
@@ -118,6 +120,7 @@ fn build(
                 range: b.range,
                 explicit: true,
                 name: b.name.as_ref().map(|(name, _)| name.as_str()),
+                print: b.print.as_deref(),
                 free: b.free,
                 upbeat: b.upbeat,
                 lines: &b.lines,
@@ -1799,6 +1802,9 @@ fn build(
             }
         }
     }
+    for (block, (first, _)) in blocks.iter().zip(&layout.blocks) {
+        bars[*first as usize - 1].section = block.print.map(String::from);
+    }
     for jump in &jumps {
         let bar = &mut bars[jump.bar as usize - 1];
         match jump.word {
@@ -2498,6 +2504,7 @@ impl Layout {
                 repeat_start: false,
                 ending: None,
                 repeat_end: false,
+                section: None,
                 segno: false,
                 coda: false,
                 jump: None,

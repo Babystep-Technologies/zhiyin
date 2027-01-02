@@ -194,6 +194,14 @@ pub fn write(piece: &Piece) -> String {
             }
             // Where the music goes is said once, above the first staff (contract 0.13, D4).
             let is_first = std::ptr::eq(part, &piece.parts[0]);
+            if let Some(name) = bar.section.as_ref().filter(|_| is_first) {
+                let staff = if multi { "<staff>1</staff>" } else { "" };
+                let _ = writeln!(
+                    out,
+                    "      <direction placement=\"above\"><direction-type><rehearsal enclosure=\"square\">{}</rehearsal></direction-type>{staff}</direction>",
+                    escape(name)
+                );
+            }
             if is_first && bar.segno {
                 out.push_str(&jump_xml("<segno/>", "segno=\"segno\"", multi));
             }

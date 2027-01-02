@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0209",
+    "severity": "error",
+    "line": 1,
+    "column": 14,
+    "message": "`prnt` is written `print`",
+    "help": "write `block chorus print \"Chorus\" {`"
+  }
+]

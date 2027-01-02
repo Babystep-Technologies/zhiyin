@@ -822,6 +822,9 @@ pub struct Bar {
     /// `:|` stands after it: the music goes back to the last `|:`, or to the beginning.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub repeat_end: bool,
+    /// The name of the section that begins with it, in a box over it (contract 0.14, D4).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub section: Option<String>,
     /// The segno stands over its beginning, where a *D.S.* goes back to (contract 0.13, D4).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub segno: bool,
@@ -1823,6 +1826,7 @@ impl Piece {
         self.validate_free_bars()?;
         self.validate_repeats()?;
         self.validate_jumps()?;
+        self.validate_sections()?;
         self.validate_joins()?;
         let mut ids = std::collections::HashSet::new();
         for (p, part) in self.parts.iter().enumerate() {
@@ -3078,6 +3082,7 @@ mod tests {
                         repeat_start: false,
                         ending: None,
                         repeat_end: false,
+                        section: None,
                         segno: false,
                         coda: false,
                         jump: None,

@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0209",
+    "severity": "error",
+    "line": 1,
+    "column": 20,
+    "message": "the text after `print` goes in quotes",
+    "help": "write `block chorus print \"Last Chorus\" {`"
+  }
+]

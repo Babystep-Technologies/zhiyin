@@ -569,6 +569,8 @@ pub struct Block {
     pub range: Option<BarRange>,
     /// `block verse {`: its name, in place of bar numbers (contract 0.14, D3).
     pub name: Option<(String, Span)>,
+    /// `block chorus print "Chorus" {`: what stands in a box over its first bar (contract 0.14, D4).
+    pub print: Option<String>,
     /// `block 32 free {`: its bars need not fill the time signature (contract 0.12, D6).
     pub free: bool,
     /// `block upbeat {`: one bar, shorter than the time signature and without a number (contract 0.13, D3).
@@ -1426,6 +1428,117 @@ fn upbeat_word(
     true
 }
 
+/// Whether the `print` of a block starts here, or its text without the word.
+fn starts_print(source: &str, toks: &[(Tok, Span)], i: usize) -> bool {
+    toks.get(i).is_some_and(|(tok, at)| {
+        matches!(tok, Tok::Str(_) | Tok::BadStr)
+            || text_of(source, *at).eq_ignore_ascii_case("print")
+            // `prnt "Chorus"`.
+            || matches!(toks.get(i + 1), Some((Tok::Str(_), _)))
+                && crate::resolve::edit_distance(text_of(source, *at), "print") <= 2
+    })
+}
+
+/// `print "Chorus"`, the last thing before the `{` of a block whose beginning is `head`, such as `block chorus`.
+/// Leaves `i` at the `{`, or where a text without its closing quote took that too, at the end of the line, with
+/// true.
+fn block_print(
+    source: &str,
+    toks: &[(Tok, Span)],
+    i: &mut usize,
+    head: &str,
+    name: Option<&str>,
+    diags: &mut Vec<Diagnostic>,
+) -> (Option<String>, bool) {
+    if !starts_print(source, toks, *i) {
+        return (None, false);
+    }
+    let end = toks[*i..]
+        .iter()
+        .position(|(t, _)| matches!(t, Tok::LBrace | Tok::Newline))
+        .map_or(toks.len(), |n| *i + n);
+    let (first, rest) = (&toks[*i], &toks[*i + 1..end]);
+    *i = end;
+    let has_word = !matches!(first.0, Tok::Str(_) | Tok::BadStr);
+    let args = if has_word {
+        rest
+    } else {
+        &toks[end - rest.len() - 1..end]
+    };
+    let example = || {
+        let name = name.unwrap_or("chorus").replace('-', " ");
+        let mut letters = name.chars();
+        let first = letters.next().map(|c| c.to_ascii_uppercase());
+        first.into_iter().chain(letters).collect::<String>()
+    };
+    let write = |text: &str| format!("write `{head} print \"{text}\" {{`");
+    let such_as = || format!("such as `{head} print \"{}\" {{`", example());
+    let mut wrong = |at: Span, message: &str, help: String| {
+        diags.push(err(source, "E0209", at, message, Some(&help)));
+    };
+    let Some((tok, at)) = args.first() else {
+        wrong(first.1, "`print` needs a text in quotes", such_as());
+        return (None, false);
+    };
+    let text = match tok {
+        Tok::Str(text) => text.trim(),
+        Tok::BadStr => {
+            let text = text_of(source, *at).trim_start_matches('"');
+            let text = text.trim_end().trim_end_matches('{').trim();
+            let text = if text.is_empty() {
+                example()
+            } else {
+                text.into()
+            };
+            let quote = Span {
+                start: at.start,
+                end: at.start + 1,
+            };
+            wrong(quote, "this `\"` is not closed on its line", write(&text));
+            return (None, true);
+        }
+        _ => {
+            let to = args.last().map_or(at.end, |(_, at)| at.end);
+            let text = &source[at.start as usize..to as usize];
+            let text = text.replace('"', "");
+            let help = write(text.trim_matches([' ', ':', '\'', '‘', '’']));
+            wrong(*at, "the text after `print` goes in quotes", help);
+            return (None, false);
+        }
+    };
+    if text.is_empty() {
+        wrong(*at, "there is no text between the quotes", such_as());
+    } else if !has_word {
+        wrong(*at, "`print` goes before the text", write(text));
+    } else if text_of(source, first.1) != "print" {
+        let word = text_of(source, first.1);
+        let message = match word.eq_ignore_ascii_case("print") {
+            true => "`print` is written in small letters".into(),
+            false => format!("`{word}` is written `print`"),
+        };
+        wrong(first.1, &message, write(text));
+    } else if let Some((more, at)) = args.get(1) {
+        match more {
+            Tok::Str(more) => {
+                let help = format!(
+                    "put all of it in one pair of quotes, such as `print \"{text} {}\"`",
+                    more.trim()
+                );
+                wrong(*at, "a block prints one text", help);
+            }
+            Tok::Name(w) if w == "free" => {
+                let help = format!("write `{head} free print \"{text}\" {{`");
+                wrong(*at, "`free` goes before `print`", help);
+            }
+            _ => {
+                let message = "`block` needs `{` at the end of its line";
+                wrong(*at, message, write(text));
+            }
+        }
+    }
+    (Some(text.to_string()), false)
+}
+
 /// The name of a block (contract 0.14, D3), if it has one: the bar numbers it has beside it are a mistake, and a
 /// `free` before it too, which is the last thing that is given back. Leaves `i` behind them.
 fn block_name(
@@ -1457,7 +1570,15 @@ fn block_name(
     let mut wrong = |at: Span, message: &str, help: String| {
         diags.push(err(source, "E0209", at, message, Some(&help)));
     };
-    let free_before = is_free(*i) && word(*i + 1).is_some() && !is_free(*i + 1);
+    if matches!(toks.get(*i + 1), Some((Tok::Str(_) | Tok::BadStr, _)))
+        && starts_print(source, toks, *i)
+    {
+        return (None, range, false);
+    }
+    let free_before = is_free(*i)
+        && word(*i + 1).is_some()
+        && !is_free(*i + 1)
+        && !starts_print(source, toks, *i + 1);
     let first = *i + usize::from(free_before);
     let Some((text, at)) = word(first).filter(|_| !is_free(first)) else {
         return (None, range, false);
@@ -1466,7 +1587,9 @@ fn block_name(
     let free_at = toks[*i].1;
     *i = first + 1;
     let mut words = vec![name.clone()];
-    while let Some((more, _)) = word(*i).filter(|_| !is_free(*i)) {
+    // What is printed comes last, and is read by itself.
+    while let Some((more, _)) = word(*i).filter(|_| !is_free(*i) && !starts_print(source, toks, *i))
+    {
         words.push(slug(more));
         *i += 1;
     }
@@ -1584,7 +1707,11 @@ fn block(
         ));
     }
     let free = free_before || capital.is_some() || is_free(toks.get(*i));
+    if is_free(toks.get(*i)) && starts_print(source, toks, *i + 1) {
+        *i += 1;
+    }
     if let Some((Tok::Name(word), span)) = toks.get(*i)
+        && word != "print"
         && matches!(
             toks.get(*i + 1),
             Some((Tok::LBrace | Tok::Int(_) | Tok::Range(..), _))
@@ -1610,10 +1737,19 @@ fn block(
             diags.push(err(source, "E0209", *span, message, Some(help)));
         }
     }
+    let called = name.as_ref().map(|(name, _)| name.as_str());
+    let bars = called.or(range.map(|r| text_of(source, r.span)));
+    let words = [Some("block"), bars, free.then_some("free")];
+    let head: Vec<&str> = words.into_iter().flatten().collect();
+    let (print, cut) = match upbeat {
+        true => (None, false),
+        false => block_print(source, toks, i, &head.join(" "), called, diags),
+    };
     let mut block = Block {
         keyword_span,
         range,
         name,
+        print,
         free,
         upbeat,
         lines: Vec::new(),
@@ -1621,9 +1757,9 @@ fn block(
         scope: None,
     };
     // Without its `{`, still read the block's lines, so one mistake gives one error.
-    let has_brace = matches!(toks.get(*i), Some((Tok::LBrace, _)));
+    let has_brace = cut || matches!(toks.get(*i), Some((Tok::LBrace, _)));
     if has_brace {
-        *i += 1;
+        *i += usize::from(!cut);
         if let Some((tok, span)) = toks.get(*i)
             && *tok != Tok::Newline
         {

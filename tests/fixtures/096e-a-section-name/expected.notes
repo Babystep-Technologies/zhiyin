@@ -1,0 +1,5 @@
+# Contract 0.14, section 6, 096e: *Chorus* in a box over bar 2.
+# staff bar start length pitch
+melody 1 0 1 C5
+melody 2 1 1 D5
+melody 3 2 1 C5

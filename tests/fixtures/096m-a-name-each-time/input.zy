@@ -1,0 +1,10 @@
+part pno piano
+block verse print "Verse" {
+  pno.rh: mf C5/4 D E F | G/1
+  pno.lh: C3/1 | E/1
+}
+block last-chorus free print "Refrain & fin" {
+  pno.rh: f A5/4 G F
+  pno.lh: F3/2.
+}
+form verse last-chorus verse last-chorus

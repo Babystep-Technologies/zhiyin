@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0209",
+    "severity": "error",
+    "line": 1,
+    "column": 20,
+    "message": "this `\"` is not closed on its line",
+    "help": "write `block chorus print \"Chorus\" {`"
+  }
+]

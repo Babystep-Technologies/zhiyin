@@ -395,6 +395,24 @@ impl Piece {
         so_far.tempo_changes
     }
 
+    /// Invariant 32 (contract 0.14, D4): every staff has the names of sections at the same bars, and none is empty.
+    pub(crate) fn validate_sections(&self) -> Result<(), Invalid> {
+        let of = |s: &Staff| -> Vec<Option<String>> {
+            s.bars.iter().map(|b| b.section.clone()).collect()
+        };
+        let mut staves = self.parts.iter().flat_map(|p| &p.staves);
+        let Some(first) = staves.next().map(of) else {
+            return Ok(());
+        };
+        if staves.any(|s| of(s) != first) {
+            return Err(Invalid("the staves have different sections".into()));
+        }
+        if first.iter().flatten().any(|name| name.trim().is_empty()) {
+            return Err(Invalid("the name of a section is empty".into()));
+        }
+        Ok(())
+    }
+
     /// Invariant 30 (contract 0.13, D4): every staff has its jumps at the same bars. A piece has at most one
     /// that goes back, one segno, one coda, one *Fine* and one *To Coda*, and none of the others without the first.
     /// It goes back behind the last pass of a section or outside of one, to the beginning or to a segno

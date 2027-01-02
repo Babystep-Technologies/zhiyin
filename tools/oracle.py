@@ -3006,6 +3006,25 @@ def check_directions(fixture: Path, out: Path) -> dict:
     return result("5-directions", not problems, "\n".join(problems))
 
 
+def check_sections(fixture: Path, out: Path) -> dict:
+    """expected.sections: `bar text` for every name in a box (contract 0.14, D4). Each stands once, above the first
+    staff of the first part, at the beginning of its bar."""
+    layer, xml, path = "5-sections", out / "score.musicxml", fixture / "expected.sections"
+    got, problems = [], []
+    for nth, part in enumerate(page(xml).iter("part") if xml.exists() else []):
+        for label, measure in zip(bar_labels(part), part.findall("measure")):
+            for child, pos in zip(measure, ends_of(measure)):
+                for name in child.findall("direction-type/rehearsal") if child.tag == "direction" else []:
+                    got.append(f"{label} {name.text}")
+                    above = child.get("placement") == "above" and child.findtext("staff") in (None, "1")
+                    if nth or pos or not above or name.get("enclosure") != "square":
+                        problems.append(f"{name.text} is not in a box above the first staff where bar {label} begins")
+    want = [l.strip() for l in path.read_text().splitlines() if l.strip() and not l.startswith("#")] if path.exists() else []
+    if got != want:
+        problems.append(f"the score has the sections {got}, expected {want}")
+    return result(layer, not problems, "\n".join(problems))
+
+
 # ---------- beams (contract 0.11, D1) ----------
 
 BEAM_LINES = {"eighth": 1, "16th": 2, "32nd": 3, "64th": 4}
@@ -3563,6 +3582,7 @@ def main() -> int:
     results.append(check_loudness(fixture, played))
     results.append(check_performance(fixture, played))
     results.append(check_directions(fixture, out))
+    results.append(check_sections(fixture, out))
     results.append(check_tempo(fixture, played))
     results.append(check_beams(fixture, out))
     results.append(check_tuplets(fixture, out))

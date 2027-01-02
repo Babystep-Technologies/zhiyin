@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0209",
+    "severity": "error",
+    "line": 1,
+    "column": 29,
+    "message": "a block prints one text",
+    "help": "put all of it in one pair of quotes, such as `print \"Chorus Loud\"`"
+  }
+]

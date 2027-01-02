@@ -1,0 +1,24 @@
+# Contract 0.14, D4: the name is printed each time the block is played, once for both hands.
+# staff bar start length pitch
+pno.rh 1 0 1/4 C5
+pno.rh 1 1/4 1/4 D5
+pno.rh 1 1/2 1/4 E5
+pno.rh 1 3/4 1/4 F5
+pno.rh 2 1 1 G5
+pno.rh 3 2 1/4 A5
+pno.rh 3 9/4 1/4 G5
+pno.rh 3 5/2 1/4 F5
+pno.rh 4 11/4 1/4 C5
+pno.rh 4 3 1/4 D5
+pno.rh 4 13/4 1/4 E5
+pno.rh 4 7/2 1/4 F5
+pno.rh 5 15/4 1 G5
+pno.rh 6 19/4 1/4 A5
+pno.rh 6 5 1/4 G5
+pno.rh 6 21/4 1/4 F5
+pno.lh 1 0 1 C3
+pno.lh 2 1 1 E3
+pno.lh 3 2 3/4 F3
+pno.lh 4 11/4 1 C3
+pno.lh 5 15/4 1 E3
+pno.lh 6 19/4 3/4 F3

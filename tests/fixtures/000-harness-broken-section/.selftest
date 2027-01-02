@@ -1,0 +1,1 @@
+# Deliberately wrong: the section name stands over bar 2, not bar 1. The harness must catch it.

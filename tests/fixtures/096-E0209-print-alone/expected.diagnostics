@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0209",
+    "severity": "error",
+    "line": 1,
+    "column": 14,
+    "message": "`print` needs a text in quotes",
+    "help": "such as `block chorus print \"Chorus\" {`"
+  }
+]
