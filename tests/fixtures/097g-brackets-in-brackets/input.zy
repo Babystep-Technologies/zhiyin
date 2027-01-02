@@ -1,0 +1,14 @@
+part pno piano
+block upbeat {
+  pno.rh: G4/4
+  pno.lh: r/4
+}
+block a {
+  pno.rh: C5/1
+  pno.lh: C3/1
+}
+block b {
+  pno.rh: D5/1
+  pno.lh: G3/1
+}
+form (a times 4 b) times 2 (a b) times 3

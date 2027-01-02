@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0408",
+    "severity": "error",
+    "line": 1,
+    "column": 20,
+    "message": "`x3` is written `times 3`",
+    "help": "write `:| times 3`"
+  }
+]

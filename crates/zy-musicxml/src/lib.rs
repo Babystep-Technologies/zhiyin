@@ -194,11 +194,12 @@ pub fn write(piece: &Piece) -> String {
             }
             // Where the music goes is said once, above the first staff (contract 0.13, D4).
             let is_first = std::ptr::eq(part, &piece.parts[0]);
+            // The box starts at the barline: in the middle over it, it can lie on a dynamic.
             if let Some(name) = bar.section.as_ref().filter(|_| is_first) {
                 let staff = if multi { "<staff>1</staff>" } else { "" };
                 let _ = writeln!(
                     out,
-                    "      <direction placement=\"above\"><direction-type><rehearsal enclosure=\"square\">{}</rehearsal></direction-type>{staff}</direction>",
+                    "      <direction placement=\"above\"><direction-type><rehearsal enclosure=\"square\" halign=\"left\">{}</rehearsal></direction-type>{staff}</direction>",
                     escape(name)
                 );
             }
@@ -488,6 +489,15 @@ pub fn write(piece: &Piece) -> String {
                     out.push_str(&direction);
                 }
             }
+            // Verovio and most printed music leave the number of times to the words. The space keeps them off a
+            // high last note, which they would touch.
+            if let Some(times) = bar.times.filter(|_| is_first) {
+                let staff = if multi { "<staff>1</staff>" } else { "" };
+                let _ = writeln!(
+                    out,
+                    "      <direction placement=\"above\"><direction-type><words font-style=\"italic\" justify=\"right\" halign=\"right\">\u{a0}{times}×</words></direction-type>{staff}</direction>"
+                );
+            }
             if let Some(jump) = bar.jump.filter(|_| is_first) {
                 let (words, sound) = jump_words(jump);
                 // They end at the barline: past it, they would seem to belong to the next bar.
@@ -497,10 +507,10 @@ pub fn write(piece: &Piece) -> String {
                 out.push_str(&jump_xml(&words, sound, multi));
             }
             // The piece ends with a thin and a thick line, on every part (contract 0.11, D2).
-            let back = if bar.repeat_end {
-                "<repeat direction=\"backward\"/>"
-            } else {
-                ""
+            let back = match bar.times {
+                Some(times) => format!("<repeat direction=\"backward\" times=\"{times}\"/>"),
+                None if bar.repeat_end => "<repeat direction=\"backward\"/>".into(),
+                None => String::new(),
             };
             let stop = match ending_stops {
                 true if bar.repeat_end => ending("stop"),

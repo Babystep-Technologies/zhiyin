@@ -35,14 +35,14 @@ const DEFAULT_TEMPO: i64 = 120;
 /// A file with no music (empty, or header lines only) compiles to nothing, with no
 /// diagnostics at all (Q5), unless its header lines have errors.
 pub fn resolve(source: &str, file: &File) -> (Option<Piece>, Vec<Diagnostic>) {
-    let (order, never) = match crate::form::in_order(source, file) {
+    let (order, repeated, never) = match crate::form::in_order(source, file) {
         Ok(found) => found,
         Err(diags) => return (None, diags),
     };
     if file.lines.is_empty() && file.blocks.is_empty() {
         return (None, declare_parts(source, file).2);
     }
-    let (piece, mut diags) = match build(source, file, &order) {
+    let (piece, mut diags) = match build(source, file, &order, &repeated) {
         Ok((piece, hints)) => (Some(piece), hints),
         Err(diags) => (None, diags),
     };
@@ -94,6 +94,7 @@ fn build(
     source: &str,
     file: &File,
     order: &[&Block],
+    repeated: &[crate::form::Repeated],
 ) -> Result<(Piece, Vec<Diagnostic>), Vec<Diagnostic>> {
     let time = file.time.unwrap_or(DEFAULT_TIME);
     let (parts, declared, mut diags) = declare_parts(source, file);
@@ -1794,6 +1795,22 @@ fn build(
     if !over.is_empty() {
         return Err(over);
     }
+    // The ones that `times` puts around blocks.
+    for r in repeated {
+        let (first, _) = layout.blocks[r.first];
+        let behind = layout.blocks.get(r.last + 1).map_or(next_bar, |b| b.0);
+        signs.extend(
+            [(first - 1, true), (behind - 1, false)].map(|(after, starts)| {
+                let (times, span) = (r.times, r.span);
+                repeats::Sign {
+                    after,
+                    starts,
+                    times,
+                    span,
+                }
+            }),
+        );
+    }
     let sections = repeats::sections(source, &mut signs, &endings)?;
     let count = next_bar - 1;
     repeats::jumps(source, &jumps, &sections, count, &|bar| layout.named(bar))?;
@@ -1883,6 +1900,7 @@ fn build(
         bars[first as usize - 1].repeat_start = written;
         for last in section.goes_back() {
             bars[last as usize - 1].repeat_end = true;
+            bars[last as usize - 1].times = Some(section.times).filter(|n| *n > 2);
         }
         for (number, (first, last)) in (1..).zip(&section.endings) {
             for bar in &mut bars[*first as usize - 1..*last as usize] {
@@ -2592,6 +2610,7 @@ impl Layout {
                 repeat_start: false,
                 ending: None,
                 repeat_end: false,
+                times: None,
                 section: None,
                 segno: false,
                 coda: false,

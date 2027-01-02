@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0415",
+    "severity": "error",
+    "line": 7,
+    "column": 6,
+    "message": "`times` goes after the name of a block",
+    "help": "such as `form verse times 2`"
+  }
+]

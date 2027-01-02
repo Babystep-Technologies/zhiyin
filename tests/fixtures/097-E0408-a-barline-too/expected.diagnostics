@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0408",
+    "severity": "error",
+    "line": 1,
+    "column": 28,
+    "message": "the `:|` before `times` is the barline here",
+    "help": "leave out this `|`"
+  }
+]

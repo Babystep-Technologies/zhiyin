@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0415",
+    "severity": "error",
+    "line": 7,
+    "column": 9,
+    "message": "there is no `(` for this `)`",
+    "help": "write `(` before the first block that belongs to it, or take it out"
+  }
+]

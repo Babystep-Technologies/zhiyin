@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0408",
+    "severity": "error",
+    "line": 1,
+    "column": 20,
+    "message": "`times` needs a number",
+    "help": "such as `:| times 3`"
+  }
+]

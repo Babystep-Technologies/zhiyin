@@ -1,0 +1,7 @@
+block a {
+  melody: C5/1
+}
+block b {
+  melody: D5/1
+}
+form a b () times 2

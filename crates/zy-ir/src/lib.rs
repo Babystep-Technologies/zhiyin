@@ -822,6 +822,9 @@ pub struct Bar {
     /// `:|` stands after it: the music goes back to the last `|:`, or to the beginning.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub repeat_end: bool,
+    /// How often the section it closes is played, when that is not twice (contract 0.14, D6).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub times: Option<u32>,
     /// The name of the section that begins with it, in a box over it (contract 0.14, D4).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub section: Option<String>,
@@ -1827,6 +1830,7 @@ impl Piece {
         self.validate_repeats()?;
         self.validate_jumps()?;
         self.validate_sections()?;
+        self.validate_times()?;
         self.validate_joins()?;
         let mut ids = std::collections::HashSet::new();
         for (p, part) in self.parts.iter().enumerate() {
@@ -2763,6 +2767,7 @@ mod tests {
                 start: Ratio::from_integer(n as i64),
                 repeat_start,
                 repeat_end,
+                times: None,
                 ..staff.bars[0].clone()
             })
             .collect();
@@ -3082,6 +3087,7 @@ mod tests {
                         repeat_start: false,
                         ending: None,
                         repeat_end: false,
+                        times: None,
                         section: None,
                         segno: false,
                         coda: false,

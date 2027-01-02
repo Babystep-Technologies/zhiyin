@@ -1,0 +1,4 @@
+block a {
+  melody: |: C5/1 :| D
+}
+form a times 2

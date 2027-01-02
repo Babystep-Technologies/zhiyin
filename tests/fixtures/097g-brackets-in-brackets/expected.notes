@@ -1,0 +1,35 @@
+# Contract 0.14, D6: what repeats already is written out, for both hands, and the upbeat is played once. The bars are counted as they are played.
+# staff bar start length pitch
+pno.rh 0 0 1/4 G4
+pno.rh 1 1/4 1 C5
+pno.rh 2 5/4 1 C5
+pno.rh 3 9/4 1 C5
+pno.rh 4 13/4 1 C5
+pno.rh 5 17/4 1 D5
+pno.rh 6 21/4 1 C5
+pno.rh 7 25/4 1 C5
+pno.rh 8 29/4 1 C5
+pno.rh 9 33/4 1 C5
+pno.rh 10 37/4 1 D5
+pno.rh 11 41/4 1 C5
+pno.rh 12 45/4 1 D5
+pno.rh 13 49/4 1 C5
+pno.rh 14 53/4 1 D5
+pno.rh 15 57/4 1 C5
+pno.rh 16 61/4 1 D5
+pno.lh 1 1/4 1 C3
+pno.lh 2 5/4 1 C3
+pno.lh 3 9/4 1 C3
+pno.lh 4 13/4 1 C3
+pno.lh 5 17/4 1 G3
+pno.lh 6 21/4 1 C3
+pno.lh 7 25/4 1 C3
+pno.lh 8 29/4 1 C3
+pno.lh 9 33/4 1 C3
+pno.lh 10 37/4 1 G3
+pno.lh 11 41/4 1 C3
+pno.lh 12 45/4 1 G3
+pno.lh 13 49/4 1 C3
+pno.lh 14 53/4 1 G3
+pno.lh 15 57/4 1 C3
+pno.lh 16 61/4 1 G3

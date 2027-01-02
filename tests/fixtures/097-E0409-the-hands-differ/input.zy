@@ -1,0 +1,5 @@
+part pno piano
+block 1..2 {
+  pno.rh: |: C5/1 :| times 3 D
+  pno.lh: |: C3/1 :| D
+}

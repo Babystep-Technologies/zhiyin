@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0409",
+    "severity": "error",
+    "line": 3,
+    "column": 19,
+    "message": "pno.rh has `:| times 3` after bar 1, but pno.lh does not",
+    "help": "write `:| times 3` on both lines, or the signs on one line"
+  }
+]

@@ -12,6 +12,8 @@ pub struct Sign {
     /// How many bars of the piece are before it.
     pub after: u64,
     pub starts: bool,
+    /// How often the section it closes is played.
+    pub times: u32,
     pub span: Span,
 }
 
@@ -79,9 +81,21 @@ fn writer(source: &str, lines: &[StaffLine], of: &[Vec<Written>]) -> Result<usiz
             first.map(|w| (w, has, not))
         };
         if let Some((w, has, not)) = only(other, one).or_else(|| only(one, other)) {
+            // Both have a `:|` there, and one of them says `times`: that is the one to look at.
+            let there = |i: usize| {
+                of[i]
+                    .iter()
+                    .find(|t| t.word.starts_with(":|") && t.at.0 == w.at.0)
+            };
+            let twin = there(not).filter(|_| w.word.starts_with(":|"));
+            let (w, has, not) = match twin {
+                Some(t) if w.word == ":|" => (t, not, has),
+                _ => (w, has, not),
+            };
             let (has, not) = (&lines[has].staff, &lines[not].staff);
             let what = match w.word.as_str() {
-                "|:" | ":|" => "the repeat signs",
+                word if twin.is_some() => &format!("`{word}`"),
+                word if word.starts_with([':', '|']) => "the repeat signs",
                 word if word.starts_with("ending") => "the endings",
                 word => &format!("`{word}`"),
             };
@@ -89,14 +103,16 @@ fn writer(source: &str, lines: &[StaffLine], of: &[Vec<Written>]) -> Result<usiz
                 true => "place",
                 false => "places",
             };
+            let help = match twin {
+                Some(_) => format!("write {what} on both lines, or the signs on one line"),
+                None => format!("write {what} on one line, or at the same {places} on both"),
+            };
             return Err(error(
                 source,
                 "E0409",
                 w.span,
                 format!("{has} has `{}` {}, but {not} does not", w.word, w.place),
-                Some(format!(
-                    "write {what} on one line, or at the same {places} on both"
-                )),
+                Some(help),
             ));
         }
     }
@@ -116,8 +132,12 @@ pub fn of_block(
         let of = |line: &StaffLine| -> Vec<Written> {
             let kind = line.repeats.iter().filter(|s| s.starts == starts);
             let written = kind.map(|s| Written {
-                at: (s.after, s.after, 0),
-                word: if starts { "|:" } else { ":|" }.into(),
+                at: (s.after, s.after, if starts { 2 } else { s.times }),
+                word: match s.times {
+                    _ if starts => "|:".into(),
+                    2 => ":|".into(),
+                    n => format!(":| times {n}"),
+                },
                 place: match starts {
                     true => format!("before {}", named(first + s.after as u64)),
                     false => match (first + s.after as u64).checked_sub(1) {
@@ -136,6 +156,7 @@ pub fn of_block(
             Ok(one) => signs.extend(of.get(one).into_iter().flatten().map(|w| Sign {
                 after: first - 1 + w.at.0 as u64,
                 starts,
+                times: w.at.2,
                 span: w.span,
             })),
         }
@@ -437,6 +458,8 @@ pub struct Section {
     /// Its first bar, and the one where the music goes back first.
     pub first: u64,
     pub last: u64,
+    /// How often it is played, if it has no endings.
+    pub times: u32,
     /// The first bar and the last of each of its endings.
     pub endings: Vec<(u64, u64)>,
 }
@@ -533,6 +556,7 @@ pub fn sections(
         let ends = |first: u64| Section {
             first,
             last: sign.after,
+            times: sign.times,
             endings: group.map_or(Vec::new(), |g| {
                 g.iter().map(|e| (e.first, e.last)).collect()
             }),

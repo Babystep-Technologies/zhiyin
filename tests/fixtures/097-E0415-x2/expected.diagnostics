@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0415",
+    "severity": "error",
+    "line": 7,
+    "column": 8,
+    "message": "`x2` is written `times 2`",
+    "help": "such as `form verse times 2`, with the number after the name"
+  }
+]

@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0415",
+    "severity": "error",
+    "line": 7,
+    "column": 8,
+    "message": "a section is played at most 99 times",
+    "help": "write a smaller number, such as `a times 3`"
+  }
+]

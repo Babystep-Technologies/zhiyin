@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0408",
+    "severity": "error",
+    "line": 1,
+    "column": 21,
+    "message": "`times` goes between the two signs, after the section it is for",
+    "help": "write `:| times 3 |:`"
+  }
+]

@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0415",
+    "severity": "error",
+    "line": 7,
+    "column": 8,
+    "message": "`times` says how often this is played in all, so it starts from 2",
+    "help": "write `a times 2`, or leave out the `times 1`"
+  }
+]

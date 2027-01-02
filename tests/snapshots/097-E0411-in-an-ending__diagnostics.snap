@@ -1,0 +1,14 @@
+---
+source: crates/zhiyin/tests/fixtures.rs
+expression: out.diagnostics_json()
+---
+[
+  {
+    "code": "E0411",
+    "severity": "error",
+    "line": 1,
+    "column": 38,
+    "message": "the endings say how often this section is played",
+    "help": "leave it out, and write one ending for each time"
+  }
+]

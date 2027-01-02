@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0415",
+    "severity": "error",
+    "line": 7,
+    "column": 10,
+    "message": "there is no block in these brackets",
+    "help": "such as `(verse chorus) times 2`"
+  }
+]

@@ -1,0 +1,8 @@
+# Contract 0.14, section 6, 097d: a repeat in a repeat is written out. The bars are counted as they are played.
+# staff bar start length pitch
+melody 1 0 1 C5
+melody 2 1 1 C5
+melody 3 2 1 D5
+melody 4 3 1 C5
+melody 5 4 1 C5
+melody 6 5 1 D5

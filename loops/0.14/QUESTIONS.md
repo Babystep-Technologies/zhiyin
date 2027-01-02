@@ -138,3 +138,21 @@ The browser test "what lights up is what the sound file plays" fails for *Clair 
 The other way: each note lights up when it enters. The notes are 1/16 of a second apart, so this is hardly visible, and Spotlight would have to change.
 
 **Answer:** as recommended (Marshall, 2027-01-01: "approve Q11, finish F122").
+
+## Q12. What `verse times 2` starts from the second time (F126): answered
+
+The contract says two things that do not always agree. D6 says that `verse times 2` and `verse verse` sound the same. But `times 2` prints repeat signs, and since 0.13 (D6, Q6) a repeat starts again with the dynamic and the tempo that the place had the first time, as a player reads it off the page.
+
+```
+block verse { melody: C5/4 D E F | f G5/1 }
+form verse times 2      // the second time starts mf again
+form verse verse        // the second time goes on f
+```
+
+The two differ only when a block changes its loudness or its tempo and does not say at its start what it begins with. With `mf` before the C they sound the same. 200 random forms, in which every block says its dynamic and its tempo, sound exactly as typed out.
+
+**Recommendation:** `times` is a repeat like any other: the printed page is the same as with `|: … :|`, so it sounds the same too. This is how it is built.
+
+The other way: the second time goes on `f`. Then two pages that look the same would sound different, or the score would have to print the verse twice.
+
+**Answer:** as recommended (Marshall, 2027-01-01: "approve all recommendations, make both page fixes, finish F126").

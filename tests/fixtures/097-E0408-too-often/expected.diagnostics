@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0408",
+    "severity": "error",
+    "line": 1,
+    "column": 20,
+    "message": "a section is played at most 99 times",
+    "help": "write a smaller number, such as `:| times 3`"
+  }
+]

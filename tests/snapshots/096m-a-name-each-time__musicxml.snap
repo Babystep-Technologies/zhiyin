@@ -23,7 +23,7 @@ expression: xml
         <clef number="2"><sign>F</sign><line>4</line></clef>
       </attributes>
       <sound tempo="120"/>
-      <direction placement="above"><direction-type><rehearsal enclosure="square">Verse</rehearsal></direction-type><staff>1</staff></direction>
+      <direction placement="above"><direction-type><rehearsal enclosure="square" halign="left">Verse</rehearsal></direction-type><staff>1</staff></direction>
       <direction placement="above"><direction-type><dynamics><mf/></dynamics></direction-type><staff>1</staff></direction>
       <note>
         <pitch><step>C</step><octave>5</octave></pitch>
@@ -80,7 +80,7 @@ expression: xml
       </note>
     </measure>
     <measure number="3">
-      <direction placement="above"><direction-type><rehearsal enclosure="square">Refrain &amp; fin</rehearsal></direction-type><staff>1</staff></direction>
+      <direction placement="above"><direction-type><rehearsal enclosure="square" halign="left">Refrain &amp; fin</rehearsal></direction-type><staff>1</staff></direction>
       <direction placement="above"><direction-type><dynamics><f/></dynamics></direction-type><staff>1</staff></direction>
       <note>
         <pitch><step>A</step><octave>5</octave></pitch>
@@ -114,7 +114,7 @@ expression: xml
       </note>
     </measure>
     <measure number="4">
-      <direction placement="above"><direction-type><rehearsal enclosure="square">Verse</rehearsal></direction-type><staff>1</staff></direction>
+      <direction placement="above"><direction-type><rehearsal enclosure="square" halign="left">Verse</rehearsal></direction-type><staff>1</staff></direction>
       <direction placement="above"><direction-type><dynamics><mf/></dynamics></direction-type><staff>1</staff></direction>
       <note>
         <pitch><step>C</step><octave>5</octave></pitch>
@@ -171,7 +171,7 @@ expression: xml
       </note>
     </measure>
     <measure number="6">
-      <direction placement="above"><direction-type><rehearsal enclosure="square">Refrain &amp; fin</rehearsal></direction-type><staff>1</staff></direction>
+      <direction placement="above"><direction-type><rehearsal enclosure="square" halign="left">Refrain &amp; fin</rehearsal></direction-type><staff>1</staff></direction>
       <direction placement="above"><direction-type><dynamics><f/></dynamics></direction-type><staff>1</staff></direction>
       <note>
         <pitch><step>A</step><octave>5</octave></pitch>

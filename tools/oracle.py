@@ -195,6 +195,17 @@ def repeat_signs(part) -> list[tuple[bool, bool]]:
     return [("forward" in s, "backward" in s) for s in said]
 
 
+def repeat_times(part) -> list[int]:
+    """For each bar of a part, how often the section that ends with it is played: 2, or what its `:|` says
+    (contract 0.14, D6)."""
+    out = []
+    for measure in part.findall("measure"):
+        said = [int(r.get("times")) for r in measure.findall("barline/repeat") if r.get("times") is not None]
+        assert all(n > 2 for n in said) and all(r.get("direction") == "backward" for r in measure.findall("barline/repeat[@times]")), f"bar {measure.get('number')}: a repeat has a wrong number"
+        out.append(said[0] if said else 2)
+    return out
+
+
 def ending_numbers(part) -> list[int | None]:
     """The number of the ending each bar of a part stands in, read from the brackets: from the bar where one
     starts to the bar where it stops, or is left open."""
@@ -214,9 +225,9 @@ def ending_numbers(part) -> list[int | None]:
 
 def order_by_signs(part) -> list[int]:
     """The bars in the order the repeat signs give, counted from 0: a section that ends with `:|` sounds twice, from the
-    last `|:` before it, or from the beginning. One with endings sounds once with each of them: on pass k, the
+    last `|:` before it, or from the beginning, or as often as its number says. One with endings sounds once with each of them: on pass k, the
     bars in the brackets with other numbers are left out."""
-    signs, endings = repeat_signs(part), ending_numbers(part)
+    signs, endings, times = repeat_signs(part), ending_numbers(part), repeat_times(part)
     out: list[int] = []
     since = i = 0
     while i < len(signs):
@@ -230,7 +241,7 @@ def order_by_signs(part) -> list[int]:
         # The brackets of this section follow each other.
         while endings[last] is not None and last + 1 < len(signs) and endings[last + 1] is not None and endings[last + 1] >= endings[last]:
             last += 1
-        passes = max([k for k in endings[i : last + 1] if k is not None], default=2)
+        passes = max([k for k in endings[i : last + 1] if k is not None], default=times[last])
         for k in range(1, passes + 1):
             out += [n for n in range(since, last + 1) if endings[n] in (None, k)]
         since = i = last + 1
@@ -250,6 +261,29 @@ def is_italic(words) -> bool:
 def jump_words(direction) -> list:
     """The words of a `<direction>` that jump. Below a staff the same words are for the player to read (0.13, D7)."""
     return [w for w in direction.findall("direction-type/words") if w.text in JUMPS and is_for_everyone(direction)]
+
+
+def times_words(direction) -> list:
+    """*3×* over a repeat sign: how often the section is played (contract 0.14, D6)."""
+    return [w for w in direction.findall("direction-type/words") if re.fullmatch(r"\u00a0\d+×", w.text or "") and is_italic(w) and is_for_everyone(direction)]
+
+
+def way_words(direction) -> list:
+    """The words that say what is played next."""
+    return jump_words(direction) + times_words(direction)
+
+
+def times_printed(part) -> list[int]:
+    """What the words at the end of each bar say, or 2. They hang over no barline, above the first staff."""
+    out = []
+    for label, measure in zip(bar_labels(part), part.findall("measure")):
+        out.append(2)
+        for child, pos in zip(measure, ends_of(measure)):
+            for word in times_words(child) if child.tag == "direction" else []:
+                assert out[-1] == 2 and pos == max(ends_of(measure), default=0), f"{word.text} is not at the end of bar {label}"
+                assert child.get("placement") == "above" and child.findtext("staff") in (None, "1") and word.get("halign") == "right", f"{word.text} is in the wrong place at bar {label}"
+                out[-1] = int(word.text.strip()[:-1])
+    return out
 
 
 def jump_marks(measure) -> list[tuple]:
@@ -404,6 +438,8 @@ def played_out(out: Path) -> Path:
     # Written out, there is nothing left to say about them.
     for measure in pages[0]:
         for _, direction, _ in jump_marks(measure):
+            measure.remove(direction)
+        for direction in [d for d in measure.findall("direction") if times_words(d)]:
             measure.remove(direction)
     target = folder / "score.musicxml"
     later = [is_later_part(m) for m in pages[0]]
@@ -706,7 +742,7 @@ def ties_into_endings(part) -> list[str]:
 
 
 def check_played(fixture: Path, out: Path) -> dict:
-    """expected.repeats: `bar |:` or `bar :|` for every sign, which every staff has. expected.endings: `number
+    """expected.repeats: `bar |:`, `bar :|` or `bar :| times 3` for every sign, which every staff has. expected.endings: `number
     first-bar last-bar` for every bracket. expected.jumps: `bar sign` for every segno, coda, *Fine*, *D.C.* and so
     on, which stand in the first part alone. expected.played: the bars in the order they sound, by `bar_labels`."""
     layer, xml = "5-played", out / "score.musicxml"
@@ -718,7 +754,15 @@ def check_played(fixture: Path, out: Path) -> dict:
     for part in ET.parse(xml).getroot().iter("part"):
         numbers = bar_labels(part)
         signs = repeat_signs(part)
-        read.append([f"{n} {sign}" for n, both in zip(numbers, signs) for sign, there in zip(("|:", ":|"), both) if there])
+        try:
+            times = repeat_times(part)
+            # The page says it once, above everything; each part says it to a player.
+            if times_printed(part) != (times if not read else [2] * len(times)):
+                problems.append(f"{part.get('id')} prints {times_printed(part)} times, and tells a player {times}")
+        except AssertionError as e:
+            return result(layer, False, str(e))
+        ends = [":|" if n == 2 else f":| times {n}" for n in times]
+        read.append([f"{n} {sign}" for n, both, end in zip(numbers, signs, ends) for sign, there in zip(("|:", end), both) if there])
         if read[-1] != read[0]:
             problems.append(f"{part.get('id')} has the signs {read[-1]}, but the first part {read[0]}")
     lines = lambda path: [" ".join(l.split()) for l in path.read_text().splitlines() if l.strip() and not l.startswith("#")]
@@ -1515,7 +1559,7 @@ def directions_from_musicxml(xml: Path, drawn: bool = False) -> list[tuple]:
                     place = Fraction(pos + (earlier if drawn else 0), 4 * divisions)
                     staff = staff_of(line_of(part, child))
                     for mark in child.findall("direction-type/*"):
-                        if mark.tag == "words" and mark in jump_words(child):
+                        if mark.tag == "words" and mark in way_words(child):
                             continue  # `check_played` reads those
                         if mark.tag == "words":
                             if is_italic(mark) and not is_for_everyone(child) and not drawn:
@@ -1965,7 +2009,7 @@ def tempos_of(xml: Path) -> Tempos:
                 sound = child if child.tag == "sound" else child.find("sound")
                 at = Fraction(pos + sounding_offset(child), 4 * divisions)
                 printed = child.findall("direction-type/words")
-                words = [w.text for w in printed if is_italic(w) and is_for_everyone(child) and w not in jump_words(child)]
+                words = [w.text for w in printed if is_italic(w) and is_for_everyone(child) and w not in way_words(child)]
                 is_again = sound is not None and sound.get("again")
                 if child.find("direction-type/metronome") is None and not is_again:
                     relative |= {at: w.text for w in printed if not is_italic(w)}
@@ -3000,7 +3044,7 @@ def check_directions(fixture: Path, out: Path) -> dict:
     ok = sorted(expected) == got
     # Words for the player, and those that say where the music goes, are in italics (Q11 of contract 0.13).
     signs = [d for d in page(xml).iter("direction")] if xml.exists() else []
-    upright = [w.text for d in signs for w in d.findall("direction-type/words") if not is_italic(w) and (w in jump_words(d) or not is_for_everyone(d))]
+    upright = [w.text for d in signs for w in d.findall("direction-type/words") if not is_italic(w) and (w in way_words(d) or not is_for_everyone(d))]
     problems = [] if ok else [f"expected {show(sorted(expected))}\ngot {show(got)}"]
     problems += [f"not in italics: {', '.join(upright)}"] if upright else []
     return result("5-directions", not problems, "\n".join(problems))
@@ -3017,8 +3061,8 @@ def check_sections(fixture: Path, out: Path) -> dict:
                 for name in child.findall("direction-type/rehearsal") if child.tag == "direction" else []:
                     got.append(f"{label} {name.text}")
                     above = child.get("placement") == "above" and child.findtext("staff") in (None, "1")
-                    if nth or pos or not above or name.get("enclosure") != "square":
-                        problems.append(f"{name.text} is not in a box above the first staff where bar {label} begins")
+                    if nth or pos or not above or name.get("enclosure") != "square" or name.get("halign") != "left":
+                        problems.append(f"{name.text} is not in a box above the first staff that starts where bar {label} does")
     want = [l.strip() for l in path.read_text().splitlines() if l.strip() and not l.startswith("#")] if path.exists() else []
     if got != want:
         problems.append(f"the score has the sections {got}, expected {want}")

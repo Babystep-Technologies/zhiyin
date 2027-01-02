@@ -14,7 +14,7 @@ pub struct Played {
 }
 
 /// The bars in the order they sound (contract 0.13, D5). A `:|` goes back to the last `|:`, or to the
-/// beginning, once; one that closes an ending goes back as well, and then on to the next ending (D2).
+/// beginning, once, or as often as its `times` says (contract 0.14, D6); one that closes an ending goes back as well, and then on to the next ending (D2).
 ///
 /// A *D.C.* or *D.S.* waits for the last pass of a section that ends there. From where it goes back to, no
 /// repeat is taken again and only the last ending is played, up to the *Fine*, or to the *To Coda* and on from
@@ -63,7 +63,10 @@ fn play_with_repeats(bars: &[Bar], part: std::ops::Range<usize>, order: &mut Vec
         if bar.repeat_end {
             // Up to its first ending, if it has any.
             let endings = bars[start..=n].iter().position(|b| b.ending.is_some());
-            order.extend(start..endings.map_or(n + 1, |body| start + body));
+            let again = start..endings.map_or(n + 1, |body| start + body);
+            for _ in 1..bar.times.unwrap_or(2) {
+                order.extend(again.clone());
+            }
         }
     }
 }
@@ -411,6 +414,29 @@ impl Piece {
             return Err(Invalid("the name of a section is empty".into()));
         }
         Ok(())
+    }
+
+    /// Invariant 33 (contract 0.14, D6): `times` is 3 or more, at the end of a section without endings, and
+    /// the same on every staff.
+    pub(crate) fn validate_times(&self) -> Result<(), Invalid> {
+        let of = |s: &Staff| -> Vec<Option<u32>> { s.bars.iter().map(|b| b.times).collect() };
+        let bars = self.parts.iter().flat_map(|p| &p.staves);
+        if bars
+            .clone()
+            .any(|s| of(s) != of(self.parts[0].staves.first().unwrap_or(s)))
+        {
+            return Err(Invalid("the staves are repeated differently".into()));
+        }
+        let fits = |b: &Bar| b.repeat_end && b.ending.is_none() && b.times > Some(2);
+        match (bars.flat_map(|s| &s.bars)).find(|b| b.times.is_some() && !fits(b)) {
+            Some(b) => {
+                let number = b.number;
+                Err(Invalid(format!(
+                    "bar {number}: `times` is not in its place"
+                )))
+            }
+            None => Ok(()),
+        }
     }
 
     /// Invariant 30 (contract 0.13, D4): every staff has its jumps at the same bars. A piece has at most one

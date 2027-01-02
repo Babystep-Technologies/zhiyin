@@ -1,0 +1,10 @@
+[
+  {
+    "code": "E0415",
+    "severity": "error",
+    "line": 7,
+    "column": 8,
+    "message": "`times` goes before this number",
+    "help": "write `a times 2`"
+  }
+]

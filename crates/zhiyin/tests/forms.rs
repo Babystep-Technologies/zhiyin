@@ -89,18 +89,14 @@ impl Dice {
         }
         out.join(" | ")
     }
-}
 
-#[test]
-fn random_pieces_sound_as_typed_out() {
-    let mut dice = Dice(14);
-    for _ in 0..400 {
+    /// One to four blocks for a piano, each with its key and its text as it is in a form, and behind `@` typed out.
+    fn blocks(&mut self) -> Vec<(&'static str, String)> {
         let keys = ["C major", "G major", "Eb major", "A minor"];
-        let names = ["verse", "chorus", "b", "last-time"];
-        let blocks: Vec<(&str, String)> = (0..1 + dice.roll(4))
+        (0..1 + self.roll(4))
             .map(|_| {
-                let bars = 1 + dice.roll(3);
-                let (rh, lh) = (dice.line(5, bars), dice.line(3, bars));
+                let bars = 1 + self.roll(3);
+                let (rh, lh) = (self.line(5, bars), self.line(3, bars));
                 // One hand writes the tempo, and what the left hand has of it is left out.
                 let lh = lh
                     .replace("tempo 90 ", "")
@@ -111,18 +107,27 @@ fn random_pieces_sound_as_typed_out() {
                     false => lh,
                 };
                 let lh = lh.replace("clef bass ", "").replace("clef treble ", "");
-                let down = if dice.roll(3) == 0 { "ped " } else { "" };
+                let down = if self.roll(3) == 0 { "ped " } else { "" };
                 let text = |up: &str| format!("    pno.rh: {rh}\n    pno.lh: {down}{lh}{up}\n");
                 let typed = text(if down.is_empty() { "" } else { " *" });
                 // Half of the time the pedal comes up by itself.
-                let text = if dice.roll(2) == 0 {
+                let text = if self.roll(2) == 0 {
                     text("")
                 } else {
                     typed.clone()
                 };
-                (dice.pick(&keys), format!("{text}@{typed}"))
+                (self.pick(&keys), format!("{text}@{typed}"))
             })
-            .collect();
+            .collect()
+    }
+}
+
+#[test]
+fn random_pieces_sound_as_typed_out() {
+    let mut dice = Dice(14);
+    for _ in 0..400 {
+        let blocks = dice.blocks();
+        let names = ["verse", "chorus", "b", "last-time"];
         let header = "part pno piano\n";
         let scope = |key: &str, name: &str, lines: &str| {
             format!("key {key} {{\n  block {name}{{\n{lines}  }}\n}}\n")
@@ -203,5 +208,78 @@ fn random_ties_between_blocks() {
         let close = if open { ")" } else { "" };
         typed += &format!("block {{\n{}}}\n", hands(&format!("{tied}/2{close} D5")));
         same(&form, &typed);
+    }
+}
+
+/// A form with `times` and brackets, and the blocks it plays.
+fn random_form(dice: &mut Dice, blocks: usize, depth: usize) -> (String, Vec<usize>) {
+    let names = ["verse", "chorus", "b", "last-time"];
+    let (mut text, mut order) = (Vec::new(), Vec::new());
+    for _ in 0..1 + dice.roll(3) {
+        let (what, mut played) = if depth > 0 && dice.roll(3) == 0 {
+            let (inside, played) = random_form(dice, blocks, depth - 1);
+            (format!("({inside})"), played)
+        } else {
+            let n = dice.roll(blocks);
+            (names[n].to_string(), vec![n])
+        };
+        let times = [1, 1, 2, 3][dice.roll(4)];
+        text.push(match times {
+            1 => what,
+            n => format!("{what} times {n}"),
+        });
+        played = played.repeat(times);
+        order.extend(played);
+    }
+    (text.join(" "), order)
+}
+
+/// `verse times 2` sounds as `verse verse` (contract 0.14, D6), however deep the brackets are.
+#[test]
+fn random_times_sound_as_typed_out() {
+    let mut dice = Dice(126);
+    for _ in 0..200 {
+        let blocks = dice.blocks();
+        let (with_times, order) = random_form(&mut dice, blocks.len(), 1);
+        let names = ["verse", "chorus", "b", "last-time"];
+        let mut piece = "part pno piano\n".to_string();
+        for ((key, lines), name) in blocks.iter().zip(names) {
+            // Going back, a section starts as it did the first time (R46), so each says how.
+            let text = lines.split('@').next().unwrap();
+            let text = text
+                .replace("rh: ", "rh: mf tempo 100 ")
+                .replace("lh: ", "lh: mf ");
+            let text = text
+                .replace("lh: mf ped", "lh: ped mf")
+                .replace("tempo 100 tempo 90", "tempo 90");
+            let text = text
+                .replace("mf mf", "mf")
+                .replace("mf f ", "f ")
+                .replace("100 mf", "100")
+                .replace("mf tempo 100 f ", "tempo 100 f ");
+            piece += &format!("key {key} {{\n  block {name} {{\n{text}  }}\n}}\n");
+        }
+        let played: Vec<&str> = order.iter().map(|&n| names[n]).collect();
+        let [a, b] = [with_times, played.join(" ")].map(|form| format!("{piece}form {form}\n"));
+        let [x, y] = [&a, &b].map(|text| zhiyin::compile(text));
+        assert!(x.midi.is_some(), "{a}\n{:?}", x.diagnostics);
+        // A tempo that is said again is the same sound.
+        let heard = |out: &zhiyin::Output| {
+            let dump = zy_midi::dump(out.ir.as_ref().expect("no errors"));
+            let mut tempo = String::new();
+            let mut lines: Vec<String> = Vec::new();
+            for line in dump.lines() {
+                let now = line.split(" from ").next().unwrap_or(line);
+                if line.starts_with("tempo") && std::mem::replace(&mut tempo, now.into()) == now {
+                    continue;
+                }
+                lines.push(line.into());
+            }
+            lines
+        };
+        assert!(
+            heard(&x) == heard(&y),
+            "another sound:\n{a}\n--- as ---\n{b}"
+        );
     }
 }

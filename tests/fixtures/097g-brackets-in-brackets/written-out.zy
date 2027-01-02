@@ -1,0 +1,9 @@
+part pno piano
+block upbeat {
+  pno.rh: G4/4
+  pno.lh: r/4
+}
+block 1..16 {
+  pno.rh: C5/1 | C5/1 | C5/1 | C5/1 | D5/1 | C5/1 | C5/1 | C5/1 | C5/1 | D5/1 | C5/1 | D5/1 | C5/1 | D5/1 | C5/1 | D5/1
+  pno.lh: C3/1 | C3/1 | C3/1 | C3/1 | G3/1 | C3/1 | C3/1 | C3/1 | C3/1 | G3/1 | C3/1 | G3/1 | C3/1 | G3/1 | C3/1 | G3/1
+}

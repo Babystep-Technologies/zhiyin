@@ -441,6 +441,8 @@ pub struct RepeatSign {
     pub starts: bool,
     /// How many bars of its line are before it.
     pub after: usize,
+    /// How often its section is played: the number of `:| times 3`, or 2.
+    pub times: u32,
     pub span: Span,
 }
 
@@ -593,7 +595,32 @@ impl Block {
 pub struct Form {
     /// The word `form`.
     pub span: Span,
+    /// Every name in it, in order.
     pub names: Vec<(String, Span)>,
+    pub items: Vec<FormItem>,
+}
+
+/// A block of a `form` or a group of them, and how often it is played (contract 0.14, D6).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FormItem {
+    pub what: FormPart,
+    /// The number of `times 3`, and its word.
+    pub times: Option<(u32, Span)>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum FormPart {
+    Block(String, Span),
+    /// `(verse chorus)`, with its brackets.
+    Group(Vec<FormItem>, Span),
+}
+
+impl FormItem {
+    fn span(&self) -> Span {
+        match self.what {
+            FormPart::Block(_, at) | FormPart::Group(_, at) => at,
+        }
+    }
 }
 
 /// `1..8`, or `9` for one bar, as written after `block`.
@@ -918,18 +945,91 @@ fn form_line(source: &str, line: &[(Tok, Span)], file: &mut File, diags: &mut Ve
         let message = format!("there is a `form` already, in line {at}");
         return wrong(span, &message, "write the whole order on one line");
     }
-    let mut names = Vec::new();
-    for (tok, at) in &line[1..] {
+    let mut names: Vec<(String, Span)> = Vec::new();
+    // What is in each `(` still open, with its place, behind what is outside of all.
+    let mut open: Vec<(Span, Vec<FormItem>)> = vec![(span, Vec::new())];
+    let mut i = 1;
+    let is_read = loop {
+        let Some((tok, at)) = line.get(i) else {
+            break true;
+        };
+        let depth = open.len() - 1;
+        i += 1;
         let text = text_of(source, *at);
+        let items = &mut open.last_mut().expect("never closed").1;
         let is_word = text.starts_with(|c: char| c.is_ascii_alphabetic())
             && text
                 .bytes()
                 .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_');
+        // `times 3`, belonging to what is before it (0.14, D6).
+        let number = match line.get(i) {
+            Some((Tok::Int(n), at)) => Some((*n, *at)),
+            _ => None,
+        };
+        if text.eq_ignore_ascii_case("times") || number.is_some() && is_nearly_times(text) {
+            i += usize::from(number.is_some());
+            let Some(item) = items.last_mut() else {
+                wrong(
+                    *at,
+                    "`times` goes after the name of a block",
+                    "such as `form verse times 2`",
+                );
+                break false;
+            };
+            let of = text_of(source, item.span());
+            if item.times.is_some() {
+                let help = format!("write one number for `{of}`");
+                wrong(*at, "this has a `times` already", &help);
+                break false;
+            }
+            match times(source, *at, number, of) {
+                Ok(n) => item.times = Some((n, *at)),
+                Err((at, message, help)) => {
+                    wrong(at, &message, &help);
+                    break false;
+                }
+            }
+            continue;
+        }
         if is_word {
             names.push((text.to_string(), *at));
+            items.push(FormItem {
+                what: FormPart::Block(text.to_string(), *at),
+                times: None,
+            });
             continue;
         }
         match tok {
+            Tok::Paren(true) => {
+                open.push((*at, Vec::new()));
+                continue;
+            }
+            Tok::Paren(false) if depth == 0 => {
+                let help = "write `(` before the first block that belongs to it, or take it out";
+                wrong(*at, "there is no `(` for this `)`", help);
+            }
+            Tok::Paren(false) => {
+                let (from, group) = open.pop().expect("two or more");
+                let around = Span {
+                    start: from.start,
+                    end: at.end,
+                };
+                if group.is_empty() {
+                    let help = "such as `(verse chorus) times 2`";
+                    wrong(around, "there is no block in these brackets", help);
+                    break false;
+                }
+                open.last_mut().expect("never closed").1.push(FormItem {
+                    what: FormPart::Group(group, around),
+                    times: None,
+                });
+                continue;
+            }
+            Tok::Int(n) if *n > 1 && !items.is_empty() => {
+                let of = text_of(source, items.last().expect("one").span());
+                let help = format!("write `{of} times {n}`");
+                wrong(*at, "`times` goes before this number", &help);
+            }
             Tok::Int(_) | Tok::Range(..) => wrong(
                 *at,
                 "a `form` is made of names, not of bar numbers",
@@ -941,13 +1041,75 @@ fn form_line(source: &str, line: &[(Tok, Span)], file: &mut File, diags: &mut Ve
                 such_as,
             ),
         }
-        break;
-    }
+        break false;
+    };
     if line.len() == 1 {
         let message = "`form` needs the names of the blocks, in the order they are played";
         wrong(span, message, such_as);
     }
-    file.form = Some(Form { span, names });
+    if is_read && open.len() > 1 {
+        let (at, _) = open.last().expect("two or more");
+        let help = "write `)` after the last block that belongs to it";
+        wrong(*at, "this `(` is not closed", help);
+    }
+    let items = open.swap_remove(0).1;
+    file.form = Some(Form { span, names, items });
+}
+
+/// A word that someone may have written for `times`, where a number follows.
+fn is_nearly_times(word: &str) -> bool {
+    matches!(word, "x" | "X") || crate::resolve::edit_distance(&word.to_lowercase(), "times") <= 1
+}
+
+/// The number of `x3`.
+pub fn short_times(word: &str) -> Option<u32> {
+    let number = word.strip_prefix(['x', 'X'])?;
+    let digits = number.bytes().all(|b| b.is_ascii_digit());
+    number.parse().ok().filter(|_| digits)
+}
+
+/// How often a section is played at most.
+pub const MOST_TIMES: u32 = 99;
+
+/// The number of `times 3`, or where a mistake is, what it is and what helps (contract 0.14, D6). `of` is what is
+/// played that often, as written.
+fn times(
+    source: &str,
+    at: Span,
+    number: Option<(u32, Span)>,
+    of: &str,
+) -> Result<u32, (Span, String, String)> {
+    let word = text_of(source, at);
+    if let Some(n) = short_times(word) {
+        let help = format!("write `{of} times {}`", n.max(2));
+        return Err((at, format!("`{word}` is written `times {n}`"), help));
+    }
+    let Some((n, number)) = number else {
+        let help = format!("such as `{of} times 3`");
+        return Err((at, "`times` needs a number".into(), help));
+    };
+    let both = Span {
+        start: at.start,
+        end: number.end,
+    };
+    match n {
+        _ if word != "times" => Err((
+            at,
+            format!("`{word}` is written `times`"),
+            format!("write `{of} times {}`", n.max(2)),
+        )),
+        0 | 1 => Err((
+            both,
+            "`times` says how often this is played in all, so it starts from 2".into(),
+            format!("write `{of} times 2`, or leave out the `times {n}`"),
+        )),
+        n if n > MOST_TIMES => Err((
+            both,
+            format!("a section is played at most {MOST_TIMES} times"),
+            format!("write a smaller number, such as `{of} times 3`"),
+        )),
+        n => Ok(n),
+    }
 }
 
 /// Whether a `}` behind the line at `i` closes the braces that line stands in. Without one, the `}` before it was
@@ -1619,6 +1781,13 @@ fn block_name(
     } else if free_before {
         let help = format!("write `block {name} free {{`");
         wrong(free_at, "`free` goes after the name", help);
+    } else if name == "times" {
+        let message = "a block cannot be called `times`, which the `form` line uses";
+        wrong(
+            at,
+            message,
+            "choose another name, such as `block verse {`".into(),
+        );
     } else if text.starts_with('"') {
         let help = format!("write `block {name} {{`");
         wrong(at, "a block's name has no quotes", help);
@@ -2866,6 +3035,11 @@ fn staff_line(
                 let is_last = matches!(toks.get(*i + 1), Some((Tok::RBrace, _)));
                 if let Some(d) = beside_a_sign(source, &line, toks, *i) {
                     diags.push(d);
+                } else if let Some(d) = inside.and_then(|_| times_in_ending(source, toks, *i)) {
+                    diags.push(d);
+                    line.bars.push(Vec::new());
+                    line.pipes.push(*span);
+                    *i += 2;
                 } else if let Some(ending) = inside.filter(|_| *starts || !is_last) {
                     let word = text_of(source, ending.span);
                     let (message, help) = if *starts {
@@ -2902,8 +3076,12 @@ fn staff_line(
                     line.repeats.extend(signs.map(|(_, starts)| RepeatSign {
                         starts,
                         after: line.bars.len() - 1,
+                        times: 2,
                         span: *span,
                     }));
+                    if *ends {
+                        sign_times(source, toks, i, &mut line, diags);
+                    }
                 }
             }
             // `r4` inside a bar: a rest with an octave. It keeps its (carried) length.
@@ -4099,6 +4277,94 @@ fn staff_line(
 fn is_after_colon(toks: &[(Tok, Span)]) -> bool {
     let line = toks.iter().rev().take_while(|(t, _)| *t != Tok::Newline);
     line.into_iter().any(|(t, _)| *t == Tok::Colon)
+}
+
+/// Whether the token at `i` is the `times` of a `:| times 3`, or was meant as one.
+fn is_times(source: &str, toks: &[(Tok, Span)], i: usize) -> bool {
+    let Some((Tok::Name(_) | Tok::Other(_), at)) = toks.get(i) else {
+        return false;
+    };
+    let text = text_of(source, *at);
+    let has_number = matches!(toks.get(i + 1), Some((Tok::Int(_), _)));
+    text == "times" || short_times(text).is_some() || has_number && is_nearly_times(text)
+}
+
+/// The `times 3` behind the `:|` or `:|:` at `i` (contract 0.14, D6), and a `|:` right behind that. Leaves `i` at
+/// the last token that was read.
+fn sign_times(
+    source: &str,
+    toks: &[(Tok, Span)],
+    i: &mut usize,
+    line: &mut StaffLine,
+    diags: &mut Vec<Diagnostic>,
+) {
+    let (sign, word) = (toks[*i].1, *i + 1);
+    if let Some((Tok::Int(n), at)) = toks.get(word) {
+        *i = word;
+        let help = format!("write `:| times {}`", (*n).max(2));
+        let message = "`times` goes before this number";
+        diags.push(err(source, "E0408", *at, message, Some(&help)));
+        return;
+    }
+    if !is_times(source, toks, word) {
+        return;
+    }
+    let at = toks[word].1;
+    let number = match toks.get(word + 1) {
+        Some((Tok::Int(n), at)) => Some((*n, *at)),
+        _ => None,
+    };
+    // `times 3.5`: what is wrong is the number.
+    let next = toks.get(word + 1).map_or("", |t| text_of(source, t.1));
+    *i = word + usize::from(next.starts_with(|c: char| c.is_ascii_digit()));
+    let sign = text_of(source, sign);
+    match times(source, at, number, ":|") {
+        Err((at, message, help)) => diags.push(err(source, "E0408", at, &message, Some(&help))),
+        Ok(n) if sign == ":|:" => {
+            let message = "`times` goes between the two signs, after the section it is for";
+            let help = format!("write `:| times {n} |:`");
+            diags.push(err(source, "E0408", at, message, Some(&help)));
+        }
+        Ok(n) => {
+            if let Some(sign) = line.repeats.last_mut() {
+                sign.times = n;
+            }
+            match toks.get(*i + 1) {
+                Some((Tok::RepeatSign { ends, starts }, at)) if !ends && *starts => {
+                    *i += 1;
+                    line.repeats.push(RepeatSign {
+                        starts: true,
+                        after: line.bars.len() - 1,
+                        times: 2,
+                        span: *at,
+                    });
+                }
+                Some((Tok::Pipe | Tok::RepeatSign { .. }, at)) => {
+                    *i += 1;
+                    let message = "the `:|` before `times` is the barline here";
+                    let help = format!("leave out this `{}`", text_of(source, *at));
+                    diags.push(err(source, "E0408", *at, message, Some(&help)));
+                }
+                _ => {}
+            }
+        }
+    }
+}
+
+/// E0411: `ending 1 { D/1 :| times 3 }`.
+fn times_in_ending(source: &str, toks: &[(Tok, Span)], i: usize) -> Option<Diagnostic> {
+    let (word, number) = (toks.get(i + 1)?.1, toks.get(i + 2)?);
+    let is_sign = text_of(source, toks[i].1) == ":|" && is_times(source, toks, i + 1);
+    if !is_sign || !matches!(number.0, Tok::Int(_)) {
+        return None;
+    }
+    let both = Span {
+        start: word.start,
+        end: number.1.end,
+    };
+    let message = "the endings say how often this section is played";
+    let help = "leave it out, and write one ending for each time";
+    Some(err(source, "E0411", both, message, Some(help)))
 }
 
 /// E0408: a barline or repeat sign right beside another, where one of them is a repeat sign, which is a
